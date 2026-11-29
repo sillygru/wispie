@@ -7,7 +7,7 @@ Local-first Flutter music player (plus a YouTube Music front end). Riverpod 3, `
 - **No git write commands.** NEVER run `git checkout`, `git reset`, `git revert`, `git clean`, or any file/branch-discarding operation. Parallel agents work on different files at the same time and destructive git ops destroy their work. Read-only git (`git status`, `git diff`, `git log`) is fine.
 - **No building.** Do not run `flutter build` or `flutter run` unless explicitly requested.
 - **No emojis** in code, comments, or messages.
-- **Backend belongs in Rust.** Implement backend behavior, domain rules, persistence, networking, synchronization, media processing, and file workflows in Rust. Dart may keep the Flutter UI and thin platform adapters/bindings, but must not contain backend implementations or fallbacks. Remove each Dart backend implementation after its temporary parity probe passes.
+- **Client backend belongs in Rust.** Follow [Feature ownership](#feature-ownership) when adding or changing a feature. Keep Dart adapters thin and remove replaced Dart backend implementations after their temporary parity probes pass.
 - **No hardcoded user-facing strings.** Every string shown to the user (labels, titles, tooltips, messages, dialogs, semantics labels) must be added to `lib/l10n/app_en.arb` and read through the generated localizations, never inlined in widgets or services. This applies to every new feature and any UI change you touch.
 - **English ARB only.** Add and edit strings in `lib/l10n/app_en.arb` only (the `template-arb-file` in `l10n.yaml`). Leave every other `lib/l10n/app_*.arb` file alone unless the user asks for that locale. Enumerate the current ARB files instead of assuming a fixed locale list.
 - **Write in the user's language.** If the user is writing in a non-English language, also add the new keys to that language's ARB file, translated into it. If no file for it exists yet, that is the one deliberate case for adding a locale: start `lib/l10n/app_<tag>.arb` from `app_en.arb` with matching keys plus its own `languageNativeName` (nothing else needs wiring; the generated locale list picks it up). Keys stay identical to the template and the template stays English. Only do this for languages the user actually speaks or asks for.
@@ -43,9 +43,23 @@ Editing an ARB file is only half the change: run `flutter gen-l10n` afterwards. 
 
 ## Architecture
 
+### Feature ownership
+
+| Feature | Rust core | Flutter or platform code |
+| --- | --- | --- |
+| Library and user data | SQLite schemas, migrations, queries, and mutations. Library scanning, metadata and content identity, filename-based rename and recovery, search indexing and ranking, favorites, playlists, merged tracks, and queue snapshots. | Folder selection, storage grants and bookmarks, app directory lookup, and binding results to Riverpod and widgets. |
+| Playback | Smart Shuffle scoring, queue edits and persistence, merged-version selection, and listening-event rules and aggregation. | Playback engine and plugins, live queue reconciliation with the engine, playhead smoothing, fades and gaps, volume, sleep timers, audio sessions, media controls, background playback, and video drift correction. |
+| Media and lyrics | Tag and cover extraction, decoding and analysis, waveform and beat data, decode scheduling, lyric parsing and timing math, and translation provider requests, response parsing, batching, and lyric reassembly. | Platform-only codec and FFmpeg calls, player surfaces, visualizers and spectrum animation, per-frame lyric highlighting, and timing editor controls. |
+| Networking and accounts | Provider request and response rules, authentication and signing, cookie import parsing, retry and fallback decisions, and feed ranking. This includes YouTube catalogue and stream resolution. | HTTP I/O, socket lifetimes and cancellation, WebView sign-in, the platform cookie jar, and secure storage. |
+| Sync | Registration and recovery exchanges, cryptography, changeset capture and application, conflict resolution, transfer state and checkpoints. | Transport, secure storage, access to platform preferences, lifecycle triggers, and progress reporting. |
+| Cache and backup | Cache versions, keys, filenames and budgets, waveform cache writes, eviction and rename rules, backup formats and restore order, and automatic backup eligibility and retention. | Platform paths and permissions, job scheduling, file pickers and share sheets, and notification-cover prefetch order. |
+| Presentation and settings | Domain settings and their import and sync rules. Return values and stable identifiers that the UI can render. | UI state, navigation, settings search, animation, accessibility, and localized labels, including missing album and artist names. |
+
+Use Dart for Flutter UI and plugin adapters. Use the platform SDK language for OS integration that requires native code. For features that span both columns, pass platform inputs to Rust and execute the returned operations in the adapter. Keep decisions that affect persisted data, protocol behavior, or the rules of the music library in the core. The Go server in `server/` has its own boundary.
+
 ### Two generations of layout (mid-migration)
 
-Legacy: `lib/models/`, `lib/services/`, `lib/providers/`, `lib/theme/`. Newer: `lib/data/`, `lib/domain/`, `lib/presentation/`. Prefer the newer layers for new code, but don't bulk-relocate existing files as a side effect of unrelated work. `lib/domain/services/` holds the pure, Flutter-free logic the `tool/` probes can exercise without a UI.
+Legacy: `lib/models/`, `lib/services/`, `lib/providers/`, `lib/theme/`. Newer: `lib/data/`, `lib/domain/`, `lib/presentation/`. Prefer the newer layers for new code, but don't bulk-relocate existing files as a side effect of unrelated work. `lib/domain/services/` holds adapters to the Rust core and Flutter-free client helpers.
 
 ### `filename` is the primary key for user data
 
@@ -59,13 +73,13 @@ Schema and the upgrade ladder are canonical in `rust/wispie_core/src/db.rs`: `DA
 
 ### Playback
 
-`AudioPlayerManager` (~3900 lines) wraps `just_audio` + `just_audio_background`, owns queue/shuffle/crossfade/volume/stats. Hot-path state is exposed via `ValueNotifier`s rather than Riverpod, deliberately, to keep rebuilds narrow — don't convert those to providers. Queue mutations serialize through `_queueMutationChain`; keep new queue mutations on that chain.
+`AudioPlayerManager` (~3900 lines) wraps `just_audio` + `just_audio_background` and coordinates the live queue, fades, volume, and stats reporting. Rust owns the shared queue, shuffle, and listening rules. Hot-path state is exposed via `ValueNotifier`s rather than Riverpod, deliberately, to keep rebuilds narrow — don't convert those to providers. Queue mutations serialize through `_queueMutationChain`; keep new queue mutations on that chain.
 
 Linux/Windows swap in `just_audio_media_kit` (see the `isMediaKitDesktop` branch in `main.dart`); they have no `audio_session`/`audio_service` implementation. SQLite needs no per-platform setup: the core links its own copy.
 
 ### Shuffle
 
-`lib/domain/services/shuffle_selector.dart` — pure `scoreCandidate(...)`; `smart_weights.dart` turns the smart model into `ShuffleWeights` that apply as multiplicative penalties/boosts. Smart is the only mode: the personality picker and its legacy options are gone, and `ShuffleConfig.fromJson` simply ignores their saved keys. The Familiar to Discover slider (`ShuffleConfig.discoveryLevel`) is the only user-facing knob.
+Rust owns candidate scoring, selection, and smart weights. `lib/domain/services/shuffle_selector.dart` and `smart_weights.dart` adapt Dart models and user settings to the core. Smart is the only mode: the personality picker and its legacy options are gone, and `ShuffleConfig.fromJson` simply ignores their saved keys. The Familiar to Discover slider (`ShuffleConfig.discoveryLevel`) is the only user-facing knob.
 
 ### State management
 
@@ -73,19 +87,19 @@ Riverpod 3 `Notifier`/`AsyncNotifier`. `lib/providers/providers.dart` (~2200 lin
 
 ### Library scanning
 
-`ScannerService` drives the native core (`lib/services/scanner_service.dart` → `lib/data/rust/`): a fast scan writes minimal rows, then metadata enrichment and cover extraction in throttled batches, all on Rust worker threads. `lib/domain/services/media_formats.dart` is the one list of playable extensions — `rust/wispie_core/src/formats.rs` mirrors it, and the scanner, the storage probe and the folder reader all ask it. Video thumbnails go through `FFmpegService`, which is platform-channel and main-thread only. `MediaDecodePriority` (`lib/services/media_decode_gate.dart`) serializes full-file decodes — waveform and beat analysis must not run concurrently on one file.
+`ScannerService` drives the native core (`lib/services/scanner_service.dart` → `lib/data/rust/`): a fast scan writes minimal rows, then metadata enrichment and cover extraction in throttled batches, all on Rust worker threads. `lib/domain/services/media_formats.dart` is the one list of playable extensions — `rust/wispie_core/src/formats.rs` mirrors it, and the scanner, the storage probe and the folder reader all ask it. Video thumbnails go through `FFmpegService`, which is platform-channel and main-thread only. `rust/wispie_core/src/decode_gate.rs` serializes full-file decodes. The adapter in `lib/services/media_decode_gate.dart` acquires a slot before invoking a decoder and releases it afterward.
 
 Sidecar lyrics (`<song>.lrc` / `<song>.ttml`) are discovered by the same walk: `rust/wispie_core/src/lyrics_files.rs` matches on the song's stem, prefers `.lrc` over `.ttml`, converts TTML to LRC, and reports every match so the picker can list them all. The scan marks a row `has_lyrics` from a sidecar, the search index indexes its text, and bulk rename moves the files with the song. Adding a lyrics folder is optional (settings → library → music folders).
 
 ### Networking
 
-`SharedHttpClient.instance` is the one pooled `HttpClient` for outbound requests. Don't construct per-request clients; that's the regression its comment describes. Secrets arrive via `--dart-define`: `TELEMETRY_SECRET` (plus `WISPIE_MUSIC_UTILS_BASE_URL` for the music API).
+Use `SharedHttpClient.instance` for pooled outbound HTTP. Keep provider request planning, response interpretation, and retry decisions in Rust. The Dart transport executes the requests and manages sockets. Secrets arrive via `--dart-define`: `TELEMETRY_SECRET` (plus `WISPIE_MUSIC_UTILS_BASE_URL` for the music API).
 
-The YouTube account has no OAuth client and no API quota: it signs InnerTube requests with the user's own web-session cookies (`SAPISIDHASH` over `SAPISID`, `lib/domain/services/youtube_session.dart`). Sign-in is a WebView on Google's own page (`flutter_inappwebview`), which reads the HttpOnly cookies from the platform store that no JavaScript could see. Google blocks its login form in embedded browsers on some platforms — on macOS it answers "this browser or app may not be secure" almost every time — and Linux has no WebView plugin, so importing a `Cookie` header, `cookies.txt` or cookie JSON is the path that always works; the screen detects the block page and offers the import directly. The WebView UA must match its engine (Safari UA on Apple platforms, Chrome-family on Chromium), because a Chrome UA over WebKit is itself a block signal. `flutter_inappwebview` is CocoaPods-only on macOS, so that platform runs Flutter's mixed mode: `macos/Podfile` stays committed next to the Swift Packages, and `.github/workflows/build.yml` installs the pods before building. Cookies live in secure storage, never in settings, and are dropped on sign-out along with the WebView jar. Response shape is parsed by walking the JSON, not by hardcoding containers, because YouTube reshuffles them: every reader (tracks, containers, account playlists, headers, sort chips, continuations, the import planner) lives in `rust/wispie_core/src/youtube.rs` behind the `youtube` command, and the Dart functions of the same name in `youtube_library.dart` are thin wrappers. That file keeps the requests, cookies and caching.
+The YouTube account has no OAuth client and no API quota: it signs InnerTube requests with the user's own web-session cookies (`SAPISIDHASH` over `SAPISID`, implemented in `rust/wispie_core/src/youtube_session.rs`). Sign-in is a WebView on Google's own page (`flutter_inappwebview`), which reads the HttpOnly cookies from the platform store that no JavaScript could see. Google blocks its login form in embedded browsers on some platforms — on macOS it answers "this browser or app may not be secure" almost every time — and Linux has no WebView plugin, so importing a `Cookie` header, `cookies.txt` or cookie JSON is the path that always works; the screen detects the block page and offers the import directly. The WebView UA must match its engine (Safari UA on Apple platforms, Chrome-family on Chromium), because a Chrome UA over WebKit is itself a block signal. `flutter_inappwebview` is CocoaPods-only on macOS, so that platform runs Flutter's mixed mode: `macos/Podfile` stays committed next to the Swift Packages, and `.github/workflows/build.yml` installs the pods before building. Cookies live in secure storage, never in settings, and are dropped on sign-out along with the WebView jar. Response shape is parsed by walking the JSON, not by hardcoding containers, because YouTube reshuffles them: every reader (tracks, containers, account playlists, headers, sort chips, continuations, the import planner) lives in `rust/wispie_core/src/youtube.rs` behind the `youtube` command, and the Dart functions of the same name in `youtube_library.dart` are thin wrappers. Request policy lives in `youtube_http.rs` and `youtube_stream.rs`. Dart sends requests and connects the core to the platform cookie store and response cache.
 
 The same client also reads the **catalogue**, not just the account: `musicSearchAll` keeps the album, playlist and artist rows a search page returns (browse ids starting `MPRE`, `VL`, `UC`), `album()` and `artist()` browse one of them, and an artist page's own sort chips (`parseMusicSortOptions`, which matches any `*sortFilterButton*` node and keeps its label) are sent back as `params`, so most-popular and release-date ordering come from YouTube instead of being guessed out of bylines. `OnlineMusicService` maps all of it to `OnlineTrack` / `OnlineCollection`, which is what the online tab, `youtube_collection_screen.dart` and `youtube_artist_screen.dart` draw. The listener's own feed is ranked in `rust/wispie_core/src/music_feed.rs` behind the `music_feed` command: the taste snapshot, the candidate cleanup (noise markers, placeholder bylines, duration window) and the ordering that lets this device's history outrank the account's shelves. `youtube_music_feed.dart` keeps the models and the same function names as thin wrappers.
 
-Data policy that is easy to regress: catalogue rows ask for a 320-wide still (`upscaleThumbnailUrl(url, size: 320)`), and `CoverPath.renditionUrl` then picks the rendition the drawing box actually needs in *both* directions — a 52dp tile never downloads a 480px or 1280px still, a full-size cover still upgrades. Don't reintroduce a 720 default in a parser. The artwork providers answer in four different shapes, so their rules live in `rust/wispie_core/src/online_meta.rs` behind the `online_meta` command: query cleanup, the Deezer/iTunes/music-utils parsing, the Last.fm page scrape, the thumbnail upgrades and the candidate dedupe order. `online_metadata_service.dart` keeps the requests, rate limits and caches. `PassiveArtFetcherService` caps a passive art sweep at 80 keys per launch (an explicit fetch stays uncapped), so a first open over a large library is not hundreds of image downloads. Streamed audio fills `OnlineAudioCache` once, so replaying a track costs no network.
+Data policy that is easy to regress: catalogue rows ask for a 320-wide still (`upscaleThumbnailUrl(url, size: 320)`), and `CoverPath.renditionUrl` then picks the rendition the drawing box actually needs in *both* directions — a 52dp tile never downloads a 480px or 1280px still, a full-size cover still upgrades. Don't reintroduce a 720 default in a parser. The artwork providers answer in four different shapes, so their rules live in `rust/wispie_core/src/online_meta.rs` behind the `online_meta` command: query cleanup, the Deezer/iTunes/music-utils parsing, the Last.fm page scrape, the thumbnail upgrades and the candidate dedupe order. `online_metadata_service.dart` executes requests and manages in-memory state using request and pacing rules from Rust. `PassiveArtFetcherService` caps a passive art sweep at 80 keys per launch (an explicit fetch stays uncapped), so a first open over a large library is not hundreds of image downloads. Streamed audio fills `OnlineAudioCache` once, so replaying a track costs no network.
 
 ## Settings invariants
 
@@ -140,8 +154,8 @@ lib/
 ├── services/        # legacy layer + platform channels, FFmpeg, scanning
 ├── providers/       # Riverpod state
 ├── models/          # core entities (song, playlist, queue item)
-├── domain/          # pure logic + value objects (filename)
-├── data/            # schema/migrations + repository implementations
+├── domain/          # models, value objects, and core adapters
+├── data/            # database bindings and repositories
 └── presentation/    # screens/ (player/ subdir), widgets/, components/, tokens/, routes/
 server/              # self-hostable Go sync server (stores opaque encrypted blobs)
 tool/                # rust build script + icon generator
@@ -151,17 +165,13 @@ third_party/         # vendored deps, wired via dependency_overrides
 
 ## Rust core (`rust/`)
 
-Backend behavior lives in the Rust crate behind the C ABI in
-`lib/data/rust/`. The port is in progress: do not add backend implementations
-or fallbacks in Dart. Flutter UI and thin OS/plugin adapters stay in Dart;
-shared rules and workflows belong in Rust.
+The implementation lives in `rust/wispie_core/`. The Dart bindings in
+`lib/data/rust/` call the core through the C ABI.
 
-Per-frame helpers (playhead prediction, spectrum ballistics, lyric activity,
-video sync, cover URL renditions) cross the ABI as primitives over
-caller-owned buffers so a frame never pays for JSON. One-shot helpers (timing
-offset windows, LRCLIB queries, style routing, backup stats, version compare,
-decode-gate order, taste scores, cached waveform decoding, cover optimization)
-use the `helpers` JSON command in `helpers.rs`.
+Player ticks and animation updates stay in Dart. Resolve lyric timings in Rust
+when the lyrics change, then read those timings in Dart for highlighting. Cover
+rendition selection uses a dedicated ABI entry point for frequent calls.
+Use the existing command or typed Rust API when extending a workflow.
 
 ### Build
 
