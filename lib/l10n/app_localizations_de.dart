@@ -234,6 +234,9 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get metaUnknownAlbum => 'Unknown Album';
+
+  @override
   String get metaUnknownArtist => 'Unbekannter Interpret';
 
   @override

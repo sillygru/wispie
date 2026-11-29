@@ -1,20 +1,11 @@
-import '../../data/rust/wispie_core.dart';
-
-/// [items] reordered so the ones that will be needed soonest come first: the
-/// entry after [currentIndex], then forward to the end, then wrapping round to
-/// the start and back up to [currentIndex] itself.
-///
-/// [currentIndex] may be out of range, in which case the list keeps its natural
-/// order. The ordering lives in the native core.
+/// Orders notification-cover prefetch from the next queue item, wrapping at
+/// the end. An invalid current index preserves the existing order.
 List<T> orderForWarming<T>(List<T> items, int currentIndex) {
-  if (items.length <= 1) return List<T>.from(items);
-  final reply = WispieCore.helper({
-    'action': 'warm_order',
-    'count': items.length,
-    'current': currentIndex,
-  });
+  if (currentIndex < 0 || currentIndex >= items.length) {
+    return List<T>.of(items);
+  }
   return [
-    for (final index in (reply['order'] as List).cast<num>())
-      items[index.toInt()],
+    ...items.skip(currentIndex + 1),
+    ...items.take(currentIndex + 1),
   ];
 }

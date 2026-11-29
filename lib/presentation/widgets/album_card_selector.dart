@@ -191,7 +191,7 @@ class _AlbumCardSelectorState extends ConsumerState<AlbumCardSelector> {
                       )
                     : CollectionCover(songs: albumSongs);
                 return _AlbumCard(
-                  title: album,
+                  title: context.l10n.albumLabel(album),
                   subtitle: context.l10n.libraryTrackCount(albumSongs.length),
                   cover: cover,
                   isSelected: widget.selected == album,

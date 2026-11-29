@@ -78,6 +78,14 @@ pub fn run(payload: &Value, bytes: &[u8]) -> Result<Reply, String> {
 
 fn json_reply(payload: &Value) -> Result<Value, String> {
     match text(payload, "action")? {
+        "register_account" => register_account(payload),
+        "prepare_recovery" => prepare_recovery(text(payload, "text")?),
+        "account_step" => {
+            let input =
+                serde_json::from_value(payload.clone()).map_err(|error| error.to_string())?;
+            serde_json::to_value(crate::sync_account::advance(input)?)
+                .map_err(|error| error.to_string())
+        }
         "normalize" => {
             let value = text(payload, "text")?;
             let username = payload
@@ -202,7 +210,45 @@ fn json_reply(payload: &Value) -> Result<Value, String> {
     }
 }
 
-fn recover_account(payload: &Value) -> Result<Value, String> {
+pub(crate) fn prepare_recovery(text: &str) -> Result<Value, String> {
+    let key = recovery_decode(text)?;
+    Ok(json!({"keyHex": hex(&key), "authHex": hex(&derive(&key, CTX_RECOVERY_AUTH)?)}))
+}
+
+pub(crate) fn register_account(payload: &Value) -> Result<Value, String> {
+    let id = text(payload, "accountId")?;
+    let challenge = text(payload, "challenge")?;
+    let bits = u32::try_from(integer(payload, "bits")?).map_err(|_| "invalid proof difficulty")?;
+    if bits > 256 {
+        return Err("invalid proof difficulty".into());
+    }
+    let salt = random(16)?;
+    let master = password_master(payload, &salt)?;
+    let nonce = solve_pow(challenge, bits);
+    let account = random(32)?;
+    let recovery = random(RECOVERY_BYTES)?;
+    let wrap = |key: &[u8], role, prefix| {
+        let aad = format!("{prefix}{id}");
+        seal(
+            &derive(key, role)?,
+            &account,
+            aad.as_bytes(),
+            &random(NONCE_BYTES)?,
+        )
+    };
+    Ok(json!({
+        "accountKeyHex": hex(&account),
+        "recoveryText": recovery_encode(&recovery)?,
+        "proof": nonce,
+        "saltHex": hex(&salt),
+        "authKeyHex": hex(&derive(&master, CTX_AUTH)?),
+        "recoveryAuthHex": hex(&derive(&recovery, CTX_RECOVERY_AUTH)?),
+        "wrappedByPasswordHex": hex(&wrap(&master, CTX_KEK, AAD_ACCOUNT_KEY)?),
+        "wrappedByRecoveryHex": hex(&wrap(&recovery, CTX_RECOVERY_KEK, AAD_ACCOUNT_KEY_RECOVERY)?),
+    }))
+}
+
+pub(crate) fn recover_account(payload: &Value) -> Result<Value, String> {
     let id = text(payload, "accountId")?;
     let recovery = unhex(text(payload, "recoveryKeyHex")?)?;
     let recovery_kek = derive(&recovery, CTX_RECOVERY_KEK)?;
@@ -641,7 +687,7 @@ fn mapped_name(name: &str, mapping: &Map<String, Value>) -> Option<String> {
     }
 }
 
-fn collect_song_names(records: &Value) -> HashSet<String> {
+pub(crate) fn collect_song_names(records: &Value) -> HashSet<String> {
     let mut names = HashSet::new();
     for (array, field) in NAME_FIELD.iter().copied() {
         let Some(Value::Array(rows)) = records.get(array) else {
@@ -695,7 +741,7 @@ fn tombstone_part(entity: &str) -> Option<usize> {
         .map(|(_, part)| *part)
 }
 
-fn remap_song_names(records: &Value, mapping: &Map<String, Value>) -> Value {
+pub(crate) fn remap_song_names(records: &Value, mapping: &Map<String, Value>) -> Value {
     let Value::Object(entries) = records else {
         return records.clone();
     };
@@ -811,7 +857,7 @@ fn random(count: usize) -> Result<Vec<u8>, String> {
     Ok(bytes)
 }
 
-fn hex(bytes: &[u8]) -> String {
+pub(crate) fn hex(bytes: &[u8]) -> String {
     let mut out = String::with_capacity(bytes.len() * 2);
     for byte in bytes {
         out.push_str(&format!("{byte:02x}"));
@@ -819,7 +865,7 @@ fn hex(bytes: &[u8]) -> String {
     out
 }
 
-fn unhex(text: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn unhex(text: &str) -> Result<Vec<u8>, String> {
     if !text.len().is_multiple_of(2) {
         return Err("crypto: odd-length hex".to_string());
     }

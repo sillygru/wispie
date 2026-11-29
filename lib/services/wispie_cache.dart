@@ -9,7 +9,6 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/rust/native_command.dart';
-import '../domain/models/cover_key.dart';
 import '../domain/services/cache_migration.dart';
 import '../domain/services/cache_policy.dart';
 import '../models/song.dart';
@@ -30,9 +29,9 @@ class WispieCache {
 
   static final WispieCache instance = WispieCache._();
 
-  static const String rootDirName = 'wispie_cache';
-  static const String coverDirName = 'extracted_covers';
-  static const String onlineAudioDirName = 'online_audio';
+  static final String rootDirName = cacheLayoutPolicy['root'] as String;
+  static final String coverDirName = cacheLayoutPolicy['covers'] as String;
+  static final String onlineAudioDirName = CacheBucket.onlineAudio.dirName;
 
   static const String _maintenanceAtKey = 'wispie_cache_maintenance_at';
   static const String _layoutVersionKey = 'wispie_cache_layout_version';
@@ -139,7 +138,9 @@ class WispieCache {
   Future<File> lyricsChoiceFile(String filename) async {
     await init();
     return File(p.join(
-        _support.path, 'lyrics_choices', '${cacheKeyFor(filename)}.json'));
+        _support.path,
+        cacheLayoutPolicy['lyrics_choices'] as String,
+        lyricsChoiceCacheName(filename)));
   }
 
   Future<File> songLyricsFile(String url) async => File(p.join(
@@ -430,39 +431,20 @@ class WispieCache {
     await init();
     if (before.filename == after.filename) return null;
 
-    final paths = [
-      (await waveformFile(before.filename), await waveformFile(after.filename)),
-      (await beatMapFile(before.filename), await beatMapFile(after.filename)),
-      (await blurredFile(before.filename), await blurredFile(after.filename)),
-      (await songLyricsFile(before.url), await songLyricsFile(after.url)),
-      (
-        await richLyricsFile(before.filename),
-        await richLyricsFile(after.filename)
-      ),
-      (
-        await remoteLyricsFile(before.filename),
-        await remoteLyricsFile(after.filename)
-      ),
-      (
-        await lyricsChoiceFile(before.filename),
-        await lyricsChoiceFile(after.filename)
-      ),
-    ];
-    final root = (await directory(CacheBucket.covers)).path;
-    final oldCover =
-        p.join(root, '${CoverKey(before.filename).hash}_ffmpeg.jpg');
-    final newCover =
-        p.join(root, '${CoverKey(after.filename).hash}_ffmpeg.jpg');
+    Map<String, String> track(Song song) => {
+          'filename': song.filename,
+          'url': song.url,
+          'cover': song.coverUrl ?? '',
+        };
     final result = await compute(
-      (request) => runCoreCommand('file_workflow', request),
+      (request) => runCoreCommand('cache_layout', request),
       {
-        'op': 'transfer_rename_caches',
-        'path': root,
-        'entries': [
-          for (final (from, to) in paths) {'from': from.path, 'to': to.path}
-        ],
-        if (before.coverUrl == oldCover)
-          'cover': {'from': oldCover, 'to': newCover},
+        'op': 'transfer_rename',
+        'root': _root.path,
+        'support': _support.path,
+        'covers': _dirFor(CacheBucket.covers).path,
+        'before': track(before),
+        'after': track(after),
       },
     );
     final coverUrl = result['cover'] as String?;

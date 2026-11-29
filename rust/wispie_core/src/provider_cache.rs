@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use sha1::{Digest, Sha1};
 
 pub const AUDIO_TTL: Duration = Duration::from_secs(14 * 24 * 60 * 60);
-pub const MAX_AUDIO_BYTES: u64 = 1024 * 1024 * 1024;
+pub use crate::cache_layout::MAX_AUDIO_BYTES;
 pub const TRIM_AUDIO_BYTES: u64 = MAX_AUDIO_BYTES * 8 / 10;
 const RESPONSE_TTL: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const RESPONSE_PREFIX: &str = "youtube_";

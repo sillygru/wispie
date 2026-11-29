@@ -225,21 +225,8 @@ class YouTubeAlbumPage {
   });
 }
 
-/// The public key YouTube ships inside its own web pages. It is not a secret
-/// and not tied to a project: every browser sends it, and it is the reason this
-/// integration needs no setup from the user.
-const String kYouTubeWebApiKey = 'AIzaSyAO_FJ2SlqU8Q4STEHLGCilw_Y9_11qcW8';
-
-/// Used only when the live client version cannot be read. YouTube rejects a
-/// badly stale version, so the client re-resolves it on every launch.
-const String kYouTubeWebClientVersionFallback = '2.20261026.01.00';
-
-/// YouTube Music's web client, which only ever answers with music. Its key is
-/// as public as the www one; using it with the right client name is what keeps
-/// trailers and vlogs out of the feed.
-const String kYouTubeMusicApiKey = 'AIzaSyC9XL3ZjWddXya6X74dJoCTL-WEYFDNX30';
-
-const String kYouTubeMusicClientVersionFallback = '1.20261020.01.00';
+/// The public key YouTube ships inside its web pages.
+final String kYouTubeWebApiKey = _ApiClient.web.profile['key'] as String;
 
 const String kYouTubeWebUserAgent =
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
@@ -272,44 +259,21 @@ abstract class YouTubeResponseStore {
 /// client answers with everything YouTube hosts, while `WEB_REMIX` (YouTube
 /// Music) only ever returns music.
 enum _ApiClient {
-  web(
-    host: 'www.youtube.com',
-    origin: YouTubeWebSession.origin,
-    clientName: 'WEB',
-    headerId: 1,
-    apiKey: kYouTubeWebApiKey,
-    versionFallback: kYouTubeWebClientVersionFallback,
-    requiresSession: true,
-  ),
-  music(
-    host: 'music.youtube.com',
-    origin: YouTubeWebSession.musicOrigin,
-    clientName: 'WEB_REMIX',
-    headerId: 67,
-    apiKey: kYouTubeMusicApiKey,
-    versionFallback: kYouTubeMusicClientVersionFallback,
-    requiresSession: false,
-  );
+  web,
+  music;
 
-  const _ApiClient({
-    required this.host,
-    required this.origin,
-    required this.clientName,
-    required this.headerId,
-    required this.apiKey,
-    required this.versionFallback,
-    required this.requiresSession,
-  });
+  static final _config = {
+    for (final client in values)
+      client: _parse('catalogue_client', {'client': client.name}),
+  };
 
-  final String host;
-  final String origin;
-  final String clientName;
-  final int headerId;
-  final String apiKey;
-  final String versionFallback;
-
-  /// Account data needs a cookie session; the music catalogue does not.
-  final bool requiresSession;
+  Map<String, dynamic> get profile =>
+      _config[this]!['client'] as Map<String, dynamic>;
+  String get host => profile['host'] as String;
+  String get origin => profile['origin'] as String;
+  Duration get versionMaxAge => Duration(
+        seconds: _config[this]!['version_max_age_seconds'] as int,
+      );
 }
 
 class YouTubeLibraryApi {
@@ -355,7 +319,7 @@ class YouTubeLibraryApi {
   final Set<_ApiClient> _resolvedVersions = {};
 
   /// True once the www client version came from YouTube itself rather than from
-  /// [kYouTubeWebClientVersionFallback]. Diagnostics and the probe use it to
+  /// the compiled client profile. Diagnostics and the probe use it to
   /// tell "resolved" from "fell back".
   bool get hasLiveClientVersion => _resolvedVersions.contains(_ApiClient.web);
 
@@ -743,9 +707,15 @@ class YouTubeLibraryApi {
   }) async {
     final session = await _session();
     final usable = session != null && session.isUsable;
-    // The music client is anonymous-friendly: its home page and search answer
-    // without an account, which is what keeps the feed working signed out.
-    if (!usable && client.requiresSession) {
+    final base = client == _ApiClient.music ? _musicBase : _base;
+    final route = _parse('catalogue_route', {
+      'client': client.name,
+      'base_path': base.path,
+      'endpoint': endpoint,
+      'encoded_body': jsonEncode(body),
+      'has_session': usable,
+    });
+    if (route['allowed'] != true) {
       throw const YouTubeLibraryException(
         YouTubeLibraryErrorKind.unauthorized,
         'Not signed in to a YouTube account.',
@@ -753,20 +723,15 @@ class YouTubeLibraryApi {
     }
 
     final store = _store;
-    final cacheKey = '${client.host}:$endpoint:${jsonEncode(body)}';
+    final cacheKey = route['cache_key'] as String;
     if (store != null && cacheFor > Duration.zero) {
       final cached = await store.read(cacheKey, cacheFor);
       if (cached != null) return cached;
     }
 
-    final base = client == _ApiClient.music ? _musicBase : _base;
     final uri = base.replace(
-      path: '${base.path.endsWith('/') ? base.path : '${base.path}/'}'
-          '$endpoint',
-      queryParameters: {
-        'key': client.apiKey,
-        'prettyPrint': 'false',
-      },
+      path: route['path'] as String,
+      queryParameters: (route['query'] as Map).cast<String, String>(),
     );
 
     try {
@@ -804,7 +769,7 @@ class YouTubeLibraryApi {
     while (true) {
       final version = await _clientVersion(client);
       final payload = _parse('catalogue_request', {
-        'client_name': client.clientName,
+        'client_name': client.profile['name'],
         'version': version,
         'origin': client.origin,
         'user_agent': kYouTubeWebUserAgent,
@@ -813,7 +778,12 @@ class YouTubeLibraryApi {
       final response = await _send(uri, payload, session, client, version);
       final status = response.status;
 
-      if (status >= HttpStatus.ok && status < HttpStatus.multipleChoices) {
+      final action = _parse('catalogue_status', {
+        'status': status,
+        'attempt': attempt,
+        'pinned': _pinnedVersion,
+      })['action'];
+      if (action == 'accept') {
         final json = response.json;
         if (json is Map) {
           final result = Map<String, dynamic>.from(json);
@@ -830,12 +800,7 @@ class YouTubeLibraryApi {
 
       // A 400 from InnerTube is usually a client version YouTube no longer
       // accepts. Re-resolve once rather than making the user restart.
-      if (_parse('retry_version', {
-            'status': status,
-            'attempt': attempt,
-            'pinned': _pinnedVersion,
-          })['retry'] ==
-          true) {
+      if (action == 'retry_version') {
         _versions.remove(client);
         final store = _store;
         if (store != null) await store.remove(_versionKey(client));
@@ -843,25 +808,23 @@ class YouTubeLibraryApi {
         continue;
       }
 
-      throw switch (status) {
-        HttpStatus.unauthorized ||
-        HttpStatus.forbidden =>
-          YouTubeLibraryException(
+      throw switch (action) {
+        'unauthorized' => YouTubeLibraryException(
             YouTubeLibraryErrorKind.unauthorized,
             'YouTube did not accept the stored session.',
             statusCode: status,
           ),
-        HttpStatus.notFound => YouTubeLibraryException(
+        'not_found' => YouTubeLibraryException(
             YouTubeLibraryErrorKind.notFound,
             'YouTube could not find $endpoint.',
             statusCode: status,
           ),
-        HttpStatus.tooManyRequests => YouTubeLibraryException(
+        'rate_limited' => YouTubeLibraryException(
             YouTubeLibraryErrorKind.rateLimited,
             'YouTube is rate limiting requests.',
             statusCode: status,
           ),
-        HttpStatus.badRequest => YouTubeLibraryException(
+        'invalid_response' => YouTubeLibraryException(
             YouTubeLibraryErrorKind.invalidResponse,
             'YouTube rejected the request to $endpoint.',
             statusCode: status,
@@ -884,16 +847,14 @@ class YouTubeLibraryApi {
   ) async {
     try {
       final request = await _client.postUrl(uri).timeout(_timeout);
-      request.headers
-        ..set(HttpHeaders.contentTypeHeader, 'application/json')
-        ..set('X-YouTube-Client-Name', '${client.headerId}')
-        ..set('X-YouTube-Client-Version', version)
-        ..set('X-Goog-Api-Key', client.apiKey)
-        ..set('Origin', client.origin)
-        ..set('X-Origin', client.origin)
-        ..set('Referer', '${client.origin}/')
-        ..set(HttpHeaders.userAgentHeader, kYouTubeWebUserAgent)
-        ..set(HttpHeaders.acceptLanguageHeader, 'en-US,en;q=0.9');
+      final reply = _parse('catalogue_headers', {
+        'client': client.name,
+        'version': version,
+      });
+      final headers = (reply['headers'] as Map).cast<String, String>();
+      for (final header in headers.entries) {
+        request.headers.set(header.key, header.value);
+      }
       if (session != null) {
         for (final header
             in session.authHeaders(_clock(), origin: client.origin).entries) {
@@ -949,14 +910,12 @@ class YouTubeLibraryApi {
       return stored;
     }
 
-    final resolved =
-        await _resolveClientVersion(client) ?? client.versionFallback;
+    final resolved = await _resolveClientVersion(client) ??
+        client.profile['fallback_version'] as String;
     _versions[client] = resolved;
     await _storeClientVersion(client, resolved);
     return resolved;
   }
-
-  static const Duration _clientVersionMaxAge = Duration(hours: 24);
 
   String _versionKey(_ApiClient client) => 'client-version:${client.host}';
 
@@ -965,7 +924,7 @@ class YouTubeLibraryApi {
     final store = _store;
     if (store == null) return null;
     try {
-      final body = await store.read(_versionKey(client), _clientVersionMaxAge);
+      final body = await store.read(_versionKey(client), client.versionMaxAge);
       final version = body?['version'];
       return version is String && version.isNotEmpty ? version : null;
     } on Object catch (error) {
@@ -990,15 +949,13 @@ class YouTubeLibraryApi {
     // The homepage embeds the version in its `ytcfg`; `sw.js_data` used to
     // carry it and is kept as a second source because YouTube moves this
     // around. A caller that supplied a URL (tests, diagnostics) gets only that.
-    final configured = _versionUrl;
-    final sources = configured != null
-        ? <Uri>[configured]
-        : <Uri>[
-            Uri.parse('https://${client.host}/'),
-            Uri.parse('https://${client.host}/sw.js_data'),
-          ];
-
-    for (final uri in sources) {
+    final plan = _parse('catalogue_version_sources', {
+      'client': client.name,
+      'override': _versionUrl?.toString(),
+    });
+    final sources = (plan['sources'] as List).cast<String>();
+    for (final url in sources) {
+      final uri = Uri.parse(url);
       try {
         final text = await _getText(uri);
         final version = _parse('client_version', {'text': text})['version'];

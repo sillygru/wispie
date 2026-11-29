@@ -292,44 +292,13 @@ class AccountService {
     final pErr = PasswordPolicy.validate(password);
     if (pErr != null) throw SyncApiException(0, 'weak_password', pErr);
 
-    final api = SyncApiClient(baseUrl: serverUrl);
-    final info = await api.info();
-    if (!info.registrationOpen) {
-      throw const SyncApiException(
-          403, 'registration_closed', 'Registration is closed');
-    }
-    final begin = await api.registerBegin(user);
-    final salt = SyncCrypto.randomBytes(16);
-    final powF = SyncCrypto.solvePow(begin.challenge, begin.bits);
-    final masterF = SyncCrypto.deriveMasterKey(password, salt, kdf);
-    final nonce = await powF;
-    final master = await masterF;
-
-    final accountKey = SyncCrypto.randomBytes(32);
-    final recovery = RecoveryKey.generate();
-    await api.registerFinish(
-      accountId: begin.accountId,
+    final result = await _runAccountExchange(
+      mode: 'register',
+      serverUrl: serverUrl,
       username: user,
-      powNonce: nonce,
-      powChallenge: begin.challenge,
-      salt: salt,
-      kdf: kdf.toJson(),
-      authKey: SyncCrypto.authKey(master),
-      recoveryAuth: SyncCrypto.recoveryAuth(recovery),
-      wrappedByPw: SyncCrypto.wrapAccountKey(
-        SyncCrypto.kek(master),
-        accountKey,
-        begin.accountId,
-      ),
-      wrappedByRk: SyncCrypto.wrapAccountKeyByRecovery(
-        SyncCrypto.recoveryKek(recovery),
-        accountKey,
-        begin.accountId,
-      ),
-      deviceLabel: deviceLabel,
+      password: password,
     );
-    await _establish(serverUrl, user, begin.accountId, accountKey, api);
-    return RegisterResult(RecoveryKey.encode(recovery));
+    return RegisterResult(result!);
   }
 
   Future<void> login({
@@ -363,25 +332,75 @@ class AccountService {
     final user = SyncCrypto.normalizeUsername(username);
     final pErr = PasswordPolicy.validate(newPassword);
     if (pErr != null) throw SyncApiException(0, 'weak_password', pErr);
-    final rk = RecoveryKey.decode(recoveryKey);
-    final api = SyncApiClient(baseUrl: serverUrl);
-    final begin = await api.recoverBegin(user, SyncCrypto.recoveryAuth(rk));
-    final recovered = await SyncCrypto.recoverAccount(
-      recoveryKey: rk,
-      wrappedByRecovery: begin.wrappedByRk,
-      accountId: begin.accountId,
+    await _runAccountExchange(
+      mode: 'recover',
+      serverUrl: serverUrl,
+      username: user,
       password: newPassword,
-      kdf: kdf,
+      recoveryKey: recoveryKey,
     );
-    await api.recoverFinish(
-      recoverToken: begin.recoverToken,
-      salt: recovered.salt,
-      kdf: kdf.toJson(),
-      authKey: recovered.authKey,
-      wrappedByPw: recovered.wrapped,
-    );
-    await _establish(
-        serverUrl, user, begin.accountId, recovered.accountKey, api);
+  }
+
+  Future<String?> _runAccountExchange({
+    required String mode,
+    required String serverUrl,
+    required String username,
+    required String password,
+    String? recoveryKey,
+  }) async {
+    final api = SyncApiClient(baseUrl: serverUrl);
+    String? endpoint;
+    Map<String, dynamic>? response;
+    Object? pending;
+    while (true) {
+      final step = await SyncCrypto.advanceAccount({
+        'mode': mode,
+        'username': username,
+        'password': password,
+        'recovery_key': recoveryKey,
+        'kdf': kdf.toJson(),
+        'device_label': deviceLabel,
+        'completed_endpoint': endpoint,
+        'response': response,
+        'pending': pending,
+      });
+      switch (step['step']) {
+        case 'exchange':
+          final next = step['endpoint'] as String;
+          response = await api.accountExchange(
+            next,
+            body: step['body'],
+            bearer: step['bearer'] as String?,
+          );
+          endpoint = next;
+          pending = step['pending'];
+        case 'complete':
+          final account = step['account'] as Map<String, dynamic>;
+          api.tokens = SyncTokens(
+            step['access_token'] as String,
+            step['refresh_token'] as String,
+          );
+          await _establish(
+            serverUrl,
+            username,
+            account['account_id'] as String,
+            SyncCrypto.accountKeyFromHex(account['account_key_hex'] as String),
+            api,
+          );
+          return account['recovery_key'] as String?;
+        case 'registration_closed':
+          throw const SyncApiException(
+            403,
+            'registration_closed',
+            'Registration is closed',
+          );
+        case 'invalid_server':
+          throw const SyncApiException(
+              0, 'not_wispie', 'Not a wispie sync server');
+        default:
+          throw StateError('Unknown sync account step: ${step['step']}');
+      }
+    }
   }
 
   Future<Uint8List> _currentAuthKey(String password) async {

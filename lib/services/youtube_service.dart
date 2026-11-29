@@ -7,7 +7,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 
 import '../data/rust/native_command.dart';
-import '../domain/services/youtube_library.dart' show kYouTubeWebApiKey;
 import 'shared_http_client.dart';
 
 /// One search hit from YouTube.
@@ -104,7 +103,6 @@ class YouTubeService {
 
   static final YouTubeService instance = YouTubeService();
 
-  static const String _host = 'www.youtube.com';
   static const Duration _timeout = Duration(seconds: 12);
   static const int _maxCachedSearches = 24;
   static const Duration _searchTtl = Duration(minutes: 10);
@@ -113,71 +111,24 @@ class YouTubeService {
   /// one request per queue row still reads as a scraper. Three keeps a search
   /// result responsive without ever hammering the endpoint.
   static const int _maxConcurrentRequests = 3;
-  static const Duration _rateLimitCooldown = Duration(minutes: 1);
-  static const Duration _profilePenalty = Duration(minutes: 10);
+  static final _policy =
+      runCoreCommand('youtube', {'action': 'playback_policy'});
+  static final _rateLimitCooldown =
+      Duration(milliseconds: _policy['rate_limit_ms'] as int);
+  static final _profilePenalty =
+      Duration(milliseconds: _policy['profile_penalty_ms'] as int);
 
   /// Users behind a blocked IP can point a build at an Invidious or Piped
   /// instance: `--dart-define=YOUTUBE_RESOLVER_URL=https://invidious.example`.
   static const String _resolverBase =
       String.fromEnvironment('YOUTUBE_RESOLVER_URL');
 
-  /// AAC first: every platform decoder handles it, including iOS and mpv.
-  /// Ordered by what actually serves a playable URL, measured live: ANDROID
-  /// returns the muxed rendition while the others are mostly login-gated, so
-  /// putting a gated client first would spend a failed request per track.
-  static const List<_ClientProfile> _profiles = [
-    _ClientProfile(
-      name: 'ANDROID',
-      headerId: 3,
-      version: '21.26.364',
-      androidSdk: 30,
-      userAgent:
-          'com.google.android.youtube/21.26.364 (Linux; U; Android 11) gzip',
-      device: {'osName': 'Android', 'osVersion': '11'},
-    ),
-    _ClientProfile(
-      name: 'ANDROID_VR',
-      headerId: 28,
-      version: '1.65.10',
-      androidSdk: 32,
-      userAgent:
-          'com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip',
-      device: {
-        'osName': 'Android',
-        'osVersion': '12L',
-        'deviceMake': 'Oculus',
-        'deviceModel': 'Quest 3',
-      },
-    ),
-    _ClientProfile(
-      name: 'IOS',
-      headerId: 5,
-      version: '21.26.4',
-      userAgent:
-          'com.google.ios.youtube/21.26.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)',
-      device: {
-        'osName': 'iPhone',
-        'osVersion': '18.3.2.22D82',
-        'deviceMake': 'Apple',
-        'deviceModel': 'iPhone16,2',
-      },
-    ),
-    _ClientProfile(
-      name: 'TVHTML5',
-      headerId: 7,
-      version: '7.20260707.07.00',
-      userAgent:
-          'Mozilla/5.0 (ChromiumStylePlatform) Cobalt/29.0-29.prod (unlike Gecko) v8/8.8.278.8-jit gles Starboard/17.0',
-      device: {'osName': 'Cobalt', 'osVersion': '29.0'},
-    ),
-  ];
-
-  static const _ClientProfile _webProfile = _ClientProfile(
-    name: 'WEB',
-    headerId: 1,
-    version: '2.20260707.12.00',
-    userAgent:
-        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/127.0.0.0 Safari/537.36',
+  static final _profiles = (_policy['profiles'] as List)
+      .cast<Map<String, dynamic>>()
+      .map(_ClientProfile.fromJson)
+      .toList(growable: false);
+  static final _webProfile = _ClientProfile.fromJson(
+    _policy['web'] as Map<String, dynamic>,
   );
 
   final HttpClient _client;
@@ -208,22 +159,31 @@ class YouTubeService {
       return cached.videos;
     }
 
+    _ClientProfile? searchProfile([YouTubeErrorKind? error]) {
+      final result = runCoreCommand('youtube', {
+        'action': 'search_profile',
+        'previous_error': error?.name,
+      });
+      return switch (result['profile']) {
+        'web' => _webProfile,
+        'primary' => _profiles.first,
+        _ => null,
+      };
+    }
+
+    Future<Map<String, dynamic>> fetch(_ClientProfile profile) => _postJson(
+          'search',
+          _playbackBody(profile, normalized),
+          profile: profile,
+        );
+
     Map<String, dynamic> json;
     try {
-      json = await _postJson(
-        'search',
-        {'query': normalized, 'context': _contextFor(_webProfile)},
-        profile: _webProfile,
-      );
+      json = await fetch(searchProfile()!);
     } on YouTubeApiException catch (error) {
-      if (error.kind == YouTubeErrorKind.rateLimited) rethrow;
-      // The web client is the one that usually answers search; when it is
-      // gated, the app client returns the same renderer tree.
-      json = await _postJson(
-        'search',
-        {'query': normalized, 'context': _contextFor(_searchFallbackProfile)},
-        profile: _searchFallbackProfile,
-      );
+      final fallback = searchProfile(error.kind);
+      if (fallback == null) rethrow;
+      json = await fetch(fallback);
     }
 
     final videos = <YouTubeVideo>[];
@@ -290,33 +250,67 @@ class YouTubeService {
     _videoCache.clear();
   }
 
-  /// Asks each client in turn until one hands back a stream this build can
-  /// actually play. A profile that answers `OK` with SABR-only formats is not a
-  /// success: the next profile may still offer the muxed rendition.
-  Future<YouTubeAudioStream> _resolveAudio(String id) async {
-    YouTubeApiException? lastError;
-    for (final index in _profileOrder()) {
-      final response = await _requestPlayer(id, index);
-      if (response == null) continue;
-      final stream = _audioFromResponse(response);
-      if (stream == null) {
-        lastError = const YouTubeApiException(
-          'YouTube offered no playable audio rendition.',
-          kind: YouTubeErrorKind.blocked,
-        );
-        continue;
-      }
-      _preferredProfile = index;
-      return stream;
-    }
+  Future<YouTubeAudioStream> _resolveAudio(String id) =>
+      _resolve(id, video: false, decode: _audioFromResponse);
 
-    final proxied = await _throughProxy(id, wantVideo: false);
-    if (proxied is YouTubeAudioStream) return proxied;
-    throw lastError ??
-        const YouTubeApiException(
-          'No YouTube client answered.',
-          kind: YouTubeErrorKind.blocked,
-        );
+  Future<T> _resolve<T>(
+    String id, {
+    required bool video,
+    required T? Function(Map<String, dynamic>) decode,
+  }) async {
+    final preferred = _preferredProfile;
+    final attempted = <int>[];
+    var sawUnplayable = false;
+    var triedProxy = false;
+    while (true) {
+      final next = runCoreCommand('youtube', {
+        'action': 'resolution_step',
+        'preferred': preferred,
+        'blocked_until': [
+          for (var index = 0; index < _profiles.length; index++)
+            _profileBlockedUntil[index]?.millisecondsSinceEpoch,
+        ],
+        'attempted': attempted,
+        'now_ms': DateTime.now().millisecondsSinceEpoch,
+        'may_use_proxy': !triedProxy && _resolverConfigured && !isRateLimited,
+        'saw_unplayable': sawUnplayable,
+        'video': video,
+      });
+      switch (next['step']) {
+        case 'player':
+          final index = next['index'] as int;
+          attempted.add(index);
+          final response = await _requestPlayer(id, index);
+          if (response == null) continue;
+          final stream = decode(response);
+          if (stream != null) {
+            _preferredProfile = index;
+            return stream;
+          }
+          sawUnplayable = true;
+        case 'proxy':
+          triedProxy = true;
+          final stream = await _throughProxy(id, wantVideo: video);
+          if (stream is T) return stream;
+        case 'no_audio':
+          throw const YouTubeApiException(
+            'YouTube offered no playable audio rendition.',
+            kind: YouTubeErrorKind.blocked,
+          );
+        case 'no_answer':
+          throw const YouTubeApiException(
+            'No YouTube client answered.',
+            kind: YouTubeErrorKind.blocked,
+          );
+        case 'no_video':
+          throw const YouTubeApiException(
+            'No YouTube client offered a playable video rendition.',
+            kind: YouTubeErrorKind.unavailable,
+          );
+        default:
+          throw StateError('Unknown stream resolution step: ${next['step']}');
+      }
+    }
   }
 
   YouTubeAudioStream? _audioFromResponse(Map<String, dynamic> response) {
@@ -331,23 +325,8 @@ class YouTubeService {
     );
   }
 
-  Future<YouTubeVideoStream> _resolveVideo(String id) async {
-    for (final index in _profileOrder()) {
-      final response = await _requestPlayer(id, index);
-      if (response == null) continue;
-      final stream = _videoFromResponse(response);
-      if (stream == null) continue;
-      _preferredProfile = index;
-      return stream;
-    }
-
-    final proxied = await _throughProxy(id, wantVideo: true);
-    if (proxied is YouTubeVideoStream) return proxied;
-    throw const YouTubeApiException(
-      'No YouTube client offered a playable video rendition.',
-      kind: YouTubeErrorKind.unavailable,
-    );
-  }
+  Future<YouTubeVideoStream> _resolveVideo(String id) =>
+      _resolve(id, video: true, decode: _videoFromResponse);
 
   YouTubeVideoStream? _videoFromResponse(Map<String, dynamic> response) {
     final selected = _selectStream(response, video: true);
@@ -403,18 +382,6 @@ class YouTubeService {
     );
   }
 
-  /// Profiles in the order to try: the last one that worked, then the rest.
-  Iterable<int> _profileOrder() sync* {
-    final plan = runCoreCommand('youtube', {
-      'action': 'profile_order',
-      'count': _profiles.length,
-      'preferred': _preferredProfile,
-    });
-    for (final index in (plan['order'] as List).cast<int>()) {
-      if (!_isProfileBlocked(index)) yield index;
-    }
-  }
-
   /// One player request. Returns null when this client cannot answer, and
   /// benches the client when the refusal is about the client rather than the
   /// video (bot checks, 403s) so the next track skips it.
@@ -423,12 +390,7 @@ class YouTubeService {
     try {
       final response = await _postJson(
         'player',
-        {
-          'videoId': id,
-          'context': _contextFor(profile),
-          'contentCheckOk': true,
-          'racyCheckOk': true,
-        },
+        _playbackBody(profile, id, player: true),
         profile: profile,
       );
       final status = response['playabilityStatus'];
@@ -453,12 +415,7 @@ class YouTubeService {
 
   bool get _resolverConfigured => _resolverBase.trim().isNotEmpty;
 
-  /// Search and playback both start from the same primary client, so a query
-  /// never spends a bot check on a profile that only serves search.
-  _ClientProfile get _searchFallbackProfile => _profiles[0];
-
   Future<Object?> _throughProxy(String id, {required bool wantVideo}) async {
-    if (!_resolverConfigured || isRateLimited) return null;
     try {
       return await _resolveThroughProxy(id, wantVideo: wantVideo);
     } on Object catch (error) {
@@ -525,10 +482,16 @@ class YouTubeService {
     Map<String, dynamic> body, {
     required _ClientProfile profile,
   }) async {
-    final uri = Uri.https(_host, '/youtubei/v1/$endpoint', {
-      'key': kYouTubeWebApiKey,
-      'prettyPrint': 'false',
+    final plan = runCoreCommand('youtube', {
+      'action': 'playback_route',
+      'endpoint': endpoint,
     });
+    final route = plan['route'] as Map;
+    final uri = Uri.https(
+      plan['host'] as String,
+      route['path'] as String,
+      (route['query'] as Map).cast<String, String>(),
+    );
 
     final response = await _send(
       uri,
@@ -538,26 +501,37 @@ class YouTubeService {
     );
 
     final status = response.statusCode;
-    if (status == HttpStatus.tooManyRequests) {
-      _cooldownUntil = DateTime.now().add(_rateLimitCooldown);
+    final action = runCoreCommand('youtube', {
+      'action': 'playback_status',
+      'status': status,
+    })['action'];
+    if (action != 'accept') {
       await _drain(response);
-      throw const YouTubeApiException(
-        'YouTube is rate limiting requests.',
-        kind: YouTubeErrorKind.rateLimited,
-        statusCode: 429,
+      if (action == 'rate_limited') {
+        _cooldownUntil = DateTime.now().add(_rateLimitCooldown);
+        throw const YouTubeApiException(
+          'YouTube is rate limiting requests.',
+          kind: YouTubeErrorKind.rateLimited,
+          statusCode: 429,
+        );
+      }
+      if (action == 'forbidden') {
+        throw const YouTubeApiException(
+          'YouTube refused the request.',
+          kind: YouTubeErrorKind.blocked,
+          statusCode: 403,
+        );
+      }
+      final kind = switch (action) {
+        'blocked' => YouTubeErrorKind.blocked,
+        'unavailable' => YouTubeErrorKind.unavailable,
+        _ => YouTubeErrorKind.other,
+      };
+      throw YouTubeApiException(
+        'YouTube $endpoint returned HTTP $status.',
+        kind: kind,
+        statusCode: status,
       );
-    }
-    if (status == HttpStatus.forbidden) {
-      await _drain(response);
-      throw const YouTubeApiException(
-        'YouTube refused the request.',
-        kind: YouTubeErrorKind.blocked,
-        statusCode: 403,
-      );
-    }
-    if (status < HttpStatus.ok || status >= HttpStatus.multipleChoices) {
-      await _drain(response);
-      throw _httpException(endpoint, status);
     }
 
     final text = await _readBody(response);
@@ -572,11 +546,17 @@ class YouTubeService {
     return Map<String, dynamic>.from(decoded);
   }
 
-  Map<String, dynamic> _contextFor(_ClientProfile profile) => {
+  Map<String, dynamic> _playbackBody(
+    _ClientProfile profile,
+    String query, {
+    bool player = false,
+  }) =>
+      runCoreCommand('youtube', {
+        'action': 'playback_body',
         'client': profile.client,
-        'user': const {'lockedSafetyMode': false},
-        'request': const {'useSsl': true},
-      };
+        'query': query,
+        'player': player,
+      })['body'] as Map<String, dynamic>;
 
   Future<T> _withRequestSlot<T>(Future<T> Function() task) async {
     final cooldown = _cooldownUntil;
@@ -599,11 +579,6 @@ class YouTubeService {
       _activeRequests--;
       if (_waiters.isNotEmpty) _waiters.removeFirst().complete();
     }
-  }
-
-  bool _isProfileBlocked(int index) {
-    final until = _profileBlockedUntil[index];
-    return until != null && DateTime.now().isBefore(until);
   }
 
   void _pruneAudioCache() {
@@ -633,23 +608,6 @@ class YouTubeService {
     return DateTime.fromMillisecondsSinceEpoch(result['expires_ms'] as int);
   }
 
-  YouTubeApiException _httpException(String endpoint, int status) {
-    final kind = switch (status) {
-      HttpStatus.unauthorized ||
-      HttpStatus.forbidden =>
-        YouTubeErrorKind.blocked,
-      HttpStatus.notFound => YouTubeErrorKind.unavailable,
-      HttpStatus.tooManyRequests => YouTubeErrorKind.rateLimited,
-      >= 500 => YouTubeErrorKind.other,
-      _ => YouTubeErrorKind.other,
-    };
-    return YouTubeApiException(
-      'YouTube $endpoint returned HTTP $status.',
-      kind: kind,
-      statusCode: status,
-    );
-  }
-
   Future<HttpClientResponse> _send(
     Uri uri, {
     required _ClientProfile profile,
@@ -658,12 +616,9 @@ class YouTubeService {
   }) async {
     try {
       final request = await _client.openUrl(method, uri).timeout(_timeout);
-      request.headers
-        ..set(HttpHeaders.contentTypeHeader, 'application/json')
-        ..set(HttpHeaders.acceptLanguageHeader, 'en-US,en;q=0.9')
-        ..set('X-YouTube-Client-Name', '${profile.headerId}')
-        ..set('X-YouTube-Client-Version', profile.version)
-        ..set(HttpHeaders.userAgentHeader, profile.userAgent);
+      for (final header in profile.headers.entries) {
+        request.headers.set(header.key, header.value);
+      }
       if (body != null) request.write(body);
       return await request.close().timeout(_timeout);
     } on TimeoutException {
@@ -797,31 +752,12 @@ class YouTubeService {
 }
 
 class _ClientProfile {
-  final String name;
-  final int headerId;
-  final String version;
-  final String userAgent;
-  final int? androidSdk;
-  final Map<String, dynamic> device;
+  final Map<String, dynamic> client;
+  final Map<String, String> headers;
 
-  const _ClientProfile({
-    required this.name,
-    required this.headerId,
-    required this.version,
-    required this.userAgent,
-    this.androidSdk,
-    this.device = const {},
-  });
-
-  Map<String, dynamic> get client => {
-        'clientName': name,
-        'clientVersion': version,
-        'hl': 'en',
-        'gl': 'US',
-        'userAgent': userAgent,
-        if (androidSdk != null) 'androidSdkVersion': androidSdk,
-        ...device,
-      };
+  _ClientProfile.fromJson(Map<String, dynamic> json)
+      : client = json['client'] as Map<String, dynamic>,
+        headers = (json['headers'] as Map).cast<String, String>();
 }
 
 class _CachedSearch {

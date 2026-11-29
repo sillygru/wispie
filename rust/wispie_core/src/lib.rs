@@ -53,6 +53,7 @@ mod shuffle;
 pub mod shuffle_pool;
 mod storage_probe;
 mod sync;
+pub mod sync_account;
 mod sync_checkpoint;
 pub mod sync_payload;
 pub mod sync_transport;
@@ -62,9 +63,13 @@ mod taste;
 pub mod translation;
 mod waveform;
 mod youtube;
+pub mod youtube_http;
+pub mod youtube_session;
 pub mod youtube_stream;
 
-pub use db::{Library, LibraryList, LibraryPlaylist, LibraryPlaylistSong, LibraryTrack};
+pub use db::{
+    Library, LibraryList, LibraryPlaylist, LibraryPlaylistSong, LibraryTrack, SyncApplyResult,
+};
 pub use recommendations::{
     Recommendation, RecommendationListen, RecommendationRefresh, RecommendationTrack,
 };
@@ -80,7 +85,7 @@ use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Bumped only when an existing request field or event key changes meaning.
-pub const ABI_VERSION: u32 = 9;
+pub const ABI_VERSION: u32 = 10;
 
 pub static CANCEL: AtomicBool = AtomicBool::new(false);
 
@@ -265,6 +270,9 @@ fn dispatch(
         "media_waveform" => media::run_waveform(&payload, emitter),
         "db" => db::run(&payload, emitter),
         "youtube" => youtube::run(&payload, emitter),
+        "youtube_session" => {
+            youtube_session::run(payload).map(|result| emitter.emit(Emit::Json(result)))
+        }
         "music_feed" => music_feed::run(&payload, emitter),
         "online_meta" => online_meta::run(&payload, emitter),
         "content_ids" => content_id::emit_probe(&payload, emitter),

@@ -19,6 +19,7 @@ mod restore;
 mod search_index;
 mod song_files;
 mod sync_store;
+pub use sync_store::SyncApplyResult;
 
 use std::collections::HashMap;
 use std::path::Path;
@@ -373,6 +374,7 @@ pub fn run(payload: &Value, emitter: &Emitter) -> Result<(), String> {
         "maintenance" => maintenance::run(payload)?,
         "identity" => identity::run(payload)?,
         "sync_store" => sync_store::run(payload)?,
+        "sync_apply" | "sync_build" | "sync_ack_payload" => sync_databases(action, payload)?,
         "query" => query(payload)?,
         "execute" => execute(payload)?,
         "batch" => batch(payload)?,
@@ -397,6 +399,26 @@ fn lock() -> std::sync::MutexGuard<'static, HashMap<u64, Connection>> {
     match connections().lock() {
         Ok(guard) => guard,
         Err(poisoned) => poisoned.into_inner(),
+    }
+}
+
+fn sync_databases(action: &str, payload: &Value) -> Result<Value, String> {
+    let id = connection_id(payload)?;
+    let stats_id = payload["stats_id"]
+        .as_u64()
+        .ok_or("missing stats connection")?;
+    if id == stats_id {
+        return Err("sync needs distinct library and stats connections".into());
+    }
+    let mut connections = lock();
+    let [Some(data), Some(stats)] = connections.get_disjoint_mut([&id, &stats_id]) else {
+        return Err("sync database connection is closed".into());
+    };
+    match action {
+        "sync_build" => sync_store::build_payloads(data, stats, payload),
+        "sync_ack_payload" => sync_store::acknowledge_payload(data, stats, payload),
+        _ => serde_json::to_value(sync_store::apply_payload(data, stats, payload)?)
+            .map_err(|error| error.to_string()),
     }
 }
 
@@ -737,6 +759,18 @@ impl Library {
 
     pub fn filenames(&self, list: LibraryList) -> Result<Vec<String>, String> {
         list_filenames(&self.data, list)
+    }
+
+    pub fn build_sync_payloads(&mut self, request: &Value) -> Result<Value, String> {
+        sync_store::build_payloads(&mut self.data, &mut self.stats, request)
+    }
+
+    pub fn acknowledge_sync_payload(&mut self, request: &Value) -> Result<(), String> {
+        sync_store::acknowledge_payload(&mut self.data, &mut self.stats, request).map(|_| ())
+    }
+
+    pub fn apply_sync_payload(&mut self, request: &Value) -> Result<SyncApplyResult, String> {
+        sync_store::apply_payload(&mut self.data, &mut self.stats, request)
     }
 
     pub fn apply_renames(

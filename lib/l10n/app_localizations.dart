@@ -465,6 +465,12 @@ abstract class AppLocalizations {
   /// **'Error fetching cover: {error}'**
   String coverFetchError(Object error);
 
+  /// Fallback album name when the metadata has no album
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown Album'**
+  String get metaUnknownAlbum;
+
   /// Fallback artist name when unknown
   ///
   /// In en, this message translates to:

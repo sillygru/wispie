@@ -31,7 +31,6 @@ struct ViewRequest {
     groups: Vec<GroupRow>,
     artist: String,
     title: String,
-    album: String,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -66,7 +65,6 @@ pub fn run(request: Value) -> Value {
         "namesByPlays" => json!({ "names": names_by_plays(&request) }),
         "albumNamesByTrackCount" => json!({ "names": names_by_track_count(&request) }),
         "albumNamesByArtistCount" => json!({ "names": names_by_track_count(&request) }),
-        "albumName" => json!({ "name": display_album(&request.album) }),
         "multipleAlbums" => json!({ "value": has_multiple_albums(&request.songs) }),
         "totalPlays" => json!({ "value": total_plays(&request.songs, &request.play_counts) }),
         "byPlayCount" => {
@@ -373,8 +371,8 @@ fn group_by_artist(request: &ViewRequest) -> Vec<(String, Vec<usize>)> {
     for (index, song) in request.songs.iter().enumerate() {
         let raw = song.artist.trim();
         let parsed = split_artist_names(raw);
-        let artists = if parsed.is_empty() {
-            vec!["Unknown Artist".to_string()]
+        let artists = if parsed.is_empty() || raw.eq_ignore_ascii_case("unknown artist") {
+            vec![String::new()]
         } else {
             parsed
         };
@@ -422,8 +420,8 @@ fn group_by_artist(request: &ViewRequest) -> Vec<(String, Vec<usize>)> {
 fn group_by_album(request: &ViewRequest) -> Vec<(String, Vec<usize>)> {
     let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
     for (index, song) in request.songs.iter().enumerate() {
-        let album = if song.album.is_empty() {
-            "Unknown Album".to_string()
+        let album = if is_missing_album(&song.album) {
+            String::new()
         } else {
             song.album.clone()
         };
@@ -442,7 +440,7 @@ fn group_songs_by_album(request: &ViewRequest) -> Vec<(String, Vec<usize>)> {
     let mut canonical: Vec<(String, String)> = Vec::new();
     let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
     for (index, song) in request.songs.iter().enumerate() {
-        let display = album_display_name(song);
+        let display = album_group_name(song);
         let key = display.to_lowercase();
         let name = match canonical.iter().find(|(stored, _)| *stored == key) {
             Some((_, name)) => name.clone(),
@@ -510,23 +508,24 @@ fn names_by_plays(request: &ViewRequest) -> Vec<String> {
     names.into_iter().map(|(name, _, _)| name).collect()
 }
 
-fn album_display_name(song: &SongJson) -> String {
-    display_album(&song.album)
+// Existing databases use an English placeholder for an absent tag.
+fn is_missing_album(album: &str) -> bool {
+    let album = album.trim();
+    album.is_empty() || album.eq_ignore_ascii_case("unknown album")
 }
 
-fn display_album(album: &str) -> String {
-    let trimmed = album.trim();
-    if trimmed.is_empty() {
-        "Unknown Album".to_string()
+fn album_group_name(song: &SongJson) -> String {
+    if is_missing_album(&song.album) {
+        String::new()
     } else {
-        trimmed.to_string()
+        song.album.trim().to_string()
     }
 }
 
 fn has_multiple_albums(songs: &[SongJson]) -> bool {
     let mut first: Option<String> = None;
     for song in songs {
-        let key = album_display_name(song).to_lowercase();
+        let key = album_group_name(song).to_lowercase();
         match &first {
             None => first = Some(key),
             Some(stored) if *stored != key => return true,

@@ -380,10 +380,53 @@ pub fn restore_plan(
     }
 }
 
+pub fn auto_backup_due(
+    frequency_hours: i64,
+    now_ms: i64,
+    last_ms: Option<i64>,
+    last_exists: bool,
+) -> bool {
+    frequency_hours != 0
+        && (!last_exists
+            || last_ms
+                .filter(|last| *last != 0)
+                .is_none_or(|last| now_ms.saturating_sub(last) / 3_600_000 >= frequency_hours))
+}
+
+/// Indices of expired archives in the supplied listing.
+pub fn expired_backups(now_ms: i64, keep_days: i64, timestamps: &[i64]) -> Vec<usize> {
+    if keep_days == 0 || timestamps.len() <= 1 {
+        return Vec::new();
+    }
+    let cutoff = now_ms.saturating_sub(keep_days.saturating_mul(86_400_000));
+    let newest = timestamps
+        .iter()
+        .enumerate()
+        .max_by_key(|(index, time)| (**time, std::cmp::Reverse(*index)))
+        .map(|(index, _)| index);
+    timestamps
+        .iter()
+        .enumerate()
+        .filter_map(|(index, time)| (Some(index) != newest && *time < cutoff).then_some(index))
+        .collect()
+}
+
 #[derive(Deserialize)]
 struct Request {
     op: String,
-    root: PathBuf,
+    #[serde(default)]
+    root: Option<PathBuf>,
+    #[serde(default)]
+    now_ms: i64,
+    #[serde(default)]
+    frequency_hours: i64,
+    last_ms: Option<i64>,
+    #[serde(default)]
+    last_exists: bool,
+    #[serde(default)]
+    keep_days: i64,
+    #[serde(default)]
+    timestamps: Vec<i64>,
     #[serde(default)]
     paths: BackupPaths,
     #[serde(default)]
@@ -407,6 +450,20 @@ struct Request {
 pub(crate) fn run(payload: Value) -> Result<Value, String> {
     let request: Request = serde_json::from_value(payload).map_err(|error| error.to_string())?;
     match request.op.as_str() {
+        "auto_due" => {
+            return Ok(json!({"due": auto_backup_due(
+                request.frequency_hours, request.now_ms, request.last_ms, request.last_exists,
+            )}))
+        }
+        "auto_expired" => {
+            return Ok(json!({"indices": expired_backups(
+                request.now_ms, request.keep_days, &request.timestamps,
+            )}))
+        }
+        _ => {}
+    }
+    let root = request.root.ok_or("backup workflow requires root")?;
+    match request.op.as_str() {
         "restore_plan" => Ok(json!(restore_plan(
             &request.selected,
             request.full_restore,
@@ -416,7 +473,7 @@ pub(crate) fn run(payload: Value) -> Result<Value, String> {
         ))),
         "stage" => {
             stage(
-                &request.root,
+                &root,
                 &request.paths,
                 &request.selected,
                 &request.documents,
@@ -425,18 +482,15 @@ pub(crate) fn run(payload: Value) -> Result<Value, String> {
             Ok(json!({}))
         }
         "restore_artifacts" => {
-            restore_artifacts(&request.root, &request.paths, &request.selected)?;
+            restore_artifacts(&root, &request.paths, &request.selected)?;
             Ok(json!({}))
         }
         "restore_databases" => {
             restore_databases(&request.paths, &request.sources)?;
             Ok(json!({}))
         }
-        "cache_flags" => Ok(json!(cache_flags(&request.root))),
-        "read_documents" => Ok(Value::Object(read_documents(
-            &request.root,
-            &request.selected,
-        )?)),
+        "cache_flags" => Ok(json!(cache_flags(&root))),
+        "read_documents" => Ok(Value::Object(read_documents(&root, &request.selected)?)),
         _ => Err("unknown backup workflow operation".into()),
     }
 }

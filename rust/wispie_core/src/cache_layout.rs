@@ -1,11 +1,212 @@
 use crate::file_workflow::atomic_write;
 use serde::{Deserialize, Serialize};
+use serde_json::json;
 use std::fs::{self, File};
 use std::io;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use walkdir::WalkDir;
 
 pub const VERSION: u32 = 3;
+pub const ROOT_DIR: &str = "wispie_cache";
+pub const COVER_DIR: &str = "extracted_covers";
+pub const LYRICS_CHOICE_DIR: &str = "lyrics_choices";
+pub const WAVEFORM_BARS: usize = 2000;
+const WAVEFORM_MAX: usize = 8192;
+const WAVEFORM_MAGIC: [u8; 4] = *b"WSP3";
+const WAVEFORM_PREFIX: &str = "waveform_v3_";
+const WAVEFORM_EXTENSION: &str = ".wfm";
+pub const PALETTE_INDEX: &str = "palettes.json";
+
+#[derive(Clone, Copy, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Retention {
+    Permanent,
+    Evictable,
+    Scratch,
+}
+
+#[derive(Clone, Copy, Serialize)]
+pub struct Bucket {
+    pub name: &'static str,
+    pub directory: &'static str,
+    pub retention: Retention,
+    pub budget_bytes: u64,
+}
+
+const fn bucket(
+    name: &'static str,
+    directory: &'static str,
+    retention: Retention,
+    mib: u64,
+) -> Bucket {
+    Bucket {
+        name,
+        directory,
+        retention,
+        budget_bytes: mib * MIB,
+    }
+}
+
+use Retention::{Evictable, Permanent, Scratch};
+const COVERS: Bucket = bucket("covers", "covers", Permanent, 0);
+const REMOTE_ART: Bucket = bucket("remoteArt", "remote_art", Evictable, 96);
+const BLURRED: Bucket = bucket("blurred", "blurred", Evictable, 128);
+const NOTIFICATION: Bucket = bucket("notification", "notification", Evictable, 32);
+const WAVEFORMS: Bucket = bucket("waveforms", "waveforms", Evictable, 64);
+const BEATMAPS: Bucket = bucket("beatMaps", "beatmaps", Evictable, 64);
+const LYRICS: Bucket = bucket("lyrics", "lyrics", Evictable, 32);
+const PALETTES: Bucket = bucket("palettes", "palettes", Permanent, 0);
+const YOUTUBE: Bucket = bucket("youtube", "youtube", Evictable, 32);
+const IOS_PROXIES: Bucket = bucket("iosProxies", "proxies", Scratch, 0);
+const SCRATCH_FILES: Bucket = bucket("scratch", "temp", Scratch, 0);
+const ONLINE_AUDIO: Bucket = bucket("onlineAudio", "online_audio", Evictable, 1024);
+pub const BUCKETS: [Bucket; 12] = [
+    COVERS,
+    REMOTE_ART,
+    BLURRED,
+    NOTIFICATION,
+    WAVEFORMS,
+    BEATMAPS,
+    LYRICS,
+    PALETTES,
+    YOUTUBE,
+    IOS_PROXIES,
+    SCRATCH_FILES,
+    ONLINE_AUDIO,
+];
+pub const MAX_AUDIO_BYTES: u64 = ONLINE_AUDIO.budget_bytes;
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum CacheName {
+    Hash,
+    Waveform,
+    BeatMap,
+    Blurred,
+    NotificationKey,
+    Notification,
+    RemoteLyrics,
+    RichLyrics,
+    SongLyrics,
+    LyricsChoice,
+    RemoteArt,
+    FfmpegCover,
+}
+
+impl CacheName {
+    pub fn filename(self, value: &str) -> String {
+        match self {
+            Self::NotificationKey => return notification_key(value),
+            Self::Notification => return format!("{}.jpg", notification_key(value)),
+            _ => {}
+        }
+        let key = cache_key(value);
+        match self {
+            Self::Hash => key,
+            Self::Waveform => format!("{WAVEFORM_PREFIX}{key}{WAVEFORM_EXTENSION}"),
+            Self::BeatMap => format!("beatmap_{key}.json"),
+            Self::Blurred => format!("blurred_{key}.jpg"),
+            Self::RemoteLyrics => format!("remote_{key}.lrc"),
+            Self::RichLyrics => format!("rich_{key}.json"),
+            Self::SongLyrics | Self::LyricsChoice => format!("{key}.json"),
+            Self::RemoteArt => format!("art_{key}.img"),
+            Self::FfmpegCover => format!("{key}_ffmpeg.jpg"),
+            Self::NotificationKey | Self::Notification => unreachable!(),
+        }
+    }
+}
+
+pub fn encode_waveform(samples: &[f64]) -> Vec<u8> {
+    let count = samples.len().min(WAVEFORM_MAX);
+    let mut bytes = Vec::with_capacity(6 + count);
+    bytes.extend(WAVEFORM_MAGIC);
+    bytes.extend((count as u16).to_le_bytes());
+    bytes.extend(
+        samples[..count]
+            .iter()
+            .map(|sample| (sample.clamp(0.0, 1.0) * 255.0).round() as u8),
+    );
+    bytes
+}
+
+pub fn waveform_bars(bytes: &[u8]) -> Vec<f64> {
+    if bytes.len() < 6 || bytes[..4] != WAVEFORM_MAGIC {
+        return Vec::new();
+    }
+    let count = u16::from_le_bytes([bytes[4], bytes[5]]) as usize;
+    bytes
+        .get(6..6 + count)
+        .unwrap_or_default()
+        .iter()
+        .map(|byte| f64::from(*byte) / 255.0)
+        .collect()
+}
+
+pub fn write_waveform(path: &Path, samples: &[f64]) -> Result<bool, String> {
+    if samples.len() < WAVEFORM_BARS {
+        return Ok(false);
+    }
+    if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
+        fs::create_dir_all(parent).map_err(|error| error.to_string())?;
+    }
+    let bytes = encode_waveform(samples);
+    atomic_write(path, |_, file| {
+        file.write_all(&bytes).map_err(|error| error.to_string())
+    })?;
+    Ok(true)
+}
+
+pub fn transfer_track_caches(
+    root: &Path,
+    support: &Path,
+    covers: &Path,
+    before: &CacheTrack,
+    after: &CacheTrack,
+) -> Option<PathBuf> {
+    use crate::file_workflow::{transfer_rename_caches, CacheMove};
+    use CacheName::*;
+    if before.filename == after.filename {
+        return None;
+    }
+    let map = |dir: &Path, kind: CacheName, old: &str, new: &str| CacheMove {
+        from: dir.join(kind.filename(old)),
+        to: dir.join(kind.filename(new)),
+    };
+    let entries = [
+        (WAVEFORMS.directory, Waveform),
+        (BEATMAPS.directory, BeatMap),
+        (BLURRED.directory, Blurred),
+        (LYRICS.directory, RichLyrics),
+        (LYRICS.directory, RemoteLyrics),
+    ]
+    .map(|(directory, kind)| {
+        map(
+            &root.join(directory),
+            kind,
+            &before.filename,
+            &after.filename,
+        )
+    });
+    let mut entries = Vec::from(entries);
+    entries.push(map(
+        &root.join(LYRICS.directory),
+        SongLyrics,
+        &before.url,
+        &after.url,
+    ));
+    entries.push(map(
+        &support.join(LYRICS_CHOICE_DIR),
+        LyricsChoice,
+        &before.filename,
+        &after.filename,
+    ));
+    let cover = map(covers, FfmpegCover, &before.filename, &after.filename);
+    transfer_rename_caches(
+        &entries,
+        (Path::new(&before.cover) == cover.from).then_some(&cover),
+    )
+}
 
 #[derive(Default, Serialize)]
 pub struct Migration {
@@ -26,7 +227,7 @@ fn legacy_destination(relative: &Path) -> Option<PathBuf> {
     }
     let first = relative.iter().next()?.to_str()?;
     if relative.parent()?.as_os_str().is_empty() {
-        let bucket = if name.starts_with("waveform_v3_") && name.ends_with(".wfm") {
+        let bucket = if name.starts_with(WAVEFORM_PREFIX) && name.ends_with(WAVEFORM_EXTENSION) {
             "waveforms"
         } else if name.starts_with("beatmap_") {
             "beatmaps"
@@ -198,6 +399,22 @@ pub fn migrate(support: &Path, root: &Path, orphan_dirs: &[PathBuf]) -> Migratio
 #[derive(Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 enum Request {
+    Policy,
+    Filename {
+        kind: CacheName,
+        value: String,
+    },
+    WriteWaveform {
+        path: PathBuf,
+        samples: Vec<f64>,
+    },
+    TransferRename {
+        root: PathBuf,
+        support: PathBuf,
+        covers: PathBuf,
+        before: CacheTrack,
+        after: CacheTrack,
+    },
     Migrate {
         support: PathBuf,
         root: PathBuf,
@@ -215,6 +432,21 @@ enum Request {
 pub(crate) fn run(payload: serde_json::Value) -> Result<serde_json::Value, String> {
     let request: Request = serde_json::from_value(payload).map_err(|error| error.to_string())?;
     match request {
+        Request::Policy => Ok(
+            json!({"version": VERSION, "root": ROOT_DIR, "covers": COVER_DIR,
+            "waveform_bars": WAVEFORM_BARS, "palette_index": PALETTE_INDEX, "lyrics_choices": LYRICS_CHOICE_DIR, "buckets": BUCKETS}),
+        ),
+        Request::Filename { kind, value } => Ok(json!({"name": kind.filename(&value)})),
+        Request::WriteWaveform { path, samples } => {
+            return Ok(json!({"written": write_waveform(&path, &samples)?}))
+        }
+        Request::TransferRename {
+            root,
+            support,
+            covers,
+            before,
+            after,
+        } => Ok(json!({"cover": transfer_track_caches(&root, &support, &covers, &before, &after)})),
         Request::Migrate {
             support,
             root,
@@ -279,13 +511,14 @@ fn cache_key(text: &str) -> String {
     format!("{:x}", Sha1::digest(text))
 }
 
-fn notification_filename(cover: &str) -> String {
+fn notification_key(cover: &str) -> String {
     let mut name: String = cover
         .rsplit(['/', '\\'])
         .next()
         .unwrap_or_default()
-        .chars()
+        .encode_utf16()
         .map(|c| {
+            let c = char::from_u32(u32::from(c)).unwrap_or('_');
             if c.is_ascii_alphanumeric() || c == '_' || c == '-' {
                 c
             } else {
@@ -296,7 +529,6 @@ fn notification_filename(cover: &str) -> String {
     if name.is_empty() || name == "_" {
         name = "cover".to_string();
     }
-    name.push_str(".jpg");
     name
 }
 
@@ -326,38 +558,46 @@ pub fn prune(
 
     for song in songs {
         if !song.filename.is_empty() {
-            let key = cache_key(&song.filename);
-            blurred.insert(PathBuf::from(format!("blurred_{key}.jpg")));
-            waveforms.insert(PathBuf::from(format!("waveform_v3_{key}.wfm")));
-            beatmaps.insert(PathBuf::from(format!("beatmap_{key}.json")));
-            lyrics.insert(PathBuf::from(format!("rich_{key}.json")));
-            lyrics.insert(PathBuf::from(format!("remote_{key}.lrc")));
+            blurred.insert(PathBuf::from(CacheName::Blurred.filename(&song.filename)));
+            waveforms.insert(PathBuf::from(CacheName::Waveform.filename(&song.filename)));
+            beatmaps.insert(PathBuf::from(CacheName::BeatMap.filename(&song.filename)));
+            lyrics.insert(PathBuf::from(
+                CacheName::RichLyrics.filename(&song.filename),
+            ));
+            lyrics.insert(PathBuf::from(
+                CacheName::RemoteLyrics.filename(&song.filename),
+            ));
         }
         if !song.url.is_empty() {
-            let key = cache_key(&song.url);
-            lyrics.insert(PathBuf::from(format!("{key}.json")));
+            lyrics.insert(PathBuf::from(CacheName::SongLyrics.filename(&song.url)));
         }
         if !song.cover.is_empty() {
-            notifications.insert(PathBuf::from(notification_filename(&song.cover)));
+            notifications.insert(PathBuf::from(CacheName::Notification.filename(&song.cover)));
             if song.cover.starts_with("http") {
-                let key = cache_key(&song.cover);
-                remote_art.insert(PathBuf::from(format!("art_{key}.img")));
+                remote_art.insert(PathBuf::from(CacheName::RemoteArt.filename(&song.cover)));
             } else if !song.cover.starts_with("content://") {
                 covers.insert(normalize(Path::new(&song.cover)));
             }
         }
     }
 
-    for (dir, keep, budget_mib, full_path) in [
-        (cover_dir.to_path_buf(), Some(&covers), 0, true),
-        (root.join("remote_art"), Some(&remote_art), 96, false),
-        (root.join("blurred"), Some(&blurred), 128, false),
-        (root.join("notification"), Some(&notifications), 32, false),
-        (root.join("waveforms"), Some(&waveforms), 64, false),
-        (root.join("beatmaps"), Some(&beatmaps), 64, false),
-        (root.join("lyrics"), Some(&lyrics), 32, false),
-        (root.join("youtube"), None, 32, false),
+    for (bucket, keep) in [
+        (COVERS, Some(&covers)),
+        (REMOTE_ART, Some(&remote_art)),
+        (BLURRED, Some(&blurred)),
+        (NOTIFICATION, Some(&notifications)),
+        (WAVEFORMS, Some(&waveforms)),
+        (BEATMAPS, Some(&beatmaps)),
+        (LYRICS, Some(&lyrics)),
+        (YOUTUBE, None),
     ] {
+        let full_path = bucket.name == "covers";
+        let dir = if full_path {
+            cover_dir.to_owned()
+        } else {
+            root.join(bucket.directory)
+        };
+        let budget = bucket.budget_bytes;
         let mut files = Vec::new();
         let mut total = 0;
         for entry in WalkDir::new(dir)
@@ -384,13 +624,12 @@ pub fn prune(
                     result.orphans += 1;
                     result.bytes += bytes;
                 }
-            } else if budget_mib > 0 {
+            } else if budget > 0 {
                 total += bytes;
                 files.push((stat.modified().ok(), entry.into_path(), bytes));
             }
         }
 
-        let budget = budget_mib * MIB;
         if total > budget {
             files.sort_unstable();
             for (_, file, bytes) in files {

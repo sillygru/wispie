@@ -13,7 +13,7 @@ class WispieCore {
   WispieCore._();
 
   /// Must match `ABI_VERSION` in `rust/wispie_core/src/lib.rs`.
-  static const int abiVersion = 9;
+  static const int abiVersion = 10;
 
   /// Event kinds sent by the native core.
   static const int eventItems = 0;

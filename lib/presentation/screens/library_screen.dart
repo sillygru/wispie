@@ -1141,7 +1141,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       keys: albums,
       songsFor: (album) => albumMap[album] ?? const [],
       subtitleFor: (songs) =>
-          '${songs.first.artist} · ${collectionSummary(songs)}',
+          '${context.l10n.artistLabel(songs.first.artist)} · ${collectionSummary(songs)}',
       emptyTitle: context.l10n.libraryNoAlbumsTitle,
       isAlbum: true,
     );
@@ -1158,9 +1158,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   }) {
     final wideGrid = WideLayout.isWide(context);
     final gridQuery = _filter.trim().toLowerCase();
+    String titleFor(String key) =>
+        isArtist ? context.l10n.artistLabel(key) : context.l10n.albumLabel(key);
     final entries = keys
-        .where(
-            (key) => gridQuery.isEmpty || key.toLowerCase().contains(gridQuery))
+        .where((key) =>
+            gridQuery.isEmpty ||
+            titleFor(key).toLowerCase().contains(gridQuery))
         .map((key) => (key: key, songs: songsFor(key)))
         .where((entry) => entry.songs.isNotEmpty)
         .toList();
@@ -1236,12 +1239,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
         return AppMediaCard(
           expand: true,
-          title: entry.key,
+          title: titleFor(entry.key),
           subtitle: subtitleFor(entry.songs),
           artwork: artworkWidget,
           onTap: () => context.pushApp(
             SongListScreen(
-              title: entry.key,
+              title: titleFor(entry.key),
               songs: entry.songs,
               isArtist: isArtist,
               isAlbum: isAlbum,

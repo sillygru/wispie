@@ -17,7 +17,7 @@ class WaveformService {
   /// The fixed bar count every extracted waveform is bucketed into. Widgets use
   /// it to scale a partial emission (which carries fewer bars) to the width it
   /// should occupy, so the waveform reveals left-to-right as it decodes.
-  static const int targetWaveformSamples = waveformBarCount;
+  static final int targetWaveformSamples = waveformBarCount;
 
   /// Warmup and the visible bars share one decode per filename.
   final Map<String, _ProgressiveWaveform> _progressive = {};

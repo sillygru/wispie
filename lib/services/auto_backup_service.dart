@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../data/rust/native_command.dart';
 import 'backup_service.dart';
 import 'permission_service.dart';
 
@@ -35,28 +36,17 @@ class AutoBackupService {
       final prefs = await SharedPreferences.getInstance();
       final frequencyHours = prefs.getInt('auto_backup_frequency_hours') ?? 0;
 
-      if (frequencyHours == 0) {
-        return false;
-      }
-
       final lastBackupMs = prefs.getInt(_lastAutoBackupKey);
-      if (lastBackupMs == null || lastBackupMs == 0) {
-        return true;
-      }
-
-      if (!await _lastAutoBackupStillExists()) {
-        return true;
-      }
-
-      final lastBackup = DateTime.fromMillisecondsSinceEpoch(lastBackupMs);
-      final now = DateTime.now();
-      final hoursSince = now.difference(lastBackup).inHours;
-
-      if (hoursSince >= frequencyHours) {
-        return true;
-      }
-
-      return false;
+      return runCoreCommand('backup_workflow', {
+        'op': 'auto_due',
+        'frequency_hours': frequencyHours,
+        'now_ms': DateTime.now().millisecondsSinceEpoch,
+        'last_ms': lastBackupMs,
+        'last_exists': frequencyHours == 0 ||
+            lastBackupMs == null ||
+            lastBackupMs == 0 ||
+            await _lastAutoBackupStillExists(),
+      })['due'] as bool;
     } catch (e) {
       debugPrint('Error checking auto-backup status: $e');
       return false;
@@ -159,20 +149,18 @@ class AutoBackupService {
       }
 
       final backups = await BackupService.instance.getBackupsList();
-      if (backups.length <= 1) {
-        return;
-      }
-
-      final cutoffDate =
-          DateTime.now().subtract(Duration(days: deleteAfterDays));
-
-      for (final backup in backups) {
-        if (backup.timestamp.isBefore(cutoffDate)) {
-          if (backups.length > 1) {
-            await BackupService.instance.deleteBackup(backup);
-            debugPrint('Auto-deleted old backup: ${backup.filename}');
-          }
-        }
+      final result = runCoreCommand('backup_workflow', {
+        'op': 'auto_expired',
+        'now_ms': DateTime.now().millisecondsSinceEpoch,
+        'keep_days': deleteAfterDays,
+        'timestamps': [
+          for (final backup in backups) backup.timestamp.millisecondsSinceEpoch
+        ],
+      });
+      for (final index in (result['indices'] as List).cast<int>()) {
+        final backup = backups[index];
+        await BackupService.instance.deleteBackup(backup);
+        debugPrint('Auto-deleted old backup: ${backup.filename}');
       }
     } catch (e) {
       debugPrint('Error during auto-delete of old backups: $e');

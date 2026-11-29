@@ -75,6 +75,24 @@ pub fn download(have: i64, status: u16, length: i64) -> Download {
     }
 }
 
+#[derive(Serialize)]
+#[serde(tag = "step", rename_all = "snake_case")]
+pub enum SnapshotStep {
+    Request { range: Option<String> },
+    Restart,
+    Receive(Download),
+    Raise,
+}
+
+pub fn snapshot_step(have: i64, status: Option<u16>, length: i64) -> SnapshotStep {
+    match status {
+        None => SnapshotStep::Request { range: range(have) },
+        Some(416) if have > 0 => SnapshotStep::Restart,
+        Some(status) if status < 400 => SnapshotStep::Receive(download(have, status, length)),
+        Some(_) => SnapshotStep::Raise,
+    }
+}
+
 #[derive(Clone, Copy, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Endpoint {
@@ -197,6 +215,11 @@ enum Request {
         size: i64,
         chunk: i64,
     },
+    AdvanceUpload {
+        size: i64,
+        current: Option<UploadAction>,
+        event: UploadEvent,
+    },
     UploadStep {
         offset: i64,
         size: i64,
@@ -209,6 +232,11 @@ enum Request {
     },
     Range {
         have: i64,
+    },
+    SnapshotStep {
+        have: i64,
+        status: Option<u16>,
+        length: Option<i64>,
     },
     Download {
         have: i64,
@@ -240,6 +268,11 @@ pub(crate) fn run(payload: Value, bytes: Option<&[u8]>) -> Result<Value, String>
             size,
             chunk,
         } => json!(chunk_end(offset, size, chunk)),
+        Request::AdvanceUpload {
+            size,
+            current,
+            event,
+        } => json!(advance_upload(size, current, event)?),
         Request::UploadStep {
             offset,
             size,
@@ -251,6 +284,11 @@ pub(crate) fn run(payload: Value, bytes: Option<&[u8]>) -> Result<Value, String>
             size,
         } => json!(upload_conflict(status, received, size)),
         Request::Range { have } => json!(range(have)),
+        Request::SnapshotStep {
+            have,
+            status,
+            length,
+        } => json!(snapshot_step(have, status, length.unwrap_or(-1))),
         Request::Download {
             have,
             status,
@@ -258,4 +296,119 @@ pub(crate) fn run(payload: Value, bytes: Option<&[u8]>) -> Result<Value, String>
         } => json!(download(have, status, length)),
     };
     Ok(json!({ "result": result }))
+}
+
+#[derive(Deserialize, Serialize)]
+#[serde(tag = "step", rename_all = "snake_case")]
+pub enum UploadAction {
+    Init,
+    ReadLimit {
+        id: String,
+    },
+    ReadOffset {
+        id: String,
+        chunk: i64,
+    },
+    Send {
+        id: String,
+        chunk: i64,
+        start: i64,
+        end: i64,
+    },
+    Commit {
+        id: String,
+    },
+    InvalidRange,
+    Raise,
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum UploadEvent {
+    Begin { resume_id: Option<String> },
+    Init { id: String, chunk: i64 },
+    Limit { chunk: i64 },
+    Offset { received: i64 },
+    Conflict { status: u16, received: Option<i64> },
+}
+
+#[derive(Serialize)]
+pub struct UploadTransition {
+    pub action: UploadAction,
+    pub initialized: Option<String>,
+    pub progress: Option<i64>,
+}
+
+pub fn advance_upload(
+    size: i64,
+    current: Option<UploadAction>,
+    event: UploadEvent,
+) -> Result<UploadTransition, String> {
+    use UploadAction as Action;
+    use UploadEvent as Event;
+    let send = |id, chunk, offset| match upload_step(offset, size, chunk) {
+        UploadStep::Commit => Action::Commit { id },
+        UploadStep::Send { start, end } => Action::Send {
+            id,
+            chunk,
+            start,
+            end,
+        },
+        UploadStep::InvalidRange => Action::InvalidRange,
+    };
+    let mut initialized = None;
+    let mut progress = None;
+    let action = match (current, event) {
+        (None, Event::Begin { resume_id: None }) => Action::Init,
+        (
+            None,
+            Event::Begin {
+                resume_id: Some(id),
+            },
+        ) => Action::ReadLimit { id },
+        (Some(Action::ReadLimit { id }), Event::Limit { chunk }) => {
+            Action::ReadOffset { id, chunk }
+        }
+        (Some(Action::Init), Event::Init { id, chunk }) => {
+            initialized = Some(id.clone());
+            send(id, chunk, 0)
+        }
+        (Some(Action::ReadOffset { id, chunk }), Event::Offset { received }) => {
+            send(id, chunk, received)
+        }
+        (
+            Some(Action::Send {
+                id,
+                chunk,
+                start,
+                end,
+            }),
+            Event::Offset { received },
+        ) => {
+            if received <= start || received > end {
+                Action::InvalidRange
+            } else {
+                progress = Some(received);
+                send(id, chunk, received)
+            }
+        }
+        (
+            Some(Action::Send {
+                id, chunk, start, ..
+            }),
+            Event::Conflict { status, received },
+        ) => {
+            // Repeating the exact same range after a conflict cannot advance.
+            match upload_conflict(status, received, size) {
+                Some(received) if received != start => send(id, chunk, received),
+                _ => Action::Raise,
+            }
+        }
+        _ => return Err("upload event does not match the current action".into()),
+    };
+    Ok(UploadTransition {
+        action,
+        initialized,
+        progress,
+    })
 }

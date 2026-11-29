@@ -571,3 +571,441 @@ fn merge_play(name: &str, a: &Value, b: &Value) -> Value {
         "queue_id": winner["queue_id"].as_str().or_else(|| other["queue_id"].as_str()),
     })
 }
+
+const APPLY_ENTITIES: [(&str, &str, bool); 13] = [
+    ("play_sessions", "play_stats", true),
+    ("play_events", "play_stats", true),
+    ("favorites", "favorites", false),
+    ("suggestless", "suggestless", false),
+    ("hidden", "hidden", false),
+    ("playlists", "playlists", false),
+    ("playlist_songs", "playlists", false),
+    ("merged_groups", "merged_songs", false),
+    ("merged_songs", "merged_songs", false),
+    ("artist_art", "artist_art", false),
+    ("album_art", "album_art", false),
+    ("queue_snapshots", "queue_history", false),
+    ("current_queue", "current_queue", false),
+];
+
+/// Settings writes are returned for the platform preference store.
+#[derive(serde::Serialize)]
+pub struct SyncApplyResult {
+    pub total: usize,
+    pub done: usize,
+    pub max_hlc: i64,
+    pub queue: Option<Value>,
+    pub settings: Vec<Value>,
+    pub learned_identities: usize,
+}
+
+pub(super) fn apply_payload(
+    data: &mut Connection,
+    stats: &mut Connection,
+    request: &Value,
+) -> Result<SyncApplyResult, String> {
+    let payload = &request["payload"];
+    if !payload.is_object() {
+        return Err("missing sync changeset payload".into());
+    }
+
+    let remote = payload["device_id"].as_str().unwrap_or_default();
+    let local = text_field(request, "device")?;
+    let bulk = request["bulk"].as_bool().unwrap_or_default();
+    let categories = request["categories"].as_array();
+    let enabled = |category: &str| categories.is_none_or(|list| list.iter().any(|c| c == category));
+    let timestamp = request["now_ms"].as_i64().unwrap_or_default() as f64 / 1000.0;
+
+    let remapped;
+    let (records, learned_identities) = if bulk {
+        (&payload["records"], 0)
+    } else {
+        let (mapping, learned) = prepare_song_remaps(data, payload, timestamp)?;
+        if mapping.is_empty() {
+            (&payload["records"], learned)
+        } else {
+            remapped = crate::sync::remap_song_names(&payload["records"], &mapping);
+            (&remapped, learned)
+        }
+    };
+
+    let values = |entity: &str| {
+        records[entity]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+    };
+
+    if let Some(tracks) = payload["remote_tracks"].as_object() {
+        in_transaction(data, |db| {
+            for (name, row) in tracks {
+                if !name.starts_with("youtube:") || !row.is_object() || row["remote_id"].is_null() {
+                    continue;
+                }
+                let id = display(&row["remote_id"]);
+                if id.is_empty() {
+                    continue;
+                }
+                let title = row
+                    .get("title")
+                    .filter(|v| !v.is_null())
+                    .map(display)
+                    .unwrap_or_default();
+                let title = if title.trim().is_empty() {
+                    &id
+                } else {
+                    title.trim()
+                };
+                let tag = |key| {
+                    row.get(key)
+                        .filter(|value| !value.is_null())
+                        .map(display)
+                        .unwrap_or_default()
+                };
+                insert_row(
+                    db,
+                    "remote_song",
+                    "IGNORE",
+                    &json!({
+                        "filename": name, "remote_id": id, "title": title, "artist": tag("artist"),
+                        "album": tag("album"), "cover_url": row["cover_url"], "duration_ms": row["duration_ms"],
+                        "is_available": row.get("is_available").filter(|value| !value.is_null()).cloned().unwrap_or(json!(1)),
+                        "updated_at": timestamp,
+                    }),
+                )?;
+            }
+            Ok(())
+        })?;
+    }
+
+    let number = |value: &Value| {
+        value
+            .as_i64()
+            .or_else(|| value.as_f64().map(|x| x as i64))
+            .unwrap_or_default()
+    };
+    let max_hlc = records
+        .as_object()
+        .into_iter()
+        .flat_map(|records| records.values())
+        .filter_map(Value::as_array)
+        .flatten()
+        .map(|row| number(&row["hlc"]))
+        .fold(number(&payload["max_hlc"]), i64::max);
+    if max_hlc > 0 {
+        crate::hlc::observe(max_hlc);
+    }
+
+    let mut total = 0;
+    let mut done = 0;
+    let apply = |db: &mut Connection, entity: &str, list: &[Value]| -> Result<usize, String> {
+        let mut count = 0;
+        for chunk in list.chunks(500) {
+            let batch =
+                json!({"entity": entity, "rows": chunk, "remote_device": remote, "device": local});
+            let outcome = in_transaction(db, |db| apply_records(db, &batch, bulk))?;
+            count += if bulk {
+                outcome["count"].as_u64().unwrap_or_default() as usize
+            } else {
+                chunk.len()
+            };
+        }
+        Ok(count)
+    };
+    let mut queue = None;
+    for (entity, category, is_stats) in APPLY_ENTITIES {
+        if !enabled(category) {
+            continue;
+        }
+        let list = values(entity);
+        total += list.len();
+        let rows: Vec<_> = list.iter().filter(|row| row.is_object()).cloned().collect();
+        if entity == "current_queue" && !bulk {
+            if remote != local {
+                let known = request["stashed_queue"]
+                    .as_str()
+                    .and_then(|raw| serde_json::from_str::<Value>(raw).ok())
+                    .and_then(|row| row.is_object().then(|| number(&row["hlc"])));
+                queue = rows
+                    .iter()
+                    .filter(|row| row["queue_json"].is_string())
+                    .fold(None::<&Value>, |best, row| {
+                        if best.is_none_or(|best| number(&row["hlc"]) > number(&best["hlc"])) {
+                            Some(row)
+                        } else {
+                            best
+                        }
+                    })
+                    .filter(|row| known.is_none_or(|known| number(&row["hlc"]) > known))
+                    .cloned();
+            }
+            done += rows.len();
+        } else {
+            done += apply(
+                if is_stats { &mut *stats } else { &mut *data },
+                entity,
+                &rows,
+            )?;
+        }
+    }
+
+    for (db, store_stats) in [(stats, true), (data, false)] {
+        let tombstones: Vec<_> = values("tombstones")
+            .iter()
+            .filter(|row| {
+                APPLY_ENTITIES.iter().any(|(entity, category, is_stats)| {
+                    row["entity"] == *entity && *is_stats == store_stats && enabled(category)
+                })
+            })
+            .cloned()
+            .collect();
+        total += tombstones.len();
+        done += apply(db, "tombstones", &tombstones)?;
+    }
+
+    let settings = if enabled("settings") {
+        let list = values("settings");
+        total += list.len();
+        list.iter().filter(|row| row.is_object()).cloned().collect()
+    } else {
+        Vec::new()
+    };
+    Ok(SyncApplyResult {
+        total,
+        done,
+        max_hlc,
+        queue,
+        settings,
+        learned_identities,
+    })
+}
+
+fn prepare_song_remaps(
+    data: &mut Connection,
+    payload: &Value,
+    now: f64,
+) -> Result<(Map<String, Value>, usize), String> {
+    let names = crate::sync::collect_song_names(&payload["records"]);
+    if names.is_empty() {
+        return Ok((Map::new(), 0));
+    }
+    let known = {
+        let mut stmt = data
+            .prepare("SELECT filename, cid, status FROM song_identity")
+            .map_err(|error| error.to_string())?;
+        let rows = stmt
+            .query_map([], |row| {
+                let status = match row.get::<_, i64>(2)? {
+                    1 => "orphan",
+                    2 => "alias",
+                    _ => "live",
+                };
+                Ok(crate::identity::IdentityRow {
+                    filename: row.get(0)?,
+                    cid: row.get(1)?,
+                    status: status.into(),
+                    mtime: None,
+                })
+            })
+            .map_err(|error| error.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|error| error.to_string())?
+    };
+    let (mapping, learned) =
+        crate::identity::resolve_sync_names(&known, names, payload["identity"].as_object());
+    if !learned.is_empty() {
+        in_transaction(data, |db| {
+            let mut statement = db.prepare_cached("INSERT OR IGNORE INTO song_identity (filename, cid, status, seen_at) VALUES (?, ?, 1, ?)")
+                .map_err(|error| error.to_string())?;
+            for (name, cid) in &learned {
+                statement
+                    .execute(params![name, cid, now])
+                    .map_err(|error| error.to_string())?;
+            }
+            Ok(())
+        })?;
+    }
+    Ok((mapping, learned.len()))
+}
+
+pub(super) fn build_payloads(
+    data: &mut Connection,
+    stats: &mut Connection,
+    request: &Value,
+) -> Result<Value, String> {
+    use crate::sync_payload::{
+        assemble, SyncPayloadKind, SyncPayloadRequest, SyncRecord, SYNCABLE_SETTINGS_KEYS,
+    };
+    let config: SyncPayloadRequest =
+        serde_json::from_value(request.clone()).map_err(|error| error.to_string())?;
+    let mut collected = Vec::new();
+    let delta = matches!(config.kind, SyncPayloadKind::Delta);
+    let cutoff = tombstone_cutoff(request["now_ms"].as_i64().unwrap_or_default());
+    let stamps = [
+        clock(&request["stats_clock"]),
+        clock(&request["data_clock"]),
+    ];
+    let allowed = |name: &str| config.categories.iter().any(|category| category == name);
+    let mut captured = Vec::new();
+    let mut push = |name: &str, record: Value, clear: Option<Value>| -> Result<(), String> {
+        collected.push(SyncRecord {
+            entity: name.to_owned(),
+            record: serde_json::from_value::<Map<String, Value>>(record)
+                .map_err(|error| error.to_string())?,
+        });
+        captured.push(clear);
+        Ok(())
+    };
+    for (db, is_stats, stamp) in [
+        (&mut *stats, true, stamps[0]),
+        (&mut *data, false, stamps[1]),
+    ] {
+        let mut entities: Vec<_> = APPLY_ENTITIES
+            .iter()
+            .filter(|(_, cat, owner)| *owner == is_stats && allowed(cat))
+            .map(|(name, _, _)| *name)
+            .collect();
+        entities.push("tombstones");
+        in_transaction(db, |store| {
+            change_tracking(store, &json!({"entities": entities, "hlc": stamp}), "stamp")
+        })?;
+    }
+    for (name, category, is_stats) in APPLY_ENTITIES {
+        if !allowed(category) {
+            continue;
+        }
+        let db = if is_stats { &*stats } else { &*data };
+        let spec = entity(name)?;
+        let records = collect(db, &json!({"entity": name, "dirty_only": delta}))?;
+        for row in rows(&records, "rows")? {
+            if name == "play_events" && row["uid"].is_null() {
+                continue;
+            }
+            let keys: Vec<_> = spec.keys.iter().map(|key| &row[key]).collect();
+            push(
+                name,
+                row.clone(),
+                Some(json!({"stats": is_stats, "entity": name, "keys": keys, "hlc": clock(row)})),
+            )?;
+        }
+    }
+    for (db, is_stats) in [(&*stats, true), (&*data, false)] {
+        let records = collect(db, &json!({"entity": "tombstones", "dirty_only": delta}))?;
+        for row in rows(&records, "rows")? {
+            let hlc = clock(row);
+            if (!delta && hlc < cutoff)
+                || !APPLY_ENTITIES
+                    .iter()
+                    .any(|(name, cat, _)| row["entity"] == *name && allowed(cat))
+            {
+                continue;
+            }
+            push(
+                "tombstones",
+                json!({"entity": row["entity"], "key": row["key"], "hlc": hlc}),
+                Some(
+                    json!({"stats": is_stats, "entity": "tombstones", "keys": [row["entity"], row["key"]], "hlc": hlc}),
+                ),
+            )?;
+        }
+    }
+    if allowed("settings") {
+        let metadata = collect(data, &json!({"entity": "settings", "dirty_only": delta}))?;
+        let metadata = rows(&metadata, "rows")?;
+        let keys: Vec<_> = if delta {
+            metadata
+                .iter()
+                .filter_map(|row| row["key"].as_str())
+                .filter(|key| SYNCABLE_SETTINGS_KEYS.contains(key))
+                .collect()
+        } else {
+            SYNCABLE_SETTINGS_KEYS.to_vec()
+        };
+        for key in keys {
+            let value = &request["settings"][key];
+            if value.is_null() {
+                continue;
+            }
+            let meta = metadata.iter().find(|row| row["key"] == key);
+            let hlc = meta.map(clock).unwrap_or_default();
+            push(
+                "settings",
+                json!({"key": key, "value": value, "hlc": hlc}),
+                meta.map(
+                    |_| json!({"stats": false, "entity": "settings", "keys": [key], "hlc": hlc}),
+                ),
+            )?;
+        }
+    }
+    let mut clears = captured.into_iter();
+    let mut result = Vec::new();
+    for batch in assemble(SyncPayloadRequest {
+        rows: collected,
+        ..config
+    })? {
+        let mut payload = serde_json::to_value(batch.payload).map_err(|error| error.to_string())?;
+        attach_song_metadata(data, &mut payload)?;
+        let acknowledged: Vec<_> = clears.by_ref().take(batch.count).flatten().collect();
+        result.push(json!({"payload": payload, "clears": acknowledged, "count": batch.count}));
+    }
+    Ok(json!({"batches": result}))
+}
+
+fn tombstone_cutoff(now_ms: i64) -> i64 {
+    now_ms
+        .saturating_sub(180 * 86_400_000)
+        .saturating_mul(1 << 16)
+}
+
+fn attach_song_metadata(data: &Connection, payload: &mut Value) -> Result<(), String> {
+    let song_names = crate::sync::collect_song_names(&payload["records"]);
+    let names: Vec<_> = song_names.iter().collect();
+    let mut identity = Map::new();
+    for chunk in names.chunks(400) {
+        let sql = format!(
+            "SELECT filename, cid FROM song_identity WHERE filename IN ({})",
+            vec!["?"; chunk.len()].join(",")
+        );
+        for row in read_rows(data, &sql, params_from_iter(chunk.iter().copied()))? {
+            identity.insert(text_field(&row, "filename")?.to_owned(), row["cid"].clone());
+        }
+    }
+    if !identity.is_empty() {
+        payload["identity"] = Value::Object(identity);
+    }
+    let remote: Vec<_> = names
+        .into_iter()
+        .filter(|name| name.starts_with("youtube:"))
+        .collect();
+    let mut tracks = Map::new();
+    for chunk in remote.chunks(400) {
+        let sql = format!("SELECT filename, remote_id, title, artist, album, cover_url, duration_ms, is_available FROM remote_song WHERE filename IN ({})", vec!["?"; chunk.len()].join(","));
+        for mut row in read_rows(data, &sql, params_from_iter(chunk.iter().copied()))? {
+            let filename = text_field(&row, "filename")?.to_owned();
+            row.as_object_mut().unwrap().remove("filename");
+            tracks.insert(filename, row);
+        }
+    }
+    if !tracks.is_empty() {
+        payload["remote_tracks"] = Value::Object(tracks);
+    }
+    Ok(())
+}
+
+pub(super) fn acknowledge_payload(
+    data: &mut Connection,
+    stats: &mut Connection,
+    request: &Value,
+) -> Result<Value, String> {
+    let staged = rows(request, "clears")?;
+    for (db, is_stats) in [(stats, true), (data, false)] {
+        let rows: Vec<_> = staged
+            .iter()
+            .filter(|row| row["stats"].as_bool() == Some(is_stats))
+            .collect();
+        if !rows.is_empty() {
+            in_transaction(db, |db| acknowledge(db, &json!({"rows": rows})))?;
+        }
+    }
+    Ok(json!({}))
+}

@@ -151,3 +151,55 @@ pub fn proxy_streams(reply: &serde_json::Value, want_video: bool) -> Vec<ProxySt
         })
         .collect()
 }
+
+#[derive(Serialize)]
+#[serde(tag = "step", rename_all = "snake_case")]
+pub enum ResolutionStep {
+    Player { index: usize },
+    Proxy,
+    NoAudio,
+    NoAnswer,
+    NoVideo,
+}
+
+pub fn resolution_step(
+    preferred: usize,
+    blocked_until: &[Option<i64>],
+    attempted: &[usize],
+    now_ms: i64,
+    may_use_proxy: bool,
+    saw_unplayable: bool,
+    video: bool,
+) -> ResolutionStep {
+    for index in profile_order(blocked_until.len(), preferred) {
+        if !attempted.contains(&index) && blocked_until[index].is_none_or(|until| now_ms >= until) {
+            return ResolutionStep::Player { index };
+        }
+    }
+    if may_use_proxy {
+        ResolutionStep::Proxy
+    } else if video {
+        ResolutionStep::NoVideo
+    } else if saw_unplayable {
+        ResolutionStep::NoAudio
+    } else {
+        ResolutionStep::NoAnswer
+    }
+}
+
+pub fn playback_body(client: &serde_json::Value, query: &str, player: bool) -> serde_json::Value {
+    use serde_json::json;
+    let mut body = json!({"context": {
+        "client": client,
+        "user": {"lockedSafetyMode": false},
+        "request": {"useSsl": true},
+    }});
+    if player {
+        body["videoId"] = json!(query);
+        body["contentCheckOk"] = json!(true);
+        body["racyCheckOk"] = json!(true);
+    } else {
+        body["query"] = json!(query);
+    }
+    body
+}

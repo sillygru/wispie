@@ -38,26 +38,71 @@ fn live_files_for<'a>(rows: &'a [IdentityRow], cid: &str) -> Vec<&'a str> {
 /// different recording here and the audio is absent.
 pub fn resolve(rows: &[IdentityRow], filename: &str, remote_cid: Option<&str>) -> Option<String> {
     let local = rows.iter().find(|row| row.filename == filename);
-    let cid = remote_cid
-        .map(str::to_owned)
-        .or_else(|| local.map(|row| row.cid.clone()));
+    let cid = remote_cid.or_else(|| local.map(|row| row.cid.as_str()));
+    let live = cid.map(|cid| live_files_for(rows, cid)).unwrap_or_default();
+    resolve_known(filename, cid, local, live.first().copied())
+}
+
+fn resolve_known(
+    filename: &str,
+    cid: Option<&str>,
+    local: Option<&IdentityRow>,
+    first_live: Option<&str>,
+) -> Option<String> {
     let Some(cid) = cid else {
         return Some(filename.to_string());
     };
-
-    let live = live_files_for(rows, &cid);
-    if live.contains(&filename) {
+    if local.is_some_and(|row| row.live() && row.cid == cid) {
         return Some(filename.to_string());
     }
-    let name_taken = local.is_some_and(|row| row.live() && row.cid != cid);
-    if let Some(first) = live.first() {
-        return Some((*first).to_string());
+    if let Some(first) = first_live {
+        return Some(first.to_string());
     }
-    if name_taken {
+    if local.is_some_and(|row| row.live() && row.cid != cid) {
         None
     } else {
         Some(filename.to_string())
     }
+}
+
+pub(crate) fn resolve_sync_names(
+    rows: &[IdentityRow],
+    names: std::collections::HashSet<String>,
+    remote: Option<&serde_json::Map<String, Value>>,
+) -> (serde_json::Map<String, Value>, Vec<(String, String)>) {
+    use std::collections::HashMap;
+    let by_filename: HashMap<_, _> = rows
+        .iter()
+        .map(|row| (row.filename.as_str(), row))
+        .collect();
+    let mut first_live = HashMap::new();
+    for row in rows.iter().filter(|row| row.live()) {
+        let filename = row.filename.as_str();
+        let name = first_live.entry(row.cid.as_str()).or_insert(filename);
+        *name = (*name).min(filename);
+    }
+
+    let mut mapping = serde_json::Map::new();
+    let mut changed = false;
+    let mut learned = Vec::new();
+    for filename in names {
+        let local = by_filename.get(filename.as_str()).copied();
+        let remote_cid = remote
+            .and_then(|map| map.get(&filename))
+            .and_then(Value::as_str);
+        let cid = remote_cid.or_else(|| local.map(|row| row.cid.as_str()));
+        let first = cid.and_then(|cid| first_live.get(cid).copied());
+        let target = resolve_known(&filename, cid, local, first);
+        if let Some(cid) = remote_cid.filter(|_| local.is_none() && first.is_none()) {
+            learned.push((filename.clone(), cid.to_owned()));
+        }
+        changed |= target.as_deref() != Some(filename.as_str());
+        mapping.insert(filename, json!(target));
+    }
+    if !changed {
+        mapping.clear();
+    }
+    (mapping, learned)
 }
 
 /// Orphans whose audio is present exactly once, as `(orphan, live)` pairs.

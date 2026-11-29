@@ -333,7 +333,7 @@ class ArtistSearchResultItem extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        artistName,
+                        context.l10n.artistLabel(artistName),
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 16,
@@ -410,7 +410,7 @@ class AlbumSearchResultItem extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        albumName,
+                        context.l10n.albumLabel(albumName),
                         style: const TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: 16,
@@ -420,7 +420,7 @@ class AlbumSearchResultItem extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        artistName,
+                        context.l10n.artistLabel(artistName),
                         style: TextStyle(
                           fontSize: 13,
                           color: theme.colorScheme.onSurfaceVariant,

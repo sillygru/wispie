@@ -4,15 +4,15 @@ import 'dart:async';
 import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
-import 'package:crypto/crypto.dart';
 import 'package:image/image.dart' as img;
-import 'dart:convert';
 import '../models/song.dart';
 import 'database_service.dart';
 import '../domain/services/embedded_cover_bytes.dart';
 import '../domain/services/media_formats.dart';
 import '../domain/services/search_service.dart';
 import 'storage_service.dart';
+import 'wispie_cache.dart';
+import '../domain/services/cache_policy.dart';
 import 'ffmpeg_service.dart';
 import 'cover_refresh_service.dart';
 import 'media_decode_gate.dart';
@@ -118,7 +118,7 @@ class ScannerService {
   /// The one directory cached covers live in, created if missing.
   static Future<Directory> coversDirectory() async {
     final supportDir = await getSupportDirectory();
-    final dir = Directory(p.join(supportDir.path, 'extracted_covers'));
+    final dir = Directory(p.join(supportDir.path, WispieCache.coverDirName));
     if (!await dir.exists()) {
       await dir.create(recursive: true);
     }
@@ -176,7 +176,8 @@ class ScannerService {
     void Function(double progress)? onProgress,
   }) async {
     final supportDir = await getSupportDirectory();
-    final coversDir = Directory(p.join(supportDir.path, 'extracted_covers'));
+    final coversDir =
+        Directory(p.join(supportDir.path, WispieCache.coverDirName));
     if (!await coversDir.exists()) {
       await coversDir.create(recursive: true);
     }
@@ -216,8 +217,6 @@ class ScannerService {
         final file = File(song.url);
         if (!await file.exists()) continue;
 
-        final hash = coverKeyForFilename(file.path);
-
         // Check if a cached cover already exists (may have been created by a
         // parallel path we aren't aware of).
         String? existing;
@@ -233,7 +232,8 @@ class ScannerService {
         if (existing != null) {
           updated[idx] = _songWithCover(song, existing);
         } else {
-          final outputPath = p.join(coversDir.path, '${hash}_ffmpeg.jpg');
+          final outputPath = p.join(
+              coversDir.path, ffmpegCoverCacheName(p.basename(file.path)));
           // Use extractVideoThumbnail — NOT extractCover.
           // extractCover does a stream-copy of 0:v:0 which works for audio
           // files whose video stream is an attached picture, but for real
@@ -336,7 +336,8 @@ class ScannerService {
         playCounts ?? await DatabaseService.instance.getPlayCounts();
 
     final supportDir = await getSupportDirectory();
-    final coversDir = Directory(p.join(supportDir.path, 'extracted_covers'));
+    final coversDir =
+        Directory(p.join(supportDir.path, WispieCache.coverDirName));
     if (!await coversDir.exists()) {
       await coversDir.create(recursive: true);
     }
@@ -488,7 +489,8 @@ class ScannerService {
     }
 
     final supportDir = await getSupportDirectory();
-    final coversDir = Directory(p.join(supportDir.path, 'extracted_covers'));
+    final coversDir =
+        Directory(p.join(supportDir.path, WispieCache.coverDirName));
     if (!await coversDir.exists()) {
       await coversDir.create(recursive: true);
     }
@@ -693,11 +695,11 @@ class ScannerService {
     String filename,
   ) {
     return MediaDecodeGate.run(() async {
-      final hash = coverKeyForFilename(filename);
       try {
         debugPrint(
             'Scanner: Manual extraction failed for ${file.path}, trying FFmpeg fallback...');
-        final coverFile = File(p.join(coversDir.path, '${hash}_ffmpeg.jpg'));
+        final coverFile = File(
+            p.join(coversDir.path, ffmpegCoverCacheName(p.basename(filename))));
 
         String? extracted;
         if (_isVideoFile(file.path)) {
@@ -775,8 +777,6 @@ class ScannerService {
         final file = File(song.url);
         if (!await file.exists()) continue;
 
-        final hash = coverKeyForFilename(file.path);
-
         // Check existing cache first
         String? existing;
         for (final candidatePath
@@ -791,7 +791,8 @@ class ScannerService {
         if (existing != null && !force) {
           coverResults[song.url] = existing;
         } else {
-          final outputPath = p.join(coversDir.path, '${hash}_ffmpeg.jpg');
+          final outputPath = p.join(
+              coversDir.path, ffmpegCoverCacheName(p.basename(file.path)));
           final result = await _extractVideoThumbnailWithFallback(
             inputPath: file.path,
             outputPath: outputPath,
@@ -986,7 +987,7 @@ class ScannerService {
   }
 
   static String coverKeyForFilename(String filename) {
-    return sha1.convert(utf8.encode(p.basename(filename))).toString();
+    return cacheKeyFor(p.basename(filename));
   }
 
   static Future<String?> _findCoverInFolder(String folderPath) async {

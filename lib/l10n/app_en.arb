@@ -251,6 +251,10 @@
   "@coverFetchError": {
     "description": "Snackbar shown when fetching cover art errors"
   },
+  "metaUnknownAlbum": "Unknown Album",
+  "@metaUnknownAlbum": {
+    "description": "Fallback album name when the metadata has no album"
+  },
   "metaUnknownArtist": "Unknown Artist",
   "@metaUnknownArtist": {
     "description": "Fallback artist name when unknown"

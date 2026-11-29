@@ -573,8 +573,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       );
     } else if (item is _ArtistGroup) {
       final artistMap = LibraryLogic.groupByArtist(allSongs);
-      final fullArtistSongs = artistMap[item.artistName] ??
-          item.results.map((r) => r.song).toList();
+      final artistKey = item.artistName.trim().toLowerCase() == 'unknown artist'
+          ? ''
+          : item.artistName;
+      final fullArtistSongs =
+          artistMap[artistKey] ?? item.results.map((r) => r.song).toList();
       return ArtistSearchResultItem(
         artistName: item.artistName,
         songs: fullArtistSongs,
@@ -582,8 +585,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       );
     } else if (item is _AlbumGroup) {
       final albumMap = LibraryLogic.groupByAlbum(allSongs);
+      final albumKey = item.albumName.trim().toLowerCase() == 'unknown album'
+          ? ''
+          : item.albumName;
       final fullAlbumSongs = albumMap['${item.albumName}|${item.artistName}'] ??
-          albumMap[item.albumName] ??
+          albumMap[albumKey] ??
           item.results.map((r) => r.song).toList();
       return AlbumSearchResultItem(
         albumName: item.albumName,
@@ -605,7 +611,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   void _showArtistSongs(String artistName, List<Song> songs) {
     context.pushApp(SongListScreen(
-      title: artistName,
+      title: context.l10n.artistLabel(artistName),
       songs: songs,
       isArtist: true,
       artistName: artistName,
@@ -614,7 +620,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   void _showAlbumSongs(String albumName, String artistName, List<Song> songs) {
     context.pushApp(SongListScreen(
-      title: albumName,
+      title: context.l10n.albumLabel(albumName),
       songs: songs,
       isAlbum: true,
       albumName: albumName,

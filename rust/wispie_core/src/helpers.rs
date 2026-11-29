@@ -11,7 +11,6 @@ use crate::lyrics_view;
 use crate::playback;
 use serde_json::{json, Value};
 
-const WAVEFORM_MAGIC: [u8; 4] = [0x57, 0x53, 0x50, 0x33];
 const TASTE_ARTIST_WEIGHT: f64 = 0.55;
 const TASTE_SONG_WEIGHT: f64 = 0.45;
 
@@ -186,21 +185,8 @@ pub fn run(request: Value, bytes: Option<&[u8]>, emitter: &Emitter) -> Result<()
                 "stats": fun_stats(insights, library_size),
             })));
         }
-        "warm_order" => {
-            let count = integer(&request, "count")?.max(0) as usize;
-            let current = integer(&request, "current")?;
-            let mut order: Vec<usize> = Vec::with_capacity(count);
-            if count <= 1 || current < 0 || current as usize >= count {
-                order.extend(0..count);
-            } else {
-                for offset in 1..=count {
-                    order.push((current as usize + offset) % count);
-                }
-            }
-            emitter.emit(Emit::Json(json!({ "order": order })));
-        }
         "waveform_bars" => {
-            let bars = waveform_bars(bytes.unwrap_or(&[]));
+            let bars = crate::cache_layout::waveform_bars(bytes.unwrap_or(&[]));
             emitter.emit(Emit::Json(json!({ "bars": bars })));
         }
         "repair_placeholder" => {
@@ -544,19 +530,4 @@ fn weekday_name(index: i64) -> &'static str {
         6 => "Sunday",
         _ => "",
     }
-}
-
-/// Bars from the cached binary waveform, or empty when it is not that format.
-pub fn waveform_bars(bytes: &[u8]) -> Vec<f64> {
-    if bytes.len() < 6 || bytes[..4] != WAVEFORM_MAGIC {
-        return Vec::new();
-    }
-    let count = bytes[4] as usize | (bytes[5] as usize) << 8;
-    if count == 0 || bytes.len() < 6 + count {
-        return Vec::new();
-    }
-    bytes[6..6 + count]
-        .iter()
-        .map(|byte| *byte as f64 / 255.0)
-        .collect()
 }

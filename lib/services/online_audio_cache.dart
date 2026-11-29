@@ -6,6 +6,7 @@ import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/rust/native_command.dart';
+import '../domain/services/cache_policy.dart';
 import 'debug_sandbox.dart';
 
 class OnlineCacheStats {
@@ -20,7 +21,7 @@ class OnlineAudioCache {
   OnlineAudioCache._();
 
   static final OnlineAudioCache instance = OnlineAudioCache._();
-  static const String directoryName = 'online_audio';
+  static final String directoryName = CacheBucket.onlineAudio.dirName;
   static const String providerYouTube = 'youtube';
 
   Future<Directory>? _directory;

@@ -3,8 +3,7 @@
 //! The API reshuffles its containers regularly (`gridPlaylistRenderer` became
 //! `lockupViewModel` on some layouts), so every reader here walks the JSON
 //! instead of hardcoding a path, and ignores shapes it does not recognise.
-//! Requests still belong to Dart, which owns the pooled HTTP client and the
-//! session cookies; this module only turns a decoded response into rows.
+//! The caller provides the HTTP transport and stored browser session.
 
 use std::sync::OnceLock;
 
@@ -91,6 +90,74 @@ pub fn run(payload: &Value, emitter: &Emitter) -> Result<(), String> {
         .and_then(|value| value.as_str())
         .ok_or_else(|| "youtube needs an action".to_string())?;
     let reply = match action {
+        "catalogue_client" => json!({
+            "client": crate::youtube_http::CatalogueClient::from_payload(payload)?.profile(),
+            "version_max_age_seconds": crate::youtube_http::VERSION_MAX_AGE_SECONDS,
+        }),
+        "catalogue_route" => json!(crate::youtube_http::CatalogueClient::from_payload(payload)?
+            .route(
+                payload["base_path"]
+                    .as_str()
+                    .ok_or("missing catalogue base path")?,
+                payload["endpoint"]
+                    .as_str()
+                    .ok_or("missing catalogue endpoint")?,
+                payload["encoded_body"]
+                    .as_str()
+                    .ok_or("missing catalogue cache body")?,
+                payload["has_session"].as_bool().unwrap_or_default(),
+            )),
+        "catalogue_headers" => json!({
+            "headers": crate::youtube_http::CatalogueClient::from_payload(payload)?
+                .headers(payload["version"].as_str().ok_or("missing catalogue version")?),
+        }),
+        "catalogue_status" => json!({"action": crate::youtube_http::catalogue_status(
+            payload["status"].as_u64().unwrap_or_default() as u16,
+            payload["attempt"].as_u64().unwrap_or_default() as usize,
+            payload["pinned"].as_bool().unwrap_or_default(),
+        )}),
+        "catalogue_version_sources" => {
+            json!({"sources": crate::youtube_http::CatalogueClient::from_payload(payload)?
+            .version_sources(payload["override"].as_str())})
+        }
+        "playback_policy" => {
+            use crate::youtube_http::{
+                PLAYBACK_PROFILES, PLAYBACK_WEB, PLAYER_COOLDOWN_MS, PLAYER_PROFILE_PENALTY_MS,
+            };
+            json!({
+                "profiles": PLAYBACK_PROFILES.iter().map(|profile| profile.request_metadata()).collect::<Vec<_>>(),
+                "web": PLAYBACK_WEB.request_metadata(),
+                "rate_limit_ms": PLAYER_COOLDOWN_MS,
+                "profile_penalty_ms": PLAYER_PROFILE_PENALTY_MS,
+            })
+        }
+        "playback_route" => json!({
+            "host": crate::youtube_http::CatalogueClient::Web.profile().host,
+            "route": crate::youtube_http::CatalogueClient::Web.route(
+                "/youtubei/v1/", payload["endpoint"].as_str().ok_or("missing playback endpoint")?, "", false,
+            ),
+        }),
+        "playback_status" => json!({"action": crate::youtube_http::playback_status(
+            payload["status"].as_u64().unwrap_or_default() as u16,
+        )}),
+        "search_profile" => {
+            json!({"profile": crate::youtube_http::search_profile(payload["previous_error"].as_str())})
+        }
+        "playback_body" => json!({"body": crate::youtube_stream::playback_body(
+            &payload["client"], payload["query"].as_str().ok_or("missing playback query")?,
+            payload["player"].as_bool().unwrap_or_default(),
+        )}),
+        "resolution_step" => json!(crate::youtube_stream::resolution_step(
+            payload["preferred"].as_u64().unwrap_or_default() as usize,
+            &serde_json::from_value::<Vec<Option<i64>>>(payload["blocked_until"].clone())
+                .map_err(|error| error.to_string())?,
+            &serde_json::from_value::<Vec<usize>>(payload["attempted"].clone())
+                .map_err(|error| error.to_string())?,
+            payload["now_ms"].as_i64().unwrap_or_default(),
+            payload["may_use_proxy"].as_bool().unwrap_or_default(),
+            payload["saw_unplayable"].as_bool().unwrap_or_default(),
+            payload["video"].as_bool().unwrap_or_default(),
+        )),
         "profile_order" => {
             let count = payload["count"].as_u64().unwrap_or_default() as usize;
             let preferred = payload["preferred"].as_u64().unwrap_or_default() as usize;

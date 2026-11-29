@@ -82,6 +82,32 @@ class Database {
   Future<Map<String, Object?>> renameLibraryFiles(
     Database stats,
     Map<String, Object?> fields,
+  ) =>
+      _acrossLibraryAndStats(stats, 'rename_library_files', fields);
+
+  Future<Map<String, Object?>> buildSyncPayloads(
+    Database stats,
+    Map<String, Object?> fields,
+  ) =>
+      _acrossLibraryAndStats(stats, 'sync_build', fields);
+
+  Future<void> acknowledgeSyncPayload(
+    Database stats,
+    Map<String, Object?> fields,
+  ) async {
+    await _acrossLibraryAndStats(stats, 'sync_ack_payload', fields);
+  }
+
+  Future<Map<String, Object?>> applySyncPayload(
+    Database stats,
+    Map<String, Object?> fields,
+  ) =>
+      _acrossLibraryAndStats(stats, 'sync_apply', fields);
+
+  Future<Map<String, Object?>> _acrossLibraryAndStats(
+    Database stats,
+    String action,
+    Map<String, Object?> fields,
   ) async {
     if (identical(this, stats)) {
       throw ArgumentError('Expected separate library and stats databases');
@@ -91,7 +117,7 @@ class Database {
             throw StateError('database ${stats.path} is closed');
           }
           return _dispatch({
-            'action': 'rename_library_files',
+            'action': action,
             'stats_id': stats._id,
             ...fields,
           });

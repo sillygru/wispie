@@ -199,11 +199,6 @@ class LibraryLogic {
           Map<String, List<Song>> artistMap) =>
       _namesByCount(artistMap, 'namesByTracks');
 
-  /// Display name for a song's album, collapsing blank tags so every song
-  /// lands in exactly one group.
-  static String albumDisplayName(Song song) =>
-      _view({'op': 'albumName', 'album': song.album})['name'] as String;
-
   /// Groups [songs] by album, case-insensitively, preserving the first-seen
   /// casing as the display name.
   static Map<String, List<Song>> groupSongsByAlbum(List<Song> songs) => _groups(

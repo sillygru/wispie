@@ -129,14 +129,6 @@ class LoginResult {
   const LoginResult(this.accountId, this.wrappedByPw, this.tokens);
 }
 
-class RegisterBegin {
-  final String accountId;
-  final String challenge;
-  final int bits;
-  const RegisterBegin(this.accountId, this.challenge, this.bits);
-}
-
-/// Typed client for the `/v1` sync API (plan_sync.md section 1.7).
 class SyncApiClient {
   SyncApiClient({
     required String baseUrl,
@@ -435,50 +427,12 @@ class SyncApiClient {
     );
   }
 
-  Future<RegisterBegin> registerBegin(String username) async {
-    final j = await _json(
-      'register_begin',
-      json: {'username': username},
-    );
-    final pow = j['pow'] as Map<String, dynamic>;
-    return RegisterBegin(
-      j['account_id'] as String,
-      pow['challenge'] as String,
-      pow['bits'] as int,
-    );
-  }
-
-  Future<void> registerFinish({
-    required String accountId,
-    required String username,
-    required String powNonce,
-    required String powChallenge,
-    required Uint8List salt,
-    required Map<String, dynamic> kdf,
-    required Uint8List authKey,
-    required Uint8List recoveryAuth,
-    required Uint8List wrappedByPw,
-    required Uint8List wrappedByRk,
-    String? deviceLabel,
-  }) async {
-    final j = await _json(
-      'register_finish',
-      json: {
-        'account_id': accountId,
-        'username': username,
-        'pow_nonce': powNonce,
-        'pow_challenge': powChallenge,
-        'salt': _enc(salt),
-        'kdf': kdf,
-        'auth_key': _enc(authKey),
-        'recovery_auth': _enc(recoveryAuth),
-        'wrapped_by_pw': _enc(wrappedByPw),
-        'wrapped_by_rk': _enc(wrappedByRk),
-        if (deviceLabel != null) 'device_label': deviceLabel,
-      },
-    );
-    await _setTokens(_tokensFrom(j));
-  }
+  Future<Map<String, dynamic>> accountExchange(
+    String endpoint, {
+    Object? body,
+    String? bearer,
+  }) =>
+      _json(endpoint, json: body, bearer: bearer);
 
   Future<LoginResult> login(String username, Uint8List authKey) async {
     final j = await _json(
@@ -500,39 +454,6 @@ class SyncApiClient {
     } finally {
       await _setTokens(null);
     }
-  }
-
-  Future<({String accountId, Uint8List wrappedByRk, String recoverToken})>
-      recoverBegin(String username, Uint8List recoveryAuth) async {
-    final j = await _json(
-      'recover_begin',
-      json: {'username': username, 'recovery_auth': _enc(recoveryAuth)},
-    );
-    return (
-      accountId: j['account_id'] as String,
-      wrappedByRk: _b64(j['wrapped_by_rk'] as String),
-      recoverToken: j['recover_token'] as String,
-    );
-  }
-
-  Future<void> recoverFinish({
-    required String recoverToken,
-    required Uint8List salt,
-    required Map<String, dynamic> kdf,
-    required Uint8List authKey,
-    required Uint8List wrappedByPw,
-  }) async {
-    final j = await _json(
-      'recover_finish',
-      bearer: recoverToken,
-      json: {
-        'salt': _enc(salt),
-        'kdf': kdf,
-        'auth_key': _enc(authKey),
-        'wrapped_by_pw': _enc(wrappedByPw),
-      },
-    );
-    await _setTokens(_tokensFrom(j));
   }
 
   Future<void> changePassword({
@@ -647,24 +568,28 @@ class SyncApiClient {
     ByteProgress? onProgress,
   }) async {
     var have = await dest.exists() ? await dest.length() : 0;
-    HttpClientResponse res;
-    try {
-      final range = _transport('range', {'have': have}) as String?;
-      res = await _sendRoute(
-        'snapshot',
-        headers: range == null ? null : {'Range': range},
-      );
-    } on SyncApiException catch (e) {
-      if (e.status != 416) rethrow;
-      await dest.delete();
-      have = 0;
-      res = await _sendRoute('snapshot');
+    Map step({int? status, int? length}) => _transport('snapshot_step', {
+          'have': have,
+          'status': status,
+          'length': length,
+        }) as Map;
+    late HttpClientResponse res;
+    while (true) {
+      final request = step();
+      final range = request['range'] as String?;
+      try {
+        res = await _sendRoute(
+          'snapshot',
+          headers: range == null ? null : {'Range': range},
+        );
+        break;
+      } on SyncApiException catch (error) {
+        if (step(status: error.status)['step'] != 'restart') rethrow;
+        if (await dest.exists()) await dest.delete();
+        have = 0;
+      }
     }
-    final download = _transport('download', {
-      'have': have,
-      'status': res.statusCode,
-      'length': res.contentLength,
-    }) as Map;
+    final download = step(status: res.statusCode, length: res.contentLength);
     final total = download['total'] as int?;
     final sink = dest.openWrite(
       mode: download['append'] == true ? FileMode.append : FileMode.write,
@@ -729,53 +654,70 @@ class SyncApiClient {
     ByteProgress? onProgress,
     void Function(String uploadId)? onInit,
   }) async {
-    String id;
-    int chunk;
-    var offset = 0;
-    if (resumeId != null) {
-      id = resumeId;
-      chunk = (await info()).chunkBytes;
-      offset = await uploadStatus(id);
-    } else {
-      final init = await uploadInit(
-        kind: kind,
-        size: blob.length,
-        epoch: epoch,
-        baseSeq: baseSeq,
-      );
-      id = init.id;
-      chunk = init.chunkBytes;
-      onInit?.call(id);
-    }
-    while (true) {
-      final plan = _transport('upload_step', {
-        'offset': offset,
+    Map? action;
+    void advance(Map<String, Object?> event) {
+      final plan = _transport('advance_upload', {
         'size': blob.length,
-        'chunk': chunk,
+        'current': action,
+        'event': event,
       }) as Map;
-      if (plan['step'] == 'commit') return uploadCommit(id);
-      if (plan['step'] != 'send') {
-        throw const SyncApiException(
-            0, 'invalid_upload_range', 'Invalid upload range');
+      action = plan['action'] as Map;
+      if (plan['initialized'] case final String id) onInit?.call(id);
+      if (plan['progress'] case final int received) {
+        onProgress?.call(received, blob.length);
       }
-      final start = plan['start'] as int;
-      final end = plan['end'] as int;
-      try {
-        offset = await uploadChunk(
-            id, start, Uint8List.sublistView(blob, start, end));
-      } on SyncApiException catch (e) {
-        final corrected = _transport('upload_conflict', {
-          'status': e.status,
-          'received': e.extra['received'] is int ? e.extra['received'] : null,
-          'size': blob.length,
-        }) as int?;
-        if (corrected != null) {
-          offset = corrected;
-          continue;
-        }
-        rethrow;
+    }
+
+    advance({'kind': 'begin', 'resume_id': resumeId});
+    while (true) {
+      final step = action!;
+      switch (step['step']) {
+        case 'init':
+          final init = await uploadInit(
+            kind: kind,
+            size: blob.length,
+            epoch: epoch,
+            baseSeq: baseSeq,
+          );
+          advance({'kind': 'init', 'id': init.id, 'chunk': init.chunkBytes});
+        case 'read_limit':
+          advance({'kind': 'limit', 'chunk': (await info()).chunkBytes});
+        case 'read_offset':
+          final received = await uploadStatus(step['id'] as String);
+          advance({'kind': 'offset', 'received': received});
+        case 'send':
+          final start = step['start'] as int;
+          final end = step['end'] as int;
+          int received;
+          try {
+            received = await uploadChunk(
+              step['id'] as String,
+              start,
+              Uint8List.sublistView(blob, start, end),
+            );
+          } on SyncApiException catch (error) {
+            advance({
+              'kind': 'conflict',
+              'status': error.status,
+              'received': error.extra['received'] is int
+                  ? error.extra['received']
+                  : null,
+            });
+            if (action?['step'] == 'raise') rethrow;
+            continue;
+          }
+          advance({'kind': 'offset', 'received': received});
+        case 'commit':
+          return uploadCommit(step['id'] as String);
+        case 'invalid_range':
+          throw const SyncApiException(
+            0,
+            'invalid_upload_range',
+            'Invalid upload range',
+          );
+        default:
+          throw StateError('Unknown upload step: ${step['step']}');
       }
-      onProgress?.call(offset, blob.length);
     }
   }
 

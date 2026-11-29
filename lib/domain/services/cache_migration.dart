@@ -2,6 +2,7 @@
 import 'dart:isolate';
 
 import '../../data/rust/native_command.dart';
+import 'cache_policy.dart';
 
 /// What a migration pass found and did.
 class CacheMigrationResult {
@@ -36,7 +37,7 @@ class CacheMigrationResult {
 
 /// Bumped whenever the layout or what counts as legacy changes, so a migrated
 /// install pays one preference read per launch instead of a filesystem sweep.
-const int cacheLayoutVersion = 3;
+final int cacheLayoutVersion = cacheLayoutPolicy['version'] as int;
 
 /// True when [storedVersion] predates the current layout. A missing marker means
 /// this install has never migrated.
