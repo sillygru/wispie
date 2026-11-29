@@ -42,7 +42,7 @@ pub(super) fn run(payload: &Value) -> Result<Value, String> {
             "session_events" => "SELECT * FROM playevent WHERE session_id = ? ORDER BY timestamp ASC",
             "counts" => "SELECT song_filename, COUNT(*) AS count FROM playevent
                          WHERE play_ratio > 0.25 GROUP BY song_filename",
-            "queue_listens" => "SELECT song_filename, timestamp FROM playevent
+            "queue_listens" => "SELECT uid, song_filename, timestamp FROM playevent
                                 WHERE queue_id = ? ORDER BY timestamp ASC, id ASC",
             "last_played" => "SELECT song_filename, MAX(timestamp) AS last_played FROM playevent
                               WHERE play_ratio > 0.25 GROUP BY song_filename",
@@ -89,6 +89,7 @@ fn write_event(db: &Connection, event: &Value, hlc: i64, sync: bool) -> Result<(
     let device = event["device_id"].as_str();
     let queue = event["queue_id"].as_str();
     let source = event["source"].as_str();
+    let uid = event["uid"].as_str();
     let platform = event["platform"].as_str().unwrap_or("unknown");
     db.execute(
         "INSERT OR IGNORE INTO playsession (id, start_time, end_time, platform, device_id, hlc, dirty)
@@ -108,12 +109,18 @@ fn write_event(db: &Connection, event: &Value, hlc: i64, sync: bool) -> Result<(
         params![timestamp, hlc, dirty, session],
     ).map_err(|error| error.to_string())?;
 
-    // A local flush can only extend the latest listen in that session.
+    // The latest-event fallback covers older clients that supply no listen ID.
     let (sql, args) = if sync {
         (
             "SELECT * FROM playevent WHERE session_id = ? AND song_filename = ? AND queue_id IS ?
           ORDER BY timestamp DESC LIMIT 1",
             params![session, filename, queue],
+        )
+    } else if uid.is_some() {
+        (
+            "SELECT * FROM playevent WHERE session_id = ? AND song_filename = ?
+             AND queue_id IS ? AND uid = ?",
+            params![session, filename, queue, uid],
         )
     } else {
         ("SELECT * FROM (SELECT * FROM playevent WHERE session_id = ? ORDER BY timestamp DESC LIMIT 1)
@@ -180,7 +187,7 @@ fn write_event(db: &Connection, event: &Value, hlc: i64, sync: bool) -> Result<(
             ratio = 1.0;
         }
         let generated;
-        let uid = if let Some(uid) = event["uid"].as_str() {
+        let uid = if let Some(uid) = uid {
             uid
         } else {
             generated = event_uid()?;

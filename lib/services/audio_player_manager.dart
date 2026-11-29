@@ -3,6 +3,7 @@ import 'package:just_audio/just_audio.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path/path.dart' as p;
+import 'package:uuid/uuid.dart';
 import 'dart:io';
 import 'dart:isolate';
 import 'dart:math';
@@ -110,9 +111,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
 
   // Active queue snapshot ID for auto-save tracking
   String? _currentQueueSnapshotId;
-  // Queue history entry the current song's play event belongs to. Latched on
-  // the song's first stats flush rather than at song start: a new queue's
-  // snapshot is saved only after its first track has already started.
+  // Binding for the current listen, which can span several stats flushes.
   String? _currentSongQueueSnapshotId;
 
   // Pending queue replacement (fires when current song ends)
@@ -178,7 +177,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
   String? _currentSongFilename;
   // When the track now playing started. The queue's played list uses it to
   // tell the listen still in progress from listens that are over.
-  DateTime? _currentListenStartedAt;
+  String? _currentListenId;
   String? _currentPlaylistId;
   DateTime? _playStartTime;
   bool _isCompleting = false;
@@ -209,6 +208,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
   SettingsState? _cachedSettings;
   Future<void> _queueMutationChain = Future<void>.value();
   Timer? _playbackStateSaveTimer;
+  bool _playbackQueueReady = false;
   static const Duration _playbackStateSaveInterval =
       Duration(milliseconds: 750);
 
@@ -218,6 +218,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
   // sequence. The sync exists only to catch changes made *outside* the app
   // (notification / headset actions).
   int _playerMutationDepth = 0;
+  bool _settlingQueueMutation = false;
 
   // setAudioSources broadcasts the new sequence against the old index before
   // the platform seeks to initialIndex, and the platform can report further
@@ -331,15 +332,13 @@ class AudioPlayerManager extends WidgetsBindingObserver {
   /// Id of the history entry the live queue is playing under, or null when this
   /// queue has no snapshot yet. Play events carry it, which is what makes the
   /// queue's played list queryable.
-  String? get currentQueueId =>
-      _currentQueueSnapshotId ?? _currentSongQueueSnapshotId;
+  String? get currentQueueId => _currentQueueSnapshotId;
 
   /// Bumped whenever the played set of the current queue can have changed, so
   /// the queue pane re-reads it instead of deriving it from the queue order.
   final ValueNotifier<int> queuePlayedRevision = ValueNotifier<int>(0);
 
-  /// When the current track's listen began, or null before one has started.
-  DateTime? get currentListenStartedAt => _currentListenStartedAt;
+  String? get currentListenId => _currentListenId;
 
   /// Plays the current track out, then leaves the queue parked on the next one:
   /// loaded, rewound to zero and paused, so no part of it is heard.
@@ -610,6 +609,23 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     String? playlistId,
     bool startPlaying = true,
     bool forceLinear = false,
+  }) =>
+      _runSerializedQueueMutation(() async {
+        await _playSong(
+          song,
+          contextQueue: contextQueue,
+          playlistId: playlistId,
+          startPlaying: startPlaying,
+          forceLinear: forceLinear,
+        );
+      });
+
+  Future<void> _playSong(
+    Song song, {
+    List<Song>? contextQueue,
+    String? playlistId,
+    bool startPlaying = true,
+    bool forceLinear = false,
   }) async {
     _resetFading();
     await _player.setShuffleModeEnabled(false);
@@ -631,17 +647,17 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     final currentSong = currentSongNotifier.value;
     if (currentSong != null && currentSong.filename == song.filename) {
       await _player.seek(Duration.zero);
-      if (startPlaying) await _player.play();
-      _savePlaybackState();
+      if (startPlaying) unawaited(_player.play());
       return;
     }
 
-    _sessionTopOrder.clear();
     _rememberedUpcomingIds = null;
 
     bool usedContextQueue = false;
-    if (_originalQueue.isEmpty) {
-      if (contextQueue != null) {
+    if (_effectiveQueue.isEmpty) {
+      _sessionTopOrder.clear();
+      if (contextQueue != null &&
+          contextQueue.any((s) => s.filename == song.filename)) {
         _originalQueue = contextQueue.map((s) => QueueItem(song: s)).toList();
         usedContextQueue = true;
       } else {
@@ -677,10 +693,10 @@ class AudioPlayerManager extends WidgetsBindingObserver {
           playlistId: playlistId,
         );
       } else {
+        _bindUnrecordedListenToQueue();
         _currentQueueSnapshotId = null;
       }
 
-      _savePlaybackState();
       return;
     }
 
@@ -691,7 +707,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     _effectiveQueue.insert(targetIndex, duplicate);
 
     final origTarget = (currentIndex + 1).clamp(0, _originalQueue.length);
-    _originalQueue.insert(origTarget, QueueItem(song: song));
+    _originalQueue.insert(origTarget, duplicate);
 
     _updateQueueNotifier();
     final insertWatch = Stopwatch()..start();
@@ -704,6 +720,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       await _player.insertAudioSource(targetIndex, source);
     } catch (e) {
       _effectiveQueue.removeAt(targetIndex);
+      _originalQueue.removeAt(origTarget);
       rethrow;
     }
     _logSlow('playSong: insert source', insertWatch);
@@ -715,7 +732,6 @@ class AudioPlayerManager extends WidgetsBindingObserver {
 
     _syncCoverWarmer(targetIndex);
     await _updateCurrentSnapshotSongs();
-    _savePlaybackState();
   }
 
   StreamSubscription<T> _track<T>(StreamSubscription<T> sub) {
@@ -786,12 +802,25 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       _syncEffectiveQueueWithPlayerSequence(state);
       final currentItem = state.currentSource?.tag;
 
+      if (state.sequence.isEmpty) {
+        if (_currentSongFilename != null) _flushStats(isTerminal: true);
+        _currentSongFilename = null;
+        _currentQueueId = null;
+        _currentSongQueueSnapshotId = null;
+        _currentListenId = null;
+        currentSongNotifier.value = null;
+        _updateEffectivePlaybackMode();
+        return;
+      }
+
       if (currentItem is MediaItem) {
         final newFilename = currentItem.id;
+        final queueId = currentItem.extras?['queueId'] as String?;
+        final entryChanged =
+            _currentSongFilename != newFilename || _currentQueueId != queueId;
 
         // Stats tracking
-        if (_currentSongFilename != null &&
-            _currentSongFilename != newFilename) {
+        if (_currentSongFilename != null && entryChanged) {
           if (!_isCompleting) {
             final shouldIgnore = _isResumedFromPreviousSession &&
                 _currentSongFilename == _previousSessionSongFilename &&
@@ -803,7 +832,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
           }
         }
 
-        if (_currentSongFilename != newFilename) {
+        if (entryChanged) {
           final liveStartSec =
               max(0.0, _player.position.inMilliseconds / 1000.0);
           double songStartSec = liveStartSec;
@@ -821,15 +850,9 @@ class AudioPlayerManager extends WidgetsBindingObserver {
 
           _isCompleting = false;
           _currentSongFilename = newFilename;
-          _currentListenStartedAt = DateTime.now();
+          _currentListenId = null;
           _currentSongQueueSnapshotId = null;
-          final currentIdx = _player.currentIndex;
-          _currentQueueId = currentIdx != null &&
-                  currentIdx >= 0 &&
-                  currentIdx < _effectiveQueue.length &&
-                  _effectiveQueue[currentIdx].song.filename == newFilename
-              ? _effectiveQueue[currentIdx].queueId
-              : null;
+          _currentQueueId = queueId;
           _foregroundDuration = 0.0;
           _backgroundDuration = 0.0;
           _playStartTime = _player.playing ? DateTime.now() : null;
@@ -840,7 +863,9 @@ class AudioPlayerManager extends WidgetsBindingObserver {
           _warmWaveform(song);
           _optimizeCoverForCurrentSong(song);
           _isResumedFromPreviousSession = false;
-          _savePlaybackState();
+          if (_playbackQueueReady && !_settlingQueueMutation) {
+            unawaited(_checkpointPlaybackState());
+          }
 
           // No palette warm here: the current track's palette is extracted
           // below and the next track's by [_preExtractNextColor]. A radius-1
@@ -1673,7 +1698,11 @@ class AudioPlayerManager extends WidgetsBindingObserver {
   /// library size — and startup alone triggers it from a dozen call sites.
   /// Callers that need the write to have landed use [savePlaybackState].
   void _savePlaybackState() {
-    if (_playbackStateSaveTimer?.isActive ?? false) return;
+    if (!_playbackQueueReady ||
+        _playerMutationDepth > 0 ||
+        (_playbackStateSaveTimer?.isActive ?? false)) {
+      return;
+    }
     _playbackStateSaveTimer = Timer(_playbackStateSaveInterval, () {
       unawaited(_writePlaybackState());
     });
@@ -1683,14 +1712,18 @@ class AudioPlayerManager extends WidgetsBindingObserver {
   /// callers that are adopting a position the player has not settled onto yet.
   Future<void> _writePlaybackState(
       {bool force = false, int? positionMs}) async {
+    if (!_playbackQueueReady || _playerMutationDepth > 0) return;
     final currentIndex = _player.currentIndex;
-    final currentSong =
-        (currentIndex != null && currentIndex < _effectiveQueue.length)
-            ? _effectiveQueue[currentIndex].song
-            : null;
+    final currentItem = currentIndex != null &&
+            currentIndex >= 0 &&
+            currentIndex < _effectiveQueue.length
+        ? _effectiveQueue[currentIndex]
+        : null;
 
     final state = {
-      'last_song_filename': currentSong?.filename,
+      'last_song_filename': currentItem?.song.filename,
+      'last_queue_id': currentItem?.queueId,
+      'priority_queue_ids': List<String>.of(_sessionTopOrder),
       'last_effective_queue': _effectiveQueue.map((e) => e.toJson()).toList(),
       'last_original_queue': _originalQueue.map((e) => e.toJson()).toList(),
       'last_position_ms': positionMs ?? _player.position.inMilliseconds,
@@ -1699,15 +1732,21 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       'preferred_media_mode': preferredMediaModeNotifier.value.name,
     };
 
-    await _storageService.savePlaybackState(state);
-    unawaited(_syncCurrentQueue(currentSong?.filename,
+    final localSave = _storageService.savePlaybackState(state);
+    unawaited(_syncCurrentQueue(currentItem?.song.filename,
         force: force, positionMs: positionMs));
+    await localSave;
   }
 
   /// Writes the playback state immediately, cancelling any coalesced write.
   Future<void> savePlaybackState() async {
+    await _queueMutationChain;
+    await _checkpointPlaybackState(force: true);
+  }
+
+  Future<void> _checkpointPlaybackState({bool force = false, int? positionMs}) {
     _playbackStateSaveTimer?.cancel();
-    await _writePlaybackState(force: true);
+    return _writePlaybackState(force: force, positionMs: positionMs);
   }
 
   // Latched once the user has played something, so a cold-start default queue
@@ -1759,7 +1798,6 @@ class AudioPlayerManager extends WidgetsBindingObserver {
   /// the database, where a concurrent local save could already have
   /// overwritten it.
   Future<void> _applySyncedQueue(Map<String, dynamic> q) async {
-    final wasPlaying = _player.playing;
     List<QueueItem> items(Object? names) => [
           for (final n in (names as List? ?? const []))
             if (_lookupSong('$n') case final song?) QueueItem(song: song),
@@ -1770,9 +1808,11 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     final idx = eff.indexWhere((e) => e.song.filename == q['current']);
     final pulledMs = (q['position_ms'] as num?)?.toInt() ?? 0;
     await _runSerializedQueueMutation(() async {
+      final wasPlaying = _player.playing;
       _effectiveQueue = eff;
       _originalQueue = orig.isEmpty ? List.of(eff) : orig;
       _currentPlaylistId = q['playlist_id'] as String?;
+      _sessionTopOrder.clear();
       _rememberedUpcomingIds = null;
       _pendingQueueSongs = null;
       _pendingQueuePlaylistId = null;
@@ -1789,16 +1829,11 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         [for (final e in _effectiveQueue) e.song],
         playlistId: _currentPlaylistId,
       );
-    });
-    _syncedEff = [for (final e in _effectiveQueue) e.song.filename];
-    _syncedOrig = [for (final e in _originalQueue) e.song.filename];
-    _syncedCurrent = q['current'] as String?;
-    _syncedPositionMs = idx < 0 ? 0 : pulledMs;
-    _updateQueueNotifier();
-    // Persist the position just adopted rather than re-reading the player, which
-    // has only just been handed the sources. No force: this row came from the
-    // cloud and rewriting it from an unsettled playhead is what lost it.
-    await _writePlaybackState(positionMs: _syncedPositionMs);
+      _syncedEff = [for (final e in _effectiveQueue) e.song.filename];
+      _syncedOrig = [for (final e in _originalQueue) e.song.filename];
+      _syncedCurrent = q['current'] as String?;
+      _syncedPositionMs = idx < 0 ? 0 : pulledMs;
+    }, checkpointPositionMs: idx < 0 ? 0 : pulledMs);
   }
 
   void _updateDurations() {
@@ -1839,14 +1874,16 @@ class AudioPlayerManager extends WidgetsBindingObserver {
           _recentCompletedArtists.removeAt(0);
         }
       }
+      _bindUnrecordedListenToQueue();
       unawaited(_statsService.trackStats({
+        'uid': _currentListenId ??= const Uuid().v4(),
         'song_filename': _currentSongFilename!,
         'duration_played': record.durationPlayed,
         'foreground_duration': record.foreground,
         'background_duration': record.background,
         'total_length': record.totalLength,
         'source': _sourceFor(_currentQueueId)?.dbValue,
-        'queue_id': _currentSongQueueSnapshotId ??= _currentQueueSnapshotId,
+        'queue_id': _currentSongQueueSnapshotId,
       }));
     }
     _foregroundDuration = 0.0;
@@ -1857,6 +1894,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       _playStartTime = DateTime.now();
     }
     unawaited(_statsService.flush().whenComplete(() {
+      if (_settledSequenceController.isClosed) return;
       _tasteDirty = true;
       // Committed: the queue's played list now includes what just finished.
       queuePlayedRevision.value++;
@@ -1886,7 +1924,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     try {
       return await Isolate.run(() => {
             for (final path in candidates)
-              if (!File(path).existsSync()) path,
+              if (_isMissingLocalFile(path)) path,
           });
     } catch (e) {
       // If the isolate cannot run, keep every entry rather than wrongly
@@ -1896,7 +1934,18 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     }
   }
 
-  Future<void> init(List<Song> songs, {bool autoSelect = false}) async {
+  Future<void> init(List<Song> songs, {bool autoSelect = false}) =>
+      _runSerializedQueueMutation(() async {
+        if (autoSelect && _playbackQueueReady) return;
+        _playbackQueueReady =
+            await _restoreQueue(songs, autoSelect: autoSelect);
+      }, checkpoint: false);
+
+  Future<bool> _restoreQueue(List<Song> songs,
+      {required bool autoSelect}) async {
+    _sessionTopOrder = [];
+    _currentPlaylistId = null;
+    _currentQueueSnapshotId = null;
     _allSongs = songs;
     _tasteDirty = true;
     unawaited(tasteSnapshot());
@@ -1915,19 +1964,25 @@ class AudioPlayerManager extends WidgetsBindingObserver {
             ? PlaybackMediaMode.video
             : PlaybackMediaMode.audio;
 
-        final List<dynamic> effJson = savedState['last_effective_queue'] ?? [];
         final List<dynamic> origJson = savedState['last_original_queue'] ?? [];
+        final List<dynamic> effJson =
+            savedState['last_effective_queue'] ?? origJson;
 
         final restoreWatch = Stopwatch()..start();
-        final effItems = _parseQueueItems(effJson);
-        final origItems = _parseQueueItems(origJson);
+        QueueItem resolve(QueueItem entry) {
+          final song = _lookupSong(entry.song.filename);
+          return song == null ? entry : entry.copyWith(song: song);
+        }
+
+        final effItems = _parseQueueItems(effJson).map(resolve).toList();
+        final origItems = _parseQueueItems(origJson).map(resolve).toList();
 
         // Both queues are the whole library on a cold start, so checking each
         // file inline would be hundreds of blocking stat calls on the UI
         // thread. One isolate covers both lists at once.
         final missing = await _findMissingSongPaths({
-          for (final item in effItems) item.song.url,
-          for (final item in origItems) item.song.url,
+          for (final item in [...effItems, ...origItems])
+            if (item.song.isLocal) item.song.url,
         });
         // Remote entries have no local path to lose; their audio is either
         // cached or resolved when playback reaches them. Filtering them out
@@ -1947,44 +2002,52 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         ]);
         _logSlow('init: restored saved queue', restoreWatch);
 
-        if (_effectiveQueue.isNotEmpty || _originalQueue.isNotEmpty) {
+        if (_effectiveQueue.isNotEmpty || effJson.isEmpty) {
           _currentPlaylistId = savedState['current_playlist_id'];
           _currentQueueSnapshotId = savedState['current_queue_snapshot_id'];
 
-          final savedPositionMs = savedState['last_position_ms'] ?? 0;
-          final lastSongFilename = savedState['last_song_filename'];
-
-          int initialIndex = 0;
-          Duration? resumePosition;
-
-          if (lastSongFilename != null) {
-            initialIndex = _effectiveQueue.indexWhere(
-              (item) => item.song.filename == lastSongFilename,
-            );
-            if (initialIndex != -1) {
-              resumePosition = Duration(milliseconds: savedPositionMs);
-              _previousSessionSongFilename = lastSongFilename;
-              _isResumedFromPreviousSession = true;
-              _pendingResumedSongStartSec =
-                  max(0.0, resumePosition.inMilliseconds / 1000.0);
-            } else {
-              initialIndex = 0;
-            }
+          final cursor = queue_ops.restoreCursor(
+            effItems,
+            _effectiveQueue,
+            currentId: savedState['last_queue_id'] as String?,
+            currentFilename: savedState['last_song_filename'] as String?,
+          );
+          final resumePosition = cursor.resume
+              ? Duration(
+                  milliseconds:
+                      max(0, savedState['last_position_ms'] as int? ?? 0))
+              : null;
+          if (resumePosition != null) {
+            _previousSessionSongFilename =
+                _effectiveQueue[cursor.index].song.filename;
+            _isResumedFromPreviousSession = true;
+            _pendingResumedSongStartSec =
+                resumePosition.inMilliseconds / 1000.0;
           }
+          _sessionTopOrder = queue_ops.pruneSessionTopOrder(
+            _effectiveQueue,
+            _effectiveQueue.isEmpty ? -1 : cursor.index,
+            (savedState['priority_queue_ids'] as List? ?? [])
+                .whereType<String>()
+                .toList(),
+          );
 
           await _rebuildQueue(
-            initialIndex: initialIndex,
+            initialIndex: cursor.index,
             startPlaying: false,
             initialPosition: resumePosition,
           );
           _updateEffectivePlaybackMode();
-          return;
+          return true;
         }
       } catch (e) {
-        // Ignore
+        debugPrint('AudioPlayerManager: could not restore the queue: $e');
       }
     }
 
+    _currentQueueSnapshotId = null;
+    _currentPlaylistId = null;
+    _sessionTopOrder.clear();
     _originalQueue = songs.map((s) => QueueItem(song: s)).toList();
     _effectiveQueue = List.from(_originalQueue);
 
@@ -2016,6 +2079,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         startPlaying: false,
         initialPosition: resumePosition);
     _updateEffectivePlaybackMode();
+    return songs.isNotEmpty;
   }
 
   void refreshSongs(
@@ -2023,6 +2087,21 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     String? previousFilename,
     Map<String, String>? filenameRemaps,
   }) {
+    _runSerializedQueueMutation(
+      () => _refreshSongs(
+        newSongs,
+        previousFilename: previousFilename,
+        filenameRemaps: filenameRemaps,
+      ),
+      checkpoint: false,
+    ).then((_) => _savePlaybackState()).ignore();
+  }
+
+  Future<void> _refreshSongs(
+    List<Song> newSongs, {
+    String? previousFilename,
+    Map<String, String>? filenameRemaps,
+  }) async {
     final oldSongMapKeys = _songMap.keys.toSet();
     _allSongs = newSongs.where((s) => !_isHidden(s.filename)).toList();
     _tasteDirty = true;
@@ -2068,7 +2147,6 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         .toList();
 
     _updateQueueNotifier();
-    _savePlaybackState();
     _updateEffectivePlaybackMode();
 
     final remappedCurrent =
@@ -2092,7 +2170,10 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     if (currentIdx != null &&
         currentItemBefore != null &&
         (filenameRemaps?.isNotEmpty ?? false || previousFilename != null)) {
-      _rebuildQueue(initialIndex: currentIdx, startPlaying: _player.playing);
+      await _rebuildQueueInner(
+        initialIndex: currentIdx,
+        startPlaying: _player.playing,
+      );
     }
   }
 
@@ -2327,16 +2408,29 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       if (_playerMutationDepth == 0) {
         // Publish the authoritative model once the whole mutation has landed.
         _updateQueueNotifier();
-        _emitSettledSequence(_player.sequenceState);
+        _settlingQueueMutation = true;
+        try {
+          _emitSettledSequence(_player.sequenceState);
+        } finally {
+          _settlingQueueMutation = false;
+        }
       }
     }
   }
 
   Future<T> _runSerializedQueueMutation<T>(
-    Future<T> Function() mutation,
-  ) {
-    final next =
-        _queueMutationChain.then((_) => _guardPlayerMutation(mutation));
+    Future<T> Function() mutation, {
+    bool checkpoint = true,
+    int? checkpointPositionMs,
+  }) {
+    final next = _queueMutationChain.then((_) async {
+      final result = await _guardPlayerMutation(mutation);
+      if (checkpoint) {
+        _playbackQueueReady = true;
+        await _checkpointPlaybackState(positionMs: checkpointPositionMs);
+      }
+      return result;
+    });
     _queueMutationChain = next.then<void>(
       (_) {},
       onError: (e, _) {
@@ -2392,6 +2486,14 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     List<Song> songs, {
     ShuffleContext? context,
     bool saveSnapshot = true,
+  }) =>
+      _runSerializedQueueMutation(() =>
+          _shuffleAndPlay(songs, context: context, saveSnapshot: saveSnapshot));
+
+  Future<void> _shuffleAndPlay(
+    List<Song> songs, {
+    ShuffleContext? context,
+    bool saveSnapshot = true,
   }) async {
     if (songs.isEmpty) return;
 
@@ -2419,6 +2521,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     _invalidateShuffleCache();
     _rememberedUpcomingIds = null;
 
+    _sessionTopOrder.clear();
     // Set up fresh queue (always replaces current queue entirely)
     _originalQueue = songs.map((s) => QueueItem(song: s)).toList();
     _currentPlaylistId = null;
@@ -2452,10 +2555,9 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         playlistId: null,
       );
     } else {
+      _bindUnrecordedListenToQueue();
       _currentQueueSnapshotId = null;
     }
-
-    _savePlaybackState();
   }
 
   /// Same shuffle as [shuffleAndPlay], but the current song keeps playing and
@@ -2509,7 +2611,6 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       _warmThemePalettesAroundIndex(currentIndex);
       _updateQueueNotifier();
       await _updateCurrentSnapshotSongs();
-      _savePlaybackState();
     });
   }
 
@@ -2553,7 +2654,6 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       }
       _updateQueueNotifier();
       await _updateCurrentSnapshotSongs();
-      _savePlaybackState();
     });
   }
 
@@ -2629,11 +2729,23 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       if (_currentQueueSnapshotId != null) {
         await _updateCurrentSnapshotSongs();
       }
-      _savePlaybackState();
     });
   }
 
   Future<void> replaceQueue(
+    List<Song> songs, {
+    String? playlistId,
+    bool forceLinear = false,
+    bool saveSnapshot = true,
+    bool clearCurrentSong = false,
+  }) =>
+      _runSerializedQueueMutation(() => _replaceQueue(songs,
+          playlistId: playlistId,
+          forceLinear: forceLinear,
+          saveSnapshot: saveSnapshot,
+          clearCurrentSong: clearCurrentSong));
+
+  Future<void> _replaceQueue(
     List<Song> songs, {
     String? playlistId,
     bool forceLinear = false,
@@ -2707,14 +2819,14 @@ class AudioPlayerManager extends WidgetsBindingObserver {
 
     if (saveSnapshot) {
       await _saveQueueSnapshot(
-        [for (final item in _effectiveQueue.sublist(prepended)) item.song],
+        [for (final item in _effectiveQueue.skip(prepended)) item.song],
         playlistId: playlistId,
       );
     } else {
+      _bindUnrecordedListenToQueue();
       _currentQueueSnapshotId = null;
     }
 
-    _savePlaybackState();
     _updateQueueNotifier();
   }
 
@@ -2727,6 +2839,11 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       {String? playlistId}) async {
     if (songs.isEmpty) return;
 
+    if (_player.sequenceState.currentSource?.tag case final MediaItem tag) {
+      if (tag.extras?['queueId'] != _currentQueueId) {
+        _bindUnrecordedListenToQueue();
+      }
+    }
     final songFilenames = songs.map((s) => s.filename).toList();
     final source = playlistId ?? 'shuffle';
     final snapshot = QueueSnapshot.create(
@@ -2734,7 +2851,6 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       source: source,
       deviceId: SyncService.instance.deviceId,
     );
-    _currentQueueSnapshotId = snapshot.id;
     try {
       await DatabaseService.instance.saveQueueSnapshot(
         snapshot.id,
@@ -2743,11 +2859,11 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         snapshot.source,
         snapshot.songFilenames,
       );
+      _currentQueueSnapshotId = snapshot.id;
       // Trim the queue history so it doesn't grow unbounded across long
       // sessions. Runs only on fresh insertions.
       unawaited(DatabaseService.instance.pruneQueueSnapshots());
       _notifyQueueHistoryChanged();
-      _savePlaybackState();
     } catch (e) {
       debugPrint('Failed to save queue snapshot: $e');
     }
@@ -2783,6 +2899,12 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     final ref = _ref;
     if (ref == null || !ref.mounted) return;
     ref.invalidate(queueHistoryProvider);
+  }
+
+  void _bindUnrecordedListenToQueue() {
+    if (_currentListenId == null) {
+      _currentSongQueueSnapshotId ??= _currentQueueSnapshotId;
+    }
   }
 
   void setPendingQueueReplacement(List<Song> songs, {String? playlistId}) {
@@ -2835,7 +2957,6 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       } else {
         await _updateCurrentSnapshotSongs();
       }
-      _savePlaybackState();
     });
   }
 
@@ -3281,7 +3402,10 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     bool startPlaying = true,
     Duration? initialPosition,
   }) async {
-    if (_effectiveQueue.isEmpty) return;
+    if (_effectiveQueue.isEmpty) {
+      await _player.clearAudioSources();
+      return;
+    }
     // Best-effort: ensures POST_NOTIFICATIONS is granted on Android 13+
     // so the MediaStyle notification actually appears. No-op on older
     // Android and does not block playback if denied.
@@ -3290,6 +3414,9 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     // Drop entries whose files vanished (renamed outside the app, unmounted
     // SD card, revoked permission). Feeding them to ExoPlayer stalls the
     // whole queue with no audible error.
+    final requestedIndex = (initialIndex ?? _player.currentIndex ?? 0)
+        .clamp(0, _effectiveQueue.length - 1);
+    final requestedItem = _effectiveQueue[requestedIndex];
     final missing = _effectiveQueue
         .where(
             (item) => item.song.isLocal && _isMissingLocalFile(item.song.url))
@@ -3301,6 +3428,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       debugPrint(
           'AudioPlayerManager: ${missing.length} track${missing.length == 1 ? '' : 's'} unreadable — check storage permission (${missing.first.song.filename}${missing.length > 1 ? ', …' : ''})');
       if (_effectiveQueue.isEmpty) {
+        await _player.clearAudioSources();
         _updateQueueNotifier();
         return;
       }
@@ -3308,8 +3436,10 @@ class AudioPlayerManager extends WidgetsBindingObserver {
 
     final sequenceState = _player.sequenceState;
     final currentMediaItem = sequenceState.currentSource?.tag as MediaItem?;
-    final requestedIndex = initialIndex ?? _player.currentIndex ?? 0;
-    final targetIndex = requestedIndex.clamp(0, _effectiveQueue.length - 1);
+    final survivingIndex = _effectiveQueue.indexOf(requestedItem);
+    final targetIndex = survivingIndex < 0
+        ? requestedIndex.clamp(0, _effectiveQueue.length - 1)
+        : survivingIndex;
     final currentItem =
         (targetIndex >= 0 && targetIndex < _effectiveQueue.length)
             ? _effectiveQueue[targetIndex]
@@ -3328,7 +3458,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     final currentPosition = _player.position;
 
     Duration position = Duration.zero;
-    if (initialPosition != null) {
+    if (initialPosition != null && survivingIndex >= 0) {
       position = initialPosition;
     } else if (currentMediaItem != null && currentItem != null) {
       if (currentQueueId == currentItem.queueId) {
@@ -3346,17 +3476,22 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         _createAudioSource(
           _effectiveQueue[i],
           awaitCover: i == targetIndex,
-          resolveRemoteNow: i == targetIndex,
+          resolveRemoteNow: i == targetIndex && startPlaying,
         ),
     ]);
     _logSlow('rebuild: built ${sources.length} sources', buildWatch);
 
     final setWatch = Stopwatch()..start();
+    final lazyRestore = !startPlaying &&
+        !_player.playing &&
+        currentItem?.song.isYoutube == true;
     await _player.setAudioSources(
       sources,
+      preload: !lazyRestore,
       initialIndex: targetIndex,
       initialPosition: position,
     );
+    if (lazyRestore) await _player.seek(position, index: targetIndex);
     _logSlow('rebuild: setAudioSources(${sources.length})', setWatch);
     _updateEffectivePlaybackMode(currentItem?.song);
 
@@ -3430,95 +3565,82 @@ class AudioPlayerManager extends WidgetsBindingObserver {
 
   Future<void> playNext(Song song) async {
     await _runSerializedQueueMutation(() async {
-      var currentIndex = _player.currentIndex ?? -1;
       final preventMerged =
           _ref?.read(settingsProvider).preventMergedDuplicates ?? true;
-
-      final mergedSiblings =
-          preventMerged ? _getMergedSiblings(song.filename) : const <String>[];
-
       final candidate = QueueItem(song: song);
-      _tagSource(candidate.queueId, PlaySource.queued);
-
-      // Merged-group fix: if a sibling of the requested song already sits in
-      // the upcoming section, remove that sibling and insert the *requested*
-      // file instead of moving the sibling (which was the previous bug).
-      if (mergedSiblings.isNotEmpty) {
-        final directExists =
-            _effectiveQueue.any((item) => item.song.filename == song.filename);
-        if (!directExists) {
-          var siblingIdx = -1;
-          for (final sibling in mergedSiblings) {
-            siblingIdx = _effectiveQueue
-                .indexWhere((item) => item.song.filename == sibling);
-            if (siblingIdx != -1) break;
-          }
-          if (siblingIdx > currentIndex) {
-            final siblingQueueId = _effectiveQueue[siblingIdx].queueId;
-            _effectiveQueue.removeAt(siblingIdx);
-            try {
-              await _player.removeAudioSourceAt(siblingIdx);
-            } catch (e) {
-              debugPrint('playNext: failed to remove merged sibling: $e');
-            }
-            _sessionTopOrder =
-                _sessionTopOrder.where((id) => id != siblingQueueId).toList();
-            // currentIndex unchanged because removal was after it, but clamp
-            // defensively if the player index was affected.
-            currentIndex = (_player.currentIndex ?? currentIndex)
-                .clamp(-1, _effectiveQueue.length - 1);
-          }
-        }
+      final siblings =
+          preventMerged ? _getMergedSiblings(song.filename) : const <String>[];
+      ({queue_ops.QueuePlan placement, List<int> remove}) plan(int index) =>
+          queue_ops.planPlayNext(
+            _effectiveQueue,
+            index,
+            candidate,
+            sessionTopOrder: _sessionTopOrder,
+            mergedSiblings: siblings,
+          );
+      var edit = plan(_player.currentIndex ?? -1);
+      AudioSource? source;
+      if (!edit.placement.isMove) {
+        source = await _createAudioSource(candidate);
+        edit = plan(_player.currentIndex ?? -1);
       }
-
-      final plan = queue_ops.planPlayNext(
-        _effectiveQueue,
-        currentIndex,
-        candidate,
-        sessionTopOrder: _sessionTopOrder,
-      );
-
-      if (plan.isMove) {
-        final from = plan.from!;
-        // Already next up: the entry is where it should be, but it still joins
-        // the top order so a later Play Next queues behind it.
-        if (from != plan.to) {
-          final item = _effectiveQueue.removeAt(from);
-          _effectiveQueue.insert(plan.to, item);
-          try {
-            await _player.moveAudioSource(from, plan.to);
-          } catch (e) {
-            _effectiveQueue.removeAt(plan.to);
-            _effectiveQueue.insert(from, item);
-            rethrow;
-          }
-        }
-      } else {
-        _effectiveQueue.insert(plan.to, plan.item);
-        try {
-          final source = await _createAudioSource(plan.item);
-          await _player.insertAudioSource(plan.to, source);
-        } catch (e) {
-          _effectiveQueue.removeAt(plan.to);
-          rethrow;
-        }
-      }
-
-      _sessionTopOrder = queue_ops.updateSessionTopOrder(
-        _sessionTopOrder,
-        plan.item.queueId,
-        isOverride: false,
-      );
-      _sessionTopOrder = queue_ops.pruneSessionTopOrder(
-        _effectiveQueue,
-        _player.currentIndex ?? -1,
-        _sessionTopOrder,
-      );
-
-      _updateQueueNotifier();
-      _savePlaybackState();
+      await _applyPriorityEdit(edit.placement,
+          remove: edit.remove, source: source);
+      _tagSource(edit.placement.item.queueId, PlaySource.queued);
+      _rememberPriority(edit.placement.item.queueId);
+      _syncCoverWarmer();
       await _updateCurrentSnapshotSongs();
     });
+  }
+
+  void _rememberPriority(String queueId, {bool override = false}) {
+    _sessionTopOrder = queue_ops.pruneSessionTopOrder(
+      _effectiveQueue,
+      _player.currentIndex ?? -1,
+      queue_ops.updateSessionTopOrder(
+        _sessionTopOrder,
+        queueId,
+        isOverride: override,
+      ),
+    );
+    _rememberedUpcomingIds = null;
+  }
+
+  Future<void> _applyPriorityEdit(
+    queue_ops.QueuePlan plan, {
+    List<int> remove = const [],
+    AudioSource? source,
+  }) async {
+    if (remove.isEmpty && plan.from == plan.to) return;
+    final before = _effectiveQueue;
+    final next = List<QueueItem>.of(before);
+    for (final index in remove) {
+      next.removeAt(index);
+    }
+    final updated = queue_ops.applyPlan(next, plan);
+    try {
+      for (final index in remove) {
+        await _player.removeAudioSourceAt(index);
+      }
+      final from = plan.from;
+      if (from == null) {
+        await _player.insertAudioSource(plan.to, source!);
+      } else if (from != plan.to) {
+        await _player.moveAudioSource(from, plan.to);
+      }
+    } catch (_) {
+      // just_audio can change its Dart playlist before the platform call fails.
+      final currentTag = _player.sequenceState.currentSource?.tag;
+      final currentId =
+          currentTag is MediaItem ? (currentTag.extras?['queueId']) : null;
+      final index = before.indexWhere((item) => item.queueId == currentId);
+      await _rebuildQueueInner(
+        initialIndex: index < 0 ? null : index,
+        startPlaying: _player.playing,
+      );
+      rethrow;
+    }
+    _effectiveQueue = updated;
   }
 
   Future<void> reorderQueue(int oldIndex, int newIndex) async {
@@ -3544,15 +3666,13 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         _updateQueueNotifier();
         rethrow;
       }
-      _savePlaybackState();
       await _updateCurrentSnapshotSongs();
     });
   }
 
   /// Moves a queued entry to the top of the upcoming section — immediately
   /// after the current track (if already in top order, overriding position), or
-  /// after the furthest-along top entry in [_sessionTopOrder] that is still
-  /// upcoming.
+  /// after the priority entries immediately following the current track.
   Future<void> moveUpcomingToTop(String queueId) async {
     await _runSerializedQueueMutation(() async {
       final currentIndex = _player.currentIndex ?? -1;
@@ -3567,55 +3687,34 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       );
       if (plan == null) return;
 
-      final from = plan.from!;
-      final item = _effectiveQueue.removeAt(from);
-      _effectiveQueue.insert(plan.to, item);
-      try {
-        await _player.moveAudioSource(from, plan.to);
-      } catch (e) {
-        _effectiveQueue.removeAt(plan.to);
-        _effectiveQueue.insert(from, item);
-        rethrow;
-      }
-
-      _sessionTopOrder = queue_ops.updateSessionTopOrder(
-        _sessionTopOrder,
-        queueId,
-        isOverride: isOverride,
-      );
-      _sessionTopOrder = queue_ops.pruneSessionTopOrder(
-        _effectiveQueue,
-        _player.currentIndex ?? -1,
-        _sessionTopOrder,
-      );
-
-      _updateQueueNotifier();
-      _savePlaybackState();
+      await _applyPriorityEdit(plan);
+      _rememberPriority(queueId, override: isOverride);
+      _syncCoverWarmer();
       await _updateCurrentSnapshotSongs();
     });
   }
 
   Future<void> addToQueue(Song song) async {
-    if (_effectiveQueue.isEmpty) return playSong(song);
-
     await _runSerializedQueueMutation(() async {
+      if (_effectiveQueue.isEmpty) {
+        await _playSong(song);
+        return;
+      }
       final item = QueueItem(song: song);
-      final originalItem = QueueItem(song: song);
       _tagSource(item.queueId, PlaySource.queued);
       _effectiveQueue.add(item);
-      _originalQueue.add(originalItem);
+      _originalQueue.add(item);
 
       try {
         await _player.addAudioSource(await _createAudioSource(item));
       } catch (_) {
         _effectiveQueue.remove(item);
-        _originalQueue.remove(originalItem);
+        _originalQueue.remove(item);
         _itemSource.remove(item.queueId);
         rethrow;
       }
 
       _updateQueueNotifier();
-      _savePlaybackState();
       await _updateCurrentSnapshotSongs();
       _syncCoverWarmer(_player.currentIndex);
     });
@@ -3635,7 +3734,6 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         rethrow;
       }
       _updateQueueNotifier();
-      _savePlaybackState();
       await _updateCurrentSnapshotSongs();
     });
   }
@@ -3652,7 +3750,6 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         rethrow;
       }
       _updateQueueNotifier();
-      _savePlaybackState();
       await _updateCurrentSnapshotSongs();
     });
   }
@@ -3676,7 +3773,6 @@ class AudioPlayerManager extends WidgetsBindingObserver {
 
       _sessionTopOrder.clear();
       _updateQueueNotifier();
-      _savePlaybackState();
       await _updateCurrentSnapshotSongs();
     });
   }
@@ -3729,7 +3825,6 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       }
 
       _updateQueueNotifier();
-      _savePlaybackState();
       await _updateCurrentSnapshotSongs();
 
       await _player.seek(Duration.zero, index: targetIndex);
@@ -3760,7 +3855,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     _clearGapState();
     // Flush before the player goes away: the state is read from it, and a
     // coalesced write may still be pending.
-    unawaited(savePlaybackState());
+    unawaited(_checkpointPlaybackState(force: true));
     SyncService.instance.beforeRun = null;
     _player.dispose();
     shuffleNotifier.dispose();

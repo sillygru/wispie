@@ -120,41 +120,46 @@ pub fn plan_move_upcoming_to_top(request: &Value) -> Value {
     }
 
     let order = strings(request, "sessionTopOrder");
+    let start = current as usize + 1;
     let target = if order.iter().any(|id| id == queue_id) {
-        current + 1
+        start
     } else {
-        let mut last_top = current;
-        for top_id in order {
-            if top_id == queue_id {
-                continue;
-            }
-            if let Some(index) = queue_ids.iter().position(|id| id == &top_id) {
-                if index as i64 > current && index as i64 > last_top {
-                    last_top = index as i64;
-                }
-            }
-        }
-        last_top + 1
+        priority_end(&queue_ids, start, &order)
     };
-    let mut target = target.clamp(0, queue_ids.len() as i64);
-    if (source as i64) < target {
-        target -= 1;
-    }
-    if target < 0 || target as usize >= queue_ids.len() || source as i64 == target {
-        return json!({"valid": false});
-    }
     json!({"valid": true, "from": source, "to": target})
 }
 
+fn priority_end(queue_ids: &[String], start: usize, order: &[String]) -> usize {
+    start
+        + queue_ids[start..]
+            .iter()
+            .take_while(|id| order.contains(id))
+            .count()
+}
+
 pub fn plan_play_next(request: &Value) -> Value {
-    let queue_ids = strings(request, "queueIds");
-    let filenames = strings(request, "filenames");
+    let mut queue_ids = strings(request, "queueIds");
+    let mut filenames = strings(request, "filenames");
+    if queue_ids.len() != filenames.len() {
+        return json!({"valid": false});
+    }
     let current = request
         .get("currentIndex")
         .and_then(Value::as_i64)
         .unwrap_or(-1);
     let candidate_filename = text(request, "candidateFilename");
-    let start = (current + 1).clamp(0, filenames.len() as i64) as usize;
+    let start = current.saturating_add(1).clamp(0, filenames.len() as i64) as usize;
+    let siblings = strings(request, "mergedSiblings");
+    let removed = (start..filenames.len())
+        .rev()
+        .filter(|&index| {
+            filenames[index] != candidate_filename && siblings.contains(&filenames[index])
+        })
+        .collect::<Vec<_>>();
+    for &index in &removed {
+        filenames.remove(index);
+        queue_ids.remove(index);
+    }
     let upcoming = filenames
         .iter()
         .enumerate()
@@ -162,28 +167,44 @@ pub fn plan_play_next(request: &Value) -> Value {
         .find_map(|(index, filename)| (filename == candidate_filename).then_some(index));
     let session_top_order = strings(request, "sessionTopOrder");
 
-    let mut last_top = current;
-    for top_id in session_top_order {
-        if upcoming.is_some_and(|index| queue_ids.get(index) == Some(&top_id)) {
-            continue;
-        }
-        if let Some(index) = queue_ids.iter().position(|id| id == &top_id) {
-            if index as i64 > current && index as i64 > last_top {
-                last_top = index as i64;
-            }
-        }
-    }
-    let target = (last_top + 1).clamp(0, queue_ids.len() as i64);
+    let target = priority_end(&queue_ids, start, &session_top_order);
     if let Some(source) = upcoming {
-        let to = if source as i64 >= target {
-            target
-        } else {
-            target - 1
-        };
-        json!({"valid": true, "from": source, "to": to, "source": source})
+        let to = source.min(target);
+        json!({"valid": true, "from": source, "to": to, "source": source, "remove": removed})
     } else {
-        json!({"valid": true, "from": Value::Null, "to": target, "source": Value::Null})
+        json!({"valid": true, "from": Value::Null, "to": target, "source": Value::Null,
+            "remove": removed})
     }
+}
+
+pub fn restore_cursor(request: &Value) -> Value {
+    let ids = strings(request, "queueIds");
+    let filenames = strings(request, "filenames");
+    let surviving = strings(request, "survivingIds");
+    let saved_id = text(request, "currentId");
+    let saved_filename = text(request, "currentFilename");
+    let previous = ids.iter().position(|id| id == saved_id).or_else(|| {
+        filenames
+            .iter()
+            .take(ids.len())
+            .position(|filename| filename == saved_filename)
+    });
+    let Some(previous) = previous else {
+        return json!({"index": 0, "resume": false});
+    };
+    let positions: HashMap<_, _> = surviving
+        .iter()
+        .enumerate()
+        .map(|(index, id)| (id, index))
+        .collect();
+    if let Some(index) = positions.get(&ids[previous]) {
+        return json!({"index": index, "resume": true});
+    }
+    let index = ids[previous + 1..]
+        .iter()
+        .find_map(|id| positions.get(id).copied())
+        .unwrap_or_else(|| surviving.len().saturating_sub(1));
+    json!({"index": index, "resume": false})
 }
 
 pub fn apply_plan(request: &Value) -> Value {

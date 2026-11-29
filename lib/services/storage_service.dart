@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
@@ -285,17 +286,35 @@ class StorageService {
     });
   }
 
-  Future<void> savePlaybackState(Map<String, dynamic> state) async {
-    try {
-      final file = await _getPlaybackStateFile();
-      await file.writeAsString(jsonEncode(state));
-    } catch (e) {
-      debugPrint('Error saving playback state: $e');
-    }
+  static Future<void> _playbackWrites = Future<void>.value();
+
+  Future<void> savePlaybackState(Map<String, dynamic> state) {
+    _playbackWrites = _playbackWrites.then((_) async {
+      try {
+        final file = await _getPlaybackStateFile();
+        await _writePlaybackFile(file.path, state);
+      } catch (e) {
+        debugPrint('Error saving playback state: $e');
+      }
+    });
+    return _playbackWrites;
   }
+
+  static Future<void> _writePlaybackFile(
+    String path,
+    Map<String, dynamic> state,
+  ) =>
+      Isolate.run(() {
+        runCoreCommand(
+          'file_workflow',
+          {'op': 'write', 'path': path},
+          bytes: utf8.encode(jsonEncode(state)),
+        );
+      });
 
   Future<Map<String, dynamic>?> loadPlaybackState() async {
     try {
+      await _playbackWrites;
       final file = await _getPlaybackStateFile();
       if (!await file.exists()) return null;
 

@@ -191,6 +191,7 @@ class NativeAccel {
     required int currentIndex,
     required String candidateFilename,
     required List<String> sessionTopOrder,
+    required List<String> mergedSiblings,
   }) =>
       _ask({
         'command': 'queue_plan_play_next',
@@ -199,6 +200,7 @@ class NativeAccel {
         'currentIndex': currentIndex,
         'candidateFilename': candidateFilename,
         'sessionTopOrder': sessionTopOrder,
+        'mergedSiblings': mergedSiblings,
       });
 
   static Map<String, dynamic> applyQueuePlan({

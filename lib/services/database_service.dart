@@ -1410,8 +1410,8 @@ class DatabaseService {
   /// One entry per event rather than per track: a song heard at scattered
   /// points in the queue was heard that many times, and collapsing the rows
   /// made the queue's played list disagree with what the listener did.
-  Future<List<({String filename, double timestamp})>> getQueueListens(
-      String queueId) async {
+  Future<List<({String? id, String filename, double timestamp})>>
+      getQueueListens(String queueId) async {
     await _ensureInitialized();
     final stats = _statsDatabase;
     if (stats == null || queueId.isEmpty) return const [];
@@ -1421,6 +1421,7 @@ class DatabaseService {
         for (final row in rows)
           if (row['song_filename'] is String && row['timestamp'] is num)
             (
+              id: row['uid'] as String?,
               filename: row['song_filename'] as String,
               timestamp: (row['timestamp'] as num).toDouble(),
             ),

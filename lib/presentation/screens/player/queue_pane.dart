@@ -676,20 +676,12 @@ class _UpNextListState extends ConsumerState<_UpNextList>
             final current = currentIndex >= 0 && currentIndex < queue.length
                 ? queue[currentIndex]
                 : null;
-            // A listen is history once it is over. The track still on screen
-            // has one in flight, written by the last pause or flush, and Now
-            // Playing already lists it. Listens of that same track recorded
-            // before this one started are finished and stay.
-            final listenStartedAt = audioManager.currentListenStartedAt;
-            final played = current == null
-                ? listens
-                : [
-                    for (final listen in listens)
-                      if (listen.song.filename != current.song.filename ||
-                          listenStartedAt == null ||
-                          listen.playedAt.isBefore(listenStartedAt))
-                        listen,
-                  ];
+            // Now Playing already shows the current listen.
+            final currentListen = audioManager.currentListenId;
+            final played = [
+              for (final listen in listens)
+                if (currentListen == null || listen.id != currentListen) listen,
+            ];
             final upcoming =
                 (currentIndex >= 0 ? queue.skip(currentIndex + 1) : queue)
                     .where((item) => !_dismissed.contains(item.queueId))

@@ -528,6 +528,10 @@ fn dispatch(
             emitter.emit(Emit::Json(queue_ops::plan_play_next(&payload)));
             Ok(())
         }
+        "queue_restore_cursor" => {
+            emitter.emit(Emit::Json(queue_ops::restore_cursor(&payload)));
+            Ok(())
+        }
         "queue_apply_plan" => {
             emitter.emit(Emit::Json(queue_ops::apply_plan(&payload)));
             Ok(())

@@ -219,6 +219,14 @@ class _MainScreenState extends ConsumerState<MainScreen>
   @override
   void initState() {
     super.initState();
+    ref.listenManual(songsProvider, (_, next) {
+      next.whenData((songs) {
+        ref
+            .read(audioPlayerManagerProvider)
+            .init(songs, autoSelect: true)
+            .ignore();
+      });
+    }, fireImmediately: true);
     _drawerController = AnimationController(
       vsync: this,
       upperBound: 1 + WideLayout.drawerOvershoot,

@@ -522,14 +522,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     final audioManager = ref.watch(audioPlayerManagerProvider);
     final accent = AppTokens.accentOf(context, ref);
 
-    ref.listen(songsProvider, (previous, next) {
-      next.whenData((songs) {
-        if (songs.isNotEmpty && (previous == null || !previous.hasValue)) {
-          audioManager.init(songs, autoSelect: true);
-        }
-      });
-    });
-
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: songsAsyncValue.when(

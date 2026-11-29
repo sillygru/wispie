@@ -1,4 +1,5 @@
 import '../../models/queue_item.dart';
+import '../../data/rust/native_command.dart';
 import 'native_accel.dart';
 
 /// Pure queue list-planning logic.
@@ -86,9 +87,8 @@ List<String> pruneSessionTopOrder(
 /// Plans moving an already-queued upcoming entry to the top section.
 ///
 /// If [queueId] is already present in [sessionTopOrder], this is an override
-/// request and it moves immediately after [currentIndex]. Otherwise, it stacks
-/// after the last active top entry in [sessionTopOrder] (or right after
-/// [currentIndex] if none are present).
+/// request and it moves immediately after [currentIndex]. Otherwise it joins
+/// the priority entries that directly follow [currentIndex].
 QueuePlan? planMoveUpcomingToTop(
   List<QueueItem> queue,
   int currentIndex,
@@ -116,14 +116,13 @@ QueuePlan? planMoveUpcomingToTop(
 /// An entry still upcoming is *moved* there, so it exists once. One that has
 /// already played, or is not queued at all, is inserted as a fresh copy.
 ///
-/// Only the exact filename triggers a move. A merged sibling is left for the
-/// caller (AudioPlayerManager) to swap for the requested file, so "Play Next"
-/// never silently moves the wrong file.
-QueuePlan planPlayNext(
+/// Upcoming merged alternatives are removed before the move or insertion.
+({QueuePlan placement, List<int> remove}) planPlayNext(
   List<QueueItem> queue,
   int currentIndex,
   QueueItem candidate, {
   List<String> sessionTopOrder = const [],
+  List<String> mergedSiblings = const [],
 }) {
   final plan = NativeAccel.planQueuePlayNext(
     queueIds: [for (final item in queue) item.queueId],
@@ -131,13 +130,39 @@ QueuePlan planPlayNext(
     currentIndex: currentIndex,
     candidateFilename: candidate.song.filename,
     sessionTopOrder: sessionTopOrder,
+    mergedSiblings: mergedSiblings,
   );
+  final remove = (plan['remove'] as List<dynamic>).cast<int>();
+  final removedIndices = remove.toSet();
+  final remaining = [
+    for (var i = 0; i < queue.length; i++)
+      if (!removedIndices.contains(i)) queue[i],
+  ];
   final source = plan['source'] as int?;
-  return QueuePlan(
-    from: plan['from'] as int?,
-    to: plan['to'] as int,
-    item: source == null ? candidate : queue[source],
+  return (
+    placement: QueuePlan(
+      from: plan['from'] as int?,
+      to: plan['to'] as int,
+      item: source == null ? candidate : remaining[source],
+    ),
+    remove: remove,
   );
+}
+
+({int index, bool resume}) restoreCursor(
+  List<QueueItem> saved,
+  List<QueueItem> surviving, {
+  String? currentId,
+  String? currentFilename,
+}) {
+  final result = runCoreCommand('queue_restore_cursor', {
+    'queueIds': [for (final item in saved) item.queueId],
+    'filenames': [for (final item in saved) item.song.filename],
+    'survivingIds': [for (final item in surviving) item.queueId],
+    'currentId': currentId,
+    'currentFilename': currentFilename,
+  });
+  return (index: result['index'] as int, resume: result['resume'] as bool);
 }
 
 /// Plans a tap on a queue row: play that entry now.

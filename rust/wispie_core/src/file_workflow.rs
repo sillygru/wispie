@@ -166,6 +166,13 @@ pub(crate) fn run(payload: &Value, bytes: Option<&[u8]>) -> Result<Value, String
     };
     let target = path("path")?;
     match payload.get("op").and_then(Value::as_str) {
+        Some("write") => {
+            let bytes = bytes.ok_or("missing file contents")?;
+            atomic_write(target, |_, file| {
+                file.write_all(bytes).map_err(|error| error.to_string())
+            })?;
+            Ok(json!({}))
+        }
         Some("replace") => {
             atomic_replace(path("source")?, target)?;
             Ok(json!({}))

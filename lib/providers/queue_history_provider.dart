@@ -52,10 +52,12 @@ final queueSnapshotSongsProvider =
 
 /// One listen inside a queue: the track, and when it was heard.
 class QueueListen {
+  final String? id;
   final Song song;
   final DateTime playedAt;
 
-  const QueueListen({required this.song, required this.playedAt});
+  const QueueListen(
+      {required this.id, required this.song, required this.playedAt});
 }
 
 /// Listens recorded in [queueId], earliest first, one entry per listen.
@@ -73,6 +75,7 @@ final queueListensProvider =
     for (final listen in listens)
       if (byFilename[listen.filename] case final song?)
         QueueListen(
+          id: listen.id,
           song: song,
           playedAt: DateTime.fromMillisecondsSinceEpoch(
             (listen.timestamp * 1000).round(),
