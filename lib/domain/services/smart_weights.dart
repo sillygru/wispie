@@ -1,9 +1,7 @@
 /// Two-stage smart shuffle weights.
 ///
-/// An artist is picked first, from a bucket (recent, lapsed, discovery), then a
-/// song is picked inside that artist. Every weight is a probability, so an
-/// artist's share of the shuffle is set by its bucket and does not shrink as the
-/// library grows. Summed over the pool, the weights are 1.
+/// Familiar scores tracks within artist buckets. Discover ranks tracks across
+/// the pool using listening frequency, skip history and library newness.
 ///
 /// Rust-backed, with no clock reads. Consumes [TasteSnapshot] from `taste_model.dart`.
 library;
@@ -27,6 +25,7 @@ class SmartCandidate<T> {
   final List<String> filenames;
   final String artistKey;
   final String albumKey;
+  final int playCount;
   final bool isFavorite;
   final bool isSuggestLess;
   final bool isInPlaylist;
@@ -36,6 +35,7 @@ class SmartCandidate<T> {
     required this.filenames,
     required this.artistKey,
     required this.albumKey,
+    this.playCount = 0,
     this.isFavorite = false,
     this.isSuggestLess = false,
     this.isInPlaylist = false,
@@ -86,6 +86,7 @@ List<Map<String, Object?>> _poolNative<T>(List<SmartCandidate<T>> pool) => [
           'filenames': candidate.filenames,
           'artistKey': candidate.artistKey,
           'albumKey': candidate.albumKey,
+          'playCount': candidate.playCount,
           'isFavorite': candidate.isFavorite,
           'isSuggestLess': candidate.isSuggestLess,
           'isInPlaylist': candidate.isInPlaylist,
@@ -105,6 +106,7 @@ Map<String, Object?> _tasteNative(TasteSnapshot taste) => {
             'longMass': entry.value.longMass,
             'saturation': entry.value.saturation,
             'skipRate': entry.value.skipRate,
+            'playCount': entry.value.playCount,
           },
       },
       'artists': {

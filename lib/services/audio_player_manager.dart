@@ -2937,11 +2937,17 @@ class AudioPlayerManager extends WidgetsBindingObserver {
           (_player.currentIndex ?? 0).clamp(0, _effectiveQueue.length - 1);
       final currentItem = _effectiveQueue[currentIndex];
       final upcoming = _effectiveQueue.sublist(currentIndex + 1);
+      final priorityIds = _sessionTopOrder.toSet();
+      final priority =
+          upcoming.takeWhile((item) => priorityIds.contains(item.queueId));
+      final remaining = upcoming.skip(priority.length).toList();
 
-      if (upcoming.length > 1) {
-        final reordered = await reorder(upcoming, currentItem);
+      if (remaining.length > 1) {
+        final reordered = await reorder(remaining, currentItem);
+        if ((_player.currentIndex ?? 0) != currentIndex) return;
         _effectiveQueue = [
           ..._effectiveQueue.sublist(0, currentIndex + 1),
+          ...priority,
           ...reordered,
         ];
         await _mutateQueueAfterIndex(currentIndex);
@@ -3205,6 +3211,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
           artistKey: keys[index],
           albumKey:
               virtual[index].representative.song.album.trim().toLowerCase(),
+          playCount: virtual[index].representative.song.playCount,
           isFavorite: _isFavorite(virtual[index].representative.song.filename),
           isSuggestLess:
               _isSuggestLess(virtual[index].representative.song.filename),
@@ -3242,6 +3249,8 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       artist: representative.song.artist,
       album: representative.song.album,
       affinity: affinities[filename] ?? SongAffinity.unknown,
+      playCount: representative.song.playCount,
+      addedAt: representative.song.createdEpochSec,
       isFavorite: _isFavorite(filename),
       isSuggestLess: _isSuggestLess(filename),
       isInPlaylist: _isInPlaylist(filename),

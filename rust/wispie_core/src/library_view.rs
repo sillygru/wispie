@@ -287,7 +287,8 @@ fn recommended(request: &ViewRequest, order: Vec<usize>) -> Vec<usize> {
                 .unwrap_or_default();
             let candidate = json!({
                 "affinity": affinity.affinity,
-                "playCount": affinity.play_count,
+                "playCount": affinity.play_count.max(song.play_count),
+                "addedAt": song.created_epoch_sec,
                 "skipRate": affinity.skip_rate,
                 "recentSaturation": affinity.recent_saturation,
                 "isFavorite": favorites.contains(song.filename.as_str()),
@@ -322,6 +323,7 @@ fn smart_order(request: &ViewRequest, taste: &Value, order: Vec<usize>) -> Vec<u
                 "filenames": [song.filename],
                 "artistKey": request.artist_keys.get(&song.filename).cloned().unwrap_or_default(),
                 "albumKey": song.album.trim().to_lowercase(),
+                "playCount": song.play_count,
                 "isFavorite": favorites.contains(song.filename.as_str()),
                 "isSuggestLess": suggest_less.contains(song.filename.as_str()),
                 "isInPlaylist": playlist.contains(song.filename.as_str()),

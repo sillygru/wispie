@@ -376,7 +376,12 @@ class LibraryLogic {
         SongSortOrder.album => const ['title', 'album', 'song_date_epoch_sec'],
         SongSortOrder.dateAdded => const ['created_epoch_sec', 'mtime'],
         SongSortOrder.playCount => const ['play_count'],
-        SongSortOrder.recommended => const ['title', 'album', 'play_count'],
+        SongSortOrder.recommended => const [
+            'title',
+            'album',
+            'play_count',
+            'created_epoch_sec'
+          ],
         SongSortOrder.songDateNewOld || SongSortOrder.songDateOldNew => const [
             'title',
             'song_date_epoch_sec'

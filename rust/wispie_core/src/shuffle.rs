@@ -119,6 +119,39 @@ pub fn smart_weights(request: &Value) -> Value {
     } else {
         0.65
     };
+    let history_limit = if string(request, "context") == "sort" {
+        0
+    } else {
+        integer(request, "historyLimit")
+    };
+    let history = object(request, "historyIndex");
+    let songs = object(taste, "songs");
+    let newness = object(taste, "newness");
+    let discovery = 1.0 - f;
+    let mut discovery_weights = Vec::new();
+    if discovery > 0.0 {
+        discovery_weights = pool
+            .iter()
+            .map(|candidate| {
+                let signal = signals_of(candidate, songs, newness);
+                let mut weight =
+                    discovery_score(signal.play_count, signal.freshness, signal.skip_rate);
+                weight *= recent_play_multiplier(candidate, history, history_limit);
+                if boolean(candidate, "isSuggestLess") {
+                    weight *= number(request, "suggestLessMultiplier");
+                }
+                weight.max(1e-12)
+            })
+            .collect();
+        let total = discovery_weights.iter().sum::<f64>();
+        for weight in &mut discovery_weights {
+            *weight /= total;
+        }
+        if f == 0.0 {
+            return json!({"weights": discovery_weights});
+        }
+    }
+
     let mut artist_keys = Vec::<String>::new();
     let mut artist_indices = std::collections::HashMap::<String, usize>::new();
     let mut members = Vec::<Vec<usize>>::new();
@@ -192,10 +225,6 @@ pub fn smart_weights(request: &Value) -> Value {
 
     let prior = lerp(0.35, 0.08, f);
     let freshness_boost = lerp(0.06, 0.30, 1.0 - f);
-    let anti_repeat = string(request, "context") != "sort" && integer(request, "historyLimit") > 0;
-    let history = object(request, "historyIndex");
-    let songs = object(taste, "songs");
-    let newness = object(taste, "newness");
     let mut weights = vec![0.0; pool.len()];
     for (artist_index, candidates) in members.iter().enumerate() {
         let bucket = buckets[artist_index];
@@ -229,13 +258,7 @@ pub fn smart_weights(request: &Value) -> Value {
             score *= 1.0 + freshness_boost * signal.freshness;
             score *= (1.0 - signal.skip_rate * 0.3).clamp(0.2, 1.0);
             score /= 1.0 + signal.saturation;
-            if anti_repeat {
-                if let Some(history_index) = min_history(candidate, history) {
-                    let proximity =
-                        1.0 - history_index as f64 / integer(request, "historyLimit") as f64;
-                    score *= 1.0 - (0.85 * proximity).clamp(0.0, 0.98);
-                }
-            }
+            score *= recent_play_multiplier(candidate, history, history_limit);
             if boolean(candidate, "isFavorite") {
                 score *= number(request, "favoriteMultiplier");
             }
@@ -264,6 +287,12 @@ pub fn smart_weights(request: &Value) -> Value {
             } else {
                 1e-12
             };
+        }
+    }
+    if discovery > 0.0 {
+        let familiar_total = weights.iter().sum::<f64>();
+        for (weight, discovery_weight) in weights.iter_mut().zip(discovery_weights) {
+            *weight = f * (*weight / familiar_total) + discovery * discovery_weight;
         }
     }
     json!({"weights": weights})
@@ -352,10 +381,24 @@ pub(crate) fn score(candidate: &Value, weights: &Value) -> f64 {
     let affinity = number(candidate, "affinity").clamp(0.0, 1.0);
     let mut score = affinity.powf(number(weights, "affinityExponent"));
     score += number(weights, "noveltyBoost") / (1.0 + number(candidate, "playCount"));
-    let skip =
-        (1.0 - number(candidate, "skipRate") * number(weights, "skipAversion")).clamp(0.05, 1.0);
+    let discovery = number(weights, "discoveryLevel").clamp(0.0, 1.0);
+    let skip_rate = number(candidate, "skipRate");
+    let skip = (1.0 - skip_rate * number(weights, "skipAversion")).clamp(0.05, 1.0);
     score *= skip;
     score /= 1.0 + number(candidate, "recentSaturation") * number(weights, "burnoutDamping");
+    if discovery > 0.0 {
+        let added_at = number(candidate, "addedAt");
+        let freshness = if added_at > 0.0 {
+            crate::taste::freshness_from_age(number(weights, "now") - added_at)
+        } else {
+            0.0
+        };
+        score = lerp(
+            score,
+            discovery_score(number(candidate, "playCount"), freshness, skip_rate),
+            discovery,
+        );
+    }
 
     let history_index = candidate.get("historyIndex").and_then(Value::as_i64);
     let history_limit = integer(weights, "historyLimit");
@@ -369,19 +412,39 @@ pub(crate) fn score(candidate: &Value, weights: &Value) -> f64 {
         score *= 1.0 - penalty;
     }
     if boolean(candidate, "isFavorite") {
-        score *= number(weights, "favoriteBoost");
+        score *= lerp(number(weights, "favoriteBoost"), 1.0, discovery);
     }
     if boolean(candidate, "isSuggestLess") {
         score *= number(weights, "suggestLessPenalty");
     }
     if boolean(candidate, "isInPlaylist") {
-        score *= number(weights, "playlistBoost");
+        score *= lerp(number(weights, "playlistBoost"), 1.0, discovery);
     }
     if score.is_nan() || score <= 0.0 {
         0.0001
     } else {
         score.max(0.0001)
     }
+}
+
+fn discovery_score(play_count: f64, freshness: f64, skip_rate: f64) -> f64 {
+    let rarity = 1.0 / (1.0 + play_count.max(0.0)).powi(2);
+    let skip_multiplier = (1.0 - skip_rate.clamp(0.0, 1.0)).powi(3).max(0.025);
+    rarity * (1.0 + 2.0 * freshness.clamp(0.0, 1.0)) * skip_multiplier
+}
+
+fn recent_play_multiplier(
+    candidate: &Value,
+    history: &serde_json::Map<String, Value>,
+    history_limit: i64,
+) -> f64 {
+    if history_limit > 0 {
+        if let Some(index) = min_history(candidate, history) {
+            let proximity = 1.0 - index as f64 / history_limit as f64;
+            return 1.0 - (0.85 * proximity).clamp(0.0, 0.98);
+        }
+    }
+    1.0
 }
 
 fn sample_index(scores: &[Value], draw: f64) -> usize {
@@ -568,6 +631,7 @@ fn classify_artists(pool: &[Value], taste: &Value) -> std::collections::HashMap<
 }
 
 struct Signals {
+    play_count: f64,
     trend: f64,
     long: f64,
     saturation: f64,
@@ -586,6 +650,7 @@ fn signals_of(
         .unwrap_or("");
     let song = songs.get(filename).unwrap_or(&Value::Null);
     Signals {
+        play_count: number(song, "playCount").max(number(candidate, "playCount")),
         trend: number(song, "trendMass"),
         long: number(song, "longMass"),
         saturation: number(song, "saturation"),

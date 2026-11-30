@@ -21,6 +21,8 @@ class ShuffleCandidate<T> {
   final String artist;
   final String album;
   final SongAffinity affinity;
+  final int playCount;
+  final double? addedAt;
   final bool isFavorite;
   final bool isSuggestLess;
   final bool isInPlaylist;
@@ -34,6 +36,8 @@ class ShuffleCandidate<T> {
     required this.artist,
     required this.album,
     required this.affinity,
+    this.playCount = 0,
+    this.addedAt,
     this.isFavorite = false,
     this.isSuggestLess = false,
     this.isInPlaylist = false,
@@ -77,6 +81,8 @@ class ShuffleWeights {
 
   /// Number of recent-history slots anti-repeat spans.
   final int historyLimit;
+  final double discoveryLevel;
+  final double now;
 
   const ShuffleWeights({
     required this.affinityExponent,
@@ -90,11 +96,13 @@ class ShuffleWeights {
     required this.suggestLessPenalty,
     required this.playlistBoost,
     required this.historyLimit,
+    this.discoveryLevel = 0,
+    this.now = 0,
   });
 
   /// Weights used when no taste snapshot is ready yet, so a shuffle can still
   /// start and still respect every user-facing setting.
-  factory ShuffleWeights.fallback(ShuffleConfig config) {
+  factory ShuffleWeights.fallback(ShuffleConfig config, {DateTime? now}) {
     final weights = NativeAccel.shuffleFallbackWeights(
       antiRepeatEnabled: config.antiRepeatEnabled,
       streakBreakerEnabled: config.streakBreakerEnabled,
@@ -114,6 +122,8 @@ class ShuffleWeights {
       suggestLessPenalty: (weights['suggestLessPenalty'] as num).toDouble(),
       playlistBoost: (weights['playlistBoost'] as num).toDouble(),
       historyLimit: (weights['historyLimit'] as num).toInt(),
+      discoveryLevel: config.discoveryLevel,
+      now: (now ?? DateTime.now()).millisecondsSinceEpoch / 1000,
     );
   }
 
@@ -127,6 +137,8 @@ class ShuffleWeights {
         'favoriteBoost': favoriteBoost,
         'suggestLessPenalty': suggestLessPenalty,
         'playlistBoost': playlistBoost,
+        'discoveryLevel': discoveryLevel,
+        'now': now,
       };
 }
 
@@ -153,7 +165,8 @@ List<double> scoreCandidates<T>(
 
 Map<String, Object?> _candidateNative<T>(ShuffleCandidate<T> candidate) => {
       'affinity': candidate.affinity.affinity,
-      'playCount': candidate.affinity.playCount,
+      'playCount': max(candidate.affinity.playCount, candidate.playCount),
+      'addedAt': candidate.addedAt,
       'skipRate': candidate.affinity.skipRate,
       'recentSaturation': candidate.affinity.recentSaturation,
       'historyIndex': candidate.historyIndex,

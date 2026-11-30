@@ -567,7 +567,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
         setState(() => _discoveryDraft = null);
         audioManager.updateShuffleConfig(
           shuffleState.config.copyWith(discoveryLevel: v),
-          applyToCurrentQueue: false,
+          applyToCurrentQueue: shuffleState.config.enabled,
         );
       },
     );

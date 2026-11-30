@@ -527,6 +527,10 @@ fn top_normalized(
     out
 }
 
+pub(crate) fn freshness_from_age(age_seconds: f64) -> f64 {
+    (1.0 - age_seconds / (86400.0 * FRESHNESS_WINDOW_DAYS)).clamp(0.0, 1.0)
+}
+
 /// 0..1 newness per filename, relative to the library's own age distribution.
 fn freshness_of(files: &[String], added: &[u8], now: f64) -> Value {
     let values: Vec<f64> = added
