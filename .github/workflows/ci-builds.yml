@@ -5,10 +5,8 @@ name: CI Builds
 # release-draft.yml (gate job) — so keep the retention window long enough to
 # cover "push, then tag".
 #
-# Binaries ship unsigned on macOS: right-click > Open on first launch.
-# Windows/Linux runtime notes: install a system ffmpeg for lyrics/covers and
-# (Linux) xdg-desktop-portal + backend for the native folder picker
-# (file_picker 10.x uses the XDG portal, not zenity/kdialog).
+# macOS bundles are ad-hoc signed. The Linux native folder picker uses
+# xdg-desktop-portal and the backend for the user's desktop environment.
 
 on:
   push:

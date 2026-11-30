@@ -1,5 +1,5 @@
 ; wispie Windows installer (Inno Setup 6).
-; Build first: flutter build windows --release
+; Stage the GPUI executable as build/windows/desktop-x64/wispie.exe.
 ; Compile: iscc /DMyAppVersion=<version> windows\packaging\wispie.iss
 #ifndef MyAppVersion
   #define MyAppVersion "1.3.3"
@@ -20,10 +20,11 @@ WizardStyle=modern
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+SetupIconFile=..\..\assets\app_icon.ico
 UninstallDisplayIcon={app}\wispie.exe
 
 [Files]
-Source: "..\..\build\windows\x64\runner\Release\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "..\..\build\windows\desktop-x64\wispie.exe"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\wispie"; Filename: "{app}\wispie.exe"

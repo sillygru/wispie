@@ -479,6 +479,7 @@ fn main() {
         let bounds = Bounds::centered(None, size(px(1180.0), px(760.0)), cx);
         let result = cx.open_window(
             WindowOptions {
+                app_id: Some("com.sillygru.wispie".into()),
                 titlebar: Some(TitlebarOptions {
                     title: Some(labels::APP_NAME.into()),
                     ..Default::default()

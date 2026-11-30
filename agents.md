@@ -120,7 +120,7 @@ Before returning UI code: no borders used for separation, no gradients outside t
 
 ## Release
 
-`git tag v2.4.0-release && git push origin v2.4.0-release` (the version in `pubspec.yaml`) triggers `release-draft.yml`, which reuses a successful `ci-builds.yml` run for the tagged commit when possible and otherwise builds all eight release assets (Android arm64 + armv7, Linux x86_64 AppImage, unsigned iOS IPA, macOS arm64 + x64, Windows portable + setup), then creates a **private draft** release for manual review. Artifact names and order in the workflows are load-bearing; the comments say so. macOS builds require `packaging/macos/patch_darwin_headers.sh` and `prepare_spm_artifacts.sh` to run first.
+`git tag v2.4.0-release && git push origin v2.4.0-release` (the version in `pubspec.yaml`) triggers `release-draft.yml`, which reuses a successful `ci-builds.yml` run for the tagged commit when possible and otherwise builds all eight release assets (Android arm64 + armv7, Linux x86_64 AppImage, unsigned iOS IPA, macOS arm64 + x64, Windows portable + setup), then creates a **private draft** release for manual review. Keep the existing artifact names and ordering. The jobs in `build.yml` package `wispie_desktop` on native Linux, Windows, and macOS runners. Android and iOS build with Flutter.
 
 ## Quick Reference
 

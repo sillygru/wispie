@@ -141,35 +141,20 @@ jobs:
       - name: Install Linux build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake git ninja-build pkg-config \
-            libgtk-3-dev liblzma-dev libstdc++-12-dev \
+          sudo apt-get install -y build-essential clang cmake pkg-config \
+            libasound2-dev libfontconfig1-dev libwayland-dev libx11-xcb-dev \
+            libxkbcommon-dev libxkbcommon-x11-dev libvulkan1 \
             appstream desktop-file-utils
-
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: "stable"
-          flutter-version: "3.47.2"
-          cache: true
-
-      - name: Clear stale pub.dev credentials
-        run: |
-          rm -f "$HOME/.pub-cache/credentials.json"
-          rm -f "$HOME/.config/dart/pub-credentials.json" "$HOME/.config/dart/pub-tokens.json"
-          dart pub token remove --all || true
-
-      - name: Install dependencies
-        run: flutter pub get
 
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
+          key: gpui
 
-      - name: Build Linux release bundle (x64)
-        env:
-          WISPIE_REQUIRE_RUST_CORE: "1"
-        run: flutter build linux --release
+      - name: Build GPUI for Linux (x64)
+        run: cargo build --locked --release --manifest-path rust/Cargo.toml -p wispie_desktop
 
       - name: Download appimagetool
         run: |
@@ -178,13 +163,13 @@ jobs:
           chmod +x appimagetool
 
       - name: Build AppImage
-        # The script's executable bit is not always preserved by checkout, and
-        # appimagetool (itself an AppImage) needs FUSE, which runners lack.
         run: |
-          chmod +x ./packaging/linux/make_appimage.sh ./packaging/linux/AppRun
-          APPIMAGE_EXTRACT_AND_RUN=1 ./packaging/linux/make_appimage.sh build/linux/x64/release/bundle Wispie-linux-x86_64.AppImage ./appimagetool
-          chmod +x Wispie-linux-x86_64.AppImage
-          ls -l Wispie-linux-x86_64.AppImage
+          APPIMAGE_EXTRACT_AND_RUN=1 bash packaging/linux/make_appimage.sh \
+            rust/target/release/wispie_desktop Wispie-linux-x86_64.AppImage ./appimagetool
+
+      - name: Verify the packaged library opens
+        run: |
+          HOME="$(mktemp -d)" APPIMAGE_EXTRACT_AND_RUN=1 ./Wispie-linux-x86_64.AppImage --check-library
 
       - name: Zip AppImage with lowercase name
         run: |
@@ -207,44 +192,35 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
 
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: "stable"
-          flutter-version: "3.47.2"
-          cache: true
-
-      - name: Install dependencies
-        run: flutter pub get
-
-      - name: Ensure NuGet CLI
-        shell: pwsh
-        # flutter_inappwebview_windows restores the WebView2 SDK with `nuget`
-        # during CMake configure; the runner does not always ship it on PATH.
-        run: |
-          if (-not (Get-Command nuget -ErrorAction SilentlyContinue)) {
-            choco install nuget.commandline -y --no-progress
-            "C:\ProgramData\chocolatey\bin" | Out-File -FilePath $env:GITHUB_PATH -Append
-            $env:Path = "C:\ProgramData\chocolatey\bin;$env:Path"
-          }
-          nuget help | Select-Object -First 2
-
       - uses: dtolnay/rust-toolchain@stable
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
+          key: gpui
 
-      - name: Build Windows release (x64)
+      - name: Build GPUI for Windows (x64)
+        shell: pwsh
         env:
-          WISPIE_REQUIRE_RUST_CORE: "1"
-        run: flutter build windows --release
+          RUSTFLAGS: '-C target-feature=+crt-static'
+        run: |
+          $sdk = Join-Path ${env:ProgramFiles(x86)} 'Windows Kits\10\bin'
+          $fxc = Get-ChildItem "$sdk\*\x64\fxc.exe" |
+            Sort-Object { [version]$_.Directory.Parent.Name } -Descending |
+            Select-Object -First 1
+          if (-not $fxc) { throw 'Windows SDK fxc.exe was not found' }
+          $env:GPUI_FXC_PATH = $fxc.FullName
+          cargo build --locked --release --manifest-path rust/Cargo.toml -p wispie_desktop
 
-      - name: Portable zip with lowercase name
+      - name: Stage and zip the portable app
         shell: pwsh
         run: |
-          Compress-Archive -Path build/windows/x64/runner/Release/* `
-            -DestinationPath Wispie-portable-tmp.zip -Force
-          Move-Item -Force Wispie-portable-tmp.zip wispie-windows-x64-portable.zip
+          New-Item -ItemType Directory -Force build/windows/desktop-x64 | Out-Null
+          Copy-Item rust/target/release/wispie_desktop.exe build/windows/desktop-x64/wispie.exe
+          & ./build/windows/desktop-x64/wispie.exe --check-library
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path build/windows/desktop-x64/wispie.exe `
+            -DestinationPath wispie-windows-x64-portable.zip -Force
 
       - name: Read version from pubspec
         id: version
@@ -291,152 +267,48 @@ jobs:
           retention-days: ${{ inputs.retention-days }}
 
   macos:
-    runs-on: macos-15
+    strategy:
+      matrix:
+        include:
+          - runner: macos-15
+            arch: arm64
+            suffix: arm64
+          - runner: macos-15-intel
+            arch: x86_64
+            suffix: x64
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ inputs.ref }}
 
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: "stable"
-          flutter-version: "3.47.2"
-          cache: true
-          architecture: arm64
-
-      - name: Log toolchain versions
-        run: |
-          flutter --version
-          xcodebuild -version
-
-      - name: Select Xcode 16.2
-        # Pinned to the toolchain the 2.4.x builds shipped with; the macOS 15
-        # image also carries it. Newer toolchain, fewer surprises than the old
-        # default. (video_player_avfoundation's bare `#if TARGET_OS_OSX` fails
-        # identically across Xcode versions; patch_darwin_headers.sh handles it.)
-        run: |
-          sudo xcode-select -s /Applications/Xcode_16.2.app
-          xcodebuild -version
-
-      - name: Clear stale pub.dev credentials
-        run: |
-          rm -f "$HOME/.pub-cache/credentials.json"
-          rm -f "$HOME/.config/dart/pub-credentials.json" "$HOME/.config/dart/pub-tokens.json"
-          dart pub token remove --all || true
-
-      - name: Purge stale SwiftPM/Xcode caches (CI-only)
-        # Fresh runners can carry a partial SPM artifact cache which makes
-        # xcodebuild fail with "<url> already exists in file system" +
-        # fatalError (e.g. ffmpeg_kit libswscale zip). Local checkouts are
-        # untouched; this only clears the ephemeral runner's HOME caches.
-        run: |
-          rm -rf "$HOME/Library/Caches/org.swift.swiftpm/artifacts"
-          rm -rf "$HOME/Library/Developer/Xcode/DerivedData"
-          rm -rf build/macos macos/build
-
-      - name: Assert CocoaPods integration kept
-        # flutter_inappwebview (the YouTube sign-in WebView) has no SwiftPM
-        # support, so macOS runs Flutter's mixed mode: Swift Packages for every
-        # other plugin, CocoaPods for this one. The Podfile and its lock are
-        # committed; the pods are installed after `flutter pub get` below.
-        run: |
-          test -f macos/Podfile || (echo "macos/Podfile is missing" && exit 1)
-          grep -q flutter_inappwebview macos/Podfile.lock || \
-            (echo "macos/Podfile.lock is stale" && exit 1)
-
-      - name: Install dependencies
-        run: |
-          flutter pub get
-          flutter precache --macos
-
-      - name: Install macOS pods
-        # Surfaces a pod failure before the long SPM artifact prep and build.
-        run: |
-          pod --version
-          (cd macos && pod install)
-
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-apple-darwin,x86_64-apple-darwin
 
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: rust
+          key: gpui
 
-      - name: Build Rust core (macOS)
-        run: dart run tool/rust/build.dart apple macos
+      - name: Build GPUI for macOS (${{ matrix.arch }})
+        run: cargo build --locked --release --manifest-path rust/Cargo.toml -p wispie_desktop
 
-      - name: Build macOS release (universal)
-        id: build-attempt-1
-        continue-on-error: true
-        # Both known defects are handled up front on every attempt:
-        # patch_darwin_headers.sh fixes video_player_avfoundation's bare
-        # `#if TARGET_OS_OSX` ("Module 'Flutter' not found"), and
-        # prepare_spm_artifacts.sh removes AppleDouble sidecars from the
-        # ffmpeg_kit XCFramework archives + extracted trees (CodeSign
-        # ".../._libswscale" failure). The retry is deliberately incremental
-        # (no `flutter clean`): cleaning forces SPM to re-extract the dirty
-        # archives, which is what makes the sidecars come back.
+      - name: Package native app
+        env:
+          ARCH: ${{ matrix.arch }}
+          SUFFIX: ${{ matrix.suffix }}
         run: |
-          set -o pipefail
-          bash packaging/macos/patch_darwin_headers.sh
-          bash packaging/macos/prepare_spm_artifacts.sh
-          if flutter build macos --release; then
-            exit 0
-          fi
-          echo "::warning::macOS build failed, re-sanitizing and retrying incrementally (no clean)"
-          find "$HOME/Library/Caches/org.swift.swiftpm" \
-            "$HOME/Library/Developer/Xcode/DerivedData" \
-            build/macos macos/build \
-            \( -name '._*' -o -name '__MACOSX' \) -delete 2>/dev/null || true
-          bash packaging/macos/patch_darwin_headers.sh
-          bash packaging/macos/prepare_spm_artifacts.sh
-          flutter build macos --release
+          executable=rust/target/release/wispie_desktop
+          lipo -verify_arch "$ARCH" "$executable"
+          app="build/Wispie-$SUFFIX.app"
+          bash packaging/macos/make_app.sh "$executable" "$app"
+          HOME="$(mktemp -d)" "$app/Contents/MacOS/wispie" --check-library
+          ditto -c -k --sequesterRsrc --keepParent "$app" "build/wispie-macos-$SUFFIX.zip"
 
-      - name: Fail if macOS build failed
-        if: steps.build-attempt-1.outcome == 'failure'
-        run: |
-          echo "::error::macOS build failed (see above logs)."
-          exit 1
-
-      - name: Assert file-picker entitlement is embedded
-        # file_picker hard-requires user-selected.read* even with the sandbox
-        # off; without it getDirectoryPath throws ENTITLEMENT_NOT_FOUND.
-        run: |
-          APP=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -1)
-          codesign -d --entitlements - "$APP" | grep -q "user-selected" || \
-            (echo "Missing user-selected entitlement in $APP" && exit 1)
-
-      - name: Thin into single-arch apps and zip with lowercase names
-        run: |
-          chmod +x packaging/macos/thin_macos_app.sh
-          APP=$(find build/macos/Build/Products/Release -maxdepth 1 -name "*.app" | head -1)
-          echo "Thinning $APP"
-          ./packaging/macos/thin_macos_app.sh "$APP" arm64 build/Wispie-arm64.app
-          ./packaging/macos/thin_macos_app.sh "$APP" x86_64 build/Wispie-x64.app
-          codesign -d --entitlements :- build/Wispie-arm64.app 2>/dev/null | grep -q "user-selected" || \
-            (echo "Missing user-selected entitlement in build/Wispie-arm64.app" && exit 1)
-          codesign -d --entitlements :- build/Wispie-x64.app 2>/dev/null | grep -q "user-selected" || \
-            (echo "Missing user-selected entitlement in build/Wispie-x64.app" && exit 1)
-          cd build
-          ditto -c -k --sequesterRsrc --keepParent Wispie-arm64.app wispie-macos-arm64.zip
-          ditto -c -k --sequesterRsrc --keepParent Wispie-x64.app wispie-macos-x64.zip
-          cd ..
-          ls -l build/wispie-macos-*.zip
-
-      - name: Upload macOS arm64 zip
+      - name: Upload macOS zip
         uses: actions/upload-artifact@v4
         with:
-          name: wispie-macos-arm64-zip
-          path: build/wispie-macos-arm64.zip
-          if-no-files-found: error
-          retention-days: ${{ inputs.retention-days }}
-
-      - name: Upload macOS x64 zip
-        uses: actions/upload-artifact@v4
-        with:
-          name: wispie-macos-x64-zip
-          path: build/wispie-macos-x64.zip
+          name: wispie-macos-${{ matrix.suffix }}-zip
+          path: build/wispie-macos-${{ matrix.suffix }}.zip
           if-no-files-found: error
           retention-days: ${{ inputs.retention-days }}
 
