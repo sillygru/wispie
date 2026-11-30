@@ -69,11 +69,13 @@ pub mod youtube_stream;
 
 pub use db::{
     Library, LibraryList, LibraryPlaylist, LibraryPlaylistSong, LibraryTrack, SyncApplyResult,
+    LIBRARY_DATA_FILE, LIBRARY_STATS_FILE,
 };
 pub use recommendations::{
     Recommendation, RecommendationListen, RecommendationRefresh, RecommendationTrack,
 };
 
+pub use scan::browse_audio_folder;
 pub use sync_checkpoint::{CheckpointGuard, CloudCheckpoint, LocalCheckpoint};
 
 pub use youtube::{catalogue_request, page_request};

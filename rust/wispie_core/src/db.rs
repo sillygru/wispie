@@ -27,13 +27,15 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
 use rusqlite::types::Value as SqlValue;
-use rusqlite::{Connection, OpenFlags, OptionalExtension};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, TransactionBehavior};
 use serde_json::{json, Map, Value};
 
 use crate::emitter::{Emit, Emitter};
 
 pub const STATS_VERSION: i64 = 6;
 pub const DATA_VERSION: i64 = 14;
+pub const LIBRARY_DATA_FILE: &str = "wispie_data.db";
+pub const LIBRARY_STATS_FILE: &str = "wispie_stats.db";
 
 /// Every table that carries sync stamps, with the kind of database it lives in.
 const STATS_SYNCED: &[&str] = &["playsession", "playevent"];
@@ -613,9 +615,19 @@ fn open_connection(
         return Ok((connection, 0, false));
     };
     let target = if stats { STATS_VERSION } else { DATA_VERSION };
-    let current: i64 = connection
-        .query_row("PRAGMA user_version", [], |row| row.get(0))
-        .map_err(|error| format!("read version: {error}"))?;
+    let read_version = |db: &Connection| {
+        db.query_row("PRAGMA user_version", [], |row| row.get::<_, i64>(0))
+            .map_err(|error| format!("read version: {error}"))
+    };
+    if read_version(&connection)? >= target {
+        return Ok((connection, target, false));
+    }
+
+    // Flutter and GPUI can open the same old library at the same time.
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|error| format!("begin schema upgrade: {error}"))?;
+    let current = read_version(&transaction)?;
     let fresh = current == 0;
     if fresh {
         let statements = if stats {
@@ -624,26 +636,30 @@ fn open_connection(
             [DATA_TABLES, DATA_INDEXES].concat()
         };
         for statement in statements {
-            connection
+            transaction
                 .execute_batch(statement)
                 .map_err(|error| format!("create schema: {error}"))?;
         }
         if !stats {
             // The per-table dirty indexes are shared with the upgrade steps.
-            create_sync_indexes(&connection)?;
+            create_sync_indexes(&transaction)?;
         }
     } else if current < target {
-        upgrade(&mut connection, stats, current, base_hlc)?;
+        upgrade(&transaction, stats, current, base_hlc)?;
         // A killed upgrade can leave a version stamped but a step unfinished;
         // reconcile only adds what is missing, so re-running it is harmless.
-        reconcile(&mut connection, stats)?;
+        reconcile(&transaction, stats)?;
     }
 
     if current < target {
-        connection
+        transaction
             .execute_batch(&format!("PRAGMA user_version = {target}"))
             .map_err(|error| format!("stamp version: {error}"))?;
     }
+
+    transaction
+        .commit()
+        .map_err(|error| format!("commit schema upgrade: {error}"))?;
 
     Ok((connection, target, fresh))
 }
@@ -675,6 +691,7 @@ pub struct Library {
 }
 
 /// A local track in the library database.
+#[derive(Clone)]
 pub struct LibraryTrack {
     pub filename: String,
     pub title: String,
@@ -720,6 +737,14 @@ impl LibraryList {
 }
 
 impl Library {
+    pub fn open_local(directory: &Path) -> Result<Self, String> {
+        Self::open(
+            &directory.join(LIBRARY_DATA_FILE),
+            &directory.join(LIBRARY_STATS_FILE),
+            crate::hlc::now(),
+        )
+    }
+
     pub fn open(data_path: &Path, stats_path: &Path, base_hlc: i64) -> Result<Self, String> {
         let (data, _, _) =
             open_connection(data_path, Some("userdata"), Some(false), false, base_hlc)?;
@@ -729,26 +754,7 @@ impl Library {
     }
 
     pub fn tracks(&self) -> Result<Vec<LibraryTrack>, String> {
-        let mut statement = self
-            .data
-            .prepare(ALL_SONGS)
-            .map_err(|error| error.to_string())?;
-        let tracks = statement
-            .query_map([], |row| {
-                Ok(LibraryTrack {
-                    filename: row.get("filename")?,
-                    title: row.get::<_, Option<String>>("title")?.unwrap_or_default(),
-                    artist: row.get::<_, Option<String>>("artist")?.unwrap_or_default(),
-                    album: row.get::<_, Option<String>>("album")?.unwrap_or_default(),
-                    path: row.get::<_, Option<String>>("url")?.unwrap_or_default(),
-                    cover: row.get("cover_url")?,
-                    duration_ms: row.get("duration_ms")?,
-                })
-            })
-            .map_err(|error| error.to_string())?
-            .collect::<Result<Vec<_>, _>>()
-            .map_err(|error| error.to_string())?;
-        Ok(tracks)
+        library_tracks(&self.data)
     }
 
     pub fn playlists(&self) -> Result<Vec<LibraryPlaylist>, String> {
@@ -761,6 +767,40 @@ impl Library {
 
     pub fn filenames(&self, list: LibraryList) -> Result<Vec<String>, String> {
         list_filenames(&self.data, list)
+    }
+
+    pub fn set_favorite(&mut self, filename: &str, favorite: bool) -> Result<(), String> {
+        let transaction = self
+            .data
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(|error| format!("begin favorite update: {error}"))?;
+        let last: i64 = transaction
+            .query_row(
+                "SELECT MAX(
+                    COALESCE((SELECT hlc FROM favorite WHERE filename = ?1), 0),
+                    COALESCE((SELECT hlc FROM sync_tombstone WHERE entity = 'favorites' AND key = ?1), 0)
+                )",
+                [filename],
+                |row| row.get(0),
+            )
+            .map_err(|error| format!("read favorite clock: {error}"))?;
+        crate::hlc::observe(last);
+        let hlc = crate::hlc::now();
+        let now = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_secs_f64();
+        write_user_list_item(
+            &transaction,
+            LibraryList::Favorites,
+            filename,
+            favorite,
+            hlc,
+            now,
+        )?;
+        transaction
+            .commit()
+            .map_err(|error| format!("commit favorite update: {error}"))
     }
 
     pub fn build_sync_payloads(&mut self, request: &Value) -> Result<Value, String> {
@@ -826,14 +866,31 @@ impl Library {
     }
 }
 
+fn library_tracks(connection: &Connection) -> Result<Vec<LibraryTrack>, String> {
+    let mut statement = connection
+        .prepare(ALL_SONGS)
+        .map_err(|error| error.to_string())?;
+    let tracks = statement
+        .query_map([], |row| {
+            Ok(LibraryTrack {
+                filename: row.get("filename")?,
+                title: row.get::<_, Option<String>>("title")?.unwrap_or_default(),
+                artist: row.get::<_, Option<String>>("artist")?.unwrap_or_default(),
+                album: row.get::<_, Option<String>>("album")?.unwrap_or_default(),
+                path: row.get::<_, Option<String>>("url")?.unwrap_or_default(),
+                cover: row.get("cover_url")?,
+                duration_ms: row.get("duration_ms")?,
+            })
+        })
+        .map_err(|error| error.to_string())?
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|error| error.to_string())?;
+    Ok(tracks)
+}
+
 const ALL_SONGS: &str = "SELECT * FROM song";
 
-fn upgrade(
-    connection: &mut Connection,
-    stats: bool,
-    from: i64,
-    base_hlc: i64,
-) -> Result<(), String> {
+fn upgrade(connection: &Connection, stats: bool, from: i64, base_hlc: i64) -> Result<(), String> {
     if stats {
         if from < 2 {
             add_column_if_missing(connection, "playevent", "source", "TEXT")?;
@@ -1223,7 +1280,7 @@ fn prune_machine_skip_bursts(connection: &Connection, base_hlc: i64) -> Result<(
 ///
 /// Idempotent by construction: every step checks before it acts, so a partial
 /// run (a crash mid-open) simply repeats on the next launch.
-fn reconcile(connection: &mut Connection, stats: bool) -> Result<(), String> {
+fn reconcile(connection: &Connection, stats: bool) -> Result<(), String> {
     let (tables, indexes, synced, late) = if stats {
         (
             STATS_TABLES,
@@ -1347,7 +1404,7 @@ fn backfill_play_event_uids(connection: &Connection) -> Result<(), String> {
 
 /// Mirrors each saved queue's song list into `songs_json`, which is the row a
 /// sync payload carries.
-fn backfill_snapshot_songs(connection: &mut Connection) -> Result<(), String> {
+fn backfill_snapshot_songs(connection: &Connection) -> Result<(), String> {
     let snapshots: Vec<(String, Option<String>)> = {
         let mut statement = connection
             .prepare("SELECT id, songs_json FROM queue_snapshot")
@@ -1527,7 +1584,7 @@ fn user_list(payload: &Value) -> Result<Value, String> {
         "hidden" => LibraryList::Hidden,
         other => return Err(format!("unknown user list {other}")),
     };
-    let (table, time_column, entity) = list.fields();
+    let (table, time_column, _) = list.fields();
     let op = payload.get("op").and_then(Value::as_str).unwrap_or("list");
 
     with(payload, |connection| {
@@ -1544,41 +1601,11 @@ fn user_list(payload: &Value) -> Result<Value, String> {
             .and_then(Value::as_f64)
             .unwrap_or_default();
         match op {
-            "add" => {
+            "add" | "remove" => {
                 let filename = required_filename(payload, table, op)?;
                 in_transaction(connection, |connection| {
-                    connection
-                        .execute(
-                            &format!(
-                                "INSERT OR REPLACE INTO {table} (filename, {time_column}, hlc, dirty) VALUES (?1, ?2, ?3, 1)"
-                            ),
-                            rusqlite::params![filename, now, hlc],
-                        )
-                        .map_err(|error| format!("add {table}: {error}"))?;
-                    connection
-                        .execute(
-                            "DELETE FROM sync_tombstone WHERE entity = ?1 AND key = ?2",
-                            rusqlite::params![entity, filename],
-                        )
-                        .map_err(|error| format!("clear tombstone: {error}"))?;
-                    Ok(json!({ "changed": 1 }))
-                })
-            }
-            "remove" => {
-                let filename = required_filename(payload, table, op)?;
-                in_transaction(connection, |connection| {
-                    let changed = connection
-                        .execute(
-                            &format!("DELETE FROM {table} WHERE filename = ?1"),
-                            rusqlite::params![filename],
-                        )
-                        .map_err(|error| format!("remove {table}: {error}"))?;
-                    connection
-                        .execute(
-                            "INSERT OR REPLACE INTO sync_tombstone (entity, key, hlc, dirty) VALUES (?1, ?2, ?3, 1)",
-                            rusqlite::params![entity, filename, hlc],
-                        )
-                        .map_err(|error| format!("tombstone {table}: {error}"))?;
+                    let changed =
+                        write_user_list_item(connection, list, filename, op == "add", hlc, now)?;
                     Ok(json!({ "changed": changed }))
                 })
             }
@@ -1614,6 +1641,48 @@ fn user_list(payload: &Value) -> Result<Value, String> {
             other => Err(format!("unknown user_list op {other}")),
         }
     })
+}
+
+fn write_user_list_item(
+    connection: &Connection,
+    list: LibraryList,
+    filename: &str,
+    present: bool,
+    hlc: i64,
+    now: f64,
+) -> Result<usize, String> {
+    let (table, time_column, entity) = list.fields();
+    if present {
+        connection
+            .execute(
+                &format!(
+                    "INSERT OR REPLACE INTO {table} (filename, {time_column}, hlc, dirty) VALUES (?1, ?2, ?3, 1)"
+                ),
+                rusqlite::params![filename, now, hlc],
+            )
+            .map_err(|error| format!("add {table}: {error}"))?;
+        connection
+            .execute(
+                "DELETE FROM sync_tombstone WHERE entity = ?1 AND key = ?2",
+                rusqlite::params![entity, filename],
+            )
+            .map_err(|error| format!("clear tombstone: {error}"))?;
+        return Ok(1);
+    }
+
+    let changed = connection
+        .execute(
+            &format!("DELETE FROM {table} WHERE filename = ?1"),
+            [filename],
+        )
+        .map_err(|error| format!("remove {table}: {error}"))?;
+    connection
+        .execute(
+            "INSERT OR REPLACE INTO sync_tombstone (entity, key, hlc, dirty) VALUES (?1, ?2, ?3, 1)",
+            rusqlite::params![entity, filename, hlc],
+        )
+        .map_err(|error| format!("tombstone {table}: {error}"))?;
+    Ok(changed)
 }
 
 fn list_filenames(connection: &Connection, list: LibraryList) -> Result<Vec<String>, String> {

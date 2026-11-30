@@ -1,5 +1,7 @@
 [workspace]
-members = ["wispie_core"]
+members = ["wispie_core", "wispie_desktop"]
+# Flutter cross-compiles the core without pulling in desktop platform libraries.
+default-members = ["wispie_core"]
 resolver = "2"
 
 [profile.release]

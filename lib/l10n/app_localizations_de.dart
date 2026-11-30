@@ -9,6 +9,125 @@ class AppLocalizationsDe extends AppLocalizations {
   AppLocalizationsDe([String locale = 'de']) : super(locale);
 
   @override
+  String get desktopAppName => 'Wispie';
+
+  @override
+  String get desktopLibrary => 'Library';
+
+  @override
+  String get desktopAllTracks => 'All tracks';
+
+  @override
+  String get desktopFavorites => 'Favorites';
+
+  @override
+  String get desktopPlaylists => 'Playlists';
+
+  @override
+  String get desktopFolder => 'Music folder';
+
+  @override
+  String get desktopOpenFolder => 'Open music folder';
+
+  @override
+  String get desktopReload => 'Refresh library';
+
+  @override
+  String get desktopQuit => 'Quit Wispie';
+
+  @override
+  String get desktopSearch => 'Search tracks, artists, albums';
+
+  @override
+  String get desktopTrack => 'Track';
+
+  @override
+  String get desktopArtist => 'Artist';
+
+  @override
+  String get desktopAlbum => 'Album';
+
+  @override
+  String get desktopTime => 'Time';
+
+  @override
+  String get desktopNowPlaying => 'Now playing';
+
+  @override
+  String get desktopNothingPlaying => 'Nothing playing';
+
+  @override
+  String get desktopPickTrack => 'Choose a track to start listening.';
+
+  @override
+  String get desktopQueue => 'Up next';
+
+  @override
+  String get desktopQueueEmpty => 'No tracks queued';
+
+  @override
+  String get desktopPlay => 'Play';
+
+  @override
+  String get desktopPause => 'Pause';
+
+  @override
+  String get desktopPrevious => 'Previous';
+
+  @override
+  String get desktopNext => 'Next';
+
+  @override
+  String get desktopVolume => 'Volume';
+
+  @override
+  String get desktopLoading => 'Loading music…';
+
+  @override
+  String get desktopNoLibrary =>
+      'Your library is empty. Open a music folder to start listening.';
+
+  @override
+  String get desktopNoTracks => 'No tracks here yet.';
+
+  @override
+  String get desktopNoResults => 'No matching tracks.';
+
+  @override
+  String get desktopLibraryError => 'Could not open the Wispie library.';
+
+  @override
+  String get desktopDocumentsUnavailable =>
+      'Could not locate the Documents folder.';
+
+  @override
+  String get desktopFavorite => 'Favorite';
+
+  @override
+  String get desktopUnfavorite => 'Unfavorite';
+
+  @override
+  String get desktopFavoriteError => 'Could not update favorites.';
+
+  @override
+  String get desktopFolderError => 'Could not open the music folder.';
+
+  @override
+  String get desktopPlaybackError => 'Could not play this track.';
+
+  @override
+  String get desktopSeekError =>
+      'This track could not be moved to that position.';
+
+  @override
+  String desktopTracksCount(int count) {
+    return '$count tracks';
+  }
+
+  @override
+  String get desktopTrackCountOne => '1 track';
+
+  @override
   String get settingsLanguageTitle => 'Sprache';
 
   @override

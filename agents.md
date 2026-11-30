@@ -163,6 +163,38 @@ temp/                # throwaway parity probes, never committed
 third_party/         # vendored deps, wired via dependency_overrides
 ```
 
+## Rust desktop (GPUI)
+
+The desktop-only client lives in `rust/wispie_desktop/` and links directly to
+`wispie_core` in the same Cargo workspace. Keep GPUI and desktop audio
+dependencies in the desktop crate. The workspace defaults to `wispie_core`
+so Flutter's Rust build commands keep targeting the core.
+
+From the repository root:
+
+```sh
+cargo run --locked --manifest-path rust/Cargo.toml -p wispie_desktop
+cargo clippy --locked --manifest-path rust/Cargo.toml -p wispie_desktop --all-targets -- -D warnings
+```
+
+Use a recent stable Rust toolchain. macOS uses Xcode and its command-line tools.
+Linux needs the GPUI Wayland or X11 build dependencies and the ALSA development
+library. Windows uses the MSVC toolchain.
+
+The desktop client uses `wispie_core::Library::open_local` to open
+`wispie_data.db` and `wispie_stats.db` in Flutter's existing Documents-based
+`wispie/` directory. On macOS, prefer the existing
+`com.sillygru.wispie` sandbox library when present. Run the shared SQLite
+schema upgrades and writes in place. A fresh install creates the databases
+in Documents. Favorites use the shared filename-based mutation and sync
+stamping. Music folders opened directly stay in memory for the session.
+
+Append `-- --check-library` to open the library and print the resolved path and
+counts. This uses the same schema upgrades as launching the app. Append
+`-- --folder /path/to/music` to open a folder at launch. Desktop
+UI strings use the `desktop*` entries in `lib/l10n/app_en.arb`, generated into
+Rust constants by the desktop crate's build script.
+
 ## Rust core (`rust/`)
 
 The implementation lives in `rust/wispie_core/`. The Dart bindings in

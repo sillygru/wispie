@@ -105,6 +105,234 @@ abstract class AppLocalizations {
     Locale('pt', 'PT')
   ];
 
+  /// No description provided for @desktopAppName.
+  ///
+  /// In en, this message translates to:
+  /// **'Wispie'**
+  String get desktopAppName;
+
+  /// No description provided for @desktopLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Library'**
+  String get desktopLibrary;
+
+  /// No description provided for @desktopAllTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'All tracks'**
+  String get desktopAllTracks;
+
+  /// No description provided for @desktopFavorites.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorites'**
+  String get desktopFavorites;
+
+  /// No description provided for @desktopPlaylists.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists'**
+  String get desktopPlaylists;
+
+  /// No description provided for @desktopFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Music folder'**
+  String get desktopFolder;
+
+  /// No description provided for @desktopOpenFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Open music folder'**
+  String get desktopOpenFolder;
+
+  /// No description provided for @desktopReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh library'**
+  String get desktopReload;
+
+  /// No description provided for @desktopQuit.
+  ///
+  /// In en, this message translates to:
+  /// **'Quit Wispie'**
+  String get desktopQuit;
+
+  /// No description provided for @desktopSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search tracks, artists, albums'**
+  String get desktopSearch;
+
+  /// No description provided for @desktopTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Track'**
+  String get desktopTrack;
+
+  /// No description provided for @desktopArtist.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist'**
+  String get desktopArtist;
+
+  /// No description provided for @desktopAlbum.
+  ///
+  /// In en, this message translates to:
+  /// **'Album'**
+  String get desktopAlbum;
+
+  /// No description provided for @desktopTime.
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get desktopTime;
+
+  /// No description provided for @desktopNowPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Now playing'**
+  String get desktopNowPlaying;
+
+  /// No description provided for @desktopNothingPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing playing'**
+  String get desktopNothingPlaying;
+
+  /// No description provided for @desktopPickTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a track to start listening.'**
+  String get desktopPickTrack;
+
+  /// No description provided for @desktopQueue.
+  ///
+  /// In en, this message translates to:
+  /// **'Up next'**
+  String get desktopQueue;
+
+  /// No description provided for @desktopQueueEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'No tracks queued'**
+  String get desktopQueueEmpty;
+
+  /// No description provided for @desktopPlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Play'**
+  String get desktopPlay;
+
+  /// No description provided for @desktopPause.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get desktopPause;
+
+  /// No description provided for @desktopPrevious.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous'**
+  String get desktopPrevious;
+
+  /// No description provided for @desktopNext.
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get desktopNext;
+
+  /// No description provided for @desktopVolume.
+  ///
+  /// In en, this message translates to:
+  /// **'Volume'**
+  String get desktopVolume;
+
+  /// No description provided for @desktopLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading music…'**
+  String get desktopLoading;
+
+  /// No description provided for @desktopNoLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Your library is empty. Open a music folder to start listening.'**
+  String get desktopNoLibrary;
+
+  /// No description provided for @desktopNoTracks.
+  ///
+  /// In en, this message translates to:
+  /// **'No tracks here yet.'**
+  String get desktopNoTracks;
+
+  /// No description provided for @desktopNoResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No matching tracks.'**
+  String get desktopNoResults;
+
+  /// No description provided for @desktopLibraryError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the Wispie library.'**
+  String get desktopLibraryError;
+
+  /// No description provided for @desktopDocumentsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not locate the Documents folder.'**
+  String get desktopDocumentsUnavailable;
+
+  /// No description provided for @desktopFavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Favorite'**
+  String get desktopFavorite;
+
+  /// No description provided for @desktopUnfavorite.
+  ///
+  /// In en, this message translates to:
+  /// **'Unfavorite'**
+  String get desktopUnfavorite;
+
+  /// No description provided for @desktopFavoriteError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update favorites.'**
+  String get desktopFavoriteError;
+
+  /// No description provided for @desktopFolderError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open the music folder.'**
+  String get desktopFolderError;
+
+  /// No description provided for @desktopPlaybackError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not play this track.'**
+  String get desktopPlaybackError;
+
+  /// No description provided for @desktopSeekError.
+  ///
+  /// In en, this message translates to:
+  /// **'This track could not be moved to that position.'**
+  String get desktopSeekError;
+
+  /// No description provided for @desktopTracksCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} tracks'**
+  String desktopTracksCount(int count);
+
+  /// No description provided for @desktopTrackCountOne.
+  ///
+  /// In en, this message translates to:
+  /// **'1 track'**
+  String get desktopTrackCountOne;
+
   /// Language label shared by the language picker row/sheet and the settings group header
   ///
   /// In en, this message translates to:

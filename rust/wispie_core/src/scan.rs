@@ -2,6 +2,7 @@
 //! Reconciliation lives here too, so a rescan costs one `stat` per file.
 
 use crate::cover;
+use crate::db::LibraryTrack;
 use crate::emitter::{Emit, Emitter};
 use crate::formats;
 use crate::lyrics_files;
@@ -41,6 +42,44 @@ enum Piece {
 }
 
 pub fn run(request: ScanRequest, emitter: &Emitter) -> Result<(), String> {
+    scan(request, |event| emitter.emit(event))
+}
+
+pub fn browse_audio_folder(root: &Path) -> Result<Vec<LibraryTrack>, String> {
+    let mut tracks = Vec::new();
+    let mut unreachable = Vec::new();
+    scan(
+        ScanRequest {
+            roots: vec![root.to_str().ok_or("invalid music folder path")?.into()],
+            ..Default::default()
+        },
+        |event| match event {
+            Emit::Songs(songs) => tracks.extend(songs.into_iter().map(|song| LibraryTrack {
+                filename: song.filename,
+                title: song.title,
+                artist: song.artist,
+                album: song.album,
+                path: song.url,
+                cover: song.cover_url,
+                duration_ms: song.duration.map(|seconds| (seconds * 1000.0) as i64),
+            })),
+            Emit::Done {
+                unreachable: failed,
+                ..
+            } => unreachable = failed,
+            _ => {}
+        },
+    )?;
+    if !unreachable.is_empty() {
+        return Err(unreachable.join(", "));
+    }
+    // The shared library identifies tracks by filename.
+    let mut seen = std::collections::HashSet::new();
+    tracks.retain(|track| seen.insert(track.filename.clone()));
+    Ok(tracks)
+}
+
+fn scan(request: ScanRequest, mut emit: impl FnMut(Emit)) -> Result<(), String> {
     let covers_dir = PathBuf::from(&request.covers_dir);
     if !covers_dir.as_os_str().is_empty() && !covers_dir.exists() {
         if let Err(e) = fs::create_dir_all(&covers_dir) {
@@ -78,7 +117,7 @@ pub fn run(request: ScanRequest, emitter: &Emitter) -> Result<(), String> {
     }
 
     let total = files.len();
-    emitter.emit(Emit::Progress {
+    emit(Emit::Progress {
         done: 0,
         total: total as u64,
     });
@@ -124,21 +163,21 @@ pub fn run(request: ScanRequest, emitter: &Emitter) -> Result<(), String> {
         }
 
         processed += chunk.len() as u64;
-        emitter.emit(Emit::Progress {
+        emit(Emit::Progress {
             done: processed.min(total as u64),
             total: total as u64,
         });
 
         if batch.len() >= batch_size {
-            emitter.emit(Emit::Songs(std::mem::take(&mut batch)));
+            emit(Emit::Songs(std::mem::take(&mut batch)));
         }
     }
 
     if !batch.is_empty() {
-        emitter.emit(Emit::Songs(batch));
+        emit(Emit::Songs(batch));
     }
 
-    emitter.emit(Emit::Done {
+    emit(Emit::Done {
         unreadable,
         unreachable,
         scanned,
@@ -542,13 +581,16 @@ fn build_song(
 
     // A cached cover is checked first, and video files require a decodable one:
     // a video's cached cover is a frame grab, and a truncated grab is not art.
-    let mut cover_url = cover::find_cached_cover(&context.covers_dir, &filename, is_video);
+    let cache_artwork = !context.covers_dir.as_os_str().is_empty();
+    let mut cover_url = cache_artwork
+        .then(|| cover::find_cached_cover(&context.covers_dir, &filename, is_video))
+        .flatten();
 
     // Video containers are not tag-parsed: parsers give up on large MKV/WebM.
     // Their metadata arrives later from the FFmpeg thumbnail pass.
     if !is_video {
         genres = Some(Vec::new());
-        if let Ok(tags) = meta::read_tags(path, cover_url.is_none()) {
+        if let Ok(tags) = meta::read_tags(path, cache_artwork && cover_url.is_none()) {
             if let Some(value) = tags.title {
                 title = value;
             }
@@ -589,7 +631,7 @@ fn build_song(
         }
     }
 
-    if !is_video && cover_url.is_none() {
+    if cache_artwork && !is_video && cover_url.is_none() {
         cover_url = cover::manual_extract(path, &context.covers_dir);
     }
 
