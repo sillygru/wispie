@@ -531,7 +531,11 @@ class SongsNotifier extends AsyncNotifier<List<Song>> {
     final cached = await DatabaseService.instance.getAllSongs();
     final filtered =
         cached.where((s) => !userData.isHidden(s.filename)).toList();
-    if (await _needsStartupScan(await _musicFolderPaths())) {
+    final folders = await _musicFolderPaths();
+    if (await _needsStartupScan(folders) ||
+        (folders.isNotEmpty &&
+            cached.any((song) =>
+                song.isLocal && !song.hasVideo && song.genres == null))) {
       _scheduleBackgroundScanUpdate(showIndicator: cached.isEmpty);
     } else {
       _scheduleCoverGapSweep(filtered);
@@ -735,6 +739,7 @@ class SongsNotifier extends AsyncNotifier<List<Song>> {
             title: s.title,
             artist: s.artist,
             album: s.album,
+            genres: s.genres,
             filename: s.filename,
             url: s.url,
             coverUrl: s.coverUrl ?? existing.coverUrl,
@@ -1086,20 +1091,7 @@ class SongsNotifier extends AsyncNotifier<List<Song>> {
       final newCount = playCounts[s.filename] ?? 0;
       if (newCount == s.playCount) return s;
       changed = true;
-      return Song(
-        title: s.title,
-        artist: s.artist,
-        album: s.album,
-        filename: s.filename,
-        url: s.url,
-        coverUrl: s.coverUrl,
-        hasLyrics: s.hasLyrics,
-        playCount: newCount,
-        duration: s.duration,
-        mtime: s.mtime,
-        createdEpochSec: s.createdEpochSec,
-        songDateEpochSec: s.songDateEpochSec,
-      );
+      return s.copyWith(playCount: newCount);
     }).toList();
 
     // Publishing an identical list still rebuilds every provider watching
@@ -1672,6 +1664,7 @@ class SongsNotifier extends AsyncNotifier<List<Song>> {
         title: read.title,
         artist: read.artist,
         album: read.album,
+        genres: read.genres,
         filename: accepted.newFilename,
         url: accepted.destinationPath,
         coverUrl: read.coverUrl,
@@ -2110,22 +2103,7 @@ Song extractFeatFromSong(Song song) {
       ? featArtist
       : '${song.artist}, $featArtist';
 
-  return Song(
-    title: cleanTitle,
-    artist: newArtist,
-    album: song.album,
-    filename: song.filename,
-    url: song.url,
-    source: song.source,
-    remoteId: song.remoteId,
-    coverUrl: song.coverUrl,
-    hasLyrics: song.hasLyrics,
-    playCount: song.playCount,
-    duration: song.duration,
-    mtime: song.mtime,
-    createdEpochSec: song.createdEpochSec,
-    songDateEpochSec: song.songDateEpochSec,
-  );
+  return song.copyWith(title: cleanTitle, artist: newArtist);
 }
 
 final songsProvider =

@@ -91,13 +91,22 @@ fn enrich_one(song: &SongJson, covers_dir: &Path) -> Option<SongJson> {
 
     let needs_cover = song.cover_url.as_deref().map(str::is_empty).unwrap_or(true);
     let placeholder = song.is_placeholder();
-    if !placeholder && !needs_cover {
+    if !placeholder && !needs_cover && song.genres.is_some() {
         return None;
     }
 
-    let tags = meta::read_tags(path, needs_cover).ok()?;
+    let tags = match meta::read_tags(path, needs_cover) {
+        Ok(tags) => tags,
+        Err(_) if song.genres.is_none() => {
+            let mut updated = song.clone();
+            updated.genres = Some(Vec::new());
+            return Some(updated);
+        }
+        Err(_) => return None,
+    };
     let mut updated = song.clone();
-    let mut changed = false;
+    let mut changed = updated.genres.as_ref() != Some(&tags.genres);
+    updated.genres = Some(tags.genres);
 
     // An untagged file keeps its filename title, so only real values replace.
     if placeholder {

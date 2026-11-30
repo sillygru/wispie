@@ -405,7 +405,9 @@ fn process_file(path: &Path, context: &Context) -> Piece {
 
     if let Some(existing) = existing {
         if let Some(current) = mtime {
-            if same_mtime(existing.mtime, mtime) {
+            if same_mtime(existing.mtime, mtime)
+                && (context.fast_mode || existing.genres.is_some() || formats::is_video_path(path))
+            {
                 return Piece::Song(Box::new(reuse_song(
                     existing, url, filename, current, context,
                 )));
@@ -434,6 +436,7 @@ fn reuse_song(
         title: existing.title.clone(),
         artist: existing.artist.clone(),
         album: existing.album.clone(),
+        genres: existing.genres.clone(),
         // The file we just walked to is where it is now; a row matched by
         // basename may still carry the folder it used to be in.
         url,
@@ -489,6 +492,9 @@ fn fast_song(
         album: existing
             .map(|s| s.album.clone())
             .unwrap_or_else(|| "Unknown Album".to_string()),
+        genres: existing
+            .filter(|song| same_mtime(song.mtime, mtime))
+            .and_then(|song| song.genres.clone()),
         cover_url: existing.and_then(|s| s.cover_url.clone()),
         has_lyrics: existing.map(|s| s.has_lyrics).unwrap_or(false)
             || has_sidecar(context, &filename),
@@ -529,6 +535,7 @@ fn build_song(
         .to_string();
     let mut artist = "Unknown Artist".to_string();
     let mut album = "Unknown Album".to_string();
+    let mut genres = None;
     let mut duration = None;
     let mut has_lyrics = false;
     let mut song_date = None;
@@ -540,6 +547,7 @@ fn build_song(
     // Video containers are not tag-parsed: parsers give up on large MKV/WebM.
     // Their metadata arrives later from the FFmpeg thumbnail pass.
     if !is_video {
+        genres = Some(Vec::new());
         if let Ok(tags) = meta::read_tags(path, cover_url.is_none()) {
             if let Some(value) = tags.title {
                 title = value;
@@ -550,6 +558,7 @@ fn build_song(
             if let Some(value) = tags.album {
                 album = value;
             }
+            genres = Some(tags.genres);
             song_date = match tags.year.and_then(meta::year_start_epoch_sec) {
                 Some(year) => Some(year),
                 None => existing.and_then(|s| s.song_date_epoch_sec),
@@ -591,6 +600,7 @@ fn build_song(
         title,
         artist,
         album,
+        genres,
         filename,
         url,
         cover_url,

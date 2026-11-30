@@ -9,12 +9,14 @@ use lofty::tag::{ItemKey, Tag};
 use std::io::Cursor;
 use std::path::Path;
 use std::time::Duration;
+use unicode_normalization::UnicodeNormalization;
 
 #[derive(Debug, Default)]
 pub struct Tags {
     pub title: Option<String>,
     pub artist: Option<String>,
     pub album: Option<String>,
+    pub genres: Vec<String>,
     pub year: Option<u32>,
     pub duration_secs: Option<f64>,
     pub has_lyrics: bool,
@@ -43,6 +45,23 @@ pub fn read_tags(path: &Path, want_picture: bool) -> Result<Tags, String> {
     tags.title = non_empty(tag.title().as_deref());
     tags.artist = non_empty(tag.artist().as_deref());
     tags.album = non_empty(tag.album().as_deref());
+    for text in tagged
+        .tags()
+        .iter()
+        .flat_map(|tag| tag.get_strings(ItemKey::Genre))
+    {
+        for value in text.split([';', ',', '\0']) {
+            let normalized = value.nfkc().collect::<String>();
+            let genre = normalized
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .to_lowercase();
+            if !genre.is_empty() && !tags.genres.contains(&genre) {
+                tags.genres.push(genre);
+            }
+        }
+    }
     tags.year = tag
         .get_string(ItemKey::Year)
         .or_else(|| tag.get_string(ItemKey::RecordingDate))

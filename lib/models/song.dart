@@ -77,6 +77,9 @@ class Song extends Equatable {
   final String title;
   final String artist;
   final String album;
+
+  /// Null while the embedded tags are still pending a scan.
+  final List<String>? genres;
   final String filename;
   final String url;
   final SongSource source;
@@ -94,6 +97,7 @@ class Song extends Equatable {
     required this.title,
     required this.artist,
     required this.album,
+    this.genres,
     required this.filename,
     required this.url,
     this.source = SongSource.local,
@@ -142,6 +146,7 @@ class Song extends Equatable {
       title: json['title'] ?? 'Unknown Title',
       artist: json['artist'] ?? 'Unknown Artist',
       album: json['album'] ?? 'Unknown Album',
+      genres: (json['genres'] as List?)?.whereType<String>().toList(),
       filename: filename,
       url: json['url'] ?? '',
       source: source,
@@ -168,6 +173,7 @@ class Song extends Equatable {
     String? title,
     String? artist,
     String? album,
+    List<String>? genres,
     String? filename,
     String? url,
     SongSource? source,
@@ -187,6 +193,7 @@ class Song extends Equatable {
       title: title ?? this.title,
       artist: artist ?? this.artist,
       album: album ?? this.album,
+      genres: genres ?? this.genres,
       filename: filename ?? this.filename,
       url: url ?? this.url,
       source: source ?? this.source,
@@ -207,6 +214,7 @@ class Song extends Equatable {
       'title': title,
       'artist': artist,
       'album': album,
+      if (genres != null) 'genres': genres,
       'filename': filename,
       'url': url,
       'source': source.name,
@@ -249,6 +257,7 @@ class Song extends Equatable {
         title,
         artist,
         album,
+        genres,
         filename,
         url,
         source,

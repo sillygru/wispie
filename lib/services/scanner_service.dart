@@ -262,20 +262,7 @@ class ScannerService {
   }
 
   static Song _songWithCover(Song song, String coverPath) {
-    return Song(
-      title: song.title,
-      artist: song.artist,
-      album: song.album,
-      filename: song.filename,
-      url: song.url,
-      coverUrl: coverPath,
-      hasLyrics: song.hasLyrics,
-      playCount: song.playCount,
-      duration: song.duration,
-      mtime: song.mtime,
-      createdEpochSec: song.createdEpochSec,
-      songDateEpochSec: song.songDateEpochSec,
-    );
+    return song.copyWith(coverUrl: coverPath);
   }
 
   /// Scans a specific directory for audio files (backward compatibility).
@@ -970,19 +957,8 @@ class ScannerService {
         await RustLibraryTasks.readSong(base, coversDir: coversDir.path);
     if (row == null) return base;
     if (row.createdEpochSec != null) return row;
-    return Song(
-      title: row.title,
-      artist: row.artist,
-      album: row.album,
-      filename: row.filename,
-      url: row.url,
-      coverUrl: row.coverUrl,
-      hasLyrics: row.hasLyrics,
-      playCount: row.playCount,
-      duration: row.duration,
-      mtime: row.mtime,
+    return row.copyWith(
       createdEpochSec: DateTime.now().millisecondsSinceEpoch / 1000.0,
-      songDateEpochSec: row.songDateEpochSec,
     );
   }
 

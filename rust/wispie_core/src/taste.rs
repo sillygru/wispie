@@ -259,6 +259,21 @@ pub fn run(payload: &Value, bytes: &[u8]) -> Result<Value, String> {
         }
     }
 
+    let mut genre_mass = HashMap::<&str, f64>::new();
+    for &index in &song_order {
+        let evidence = songs[index].long_mass();
+        if evidence <= 0.0 {
+            continue;
+        }
+        let Some(genres) = payload["genresByFilename"][&filenames[index]].as_array() else {
+            continue;
+        };
+        let share = evidence.sqrt() / genres.len().max(1) as f64;
+        for genre in genres.iter().filter_map(Value::as_str) {
+            *genre_mass.entry(genre).or_default() += share;
+        }
+    }
+
     let reply = json!({
         "songs": {
             "filenames": song_order.iter().map(|i| json!(filenames[*i])).collect::<Vec<_>>(),
@@ -281,6 +296,7 @@ pub fn run(payload: &Value, bytes: &[u8]) -> Result<Value, String> {
         "coPlay": top_normalized(co_raw, &filenames, CO_PLAY_TOP),
         "artistCoPlay": top_normalized(artist_co_raw, &artist_keys, ARTIST_CO_PLAY_TOP),
         "newness": freshness_of(&added_files, added, now),
+        "genreMass": genre_mass,
     });
     Ok(reply)
 }

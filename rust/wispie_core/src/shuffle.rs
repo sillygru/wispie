@@ -148,6 +148,7 @@ pub fn smart_weights(request: &Value) -> Value {
             *weight /= total;
         }
         if f == 0.0 {
+            apply_genre_preferences(pool, taste, f, &mut discovery_weights);
             return json!({"weights": discovery_weights});
         }
     }
@@ -295,7 +296,43 @@ pub fn smart_weights(request: &Value) -> Value {
             *weight = f * (*weight / familiar_total) + discovery * discovery_weight;
         }
     }
+    apply_genre_preferences(pool, taste, f, &mut weights);
     json!({"weights": weights})
+}
+
+fn apply_genre_preferences(pool: &[Value], taste: &Value, familiarity: f64, weights: &mut [f64]) {
+    let genres = object(taste, "genreMass");
+    let strongest = genres
+        .values()
+        .filter_map(Value::as_f64)
+        .fold(0.0, f64::max);
+    if strongest <= 0.0 {
+        return;
+    }
+    let strength = lerp(0.25, 0.5, familiarity);
+    let songs = object(taste, "songs");
+    let mut boosted = false;
+    for (candidate, weight) in pool.iter().zip(weights.iter_mut()) {
+        let genre_mass = array(candidate, "genres")
+            .iter()
+            .filter_map(Value::as_str)
+            .filter_map(|genre| genres.get(genre).and_then(Value::as_f64))
+            .fold(0.0, f64::max);
+        if genre_mass > 0.0 {
+            let skip_rate = songs
+                .get(representative_filename(candidate))
+                .map_or(0.0, |song| number(song, "skipRate"));
+            let lift = strength * (1.0 - skip_rate.clamp(0.0, 1.0)) * genre_mass / strongest;
+            *weight *= 1.0 + lift;
+            boosted |= lift > 0.0;
+        }
+    }
+    if boosted {
+        let total = weights.iter().sum::<f64>();
+        for weight in weights {
+            *weight /= total;
+        }
+    }
 }
 
 pub fn smart_spacing(request: &Value) -> Value {
@@ -644,10 +681,7 @@ fn signals_of(
     songs: &serde_json::Map<String, Value>,
     newness: &serde_json::Map<String, Value>,
 ) -> Signals {
-    let filename = array(candidate, "filenames")
-        .first()
-        .and_then(Value::as_str)
-        .unwrap_or("");
+    let filename = representative_filename(candidate);
     let song = songs.get(filename).unwrap_or(&Value::Null);
     Signals {
         play_count: number(song, "playCount").max(number(candidate, "playCount")),
@@ -657,6 +691,13 @@ fn signals_of(
         skip_rate: number(song, "skipRate"),
         freshness: newness.get(filename).and_then(Value::as_f64).unwrap_or(0.0),
     }
+}
+
+fn representative_filename(candidate: &Value) -> &str {
+    array(candidate, "filenames")
+        .first()
+        .and_then(Value::as_str)
+        .unwrap_or("")
 }
 
 fn min_history(candidate: &Value, history: &serde_json::Map<String, Value>) -> Option<i64> {

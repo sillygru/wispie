@@ -323,6 +323,7 @@ fn smart_order(request: &ViewRequest, taste: &Value, order: Vec<usize>) -> Vec<u
                 "filenames": [song.filename],
                 "artistKey": request.artist_keys.get(&song.filename).cloned().unwrap_or_default(),
                 "albumKey": song.album.trim().to_lowercase(),
+                "genres": song.genres,
                 "playCount": song.play_count,
                 "isFavorite": favorites.contains(song.filename.as_str()),
                 "isSuggestLess": suggest_less.contains(song.filename.as_str()),

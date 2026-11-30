@@ -25,6 +25,7 @@ class SmartCandidate<T> {
   final List<String> filenames;
   final String artistKey;
   final String albumKey;
+  final List<String> genres;
   final int playCount;
   final bool isFavorite;
   final bool isSuggestLess;
@@ -35,6 +36,7 @@ class SmartCandidate<T> {
     required this.filenames,
     required this.artistKey,
     required this.albumKey,
+    this.genres = const [],
     this.playCount = 0,
     this.isFavorite = false,
     this.isSuggestLess = false,
@@ -86,6 +88,7 @@ List<Map<String, Object?>> _poolNative<T>(List<SmartCandidate<T>> pool) => [
           'filenames': candidate.filenames,
           'artistKey': candidate.artistKey,
           'albumKey': candidate.albumKey,
+          if (candidate.genres.isNotEmpty) 'genres': candidate.genres,
           'playCount': candidate.playCount,
           'isFavorite': candidate.isFavorite,
           'isSuggestLess': candidate.isSuggestLess,
@@ -117,6 +120,7 @@ Map<String, Object?> _tasteNative(TasteSnapshot taste) => {
           },
       },
       'artistCoPlay': taste.artistCoPlay,
+      'genreMass': taste.genreMass,
       'newness': taste.newness,
     };
 

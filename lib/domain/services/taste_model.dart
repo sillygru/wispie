@@ -36,8 +36,9 @@ class PlaySignal {
 class SongMeta {
   final String artist;
   final String album;
+  final List<String> genres;
 
-  const SongMeta({this.artist = '', this.album = ''});
+  const SongMeta({this.artist = '', this.album = '', this.genres = const []});
 }
 
 class TasteInputs {
@@ -114,6 +115,7 @@ class TasteSnapshot {
   /// Empty for a library that arrived in one go: with nothing older to be new
   /// against, "newly added" is not a preference, it is the whole library.
   final Map<String, double> newness;
+  final Map<String, double> genreMass;
 
   const TasteSnapshot({
     required this.songs,
@@ -121,6 +123,7 @@ class TasteSnapshot {
     required this.coPlay,
     required this.artistCoPlay,
     this.newness = const {},
+    this.genreMass = const {},
   });
 }
 
@@ -211,6 +214,11 @@ TasteSnapshot buildTasteSnapshot(TasteInputs inputs) {
     'eventCount': events.length,
     'filenames': filenames,
     'artists': artists,
+    'genresByFilename': {
+      for (final filename in filenames)
+        if (inputs.meta[filename] case final meta? when meta.genres.isNotEmpty)
+          filename: meta.genres,
+    },
     'sessions': sessions,
     'addedFiles': addedFiles,
   }, bytes));
@@ -267,6 +275,11 @@ TasteSnapshot _snapshotFrom(Map<String, dynamic> reply) {
     },
     coPlay: _transitions(reply['coPlay']),
     artistCoPlay: _transitions(reply['artistCoPlay']),
+    genreMass: {
+      for (final entry
+          in (reply['genreMass'] as Map<String, dynamic>? ?? const {}).entries)
+        entry.key: (entry.value as num).toDouble(),
+    },
     newness: {
       for (var i = 0; i < newnessNames.length; i++)
         newnessNames[i]: newnessValues[i],

@@ -3091,10 +3091,9 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       // uses imported playlists would never build an artist profile.
       final streamed = await DatabaseService.instance.getRemoteSongs();
       final meta = <String, SongMeta>{
-        for (final s in _allSongs)
-          s.filename: SongMeta(artist: s.artist, album: s.album),
-        for (final s in streamed)
-          s.filename: SongMeta(artist: s.artist, album: s.album),
+        for (final s in [..._allSongs, ...streamed])
+          s.filename: SongMeta(
+              artist: s.artist, album: s.album, genres: s.genres ?? const []),
       };
       final known = {
         ..._allSongs.map((s) => s.filename),
@@ -3212,6 +3211,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
           albumKey:
               virtual[index].representative.song.album.trim().toLowerCase(),
           playCount: virtual[index].representative.song.playCount,
+          genres: virtual[index].representative.song.genres ?? const [],
           isFavorite: _isFavorite(virtual[index].representative.song.filename),
           isSuggestLess:
               _isSuggestLess(virtual[index].representative.song.filename),

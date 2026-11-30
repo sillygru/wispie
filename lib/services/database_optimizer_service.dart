@@ -5,7 +5,6 @@ import 'sync_service.dart';
 import 'package:path/path.dart';
 import 'package:flutter/foundation.dart';
 import '../domain/services/search_service.dart';
-import '../models/song.dart';
 import '../services/scanner_service.dart';
 import '../services/database_service.dart';
 import '../services/wispie_paths.dart';
@@ -157,20 +156,7 @@ class DatabaseOptimizerService {
               final newCoverUrl = coverMap[song.url];
               if (newCoverUrl != null && newCoverUrl != song.coverUrl) {
                 coversUpdated++;
-                return Song(
-                  title: song.title,
-                  artist: song.artist,
-                  album: song.album,
-                  filename: song.filename,
-                  url: song.url,
-                  coverUrl: newCoverUrl,
-                  hasLyrics: song.hasLyrics,
-                  playCount: song.playCount,
-                  duration: song.duration,
-                  mtime: song.mtime,
-                  createdEpochSec: song.createdEpochSec,
-                  songDateEpochSec: song.songDateEpochSec,
-                );
+                return song.copyWith(coverUrl: newCoverUrl);
               }
               return song;
             }).toList();

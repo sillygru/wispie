@@ -88,6 +88,7 @@ pub fn merge_song_rows(local: &SongJson, imported: &SongJson) -> SongJson {
         title: source.title.clone(),
         artist: source.artist.clone(),
         album: source.album.clone(),
+        genres: local.genres.clone().or_else(|| imported.genres.clone()),
         filename: local.filename.clone(),
         url: local.url.clone(),
         cover_url: local

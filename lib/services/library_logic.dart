@@ -361,6 +361,7 @@ class LibraryLogic {
         'title' => song.title,
         'artist' => song.artist,
         'album' => song.album,
+        'genres' => song.genres,
         'url' => song.url,
         'play_count' => song.playCount,
         'mtime' => song.mtime,
@@ -380,7 +381,8 @@ class LibraryLogic {
             'title',
             'album',
             'play_count',
-            'created_epoch_sec'
+            'created_epoch_sec',
+            'genres',
           ],
         SongSortOrder.songDateNewOld || SongSortOrder.songDateOldNew => const [
             'title',

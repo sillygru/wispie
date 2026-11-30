@@ -33,7 +33,7 @@ use serde_json::{json, Map, Value};
 use crate::emitter::{Emit, Emitter};
 
 pub const STATS_VERSION: i64 = 6;
-pub const DATA_VERSION: i64 = 13;
+pub const DATA_VERSION: i64 = 14;
 
 /// Every table that carries sync stamps, with the kind of database it lives in.
 const STATS_SYNCED: &[&str] = &["playsession", "playevent"];
@@ -180,7 +180,8 @@ const DATA_TABLES: &[&str] = &[
       duration_ms INTEGER,
       mtime REAL,
       created_epoch_sec REAL,
-      song_date_epoch_sec REAL
+      song_date_epoch_sec REAL,
+      genres TEXT
     )",
     "
     CREATE TABLE IF NOT EXISTS playlist (
@@ -296,6 +297,7 @@ const DATA_INDEXES: &[&str] = &[
 const DATA_LATE_COLUMNS: &[(&str, &str, &str)] = &[
     ("song", "created_epoch_sec", "REAL"),
     ("song", "song_date_epoch_sec", "REAL"),
+    ("song", "genres", "TEXT"),
     ("remote_song", "in_library", "INTEGER NOT NULL DEFAULT 0"),
     ("remote_song", "album", "TEXT"),
     ("translated_lyrics", "source_hash", "TEXT"),
@@ -959,6 +961,9 @@ fn upgrade(
         connection
             .execute_batch(FILTERED_LIBRARY_FILE_TABLE)
             .map_err(|error| format!("create filtered library files: {error}"))?;
+    }
+    if from < 14 {
+        add_column_if_missing(connection, "song", "genres", "TEXT")?;
     }
     Ok(())
 }
@@ -3120,6 +3125,7 @@ struct SongRow {
     mtime: Option<f64>,
     created: Option<f64>,
     song_date: Option<f64>,
+    genres: Option<String>,
 }
 
 impl SongRow {
@@ -3147,6 +3153,10 @@ impl SongRow {
             mtime: value.get("mtime").and_then(Value::as_f64),
             created: value.get("created_epoch_sec").and_then(Value::as_f64),
             song_date: value.get("song_date_epoch_sec").and_then(Value::as_f64),
+            genres: value
+                .get("genres")
+                .filter(|value| value.is_array())
+                .map(Value::to_string),
         })
     }
 }
@@ -3503,8 +3513,8 @@ fn song_write_batch_on(payload: &Value, connection: &Connection) -> Result<Value
             .execute(
                 "INSERT OR REPLACE INTO song (filename, title, artist, album, url, \
                  cover_url, has_lyrics, play_count, duration_ms, mtime, \
-                 created_epoch_sec, song_date_epoch_sec) \
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+                 created_epoch_sec, song_date_epoch_sec, genres) \
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
                 rusqlite::params![
                     song.filename,
                     song.title,
@@ -3517,7 +3527,8 @@ fn song_write_batch_on(payload: &Value, connection: &Connection) -> Result<Value
                     song.duration_ms,
                     song.mtime,
                     created,
-                    song.song_date
+                    song.song_date,
+                    song.genres
                 ],
             )
             .map_err(|error| format!("write song: {error}"))?;

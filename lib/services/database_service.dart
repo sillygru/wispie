@@ -511,6 +511,7 @@ class DatabaseService {
         'title': song.title,
         'artist': song.artist,
         'album': song.album,
+        'genres': song.genres,
         'url': song.url,
         'cover_url': song.coverUrl,
         'has_lyrics': song.hasLyrics ? 1 : 0,
@@ -750,6 +751,10 @@ class DatabaseService {
       title: r['title'] as String,
       artist: r['artist'] as String,
       album: r['album'] as String,
+      genres: switch (r['genres']) {
+        final String value => (jsonDecode(value) as List).cast<String>(),
+        _ => null,
+      },
       filename: r['filename'] as String,
       url: r['url'] as String,
       coverUrl: r['cover_url'] as String?,
