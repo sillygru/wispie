@@ -6,7 +6,11 @@ use std::{
 use url::Url;
 #[cfg(target_os = "macos")]
 use wispie_core::{LIBRARY_DATA_FILE, LIBRARY_STATS_FILE};
-use wispie_core::{Library, LibraryList, LibraryTrack, browse_audio_folder};
+use wispie_core::{
+    Library, LibraryList, LibraryTrack, browse_audio_folder, browse_audio_folder_excluding,
+};
+
+use crate::settings::Settings;
 
 pub struct Playlist {
     pub id: String,
@@ -14,28 +18,54 @@ pub struct Playlist {
     pub tracks: Vec<usize>,
 }
 
+pub struct MusicFolder {
+    pub path: PathBuf,
+    pub tracks: Vec<usize>,
+    pub error: Option<String>,
+}
+
 #[derive(Default)]
 pub struct Catalog {
     pub tracks: Vec<LibraryTrack>,
     pub playlists: Vec<Playlist>,
     pub favorites: Vec<usize>,
+    pub folders: Vec<MusicFolder>,
     search_text: Vec<String>,
 }
 
 impl Catalog {
-    pub fn open(directory: &Path) -> Result<Self, String> {
+    pub fn open(directory: &Path, settings: &Settings) -> Result<Self, String> {
         let library = Library::open_local(directory)?;
         let hidden: HashSet<_> = library
             .filenames(LibraryList::Hidden)?
             .into_iter()
             .collect();
-        let mut catalog = Self::from_tracks(
-            library
-                .tracks()?
-                .into_iter()
-                .filter(|track| !hidden.contains(&track.filename))
-                .collect(),
-        );
+        let mut tracks = library.tracks()?;
+        tracks.retain(|track| !hidden.contains(&track.filename));
+        let mut names: HashSet<_> = tracks.iter().map(|track| track.filename.clone()).collect();
+        let mut paths = HashSet::new();
+        let excluded = settings.excluded_folders();
+        let folders: Vec<_> = settings
+            .music_folders()
+            .filter(|path| paths.insert(path.clone()))
+            .map(|path| {
+                let result = browse_audio_folder_excluding(&path, &excluded).map(|scanned| {
+                    let mut filenames = Vec::new();
+                    for track in scanned {
+                        if hidden.contains(&track.filename) {
+                            continue;
+                        }
+                        filenames.push(track.filename.clone());
+                        if names.insert(track.filename.clone()) {
+                            tracks.push(track);
+                        }
+                    }
+                    filenames
+                });
+                (path, result)
+            })
+            .collect();
+        let mut catalog = Self::from_tracks(tracks);
         let by_name: HashMap<_, _> = catalog
             .tracks
             .iter()
@@ -63,6 +93,27 @@ impl Catalog {
                     .iter()
                     .filter_map(|song| by_name.get(song.song_filename.as_str()).copied())
                     .collect(),
+            })
+            .collect();
+        catalog.folders = folders
+            .into_iter()
+            .map(|(path, result)| {
+                let (mut tracks, error) = match result {
+                    Ok(filenames) => (
+                        filenames
+                            .iter()
+                            .filter_map(|name| by_name.get(name.as_str()).copied())
+                            .collect::<Vec<_>>(),
+                        None,
+                    ),
+                    Err(error) => (Vec::new(), Some(error)),
+                };
+                tracks.sort_unstable();
+                MusicFolder {
+                    path,
+                    tracks,
+                    error,
+                }
             })
             .collect();
         Ok(catalog)

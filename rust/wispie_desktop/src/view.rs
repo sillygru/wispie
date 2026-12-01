@@ -62,17 +62,23 @@ pub fn render(app: &Desktop, window: &Window, cx: &Context<Desktop>) -> impl Int
                     layout.child(now_playing(app, cx))
                 }),
         )
-        .when_some(app.playback.error.clone(), |layout, error| {
-            layout.child(
-                div()
-                    .px_5()
-                    .py_2()
-                    .bg(rgb(color::SELECTED))
-                    .text_color(rgb(color::APRICOT))
-                    .truncate()
-                    .child(error),
-            )
-        })
+        .when_some(
+            app.playback
+                .error
+                .clone()
+                .or_else(|| app.settings_error.clone()),
+            |layout, error| {
+                layout.child(
+                    div()
+                        .px_5()
+                        .py_2()
+                        .bg(rgb(color::SELECTED))
+                        .text_color(rgb(color::APRICOT))
+                        .truncate()
+                        .child(error),
+                )
+            },
+        )
         .child(transport(app, cx))
 }
 
@@ -107,6 +113,18 @@ fn sidebar(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                 .when(app.folder.is_some() || app.page == Page::Folder, |list| {
                     list.child(nav(app, Page::Folder, labels::FOLDER, cx))
                 })
+                .when(!app.saved.folders.is_empty(), |list| {
+                    list.child(section_label(labels::MUSIC_FOLDERS).px_2().pt_5().pb_1())
+                })
+                .children(app.saved.folders.iter().map(|folder| {
+                    let name = folder.path.file_name().unwrap_or(folder.path.as_os_str());
+                    nav(
+                        app,
+                        Page::MusicFolder(folder.path.clone()),
+                        &name.to_string_lossy(),
+                        cx,
+                    )
+                }))
                 .when(!app.saved.playlists.is_empty(), |list| {
                     list.child(section_label(labels::PLAYLISTS).px_2().pt_5().pb_1())
                 })
@@ -124,24 +142,25 @@ fn sidebar(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                     Button::new("open-folder")
                         .ghost()
                         .label(labels::OPEN_FOLDER)
-                        .disabled(app.loading_folder)
+                        .disabled(app.loading_folder || app.loading_library)
                         .on_click(cx.listener(|app, _, _, cx| app.open_folder(cx))),
                 )
                 .child(
                     Button::new("refresh")
                         .ghost()
                         .label(labels::RELOAD)
-                        .disabled(app.loading_library)
+                        .disabled(app.loading_library || app.loading_folder)
                         .on_click(cx.listener(|app, _, _, cx| app.refresh(cx))),
                 ),
         )
 }
 
-fn nav(app: &Desktop, page: Page, name: &str, cx: &Context<Desktop>) -> impl IntoElement {
+fn nav(app: &Desktop, page: Page, name: &str, cx: &Context<Desktop>) -> impl IntoElement + use<> {
     let id = match &page {
         Page::Library => "all-tracks".into(),
         Page::Favorites => "favorites".into(),
         Page::Folder => "folder".into(),
+        Page::MusicFolder(path) => format!("music-folder-{}", path.display()),
         Page::Playlist(id) => format!("playlist-{id}"),
     };
     let selected = app.page == page;
@@ -170,11 +189,18 @@ fn catalog(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
             .as_ref()
             .and_then(|(path, _)| path.file_name()?.to_str())
             .unwrap_or(labels::FOLDER),
+        Page::MusicFolder(path) => path
+            .file_name()
+            .and_then(|name| name.to_str())
+            .unwrap_or(labels::FOLDER),
     };
-    let error = if app.page == Page::Folder {
-        app.folder_error.as_ref()
-    } else {
-        app.library_error.as_ref()
+    let error = match &app.page {
+        Page::Folder => app.folder_error.clone(),
+        _ => app
+            .music_folder()
+            .and_then(|folder| folder.error.as_ref())
+            .map(|error| format!("{} {error}", labels::FOLDER_ERROR))
+            .or_else(|| app.library_error.clone()),
     };
     let empty = if (app.page == Page::Folder && app.loading_folder)
         || (app.page != Page::Folder && app.loading_library)
@@ -221,7 +247,7 @@ fn catalog(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                         .child(Input::new(&app.search).appearance(false)),
                 ),
         )
-        .when_some(error.cloned(), |layout, error| {
+        .when_some(error, |layout, error| {
             layout.child(div().pb_3().text_color(rgb(color::APRICOT)).child(error))
         })
         .when(app.visible.is_empty(), |layout| {

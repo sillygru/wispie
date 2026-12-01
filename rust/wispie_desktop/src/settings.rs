@@ -1,0 +1,298 @@
+use std::{
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
+
+use serde_json::{Map, Value, json};
+
+pub const APP_ID: &str = "com.sillygru.wispie";
+const MUSIC_FOLDERS: &str = "flutter.music_folders_list";
+const LEGACY_FOLDER: &str = "flutter.music_folder_path";
+const EXCLUDED_FOLDERS: &str = "flutter.excluded_folders";
+const WINDOW_WIDTH: &str = "flutter.desktop_window_width_v1";
+const WINDOW_HEIGHT: &str = "flutter.desktop_window_height_v1";
+const WINDOW_MAXIMIZED: &str = "flutter.desktop_window_maximized_v1";
+const VOLUME: &str = "flutter.desktop_volume";
+
+#[cfg(target_os = "macos")]
+const KEYS: &[&str] = &[
+    MUSIC_FOLDERS,
+    LEGACY_FOLDER,
+    EXCLUDED_FOLDERS,
+    WINDOW_WIDTH,
+    WINDOW_HEIGHT,
+    WINDOW_MAXIMIZED,
+    VOLUME,
+];
+
+static WRITE_LOCK: Mutex<()> = Mutex::new(());
+
+#[derive(Default)]
+pub struct Settings(Map<String, Value>);
+
+impl Settings {
+    pub fn load() -> Result<Self, String> {
+        platform::load().map(Self)
+    }
+
+    pub fn music_folders(&self) -> impl Iterator<Item = PathBuf> + '_ {
+        self.folder_records()
+            .into_iter()
+            .filter_map(|record| folder_path(record).map(PathBuf::from))
+    }
+
+    pub fn excluded_folders(&self) -> Vec<String> {
+        self.strings(EXCLUDED_FOLDERS)
+            .into_iter()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    pub fn volume(&self) -> Option<f32> {
+        self.0
+            .get(VOLUME)?
+            .as_f64()
+            .filter(|value| (0.0..=1.0).contains(value))
+            .map(|value| value as f32)
+    }
+
+    pub fn window_size(&self) -> Option<(f32, f32)> {
+        let width = self.0.get(WINDOW_WIDTH)?.as_f64()? as f32;
+        let height = self.0.get(WINDOW_HEIGHT)?.as_f64()? as f32;
+        (width.is_finite() && width > 0.0 && height.is_finite() && height > 0.0)
+            .then_some((width, height))
+    }
+
+    pub fn maximized(&self) -> bool {
+        self.0
+            .get(WINDOW_MAXIMIZED)
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    }
+
+    pub fn add_music_folder(path: &Path) -> Result<(), String> {
+        let path = path.to_str().ok_or_else(|| path.display().to_string())?;
+        Self::update(|settings| {
+            let mut records: Vec<_> = settings
+                .folder_records()
+                .into_iter()
+                .map(str::to_owned)
+                .collect();
+            if !records
+                .iter()
+                .any(|record| folder_path(record).as_deref() == Some(path))
+            {
+                let record = json!({
+                    "path": path,
+                    "platform": std::env::consts::OS,
+                    "treeUri": "",
+                    "iosBookmarkId": "",
+                })
+                .to_string();
+                records.push(record);
+            }
+            [(MUSIC_FOLDERS.to_owned(), json!(records))]
+                .into_iter()
+                .collect()
+        })
+    }
+
+    pub fn save_controls(
+        volume: Option<f32>,
+        window: Option<(bool, f64, f64)>,
+    ) -> Result<(), String> {
+        Self::update(|_| {
+            let mut changes = Map::new();
+            if let Some(volume) = volume {
+                changes.insert(VOLUME.into(), json!(volume));
+            }
+            if let Some((maximized, width, height)) = window {
+                changes.insert(WINDOW_MAXIMIZED.into(), json!(maximized));
+                if !maximized {
+                    changes.insert(WINDOW_WIDTH.into(), json!(width));
+                    changes.insert(WINDOW_HEIGHT.into(), json!(height));
+                }
+            }
+            changes
+        })
+    }
+
+    fn folder_records(&self) -> Vec<&str> {
+        if !self.0.contains_key(MUSIC_FOLDERS) {
+            return self
+                .0
+                .get(LEGACY_FOLDER)
+                .and_then(Value::as_str)
+                .into_iter()
+                .collect();
+        }
+        self.strings(MUSIC_FOLDERS)
+    }
+
+    fn strings(&self, key: &str) -> Vec<&str> {
+        self.0
+            .get(key)
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .collect()
+    }
+
+    fn update(update: impl FnOnce(&Self) -> Map<String, Value>) -> Result<(), String> {
+        let _guard = WRITE_LOCK.lock().unwrap_or_else(|error| error.into_inner());
+        let current = Self::load()?;
+        let mut changes = update(&current);
+        changes.retain(|key, value| current.0.get(key) != Some(value));
+        if changes.is_empty() {
+            return Ok(());
+        }
+        platform::save(current.0, changes)
+    }
+}
+
+fn folder_path(record: &str) -> Option<String> {
+    let record = record.trim();
+    let path = if record.starts_with('{') {
+        let value: Value = serde_json::from_str(record).ok()?;
+        value.get("path")?.as_str()?.to_owned()
+    } else {
+        record.to_owned()
+    };
+    (!path.is_empty()).then_some(path)
+}
+
+#[cfg(target_os = "macos")]
+mod platform {
+    use objc2_core_foundation::{
+        CFArray, CFBoolean, CFNumber, CFPreferencesAppSynchronize, CFPreferencesCopyAppValue,
+        CFPreferencesSetAppValue, CFString, CFType,
+    };
+    use serde_json::{Map, Value, json};
+
+    use super::{APP_ID, KEYS};
+
+    pub fn load() -> Result<Map<String, Value>, String> {
+        let domain = CFString::from_str(APP_ID);
+        Ok(KEYS
+            .iter()
+            .filter_map(|&key| {
+                let value = CFPreferencesCopyAppValue(&CFString::from_str(key), &domain)?;
+                Some((key.to_owned(), from_preference(&value)?))
+            })
+            .collect())
+    }
+
+    pub fn save(_: Map<String, Value>, changes: Map<String, Value>) -> Result<(), String> {
+        let domain = CFString::from_str(APP_ID);
+        for (key, value) in changes {
+            let key = CFString::from_str(&key);
+            // All values here are valid property-list types.
+            unsafe {
+                match value {
+                    Value::Array(values) => {
+                        let strings: Vec<_> = values
+                            .iter()
+                            .filter_map(Value::as_str)
+                            .map(CFString::from_str)
+                            .collect();
+                        let array = CFArray::from_retained_objects(&strings);
+                        CFPreferencesSetAppValue(&key, Some(array.as_opaque()), &domain);
+                    }
+                    Value::Bool(value) => {
+                        CFPreferencesSetAppValue(&key, Some(CFBoolean::new(value)), &domain)
+                    }
+                    Value::Number(value) => {
+                        let number = CFNumber::new_f64(value.as_f64().expect("settings number"));
+                        CFPreferencesSetAppValue(&key, Some(&number), &domain);
+                    }
+                    _ => unreachable!("unsupported setting value"),
+                }
+            }
+        }
+        CFPreferencesAppSynchronize(&domain)
+            .then_some(())
+            .ok_or_else(|| APP_ID.to_owned())
+    }
+
+    fn from_preference(value: &CFType) -> Option<Value> {
+        if let Some(array) = value.downcast_ref::<CFArray>() {
+            // Preferences arrays contain property-list objects.
+            let array = unsafe { array.cast_unchecked::<CFType>() };
+            return Some(Value::Array(
+                array
+                    .iter()
+                    .filter_map(|value| {
+                        value
+                            .downcast_ref::<CFString>()
+                            .map(|value| json!(value.to_string()))
+                    })
+                    .collect(),
+            ));
+        }
+        if let Some(value) = value.downcast_ref::<CFString>() {
+            return Some(json!(value.to_string()));
+        }
+        if let Some(value) = value.downcast_ref::<CFBoolean>() {
+            return Some(json!(value.as_bool()));
+        }
+        value
+            .downcast_ref::<CFNumber>()?
+            .as_f64()
+            .map(|value| json!(value))
+    }
+}
+
+#[cfg(not(target_os = "macos"))]
+mod platform {
+    use std::{fs, io, path::PathBuf};
+
+    use serde_json::{Map, Value};
+
+    use crate::labels;
+
+    pub fn load() -> Result<Map<String, Value>, String> {
+        let path = preferences_file()?;
+        match fs::read(&path) {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map_err(|error| format!("{}: {error}", path.display())),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Map::new()),
+            Err(error) => Err(format!("{}: {error}", path.display())),
+        }
+    }
+
+    pub fn save(
+        mut current: Map<String, Value>,
+        changes: Map<String, Value>,
+    ) -> Result<(), String> {
+        let path = preferences_file()?;
+        let directory = path.parent().expect("preferences directory");
+        current.extend(changes);
+        let write = || -> io::Result<()> {
+            fs::create_dir_all(directory)?;
+            let mut file = tempfile::NamedTempFile::new_in(directory)?;
+            serde_json::to_writer(file.as_file_mut(), &current)?;
+            file.as_file().sync_all()?;
+            file.persist(path.as_path()).map_err(|error| error.error)?;
+            Ok(())
+        };
+        write().map_err(|error| format!("{}: {error}", path.display()))
+    }
+
+    fn preferences_file() -> Result<PathBuf, String> {
+        let data = dirs::data_dir().ok_or_else(|| labels::SETTINGS_ERROR.to_owned())?;
+        #[cfg(target_os = "linux")]
+        let directory = {
+            let standard = data.join(super::APP_ID);
+            let legacy = data.join("wispie");
+            if standard.is_dir() || !legacy.is_dir() {
+                standard
+            } else {
+                legacy
+            }
+        };
+        #[cfg(target_os = "windows")]
+        let directory = data.join("com.sillygru").join("wispie");
+        Ok(directory.join("shared_preferences.json"))
+    }
+}

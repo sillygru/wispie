@@ -141,6 +141,12 @@ abstract class AppLocalizations {
   /// **'Music folder'**
   String get desktopFolder;
 
+  /// No description provided for @desktopMusicFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Music folders'**
+  String get desktopMusicFolders;
+
   /// No description provided for @desktopOpenFolder.
   ///
   /// In en, this message translates to:
@@ -308,6 +314,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not open the music folder.'**
   String get desktopFolderError;
+
+  /// No description provided for @desktopSettingsError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not access Wispie settings.'**
+  String get desktopSettingsError;
 
   /// No description provided for @desktopPlaybackError.
   ///

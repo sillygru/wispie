@@ -75,7 +75,7 @@ pub use recommendations::{
     Recommendation, RecommendationListen, RecommendationRefresh, RecommendationTrack,
 };
 
-pub use scan::browse_audio_folder;
+pub use scan::{browse_audio_folder, browse_audio_folder_excluding};
 pub use sync_checkpoint::{CheckpointGuard, CloudCheckpoint, LocalCheckpoint};
 
 pub use youtube::{catalogue_request, page_request};

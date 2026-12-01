@@ -1,5 +1,6 @@
 mod audio;
 mod library;
+mod settings;
 mod view;
 
 mod labels {
@@ -21,7 +22,11 @@ use gpui_component::{
 };
 use wispie_core::{LIBRARY_DATA_FILE, Library, LibraryTrack};
 
-use crate::{audio::Audio, library::Catalog};
+use crate::{
+    audio::Audio,
+    library::{Catalog, MusicFolder},
+    settings::Settings,
+};
 
 actions!(
     wispie,
@@ -34,6 +39,7 @@ enum Page {
     Library,
     Favorites,
     Playlist(String),
+    MusicFolder(PathBuf),
     Folder,
 }
 
@@ -91,7 +97,7 @@ struct Desktop {
     search: Entity<InputState>,
     seek: Entity<SliderState>,
     volume: Entity<SliderState>,
-    _subscriptions: [Subscription; 3],
+    _subscriptions: [Subscription; 5],
     saved: Catalog,
     folder: Option<(PathBuf, Catalog)>,
     saved_directory: Option<PathBuf>,
@@ -99,6 +105,9 @@ struct Desktop {
     loading_folder: bool,
     library_error: Option<String>,
     folder_error: Option<String>,
+    settings_error: Option<String>,
+    pending_volume: Option<f32>,
+    pending_window: Option<(bool, f64, f64)>,
     page: Page,
     visible: Vec<usize>,
     scroll: UniformListScrollHandle,
@@ -106,17 +115,21 @@ struct Desktop {
 }
 
 impl Desktop {
-    fn new(window: &mut Window, cx: &mut Context<Self>) -> Self {
+    fn new(window: &mut Window, cx: &mut Context<Self>, settings: &Settings) -> Self {
         let focus = cx.focus_handle();
         focus.focus(window);
         let search = cx.new(|cx| InputState::new(window, cx).placeholder(labels::SEARCH));
         let seek = cx.new(|_| SliderState::new().min(0.0).max(1.0).step(0.001));
+        let mut playback = Playback::default();
+        if let Some(volume) = settings.volume() {
+            playback.audio.set_volume(volume);
+        }
         let volume = cx.new(|_| {
             SliderState::new()
                 .min(0.0)
                 .max(1.0)
                 .step(0.01)
-                .default_value(0.8)
+                .default_value(playback.audio.volume)
         });
 
         let subscriptions = [
@@ -140,6 +153,20 @@ impl Desktop {
             cx.subscribe(&volume, |this, _, event, _| {
                 if let SliderEvent::Change(SliderValue::Single(value)) = event {
                     this.playback.audio.set_volume(*value);
+                    this.pending_volume = Some(*value);
+                }
+            }),
+            cx.observe_window_bounds(window, |this, window, _| {
+                let size = window.window_bounds().get_bounds().size;
+                let maximized = window.is_maximized() || window.is_fullscreen();
+                this.pending_window = Some((maximized, size.width.into(), size.height.into()));
+            }),
+            cx.on_release(|this, _| {
+                if (this.pending_volume.is_some() || this.pending_window.is_some())
+                    && let Err(error) =
+                        Settings::save_controls(this.pending_volume, this.pending_window)
+                {
+                    eprintln!("{} {error}", labels::SETTINGS_ERROR);
                 }
             }),
         ];
@@ -157,10 +184,13 @@ impl Desktop {
             loading_folder: false,
             library_error: None,
             folder_error: None,
+            settings_error: None,
+            pending_volume: None,
+            pending_window: None,
             page: Page::Library,
             visible: Vec::new(),
             scroll: UniformListScrollHandle::new(),
-            playback: Playback::default(),
+            playback,
         };
         desktop.refresh(cx);
         cx.spawn_in(window, async move |this, cx| {
@@ -179,6 +209,12 @@ impl Desktop {
     }
 
     fn refresh(&mut self, cx: &mut Context<Self>) {
+        if !self.loading_folder {
+            self.load_library(None, cx);
+        }
+    }
+
+    fn load_library(&mut self, add_folder: Option<PathBuf>, cx: &mut Context<Self>) {
         if self.loading_library {
             return;
         }
@@ -187,20 +223,41 @@ impl Desktop {
         cx.notify();
         let directory = self.saved_directory.clone();
         let load = cx.background_spawn(async move {
+            if let Some(path) = add_folder.as_ref() {
+                Settings::add_music_folder(path)
+                    .map_err(|error| format!("{} {error}", labels::SETTINGS_ERROR))?;
+            }
+            let (settings, settings_error) = match Settings::load() {
+                Ok(settings) => (settings, None),
+                Err(error) => (
+                    Settings::default(),
+                    Some(format!("{} {error}", labels::SETTINGS_ERROR)),
+                ),
+            };
             let directory = directory.map_or_else(library::library_directory, Ok)?;
-            Catalog::open(&directory).map(|catalog| (directory, catalog))
+            Catalog::open(&directory, &settings)
+                .map(|catalog| (directory, catalog, add_folder, settings_error))
         });
         cx.spawn(async move |this, cx| {
             let result = load.await;
             let _ = this.update(cx, |this, cx| {
                 this.loading_library = false;
                 match result {
-                    Ok((directory, catalog)) => {
+                    Ok((directory, catalog, add_folder, settings_error)) => {
                         this.saved_directory = Some(directory);
                         this.saved = catalog;
-                        if let Page::Playlist(id) = &this.page
-                            && !this.saved.playlists.iter().any(|list| &list.id == id)
-                        {
+                        this.settings_error = settings_error;
+                        if let Some(path) = add_folder {
+                            this.page = Page::MusicFolder(path);
+                        }
+                        let missing = match &this.page {
+                            Page::MusicFolder(_) => this.music_folder().is_none(),
+                            Page::Playlist(id) => {
+                                !this.saved.playlists.iter().any(|list| &list.id == id)
+                            }
+                            _ => false,
+                        };
+                        if missing {
                             this.page = Page::Library;
                         }
                     }
@@ -253,7 +310,7 @@ impl Desktop {
     }
 
     fn open_folder(&mut self, cx: &mut Context<Self>) {
-        if self.loading_folder {
+        if self.loading_folder || self.loading_library {
             return;
         }
         self.loading_folder = true;
@@ -275,7 +332,7 @@ impl Desktop {
             let _ = this.update(cx, |this, cx| {
                 this.loading_folder = false;
                 match selected {
-                    Ok(Some(path)) => this.scan_folder(path, cx),
+                    Ok(Some(path)) => this.load_library(Some(path), cx),
                     Ok(None) => {}
                     Err(error) => this.report_folder_error(error, cx),
                 }
@@ -320,6 +377,16 @@ impl Desktop {
         &self.saved
     }
 
+    fn music_folder(&self) -> Option<&MusicFolder> {
+        let Page::MusicFolder(path) = &self.page else {
+            return None;
+        };
+        self.saved
+            .folders
+            .iter()
+            .find(|folder| &folder.path == path)
+    }
+
     fn update_visible(&mut self, cx: &mut Context<Self>) {
         let catalog = self.catalog();
         let query = self.search.read(cx).value().to_lowercase();
@@ -328,6 +395,10 @@ impl Desktop {
             Page::Library => (0..catalog.tracks.len()).collect(),
             Page::Folder if self.folder.is_none() => Vec::new(),
             Page::Folder => (0..catalog.tracks.len()).collect(),
+            Page::MusicFolder(_) => self
+                .music_folder()
+                .map(|folder| folder.tracks.clone())
+                .unwrap_or_default(),
             Page::Favorites => catalog.favorites.clone(),
             Page::Playlist(id) => catalog
                 .playlists
@@ -396,6 +467,14 @@ impl Desktop {
     }
 
     fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.pending_volume.is_some() || self.pending_window.is_some() {
+            let volume = self.pending_volume.take();
+            let bounds = self.pending_window.take();
+            self.settings_error = Settings::save_controls(volume, bounds)
+                .err()
+                .map(|error| format!("{} {error}", labels::SETTINGS_ERROR));
+            cx.notify();
+        }
         let Some(player) = &self.playback.audio.player else {
             return;
         };
@@ -425,7 +504,7 @@ impl Render for Desktop {
 
 fn check_library() -> Result<(), String> {
     let directory = library::library_directory()?;
-    let catalog = Catalog::open(&directory)?;
+    let catalog = Catalog::open(&directory, &Settings::load()?)?;
     println!("{}", directory.join(LIBRARY_DATA_FILE).display());
     println!("{}: {}", labels::TRACK, catalog.tracks.len());
     println!("{}: {}", labels::FAVORITES, catalog.favorites.len());
@@ -446,6 +525,7 @@ fn main() {
         Some("--folder") => args.next().map(PathBuf::from),
         _ => None,
     };
+    let settings = Settings::load().unwrap_or_default();
     Application::new().run(move |cx: &mut App| {
         gpui_component::init(cx);
         Theme::change(ThemeMode::Dark, None, cx);
@@ -476,21 +556,32 @@ fn main() {
         ]);
         cx.on_window_closed(|cx| cx.quit()).detach();
 
-        let bounds = Bounds::centered(None, size(px(1180.0), px(760.0)), cx);
+        let (width, height) = settings.window_size().unwrap_or((1180.0, 760.0));
+        let minimum = size(px(780.0), px(560.0));
+        let bounds = Bounds::centered(
+            None,
+            size(px(width).max(minimum.width), px(height).max(minimum.height)),
+            cx,
+        );
+        let bounds = if settings.maximized() {
+            WindowBounds::Maximized(bounds)
+        } else {
+            WindowBounds::Windowed(bounds)
+        };
         let result = cx.open_window(
             WindowOptions {
-                app_id: Some("com.sillygru.wispie".into()),
+                app_id: Some(settings::APP_ID.into()),
                 titlebar: Some(TitlebarOptions {
                     title: Some(labels::APP_NAME.into()),
                     ..Default::default()
                 }),
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                window_min_size: Some(size(px(780.0), px(560.0))),
+                window_bounds: Some(bounds),
+                window_min_size: Some(minimum),
                 ..Default::default()
             },
             |window, cx| {
                 let app = cx.new(|cx| {
-                    let mut app = Desktop::new(window, cx);
+                    let mut app = Desktop::new(window, cx, &settings);
                     if let Some(folder) = folder {
                         app.scan_folder(folder, cx);
                     }

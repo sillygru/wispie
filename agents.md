@@ -187,11 +187,13 @@ The desktop client uses `wispie_core::Library::open_local` to open
 `com.sillygru.wispie` sandbox library when present. Run the shared SQLite
 schema upgrades and writes in place. A fresh install creates the databases
 in Documents. Favorites use the shared filename-based mutation and sync
-stamping. Music folders opened directly stay in memory for the session.
+stamping. Music folders added through the picker, window state, and volume
+persist in Flutter's desktop preference store. Saved folders are browsed
+alongside the shared SQLite library.
 
 Append `-- --check-library` to open the library and print the resolved path and
 counts. This uses the same schema upgrades as launching the app. Append
-`-- --folder /path/to/music` to open a folder at launch. Desktop
+`-- --folder /path/to/music` to browse a folder for the current session. Desktop
 UI strings use the `desktop*` entries in `lib/l10n/app_en.arb`, generated into
 Rust constants by the desktop crate's build script.
 

@@ -27,6 +27,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get desktopFolder => 'Music folder';
 
   @override
+  String get desktopMusicFolders => 'Music folders';
+
+  @override
   String get desktopOpenFolder => 'Open music folder';
 
   @override
@@ -111,6 +114,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get desktopFolderError => 'Could not open the music folder.';
+
+  @override
+  String get desktopSettingsError => 'Could not access Wispie settings.';
 
   @override
   String get desktopPlaybackError => 'Could not play this track.';

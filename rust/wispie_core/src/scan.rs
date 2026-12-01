@@ -46,11 +46,19 @@ pub fn run(request: ScanRequest, emitter: &Emitter) -> Result<(), String> {
 }
 
 pub fn browse_audio_folder(root: &Path) -> Result<Vec<LibraryTrack>, String> {
+    browse_audio_folder_excluding(root, &[])
+}
+
+pub fn browse_audio_folder_excluding(
+    root: &Path,
+    excluded_folders: &[String],
+) -> Result<Vec<LibraryTrack>, String> {
     let mut tracks = Vec::new();
     let mut unreachable = Vec::new();
     scan(
         ScanRequest {
             roots: vec![root.to_str().ok_or("invalid music folder path")?.into()],
+            excluded_folders: excluded_folders.to_vec(),
             ..Default::default()
         },
         |event| match event {
