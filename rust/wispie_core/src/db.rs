@@ -17,8 +17,10 @@ mod maintenance;
 pub(crate) mod playback;
 mod restore;
 mod search_index;
+mod smart_queue;
 mod song_files;
 mod sync_store;
+pub use smart_queue::SmartShuffleSettings;
 pub use sync_store::SyncApplyResult;
 
 use std::collections::HashMap;
@@ -697,6 +699,7 @@ pub struct LibraryTrack {
     pub title: String,
     pub artist: String,
     pub album: String,
+    pub genres: Vec<String>,
     pub path: String,
     pub cover: Option<String>,
     pub duration_ms: Option<i64>,
@@ -877,6 +880,10 @@ fn library_tracks(connection: &Connection) -> Result<Vec<LibraryTrack>, String> 
                 title: row.get::<_, Option<String>>("title")?.unwrap_or_default(),
                 artist: row.get::<_, Option<String>>("artist")?.unwrap_or_default(),
                 album: row.get::<_, Option<String>>("album")?.unwrap_or_default(),
+                genres: row
+                    .get::<_, Option<String>>("genres")?
+                    .and_then(|genres| serde_json::from_str(&genres).ok())
+                    .unwrap_or_default(),
                 path: row.get::<_, Option<String>>("url")?.unwrap_or_default(),
                 cover: row.get("cover_url")?,
                 duration_ms: row.get("duration_ms")?,

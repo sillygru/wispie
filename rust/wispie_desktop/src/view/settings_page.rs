@@ -3,6 +3,8 @@ use gpui_component::{
     Disableable,
     button::{Button, ButtonVariants},
     scroll::ScrollableElement,
+    slider::Slider,
+    switch::Switch,
 };
 
 use super::{
@@ -42,6 +44,7 @@ pub fn render(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                             .child(div().w(px(VOLUME_WIDTH)).child(volume_slider(app))),
                     ),
                 )
+                .child(shuffle_settings(app, cx))
                 .child(
                     card(labels::MUSIC_FOLDERS)
                         .when(app.saved.folder_roots.is_empty(), |card| {
@@ -139,6 +142,61 @@ pub fn render(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                 ),
         )
         .vertical_scrollbar(&app.settings_scroll)
+}
+
+fn shuffle_settings(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
+    let settings = app.shuffle.settings;
+    card(labels::SMART_SHUFFLE)
+        .child(
+            div()
+                .flex()
+                .flex_col()
+                .gap_2()
+                .child(labels::SHUFFLE_DISCOVERY)
+                .child(
+                    Slider::new(&app.shuffle.discovery)
+                        .bg(rgb(color::APRICOT))
+                        .text_color(rgb(color::TEXT)),
+                )
+                .child(
+                    div()
+                        .flex()
+                        .justify_between()
+                        .text_sm()
+                        .text_color(rgb(color::MUTED))
+                        .child(labels::SHUFFLE_FAMILIAR)
+                        .child(labels::SHUFFLE_DISCOVER),
+                ),
+        )
+        .child(shuffle_switch(
+            Switch::new("shuffle-recent")
+                .label(labels::SHUFFLE_RECENT)
+                .checked(settings.anti_repeat_enabled)
+                .on_click(cx.listener(|app, checked: &bool, _, cx| {
+                    app.shuffle.settings.anti_repeat_enabled = *checked;
+                    app.commit_shuffle_settings(cx);
+                })),
+            labels::SHUFFLE_RECENT_DESCRIPTION,
+        ))
+        .child(shuffle_switch(
+            Switch::new("shuffle-spacing")
+                .label(labels::SHUFFLE_SPACING)
+                .checked(settings.streak_breaker_enabled)
+                .on_click(cx.listener(|app, checked: &bool, _, cx| {
+                    app.shuffle.settings.streak_breaker_enabled = *checked;
+                    app.commit_shuffle_settings(cx);
+                })),
+            labels::SHUFFLE_SPACING_DESCRIPTION,
+        ))
+}
+
+fn shuffle_switch(switch: Switch, description: &'static str) -> gpui::Div {
+    div().flex().flex_col().gap_1().child(switch).child(
+        div()
+            .text_sm()
+            .text_color(rgb(color::MUTED))
+            .child(description),
+    )
 }
 
 fn card(title: &'static str) -> gpui::Div {

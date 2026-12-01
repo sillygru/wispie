@@ -588,7 +588,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     shuffleNotifier.value = config.enabled;
     _invalidateShuffleCache();
     _rememberedUpcomingIds = null;
-    _saveShuffleState();
+    final save = _saveShuffleState();
 
     if (applyToCurrentQueue && _effectiveQueue.isNotEmpty) {
       if (config.enabled) {
@@ -601,6 +601,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         );
       }
     }
+    await save;
   }
 
   Future<void> playSong(

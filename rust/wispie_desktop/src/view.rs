@@ -456,7 +456,26 @@ fn catalog(app: &Desktop, columns: Columns, cx: &Context<Desktop>) -> impl IntoE
                         .flex_1()
                         .min_w_0()
                         .max_w_full()
-                        .child(page_title(title))
+                        .child(
+                            div()
+                                .flex()
+                                .flex_wrap()
+                                .items_center()
+                                .gap_3()
+                                .child(page_title(title))
+                                .when(!app.visible.is_empty(), |row| {
+                                    row.child(
+                                        Button::new("shuffle-visible")
+                                            .primary()
+                                            .label(labels::SHUFFLE)
+                                            .tooltip(labels::SMART_SHUFFLE)
+                                            .disabled(app.shuffle.starting.is_some())
+                                            .on_click(cx.listener(|app, _, window, cx| {
+                                                app.shuffle_visible(window, cx);
+                                            })),
+                                    )
+                                }),
+                        )
                         .when(!app.visible.is_empty(), |header| {
                             header.child(
                                 div()

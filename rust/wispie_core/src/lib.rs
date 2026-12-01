@@ -73,8 +73,8 @@ pub mod youtube_stream;
 
 pub use cover_thumbnail::{load_cover_thumbnail, prune_cover_thumbnails};
 pub use db::{
-    Library, LibraryList, LibraryPlaylist, LibraryPlaylistSong, LibraryTrack, SyncApplyResult,
-    LIBRARY_DATA_FILE, LIBRARY_STATS_FILE,
+    Library, LibraryList, LibraryPlaylist, LibraryPlaylistSong, LibraryTrack, SmartShuffleSettings,
+    SyncApplyResult, LIBRARY_DATA_FILE, LIBRARY_STATS_FILE,
 };
 pub use recommendations::{
     Recommendation, RecommendationListen, RecommendationRefresh, RecommendationTrack,
@@ -409,6 +409,10 @@ fn dispatch(
         }
         "smart_spacing" => {
             emitter.emit(Emit::Json(shuffle::smart_spacing(&payload)));
+            Ok(())
+        }
+        "smart_queue_order" => {
+            emitter.emit(Emit::Json(shuffle::smart_queue_order(&payload)));
             Ok(())
         }
         "smart_diversified_top" => {

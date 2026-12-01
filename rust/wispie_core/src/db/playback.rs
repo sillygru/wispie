@@ -4,6 +4,10 @@ use std::path::Path;
 
 use super::{arguments, in_transaction, read_rows, text_field, with};
 
+pub(super) const TASTE_SQL: &str =
+    "SELECT song_filename, timestamp, play_ratio, duration_played, total_length,
+            session_id, source FROM playevent WHERE timestamp >= ? ORDER BY session_id, timestamp";
+
 pub(super) fn run(payload: &Value) -> Result<Value, String> {
     let op = text_field(payload, "op")?;
     with(payload, |db| {
@@ -49,9 +53,7 @@ pub(super) fn run(payload: &Value) -> Result<Value, String> {
                               WHERE play_ratio > 0.25 GROUP BY song_filename",
             "affinity" => "SELECT song_filename, timestamp, play_ratio, duration_played, total_length
                             FROM playevent WHERE timestamp >= ? ORDER BY timestamp DESC",
-            "taste" => "SELECT song_filename, timestamp, play_ratio, duration_played, total_length,
-                        session_id, source FROM playevent WHERE timestamp >= ?
-                        ORDER BY session_id, timestamp",
+            "taste" => TASTE_SQL,
             "skips" => "SELECT song_filename, COUNT(CASE WHEN play_ratio < 0.10 THEN 1 END) AS skip_count,
                         AVG(play_ratio) AS avg_ratio FROM playevent GROUP BY song_filename",
             "history" => "SELECT * FROM playevent ORDER BY timestamp DESC LIMIT ?",

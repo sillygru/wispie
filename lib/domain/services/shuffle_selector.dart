@@ -212,76 +212,24 @@ List<ShuffleCandidate<T>> orderQueue<T>(
   String? lastAlbum,
 }) {
   if (candidates.length <= 1) return List.of(candidates);
-  return _orderByScores(
-    candidates,
-    scoreCandidates(candidates, weights),
-    artistSpacing: weights.artistSpacing,
-    albumSpacing: weights.albumSpacing,
-    artistOf: (c) => c.artist,
-    albumOf: (c) => c.album,
-    random: random,
-    lastArtist: lastArtist,
-    lastAlbum: lastAlbum,
-  );
-}
-
-/// [orderQueue] for weights that are already probabilities (smart shuffle).
-/// Spacing is passed explicitly because it is derived from the weights, not
-/// from [ShuffleWeights].
-List<T> orderQueueWeighted<T>(
-  List<T> items,
-  List<double> weights, {
-  required int artistSpacing,
-  required int albumSpacing,
-  required String Function(T) artistOf,
-  required String Function(T) albumOf,
-  Random? random,
-  String? lastArtist,
-  String? lastAlbum,
-}) {
-  if (items.length <= 1) return List.of(items);
-  return _orderByScores(
-    items,
-    weights,
-    artistSpacing: artistSpacing,
-    albumSpacing: albumSpacing,
-    artistOf: artistOf,
-    albumOf: albumOf,
-    random: random,
-    lastArtist: lastArtist,
-    lastAlbum: lastAlbum,
-  );
-}
-
-List<T> _orderByScores<T>(
-  List<T> items,
-  List<double> scores, {
-  required int artistSpacing,
-  required int albumSpacing,
-  required String Function(T) artistOf,
-  required String Function(T) albumOf,
-  Random? random,
-  String? lastArtist,
-  String? lastAlbum,
-}) {
   final rng = random ?? Random();
-
+  final scores = scoreCandidates(candidates, weights);
   final order = NativeAccel.shuffleOrder(
     items: [
-      for (var i = 0; i < items.length; i++)
+      for (var i = 0; i < candidates.length; i++)
         {
           'score': scores[i],
-          'artist': artistOf(items[i]),
-          'album': albumOf(items[i]),
+          'artist': candidates[i].artist,
+          'album': candidates[i].album,
         },
     ],
-    draws: [for (var i = 0; i < items.length; i++) rng.nextDouble()],
-    artistSpacing: artistSpacing,
-    albumSpacing: albumSpacing,
+    draws: [for (final _ in candidates) rng.nextDouble()],
+    artistSpacing: weights.artistSpacing,
+    albumSpacing: weights.albumSpacing,
     lastArtist: lastArtist,
     lastAlbum: lastAlbum,
   );
-  return [for (final index in order) items[index]];
+  return [for (final index in order) candidates[index]];
 }
 
 /// Draws one item proportional to [weights]. Smart shuffle's seed picker.

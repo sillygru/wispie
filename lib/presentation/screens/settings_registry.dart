@@ -206,6 +206,36 @@ List<SettingsDestination> buildSettingsRegistry(AppLocalizations l) {
 
     // --------------------------------------------------------------- playback
     SettingsDestination(
+      anchorId: 'playback.shuffle_discovery',
+      icon: AppIcons.tune,
+      title: l.profileFamiliarToDiscover,
+      subtitle: l.playbackShuffleDiscoverySubtitle,
+      breadcrumb: l.settingsCrumbPlaybackShuffle,
+      open: () => const PlaybackSettingsScreen(
+        highlightId: 'playback.shuffle_discovery',
+      ),
+    ),
+    SettingsDestination(
+      anchorId: 'playback.shuffle_recent',
+      icon: AppIcons.repeat,
+      title: l.playbackShuffleRecentTitle,
+      subtitle: l.playbackShuffleRecentSubtitle,
+      breadcrumb: l.settingsCrumbPlaybackShuffle,
+      open: () => const PlaybackSettingsScreen(
+        highlightId: 'playback.shuffle_recent',
+      ),
+    ),
+    SettingsDestination(
+      anchorId: 'playback.shuffle_spacing',
+      icon: AppIcons.shuffle,
+      title: l.playbackShuffleSpacingTitle,
+      subtitle: l.playbackShuffleSpacingSubtitle,
+      breadcrumb: l.settingsCrumbPlaybackShuffle,
+      open: () => const PlaybackSettingsScreen(
+        highlightId: 'playback.shuffle_spacing',
+      ),
+    ),
+    SettingsDestination(
       anchorId: 'playback.auto_pause_mute',
       icon: AppIcons.volumeOff,
       title: l.settingsSearchAutoPauseMuteTitle,

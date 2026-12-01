@@ -1,6 +1,7 @@
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
 use url::Url;
@@ -27,7 +28,7 @@ pub struct MusicFolder {
 
 #[derive(Default)]
 pub struct Catalog {
-    pub tracks: Vec<LibraryTrack>,
+    pub tracks: Arc<[LibraryTrack]>,
     pub all_tracks: Vec<usize>,
     pub playlists: Vec<Playlist>,
     pub favorites: HashSet<String>,
@@ -161,7 +162,7 @@ impl Catalog {
             })
             .collect();
         Self {
-            tracks,
+            tracks: tracks.into(),
             all_tracks,
             search_text,
             ..Self::default()

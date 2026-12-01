@@ -32,6 +32,7 @@ pub const PLAYBACK: &[&str] = &[
     "auto_resume_on_volume_restore",
     "keep_screen_awake_on_lyrics",
     "desktop_sidebar_enabled",
+    "desktop_smart_shuffle",
     "lyrics_simulated_rich_sync_enabled",
     "lyrics_target_language",
     "lyrics_auto_translate",

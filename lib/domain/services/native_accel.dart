@@ -473,46 +473,6 @@ class NativeAccel {
       })['order'] as List<dynamic>)
           .cast<int>();
 
-  static List<double> smartWeights({
-    required List<Map<String, Object?>> pool,
-    required Map<String, Object?> taste,
-    required double familiarity,
-    required String context,
-    required String currentArtistKey,
-    required Map<String, int> historyIndex,
-    required int historyLimit,
-    required double favoriteMultiplier,
-    required double suggestLessMultiplier,
-  }) =>
-      (_ask({
-        'command': 'smart_weights',
-        'pool': pool,
-        'taste': taste,
-        'familiarity': familiarity,
-        'context': context,
-        'currentArtistKey': currentArtistKey,
-        'historyIndex': historyIndex,
-        'historyLimit': historyLimit,
-        'favoriteMultiplier': favoriteMultiplier,
-        'suggestLessMultiplier': suggestLessMultiplier,
-      })['weights'] as List<dynamic>)
-          .map((value) => (value as num).toDouble())
-          .toList(growable: false);
-
-  static Map<String, int> smartSpacing({
-    required List<Map<String, Object?>> pool,
-    required List<double> weights,
-    required Map<String, Object?> taste,
-    required bool streakBreakerEnabled,
-  }) =>
-      (_ask({
-        'command': 'smart_spacing',
-        'pool': pool,
-        'weights': weights,
-        'taste': taste,
-        'streakBreakerEnabled': streakBreakerEnabled,
-      }).map((key, value) => MapEntry(key, (value as num).toInt())));
-
   static List<int> diversifiedTop({
     required List<Map<String, Object?>> pool,
     required List<double> weights,

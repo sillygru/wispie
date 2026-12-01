@@ -292,7 +292,7 @@ class StorageService {
     _playbackWrites = _playbackWrites.then((_) async {
       try {
         final file = await _getPlaybackStateFile();
-        await _writePlaybackFile(file.path, state);
+        await _writeStateFile(file.path, state);
       } catch (e) {
         debugPrint('Error saving playback state: $e');
       }
@@ -300,7 +300,7 @@ class StorageService {
     return _playbackWrites;
   }
 
-  static Future<void> _writePlaybackFile(
+  static Future<void> _writeStateFile(
     String path,
     Map<String, dynamic> state,
   ) =>
@@ -612,17 +612,23 @@ class StorageService {
     }
   }
 
-  Future<void> saveShuffleState(Map<String, dynamic> state) async {
-    try {
-      final file = await _getShuffleStateFile();
-      await file.writeAsString(jsonEncode(state));
-    } catch (e) {
-      debugPrint('Error saving shuffle state: $e');
-    }
+  static Future<void> _shuffleWrites = Future<void>.value();
+
+  Future<void> saveShuffleState(Map<String, dynamic> state) {
+    _shuffleWrites = _shuffleWrites.then((_) async {
+      try {
+        final file = await _getShuffleStateFile();
+        await _writeStateFile(file.path, state);
+      } catch (e) {
+        debugPrint('Error saving shuffle state: $e');
+      }
+    });
+    return _shuffleWrites;
   }
 
   Future<Map<String, dynamic>?> loadShuffleState() async {
     try {
+      await _shuffleWrites;
       final file = await _getShuffleStateFile();
       if (!await file.exists()) return null;
 
@@ -678,6 +684,7 @@ class StorageService {
     'pause_fade_duration',
     'keep_screen_awake_on_lyrics',
     'desktop_sidebar_enabled',
+    'desktop_smart_shuffle',
     'player_swipe_changes_pane',
     'lyrics_simulated_rich_sync_enabled',
     'lyrics_target_language',

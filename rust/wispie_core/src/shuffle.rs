@@ -57,19 +57,11 @@ pub fn fallback_weights(request: &Value) -> Value {
 }
 
 pub fn order_queue(request: &Value) -> Value {
-    let items = request
-        .get("items")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
+    let items = array(request, "items");
     if items.len() <= 1 {
         return json!({"order": (0..items.len()).collect::<Vec<_>>()});
     }
-    let draws = request
-        .get("draws")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
+    let draws = array(request, "draws");
     let mut keys = Vec::with_capacity(items.len());
     for (index, item) in items.iter().enumerate() {
         let score = item
@@ -336,11 +328,15 @@ fn apply_genre_preferences(pool: &[Value], taste: &Value, familiarity: f64, weig
 }
 
 pub fn smart_spacing(request: &Value) -> Value {
+    let (artist, album) = smart_spacing_for(request, array(request, "weights"));
+    json!({"artist": artist, "album": album})
+}
+
+fn smart_spacing_for(request: &Value, weights: &[Value]) -> (usize, usize) {
     if !boolean(request, "streakBreakerEnabled") || array(request, "pool").is_empty() {
-        return json!({"artist": 0, "album": 0});
+        return (0, 0);
     }
     let pool = array(request, "pool");
-    let weights = array(request, "weights");
     let taste = request.get("taste").unwrap_or(&Value::Null);
     let buckets = classify_artists(pool, taste);
     let mut artist_mass = Vec::<(String, f64)>::new();
@@ -360,7 +356,40 @@ pub fn smart_spacing(request: &Value) -> Value {
     }
     let n_artists = effective_count(artist_mass.iter().map(|(_, value)| *value));
     let n_albums = effective_count(album_mass.iter().map(|(_, value)| *value));
-    json!({"artist": n_artists.saturating_sub(1).min(5), "album": n_albums.saturating_sub(1).min(4)})
+    (
+        n_artists.saturating_sub(1).min(5),
+        n_albums.saturating_sub(1).min(4),
+    )
+}
+
+pub fn smart_queue_order(request: &Value) -> Value {
+    let pool = array(request, "pool");
+    if pool.len() <= 1 {
+        return json!({"order": (0..pool.len()).collect::<Vec<_>>()});
+    }
+
+    let scores = smart_weights(request);
+    let weights = array(&scores, "weights");
+    let (artist_spacing, album_spacing) = smart_spacing_for(request, weights);
+    let items = pool
+        .iter()
+        .zip(weights)
+        .map(|(track, weight)| {
+            json!({
+                "score": weight,
+                "artist": string(track, "artistKey"),
+                "album": string(track, "albumKey"),
+            })
+        })
+        .collect::<Vec<_>>();
+    order_queue(&json!({
+        "items": items,
+        "draws": array(request, "draws"),
+        "artistSpacing": artist_spacing,
+        "albumSpacing": album_spacing,
+        "lastArtist": request.get("lastArtist"),
+        "lastAlbum": request.get("lastAlbum"),
+    }))
 }
 
 pub fn diversified_top(request: &Value) -> Value {

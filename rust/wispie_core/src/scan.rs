@@ -80,6 +80,7 @@ pub fn browse_audio_folder_with_directories(
                 title: song.title,
                 artist: song.artist,
                 album: song.album,
+                genres: song.genres.unwrap_or_default(),
                 path: song.url,
                 cover: song.cover_url,
                 duration_ms: song.duration.map(|seconds| (seconds * 1000.0) as i64),

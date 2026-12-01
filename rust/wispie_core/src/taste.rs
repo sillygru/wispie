@@ -93,13 +93,24 @@ fn strings(payload: &Value, key: &str) -> Result<Vec<String>, String> {
     }
 }
 
-struct Event {
-    file: usize,
-    timestamp: f64,
-    ratio: f64,
-    seconds: f64,
-    session: Option<usize>,
-    source: u8,
+pub(crate) struct Event {
+    pub file: usize,
+    pub timestamp: f64,
+    pub ratio: f64,
+    pub seconds: f64,
+    pub session: Option<usize>,
+    pub source: u8,
+}
+
+pub(crate) struct Inputs<'a> {
+    pub now: f64,
+    pub filenames: Vec<String>,
+    pub artists: Vec<String>,
+    pub sessions: Vec<String>,
+    pub events: Vec<Event>,
+    pub genres: &'a Value,
+    pub added_files: Vec<String>,
+    pub added_times: Vec<f64>,
 }
 
 pub fn run(payload: &Value, bytes: &[u8]) -> Result<Value, String> {
@@ -150,6 +161,37 @@ pub fn run(payload: &Value, bytes: &[u8]) -> Result<Value, String> {
         });
     }
 
+    Ok(build(
+        Inputs {
+            now,
+            filenames,
+            artists,
+            sessions,
+            events,
+            genres: &payload["genresByFilename"],
+            added_files,
+            added_times: added
+                .as_chunks::<8>()
+                .0
+                .iter()
+                .map(|chunk| f64::from_le_bytes(*chunk))
+                .collect(),
+        },
+        true,
+    ))
+}
+
+pub(crate) fn build(inputs: Inputs<'_>, columnar: bool) -> Value {
+    let Inputs {
+        now,
+        filenames,
+        artists,
+        sessions,
+        mut events,
+        genres,
+        added_files,
+        added_times,
+    } = inputs;
     events.sort_by(|a, b| {
         let left = a.session.map(|i| sessions[i].as_str()).unwrap_or("");
         let right = b.session.map(|i| sessions[i].as_str()).unwrap_or("");
@@ -265,7 +307,7 @@ pub fn run(payload: &Value, bytes: &[u8]) -> Result<Value, String> {
         if evidence <= 0.0 {
             continue;
         }
-        let Some(genres) = payload["genresByFilename"][&filenames[index]].as_array() else {
+        let Some(genres) = genres[&filenames[index]].as_array() else {
             continue;
         };
         let share = evidence.sqrt() / genres.len().max(1) as f64;
@@ -274,7 +316,52 @@ pub fn run(payload: &Value, bytes: &[u8]) -> Result<Value, String> {
         }
     }
 
-    let reply = json!({
+    let (fresh_names, fresh_scores) = freshness_of(&added_files, &added_times, now);
+    if !columnar {
+        let songs = song_order
+            .iter()
+            .map(|&index| {
+                let song = &songs[index];
+                (
+                    filenames[index].clone(),
+                    json!({
+                        "trendMass": song.trend_mass(),
+                        "longMass": song.long_mass(),
+                        "saturation": song.saturation,
+                        "skipRate": song.skip_rate(),
+                        "playCount": song.play_count,
+                    }),
+                )
+            })
+            .collect::<Map<_, _>>();
+        let artists = artists_ledger
+            .names
+            .iter()
+            .zip(&artists_ledger.accs)
+            .map(|(name, artist)| {
+                (
+                    name.clone(),
+                    json!({
+                        "trendMass": artist.trend_mass(),
+                        "longMass": artist.long_mass(),
+                    }),
+                )
+            })
+            .collect::<Map<_, _>>();
+        let newness = fresh_names
+            .into_iter()
+            .zip(fresh_scores)
+            .collect::<HashMap<_, _>>();
+        return json!({
+            "songs": songs,
+            "artists": artists,
+            "artistCoPlay": top_normalized(artist_co_raw, &artist_keys, ARTIST_CO_PLAY_TOP),
+            "newness": newness,
+            "genreMass": genre_mass,
+        });
+    }
+
+    json!({
         "songs": {
             "filenames": song_order.iter().map(|i| json!(filenames[*i])).collect::<Vec<_>>(),
             "trendMass": song_order.iter().map(|i| json!(songs[*i].trend_mass())).collect::<Vec<_>>(),
@@ -295,10 +382,9 @@ pub fn run(payload: &Value, bytes: &[u8]) -> Result<Value, String> {
         },
         "coPlay": top_normalized(co_raw, &filenames, CO_PLAY_TOP),
         "artistCoPlay": top_normalized(artist_co_raw, &artist_keys, ARTIST_CO_PLAY_TOP),
-        "newness": freshness_of(&added_files, added, now),
+        "newness": { "filenames": fresh_names, "values": fresh_scores },
         "genreMass": genre_mass,
-    });
-    Ok(reply)
+    })
 }
 
 /// Base evidence of one play from how much of it was heard.
@@ -548,28 +634,20 @@ pub(crate) fn freshness_from_age(age_seconds: f64) -> f64 {
 }
 
 /// 0..1 newness per filename, relative to the library's own age distribution.
-fn freshness_of(files: &[String], added: &[u8], now: f64) -> Value {
-    let values: Vec<f64> = added
-        .as_chunks::<8>()
-        .0
-        .iter()
-        .map(|chunk| f64::from_le_bytes(*chunk))
-        .collect();
-
-    let mut ages: Vec<f64> = values
+fn freshness_of<'a>(files: &'a [String], added: &[f64], now: f64) -> (Vec<&'a String>, Vec<f64>) {
+    let mut ages: Vec<f64> = added
         .iter()
         .filter(|value| value.is_finite() && **value > 0.0)
         .map(|value| ((now - value) / 86400.0).clamp(0.0, 36500.0))
         .collect();
-    let empty = json!({ "filenames": Vec::<String>::new(), "values": Vec::<f64>::new() });
     if files.len() < 2 || ages.len() < 2 {
-        return empty;
+        return (Vec::new(), Vec::new());
     }
     ages.sort_by(f64::total_cmp);
 
     let median = ages[ages.len() / 2];
     if median < FRESHNESS_MIN_LIBRARY_AGE_DAYS {
-        return empty;
+        return (Vec::new(), Vec::new());
     }
     let window = if median < FRESHNESS_WINDOW_DAYS {
         median
@@ -579,7 +657,7 @@ fn freshness_of(files: &[String], added: &[u8], now: f64) -> Value {
 
     let mut names: Vec<&String> = Vec::new();
     let mut scores: Vec<f64> = Vec::new();
-    for (index, added) in values.iter().enumerate() {
+    for (index, added) in added.iter().enumerate() {
         if !added.is_finite() || *added <= 0.0 {
             continue;
         }
@@ -590,5 +668,5 @@ fn freshness_of(files: &[String], added: &[u8], now: f64) -> Value {
             scores.push(fresh);
         }
     }
-    json!({ "filenames": names, "values": scores })
+    (names, scores)
 }

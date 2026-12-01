@@ -15,6 +15,10 @@
   "@desktopPlaybackSettings": {
     "description": "Desktop settings section for playback options."
   },
+  "desktopShuffleError": "Could not generate the Smart Shuffle queue.",
+  "@desktopShuffleError": {
+    "description": "Error prefix shown by the standalone desktop player when Smart Shuffle cannot order a queue."
+  },
   "desktopAllTracks": "All tracks",
   "@desktopAllTracks": {
     "description": "Desktop library filter that shows every track."
@@ -2332,6 +2336,26 @@
   "@profileFamiliarToDiscover": {
     "description": "Title for the discovery level slider"
   },
+  "playbackShuffleDiscoverySubtitle": "Choose how much shuffle favors familiar tracks or helps you discover more of your library.",
+  "@playbackShuffleDiscoverySubtitle": {
+    "description": "Description of the discovery slider in Playback settings search"
+  },
+  "playbackShuffleRecentTitle": "Avoid recent repeats",
+  "@playbackShuffleRecentTitle": {
+    "description": "Label for the Smart Shuffle switch that reduces the chance of repeating recently played tracks"
+  },
+  "playbackShuffleRecentSubtitle": "Deprioritize tracks that have played recently.",
+  "@playbackShuffleRecentSubtitle": {
+    "description": "Explanation below the recent repeat switch in Playback settings"
+  },
+  "playbackShuffleSpacingTitle": "Spread out artists and albums",
+  "@playbackShuffleSpacingTitle": {
+    "description": "Label for the Smart Shuffle switch that spaces out tracks from the same artist or album"
+  },
+  "playbackShuffleSpacingSubtitle": "Leave more room between tracks by the same artist or from the same album.",
+  "@playbackShuffleSpacingSubtitle": {
+    "description": "Explanation below the artist and album spacing switch in Playback settings"
+  },
   "storageManageTitle": "Manage Storage",
   "@storageManageTitle": {
     "description": "Title of the Manage Storage screen and its settings entry"
@@ -2993,6 +3017,10 @@
   "settingsCrumbLibraryMaintenance": "Settings › Library › Maintenance",
   "@settingsCrumbLibraryMaintenance": {
     "description": "Breadcrumb path shown under settings search results for Library maintenance"
+  },
+  "settingsCrumbPlaybackShuffle": "Settings › Playback › Smart shuffle",
+  "@settingsCrumbPlaybackShuffle": {
+    "description": "Breadcrumb for Smart Shuffle controls in settings search results"
   },
   "settingsCrumbPlaybackAudio": "Settings › Playback › Audio",
   "@settingsCrumbPlaybackAudio": {

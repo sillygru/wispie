@@ -4,6 +4,7 @@ mod icons;
 mod library;
 mod lyrics;
 mod settings;
+mod shuffle;
 mod stats;
 mod view;
 
@@ -41,6 +42,7 @@ use crate::{
     library::{Catalog, MusicFolder, local_path},
     lyrics::{LyricsPane, SeekLyric},
     settings::Settings,
+    shuffle::Shuffle,
     stats::Stats,
 };
 
@@ -87,6 +89,7 @@ struct Playback {
     error: Option<String>,
     stats: Option<Stats>,
     external_queue: bool,
+    smart_shuffle: bool,
     scrub_changed: Option<bool>,
 }
 
@@ -97,6 +100,7 @@ impl Playback {
 
     fn restore(&mut self, saved: RestoredQueue) {
         self.queue = saved.tracks.into();
+        self.smart_shuffle = saved.smart_shuffle;
         self.current = Some(saved.index);
         self.audio.duration = self
             .current()
@@ -146,7 +150,12 @@ impl Playback {
     fn advance(&mut self) {
         if let Some(current) = self.current {
             for index in current + 1..self.queue.len() {
-                if self.start(index, "linear", Duration::ZERO) {
+                let source = if self.smart_shuffle {
+                    "shuffle"
+                } else {
+                    "linear"
+                };
+                if self.start(index, source, Duration::ZERO) {
                     return;
                 }
             }
@@ -171,7 +180,7 @@ struct Desktop {
     search: Entity<InputState>,
     seek: Entity<SliderState>,
     volume: Entity<SliderState>,
-    _subscriptions: [Subscription; 8],
+    _subscriptions: [Subscription; 9],
     saved: Catalog,
     folder: Option<(PathBuf, Catalog)>,
     saved_directory: Option<PathBuf>,
@@ -188,6 +197,7 @@ struct Desktop {
     visible: Vec<usize>,
     scroll: UniformListScrollHandle,
     playback: Playback,
+    shuffle: Shuffle,
     artwork: Artwork,
     lyrics: Entity<LyricsPane>,
     lyrics_frame_pending: bool,
@@ -230,6 +240,7 @@ impl Desktop {
         });
 
         let lyrics = cx.new(|_| LyricsPane::new());
+        let shuffle = Shuffle::new(settings.smart_shuffle(), cx);
         let subscriptions = [
             cx.subscribe(&search, |this, _, event, cx| {
                 if matches!(event, InputEvent::Change) {
@@ -246,6 +257,11 @@ impl Desktop {
                 if let SliderEvent::Change(SliderValue::Single(value)) = event {
                     this.set_volume(*value);
                     cx.notify();
+                }
+            }),
+            cx.subscribe(&shuffle.discovery, |this, _, event, cx| {
+                if let SliderEvent::Change(SliderValue::Single(value)) = event {
+                    this.change_shuffle_discovery(*value, cx);
                 }
             }),
             cx.subscribe_in(&lyrics, window, |this, _, event: &SeekLyric, window, cx| {
@@ -285,6 +301,11 @@ impl Desktop {
                 {
                     eprintln!("{} {error}", labels::SETTINGS_ERROR);
                 }
+                if this.shuffle.pending_save.is_some()
+                    && let Err(error) = Settings::save_smart_shuffle(this.shuffle.settings)
+                {
+                    eprintln!("{} {error}", labels::SETTINGS_ERROR);
+                }
             }),
         ];
 
@@ -310,6 +331,7 @@ impl Desktop {
             visible: Vec::new(),
             scroll: UniformListScrollHandle::new(),
             playback,
+            shuffle,
             artwork: Artwork::default(),
             lyrics,
             lyrics_frame_pending: false,
@@ -614,6 +636,7 @@ impl Desktop {
     }
 
     fn play_visible(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.shuffle.starting = None;
         self.focus.focus(window);
         let catalog = self.catalog();
         let queue = self
@@ -625,6 +648,8 @@ impl Desktop {
         let external =
             std::mem::replace(&mut self.playback.external_queue, self.page == Page::Folder);
         if self.playback.start(index, "manual", Duration::ZERO) {
+            self.shuffle.reordering = None;
+            self.playback.smart_shuffle = false;
             self.queue_scroll.scroll_to_item(0, ScrollStrategy::Top);
             self.checkpoint(cx);
         } else {
@@ -677,6 +702,7 @@ impl Desktop {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.shuffle.starting = None;
         if self.playback.start(index, "manual", position) {
             self.queue_scroll.scroll_to_item(0, ScrollStrategy::Top);
             self.checkpoint(cx);
@@ -696,12 +722,14 @@ impl Desktop {
         let previous = self.checkpoint_write.take();
         let queue = self.playback.queue.clone();
         let position = self.playback.position();
+        let smart_shuffle = self.playback.smart_shuffle;
         self.checkpoint_at = Some(Instant::now());
         self.checkpoint_write = Some(cx.background_executor().spawn(async move {
             if let Some(previous) = previous {
                 previous.await;
             }
-            if let Err(error) = save_local_queue(&directory, &queue, index, position) {
+            if let Err(error) = save_local_queue(&directory, &queue, index, position, smart_shuffle)
+            {
                 eprintln!("{} {error}", labels::QUEUE_SAVE_ERROR);
             }
         }));

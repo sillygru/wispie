@@ -12,7 +12,6 @@ import '../components/app_feedback.dart';
 import '../components/app_list_row.dart';
 import '../components/app_pull_to_refresh.dart';
 import '../components/app_screen_header.dart';
-import '../components/app_settings.dart';
 import '../components/scroll_chrome.dart';
 import '../components/app_section_header.dart';
 import '../components/app_surface.dart';
@@ -23,6 +22,7 @@ import 'backup_management_screen.dart';
 import '../components/app_icon.dart';
 import '../tokens/app_icons.dart';
 import '../utils/wide_layout.dart';
+import '../widgets/shuffle_discovery_slider.dart';
 import '../widgets/stats/insights_summary_row.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
@@ -37,7 +37,6 @@ class ProfileScreen extends ConsumerStatefulWidget {
 class _ProfileScreenState extends ConsumerState<ProfileScreen>
     with ScrollChromeMixin {
   String _appVersion = '';
-  double? _discoveryDraft;
 
   @override
   void initState() {
@@ -547,27 +546,13 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     AudioPlayerManager audioManager,
     ShuffleState shuffleState,
   ) {
-    final l10n = AppLocalizations.of(context);
-    final value = _discoveryDraft ?? shuffleState.config.discoveryLevel;
-    final label = value < 0.34
-        ? l10n.profileFamiliar
-        : value > 0.66
-            ? l10n.profileDiscover
-            : l10n.appearanceIntensityBalanced;
-    return AppSettingsSlider(
-      icon: AppIcons.tune,
-      title: l10n.profileFamiliarToDiscover,
-      valueLabel: label,
-      value: value,
-      min: 0,
-      max: 1,
-      divisions: 10,
-      onChanged: (v) => setState(() => _discoveryDraft = v),
-      onChangeEnd: (v) {
-        setState(() => _discoveryDraft = null);
+    return ShuffleDiscoverySlider(
+      value: shuffleState.config.discoveryLevel,
+      onChanged: (value) {
+        final config = audioManager.shuffleStateNotifier.value.config;
         audioManager.updateShuffleConfig(
-          shuffleState.config.copyWith(discoveryLevel: v),
-          applyToCurrentQueue: shuffleState.config.enabled,
+          config.copyWith(discoveryLevel: value),
+          applyToCurrentQueue: config.enabled,
         );
       },
     );

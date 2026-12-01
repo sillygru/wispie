@@ -129,6 +129,12 @@ abstract class AppLocalizations {
   /// **'Playback'**
   String get desktopPlaybackSettings;
 
+  /// Error prefix shown by the standalone desktop player when Smart Shuffle cannot order a queue.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not generate the Smart Shuffle queue.'**
+  String get desktopShuffleError;
+
   /// Desktop library filter that shows every track.
   ///
   /// In en, this message translates to:
@@ -3213,6 +3219,36 @@ abstract class AppLocalizations {
   /// **'Familiar to Discover'**
   String get profileFamiliarToDiscover;
 
+  /// Description of the discovery slider in Playback settings search
+  ///
+  /// In en, this message translates to:
+  /// **'Choose how much shuffle favors familiar tracks or helps you discover more of your library.'**
+  String get playbackShuffleDiscoverySubtitle;
+
+  /// Label for the Smart Shuffle switch that reduces the chance of repeating recently played tracks
+  ///
+  /// In en, this message translates to:
+  /// **'Avoid recent repeats'**
+  String get playbackShuffleRecentTitle;
+
+  /// Explanation below the recent repeat switch in Playback settings
+  ///
+  /// In en, this message translates to:
+  /// **'Deprioritize tracks that have played recently.'**
+  String get playbackShuffleRecentSubtitle;
+
+  /// Label for the Smart Shuffle switch that spaces out tracks from the same artist or album
+  ///
+  /// In en, this message translates to:
+  /// **'Spread out artists and albums'**
+  String get playbackShuffleSpacingTitle;
+
+  /// Explanation below the artist and album spacing switch in Playback settings
+  ///
+  /// In en, this message translates to:
+  /// **'Leave more room between tracks by the same artist or from the same album.'**
+  String get playbackShuffleSpacingSubtitle;
+
   /// Title of the Manage Storage screen and its settings entry
   ///
   /// In en, this message translates to:
@@ -4124,6 +4160,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Settings › Library › Maintenance'**
   String get settingsCrumbLibraryMaintenance;
+
+  /// Breadcrumb for Smart Shuffle controls in settings search results
+  ///
+  /// In en, this message translates to:
+  /// **'Settings › Playback › Smart shuffle'**
+  String get settingsCrumbPlaybackShuffle;
 
   /// Breadcrumb path shown under settings search results for Playback audio
   ///

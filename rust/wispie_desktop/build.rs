@@ -9,8 +9,20 @@ fn main() {
     let mut generated = String::new();
 
     for (key, value) in labels {
-        let Some(key) = key.strip_prefix("desktop") else {
-            continue;
+        let key = match key.as_str() {
+            "profileShuffleSection" => "Shuffle",
+            "profileSmart" => "SmartShuffle",
+            "profileFamiliar" => "ShuffleFamiliar",
+            "profileDiscover" => "ShuffleDiscover",
+            "profileFamiliarToDiscover" => "ShuffleDiscovery",
+            "playbackShuffleRecentTitle" => "ShuffleRecent",
+            "playbackShuffleRecentSubtitle" => "ShuffleRecentDescription",
+            "playbackShuffleSpacingTitle" => "ShuffleSpacing",
+            "playbackShuffleSpacingSubtitle" => "ShuffleSpacingDescription",
+            _ => match key.strip_prefix("desktop") {
+                Some(key) => key,
+                None => continue,
+            },
         };
         let Some(value) = value.as_str() else {
             continue;

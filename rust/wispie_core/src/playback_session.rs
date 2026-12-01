@@ -17,6 +17,7 @@ pub struct RestoredQueue {
     pub tracks: Vec<LibraryTrack>,
     pub index: usize,
     pub position: Duration,
+    pub smart_shuffle: bool,
 }
 
 pub fn restore_local_queue(
@@ -78,6 +79,12 @@ pub fn restore_local_queue(
             title: text("title").to_owned(),
             artist: text("artist").to_owned(),
             album: text("album").to_owned(),
+            genres: song["genres"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|genre| genre.as_str().map(str::to_owned))
+                .collect(),
             path: text("url").to_owned(),
             cover: song["cover_url"].as_str().map(str::to_owned),
             duration_ms: song["duration"]
@@ -127,6 +134,7 @@ pub fn restore_local_queue(
         tracks,
         index,
         position,
+        smart_shuffle: state["smart_shuffle"].as_bool().unwrap_or(false),
     }))
 }
 
@@ -135,6 +143,7 @@ pub fn save_local_queue(
     tracks: &[LibraryTrack],
     index: usize,
     position: Duration,
+    smart_shuffle: bool,
 ) -> Result<(), String> {
     let entries: Vec<_> = tracks
         .iter()
@@ -147,6 +156,7 @@ pub fn save_local_queue(
                     "title": track.title,
                     "artist": track.artist,
                     "album": track.album,
+                    "genres": track.genres,
                     "url": track.path,
                     "cover_url": track.cover,
                     "duration": track.duration_ms.map(|ms| ms as f64 / 1000.0),
@@ -160,6 +170,7 @@ pub fn save_local_queue(
         "last_queue_id": index.to_string(),
         "last_song_filename": tracks.get(index).map(|track| &track.filename),
         "last_position_ms": position.as_millis().min(u128::from(u64::MAX)) as u64,
+        "smart_shuffle": smart_shuffle,
     });
     atomic_write(&directory.join(DESKTOP_SESSION), |_, file| {
         let bytes = serde_json::to_vec(&state).map_err(|error| error.to_string())?;

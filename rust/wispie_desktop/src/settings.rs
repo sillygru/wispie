@@ -4,6 +4,7 @@ use std::{
 };
 
 use serde_json::{Map, Value, json};
+use wispie_core::SmartShuffleSettings;
 
 pub const APP_ID: &str = "com.sillygru.wispie";
 const MUSIC_FOLDERS: &str = "flutter.music_folders_list";
@@ -14,6 +15,7 @@ const WINDOW_HEIGHT: &str = "flutter.desktop_window_height_v1";
 const WINDOW_MAXIMIZED: &str = "flutter.desktop_window_maximized_v1";
 const VOLUME: &str = "flutter.desktop_volume";
 const DEVICE_ID: &str = "flutter.sync_device_id";
+const SMART_SHUFFLE: &str = "flutter.desktop_smart_shuffle";
 
 #[cfg(target_os = "macos")]
 const KEYS: &[&str] = &[
@@ -25,6 +27,7 @@ const KEYS: &[&str] = &[
     WINDOW_MAXIMIZED,
     VOLUME,
     DEVICE_ID,
+    SMART_SHUFFLE,
 ];
 
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
@@ -56,6 +59,22 @@ impl Settings {
             .as_f64()
             .filter(|value| (0.0..=1.0).contains(value))
             .map(|value| value as f32)
+    }
+
+    pub fn smart_shuffle(&self) -> SmartShuffleSettings {
+        let mut settings: SmartShuffleSettings = self
+            .0
+            .get(SMART_SHUFFLE)
+            .and_then(Value::as_str)
+            .and_then(|value| serde_json::from_str(value).ok())
+            .unwrap_or_default();
+        settings.discovery_level = settings.discovery_level.clamp(0.0, 1.0);
+        settings
+    }
+
+    pub fn save_smart_shuffle(settings: SmartShuffleSettings) -> Result<(), String> {
+        let value = serde_json::to_string(&settings).map_err(|error| error.to_string())?;
+        Self::update(|_| Map::from_iter([(SMART_SHUFFLE.to_owned(), json!(value))]))
     }
 
     pub fn ensure_device_id(&self) -> Result<String, String> {

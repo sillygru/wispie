@@ -1,11 +1,14 @@
 import 'package:flutter/material.dart';
-import '../../l10n/l10n.dart';
-import '../components/ambient_scaffold.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../l10n/l10n.dart';
+import '../../providers/providers.dart';
 import '../../providers/settings_provider.dart';
+import '../components/ambient_scaffold.dart';
 import '../components/app_screen_header.dart';
 import '../components/app_settings.dart';
 import '../tokens/app_icons.dart';
+import '../widgets/shuffle_discovery_slider.dart';
 
 class PlaybackSettingsScreen extends ConsumerStatefulWidget {
   /// Row to reveal when opened from settings search.
@@ -29,6 +32,7 @@ class _PlaybackSettingsScreenState
     final l10n = context.l10n;
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
+    final audioManager = ref.watch(audioPlayerManagerProvider);
 
     // Gap and fade are mutually exclusive; whichever is non-zero disables the
     // other's sliders.
@@ -39,6 +43,54 @@ class _PlaybackSettingsScreenState
     final content = AppSettingsList(
       highlightId: widget.highlightId,
       children: [
+        ValueListenableBuilder(
+          valueListenable: audioManager.shuffleStateNotifier,
+          builder: (context, state, _) => AppSettingsGroup(
+            label: l10n.profileSmart,
+            icon: AppIcons.shuffle,
+            children: [
+              ShuffleDiscoverySlider(
+                searchId: 'playback.shuffle_discovery',
+                value: state.config.discoveryLevel,
+                onChanged: (value) {
+                  final config = audioManager.shuffleStateNotifier.value.config;
+                  audioManager.updateShuffleConfig(
+                    config.copyWith(discoveryLevel: value),
+                    applyToCurrentQueue: config.enabled,
+                  );
+                },
+              ),
+              AppSettingsSwitch(
+                icon: AppIcons.repeat,
+                searchId: 'playback.shuffle_recent',
+                title: l10n.playbackShuffleRecentTitle,
+                subtitle: l10n.playbackShuffleRecentSubtitle,
+                value: state.config.antiRepeatEnabled,
+                onChanged: (value) {
+                  final config = audioManager.shuffleStateNotifier.value.config;
+                  audioManager.updateShuffleConfig(
+                    config.copyWith(antiRepeatEnabled: value),
+                    applyToCurrentQueue: config.enabled,
+                  );
+                },
+              ),
+              AppSettingsSwitch(
+                icon: AppIcons.shuffle,
+                searchId: 'playback.shuffle_spacing',
+                title: l10n.playbackShuffleSpacingTitle,
+                subtitle: l10n.playbackShuffleSpacingSubtitle,
+                value: state.config.streakBreakerEnabled,
+                onChanged: (value) {
+                  final config = audioManager.shuffleStateNotifier.value.config;
+                  audioManager.updateShuffleConfig(
+                    config.copyWith(streakBreakerEnabled: value),
+                    applyToCurrentQueue: config.enabled,
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
         AppSettingsGroup(
           label: l10n.playbackGroupTransitions,
           icon: AppIcons.swapHoriz,

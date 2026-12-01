@@ -86,7 +86,7 @@ pub fn stats_record(request: &Value) -> Result<Value, String> {
 /// The group's priority version wins; otherwise favourites are twice as likely
 /// and suggest-less versions a fifth, which keeps every variant reachable
 /// without letting a disliked rip take over the queue.
-fn pick_variant(items: &[Value], priority: Option<i64>, roll: f64) -> Option<usize> {
+pub(crate) fn pick_variant(items: &[Value], priority: Option<i64>, roll: f64) -> Option<usize> {
     if items.is_empty() {
         return None;
     }

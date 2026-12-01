@@ -21,6 +21,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get desktopPlaybackSettings => 'Reprodução';
 
   @override
+  String get desktopShuffleError =>
+      'Could not generate the Smart Shuffle queue.';
+
+  @override
   String get desktopAllTracks => 'Todas as faixas';
 
   @override
@@ -1842,6 +1846,24 @@ class AppLocalizationsPt extends AppLocalizations {
   String get profileFamiliarToDiscover => 'Familiar até Descobrir';
 
   @override
+  String get playbackShuffleDiscoverySubtitle =>
+      'Choose how much shuffle favors familiar tracks or helps you discover more of your library.';
+
+  @override
+  String get playbackShuffleRecentTitle => 'Avoid recent repeats';
+
+  @override
+  String get playbackShuffleRecentSubtitle =>
+      'Deprioritize tracks that have played recently.';
+
+  @override
+  String get playbackShuffleSpacingTitle => 'Spread out artists and albums';
+
+  @override
+  String get playbackShuffleSpacingSubtitle =>
+      'Leave more room between tracks by the same artist or from the same album.';
+
+  @override
   String get storageManageTitle => 'Gerenciar armazenamento';
 
   @override
@@ -2394,6 +2416,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get settingsCrumbLibraryMaintenance =>
       'Configurações › Biblioteca › Manutenção';
+
+  @override
+  String get settingsCrumbPlaybackShuffle =>
+      'Settings › Playback › Smart shuffle';
 
   @override
   String get settingsCrumbPlaybackAudio => 'Configurações › Reprodução › Áudio';

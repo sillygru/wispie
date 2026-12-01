@@ -8,9 +8,9 @@ library;
 
 import 'dart:math';
 
+import '../../data/rust/native_command.dart';
 import 'native_accel.dart';
-import 'shuffle_selector.dart'
-    show ShuffleContext, orderQueueWeighted, selectSeedWeighted;
+import 'shuffle_selector.dart' show ShuffleContext, selectSeedWeighted;
 import 'taste_model.dart';
 
 const double _minWeight = 1e-12;
@@ -44,10 +44,6 @@ class SmartCandidate<T> {
   });
 }
 
-/// Queue spacing in slots, derived from how many artists and albums carry the
-/// probability mass.
-typedef SmartSpacing = ({int artist, int album});
-
 /// Probability of every candidate in [pool]. Keys are the candidates' items.
 ///
 /// [context] only changes one thing: anti-repeat is skipped for `sort`. Bucket
@@ -65,22 +61,52 @@ Map<T, double> computeSmartWeights<T>({
   double favoriteMultiplier = 1.0,
   double suggestLessMultiplier = 1.0,
 }) {
-  final rows = _poolNative(pool);
-  final values = NativeAccel.smartWeights(
-    pool: rows,
-    taste: _tasteNative(taste),
-    familiarity: familiarity,
-    context: context.name,
-    currentArtistKey: currentArtist == null
-        ? ''
-        : tasteArtistKey(currentArtist, currentFilename ?? ''),
-    historyIndex: historyIndex,
-    historyLimit: historyLimit,
-    favoriteMultiplier: favoriteMultiplier,
-    suggestLessMultiplier: suggestLessMultiplier,
+  final reply = runCoreCommand(
+    'smart_weights',
+    _smartRequest(
+      pool: pool,
+      taste: taste,
+      familiarity: familiarity,
+      context: context,
+      currentArtist: currentArtist,
+      currentFilename: currentFilename,
+      historyIndex: historyIndex,
+      historyLimit: historyLimit,
+      favoriteMultiplier: favoriteMultiplier,
+      suggestLessMultiplier: suggestLessMultiplier,
+    ),
   );
-  return {for (var i = 0; i < pool.length; i++) pool[i].item: values[i]};
+  final weights = (reply['weights'] as List).cast<num>();
+  return {
+    for (var i = 0; i < pool.length; i++) pool[i].item: weights[i].toDouble()
+  };
 }
+
+Map<String, Object?> _smartRequest<T>({
+  required List<SmartCandidate<T>> pool,
+  required TasteSnapshot taste,
+  required double familiarity,
+  required ShuffleContext context,
+  required String? currentArtist,
+  required String? currentFilename,
+  required Map<String, int> historyIndex,
+  required int historyLimit,
+  required double favoriteMultiplier,
+  required double suggestLessMultiplier,
+}) =>
+    {
+      'pool': _poolNative(pool),
+      'taste': _tasteNative(taste),
+      'familiarity': familiarity,
+      'context': context.name,
+      'currentArtistKey': currentArtist == null
+          ? ''
+          : tasteArtistKey(currentArtist, currentFilename ?? ''),
+      'historyIndex': historyIndex,
+      'historyLimit': historyLimit,
+      'favoriteMultiplier': favoriteMultiplier,
+      'suggestLessMultiplier': suggestLessMultiplier,
+    };
 
 List<Map<String, Object?>> _poolNative<T>(List<SmartCandidate<T>> pool) => [
       for (final candidate in pool)
@@ -124,24 +150,6 @@ Map<String, Object?> _tasteNative(TasteSnapshot taste) => {
       'newness': taste.newness,
     };
 
-/// Adaptive queue spacing from the effective number of artists and albums in
-/// the recent and lapsed mass. One dominant artist gives 0, so a single-artist
-/// shuffle is not forced to interleave other artists.
-SmartSpacing smartSpacing<T>({
-  required Map<T, double> weights,
-  required List<SmartCandidate<T>> pool,
-  required TasteSnapshot taste,
-  required bool streakBreakerEnabled,
-}) {
-  final values = NativeAccel.smartSpacing(
-    pool: _poolNative(pool),
-    weights: [for (final candidate in pool) weights[candidate.item] ?? 0.0],
-    taste: _tasteNative(taste),
-    streakBreakerEnabled: streakBreakerEnabled,
-  );
-  return (artist: values['artist']!, album: values['album']!);
-}
-
 /// Top [count] candidates by weight, with no artist holding more than
 /// `max(2, ceil(N * P(artist)) + 1)` of them. Overflow fills the remaining
 /// slots in rank order, so the list is always full when the pool allows it.
@@ -177,36 +185,26 @@ List<T> orderSmartQueue<T>({
   Random? random,
 }) {
   if (pool.length <= 1) return [for (final c in pool) c.item];
-  final weights = computeSmartWeights<T>(
-    pool: pool,
-    taste: taste,
-    familiarity: familiarity,
-    context: context,
-    currentArtist: currentArtist,
-    currentFilename: currentFilename,
-    historyIndex: historyIndex,
-    historyLimit: historyLimit,
-    favoriteMultiplier: favoriteMultiplier,
-    suggestLessMultiplier: suggestLessMultiplier,
-  );
-  final spacing = smartSpacing<T>(
-    weights: weights,
-    pool: pool,
-    taste: taste,
-    streakBreakerEnabled: streakBreakerEnabled,
-  );
-  final order = orderQueueWeighted<int>(
-    [for (var i = 0; i < pool.length; i++) i],
-    [for (final c in pool) weights[c.item] ?? _minWeight],
-    artistSpacing: spacing.artist,
-    albumSpacing: spacing.album,
-    artistOf: (i) => pool[i].artistKey,
-    albumOf: (i) => pool[i].albumKey,
-    random: random,
-    lastArtist: lastArtist,
-    lastAlbum: lastAlbum,
-  );
-  return [for (final i in order) pool[i].item];
+  final rng = random ?? Random();
+  final reply = runCoreCommand('smart_queue_order', {
+    ..._smartRequest(
+      pool: pool,
+      taste: taste,
+      familiarity: familiarity,
+      context: context,
+      currentArtist: currentArtist,
+      currentFilename: currentFilename,
+      historyIndex: historyIndex,
+      historyLimit: historyLimit,
+      favoriteMultiplier: favoriteMultiplier,
+      suggestLessMultiplier: suggestLessMultiplier,
+    ),
+    'streakBreakerEnabled': streakBreakerEnabled,
+    'draws': [for (final _ in pool) rng.nextDouble()],
+    'lastArtist': lastArtist,
+    'lastAlbum': lastAlbum,
+  });
+  return [for (final i in (reply['order'] as List).cast<int>()) pool[i].item];
 }
 
 /// Draws the opening song of a smart shuffle from the same two-stage weights.
