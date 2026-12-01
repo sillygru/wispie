@@ -298,7 +298,7 @@ jobs:
           SUFFIX: ${{ matrix.suffix }}
         run: |
           executable=rust/target/release/wispie_desktop
-          lipo -verify_arch "$ARCH" "$executable"
+          lipo "$executable" -verify_arch "$ARCH"
           app="build/Wispie-$SUFFIX.app"
           bash packaging/macos/make_app.sh "$executable" "$app"
           HOME="$(mktemp -d)" "$app/Contents/MacOS/wispie" --check-library

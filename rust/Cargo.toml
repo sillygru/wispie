@@ -2,7 +2,12 @@
 members = ["wispie_core", "wispie_desktop"]
 # Flutter cross-compiles the core without pulling in desktop platform libraries.
 default-members = ["wispie_core"]
+exclude = ["vendor/xattr"]
 resolver = "2"
+
+[patch.crates-io]
+# GPUI's tar dependency needs xattr 0.2, whose Linux errno alias libc removed.
+xattr = { path = "vendor/xattr" }
 
 [profile.release]
 opt-level = 3
