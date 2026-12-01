@@ -12,178 +12,182 @@ class AppLocalizationsFr extends AppLocalizations {
   String get desktopAppName => 'Wispie';
 
   @override
-  String get desktopLibrary => 'Library';
+  String get desktopLibrary => 'Bibliothèque';
 
   @override
-  String get desktopSettings => 'Settings';
+  String get desktopSettings => 'Paramètres';
 
   @override
-  String get desktopPlaybackSettings => 'Playback';
+  String get desktopPlaybackSettings => 'Lecture';
 
   @override
-  String get desktopAllTracks => 'All tracks';
+  String get desktopAllTracks => 'Tous les titres';
 
   @override
-  String get desktopFavorites => 'Favorites';
+  String get desktopFavorites => 'Favoris';
 
   @override
-  String get desktopPlaylists => 'Playlists';
+  String get desktopPlaylists => 'Listes de lecture';
 
   @override
-  String get desktopFolder => 'Music folder';
+  String get desktopFolder => 'Dossier de musique';
 
   @override
-  String get desktopMusicFolders => 'Music folders';
+  String get desktopMusicFolders => 'Dossiers de musique';
 
   @override
-  String get desktopExpandFolder => 'Expand folder';
+  String get desktopExpandFolder => 'Développer le dossier';
 
   @override
-  String get desktopCollapseFolder => 'Collapse folder';
+  String get desktopCollapseFolder => 'Réduire le dossier';
 
   @override
-  String get desktopRemoveFromLibrary => 'Remove from library';
+  String get desktopRemoveFromLibrary => 'Retirer de la bibliothèque';
 
   @override
-  String get desktopOpenFolder => 'Open music folder';
+  String get desktopOpenFolder => 'Ouvrir le dossier de musique';
 
   @override
-  String get desktopReload => 'Refresh library';
+  String get desktopReload => 'Actualiser la bibliothèque';
 
   @override
-  String get desktopQuit => 'Quit Wispie';
+  String get desktopQuit => 'Quitter Wispie';
 
   @override
-  String get desktopSearch => 'Search tracks, artists, albums';
+  String get desktopSearch => 'Rechercher des titres, artistes et albums';
 
   @override
-  String get desktopTrack => 'Track';
+  String get desktopTrack => 'Titre';
 
   @override
-  String get desktopArtist => 'Artist';
+  String get desktopArtist => 'Artiste';
 
   @override
   String get desktopAlbum => 'Album';
 
   @override
-  String get desktopTime => 'Time';
+  String get desktopTime => 'Durée';
 
   @override
-  String get desktopNowPlaying => 'Now playing';
+  String get desktopNowPlaying => 'En cours de lecture';
 
   @override
-  String get desktopNothingPlaying => 'Nothing playing';
+  String get desktopNothingPlaying => 'Aucune lecture en cours';
 
   @override
-  String get desktopPickTrack => 'Choose a track to start listening.';
+  String get desktopPickTrack => 'Choisissez un titre pour commencer l’écoute.';
 
   @override
-  String get desktopQueue => 'Up next';
+  String get desktopQueue => 'À suivre';
 
   @override
-  String get desktopLyrics => 'Lyrics';
+  String get desktopLyrics => 'Paroles';
 
   @override
-  String get desktopLyricsLoading => 'Looking for lyrics…';
+  String get desktopLyricsLoading => 'Recherche des paroles…';
 
   @override
-  String get desktopLyricsUnavailable => 'No lyrics found for this track.';
+  String get desktopLyricsUnavailable => 'Aucune parole trouvée pour ce titre.';
 
   @override
-  String get desktopShowPlayerPanel => 'Show now playing panel';
+  String get desktopShowPlayerPanel => 'Afficher le panneau de lecture';
 
   @override
-  String get desktopHidePlayerPanel => 'Hide now playing panel';
+  String get desktopHidePlayerPanel => 'Masquer le panneau de lecture';
 
   @override
-  String get desktopQueueEmpty => 'No tracks queued';
+  String get desktopQueueEmpty => 'Aucun titre dans la file d’attente';
 
   @override
-  String get desktopPlay => 'Play';
+  String get desktopPlay => 'Lire';
 
   @override
-  String get desktopPause => 'Pause';
+  String get desktopPause => 'Mettre en pause';
 
   @override
-  String get desktopPrevious => 'Previous';
+  String get desktopPrevious => 'Précédent';
 
   @override
-  String get desktopNext => 'Next';
+  String get desktopNext => 'Suivant';
 
   @override
   String get desktopVolume => 'Volume';
 
   @override
-  String get desktopMute => 'Mute';
+  String get desktopMute => 'Couper le son';
 
   @override
-  String get desktopUnmute => 'Unmute';
+  String get desktopUnmute => 'Rétablir le son';
 
   @override
-  String get desktopNoMusicFolders => 'No music folders added.';
+  String get desktopNoMusicFolders => 'Aucun dossier de musique ajouté.';
 
   @override
-  String get desktopLoading => 'Loading music…';
+  String get desktopLoading => 'Chargement de la musique…';
 
   @override
   String get desktopNoLibrary =>
-      'Your library is empty. Open a music folder to start listening.';
+      'Votre bibliothèque est vide. Ouvrez un dossier de musique pour commencer.';
 
   @override
-  String get desktopNoTracks => 'No tracks here yet.';
+  String get desktopNoTracks => 'Aucun titre ici pour le moment.';
 
   @override
-  String get desktopNoResults => 'No matching tracks.';
+  String get desktopNoResults => 'Aucun titre correspondant.';
 
   @override
-  String get desktopLibraryError => 'Could not open the Wispie library.';
+  String get desktopLibraryError =>
+      'Impossible d’ouvrir la bibliothèque Wispie.';
 
   @override
   String get desktopDocumentsUnavailable =>
-      'Could not locate the Documents folder.';
+      'Impossible de trouver le dossier Documents.';
 
   @override
-  String get desktopFavorite => 'Favorite';
+  String get desktopFavorite => 'Ajouter aux favoris';
 
   @override
-  String get desktopUnfavorite => 'Unfavorite';
+  String get desktopUnfavorite => 'Retirer des favoris';
 
   @override
-  String get desktopFavoriteError => 'Could not update favorites.';
+  String get desktopFavoriteError => 'Impossible de mettre à jour les favoris.';
 
   @override
-  String get desktopFolderError => 'Could not open the music folder.';
+  String get desktopFolderError => 'Impossible d’ouvrir le dossier de musique.';
 
   @override
-  String get desktopSettingsError => 'Could not access Wispie settings.';
+  String get desktopSettingsError =>
+      'Impossible d’accéder aux paramètres de Wispie.';
 
   @override
-  String get desktopPlaybackError => 'Could not play this track.';
+  String get desktopPlaybackError => 'Impossible de lire ce titre.';
 
   @override
   String get desktopQueueRestoreError =>
-      'Could not restore the listening queue.';
+      'Impossible de restaurer la file d’attente.';
 
   @override
-  String get desktopQueueSaveError => 'Could not save the listening queue.';
+  String get desktopQueueSaveError =>
+      'Impossible d’enregistrer la file d’attente.';
 
   @override
   String get desktopSeekError =>
-      'This track could not be moved to that position.';
+      'Impossible de déplacer ce titre à cette position.';
 
   @override
-  String get desktopStatsError => 'Could not save listening history.';
+  String get desktopStatsError =>
+      'Impossible d’enregistrer l’historique d’écoute.';
 
   @override
   String desktopTracksCount(int count) {
-    return '$count tracks';
+    return '$count titres';
   }
 
   @override
-  String get desktopTrackCountOne => '1 track';
+  String get desktopTrackCountOne => '1 titre';
 
   @override
-  String get desktopFollowLyrics => 'Follow';
+  String get desktopFollowLyrics => 'Suivre';
 
   @override
   String get settingsLanguageTitle => 'Langue';
@@ -410,7 +414,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get metaUnknownAlbum => 'Unknown Album';
+  String get metaUnknownAlbum => 'Album inconnu';
 
   @override
   String get metaUnknownArtist => 'Artiste inconnu';
@@ -1159,19 +1163,20 @@ class AppLocalizationsFr extends AppLocalizations {
   String get appearanceGroupNavigation => 'Navigation';
 
   @override
-  String get appearanceBottomNavShapeTitle => 'Bottom navigation shape';
+  String get appearanceBottomNavShapeTitle =>
+      'Forme de la navigation inférieure';
 
   @override
-  String get appearanceBottomNavShapeDefault => 'Default';
+  String get appearanceBottomNavShapeDefault => 'Par défaut';
 
   @override
-  String get appearanceBottomNavShapeScreen => 'Match screen';
+  String get appearanceBottomNavShapeScreen => 'S’adapter à l’écran';
 
   @override
-  String get appearanceBottomNavShapeCustom => 'Custom';
+  String get appearanceBottomNavShapeCustom => 'Personnalisée';
 
   @override
-  String get appearanceBottomNavRadiusTitle => 'Corner radius';
+  String get appearanceBottomNavRadiusTitle => 'Rayon des coins';
 
   @override
   String appearanceBottomNavRadiusValue(int radius) {
@@ -1183,23 +1188,23 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get appearanceGroupScrolling => 'Scrolling';
+  String get appearanceGroupScrolling => 'Défilement';
 
   @override
-  String get appearanceCurvedScrollbarTitle => 'Curved scrollbar';
+  String get appearanceCurvedScrollbarTitle => 'Barre de défilement incurvée';
 
   @override
   String get appearanceCurvedScrollbarSubtitle =>
-      'Follow the display corners when a list reaches the screen edge';
+      'Suivre les coins de l’écran lorsqu’une liste atteint le bord';
 
   @override
-  String get appearanceScrollbarRadiusTitle => 'Scrollbar corner radius';
+  String get appearanceScrollbarRadiusTitle => 'Rayon des coins de la barre';
 
   @override
-  String get appearanceScrollbarRadiusAutomatic => 'Automatic';
+  String get appearanceScrollbarRadiusAutomatic => 'Automatique';
 
   @override
-  String get appearanceScrollbarRadiusSquare => 'Square';
+  String get appearanceScrollbarRadiusSquare => 'Carré';
 
   @override
   String appearanceScrollbarRadiusValue(int radius) {
@@ -4303,16 +4308,17 @@ class AppLocalizationsFr extends AppLocalizations {
       'Marqué comme instrumental. Cette action efface toutes les paroles enregistrées dans le fichier.';
 
   @override
-  String get lyricsLocalFileSection => 'On this device';
+  String get lyricsLocalFileSection => 'Sur cet appareil';
 
   @override
-  String get lyricsLocalFileBadge => 'File';
+  String get lyricsLocalFileBadge => 'Fichier';
 
   @override
-  String get lyricsLocalFileDefaultBadge => 'Default';
+  String get lyricsLocalFileDefaultBadge => 'Par défaut';
 
   @override
-  String get lyricsFileUnreadable => 'This lyrics file could not be read.';
+  String get lyricsFileUnreadable =>
+      'Impossible de lire ce fichier de paroles.';
 
   @override
   String get lyricsApplyUpper => 'APPLIQUER';
@@ -4325,13 +4331,13 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String lyricsUnknownLengthWithTrack(String duration) {
-    return 'Lyrics length unknown · track $duration';
+    return 'Durée des paroles inconnue · titre $duration';
   }
 
   @override
   String lyricsDurationDifference(
       String duration, String trackDuration, String difference) {
-    return '$duration · track $trackDuration ($difference)';
+    return '$duration · titre $trackDuration ($difference)';
   }
 
   @override
@@ -4582,23 +4588,23 @@ class AppLocalizationsFr extends AppLocalizations {
   String get foldersAddButton => 'Ajouter un dossier';
 
   @override
-  String get foldersLyricsTitle => 'Lyrics folders (optional)';
+  String get foldersLyricsTitle => 'Dossiers de paroles (facultatif)';
 
   @override
   String get foldersLyricsSubtitle =>
-      'Searched for .lrc and .ttml files named after a song. Lyrics next to your music are always found.';
+      'Recherche de fichiers .lrc et .ttml portant le nom d’un titre. Les paroles à côté de votre musique sont toujours détectées.';
 
   @override
-  String get foldersLyricsEmptyTitle => 'No lyrics folder added';
+  String get foldersLyricsEmptyTitle => 'Aucun dossier de paroles ajouté';
 
   @override
-  String get foldersLyricsAddButton => 'Add lyrics folder';
+  String get foldersLyricsAddButton => 'Ajouter un dossier de paroles';
 
   @override
-  String get foldersLyricsAddedSnack => 'Lyrics folder added';
+  String get foldersLyricsAddedSnack => 'Dossier de paroles ajouté';
 
   @override
-  String get foldersLyricsRemovedSnack => 'Lyrics folder removed';
+  String get foldersLyricsRemovedSnack => 'Dossier de paroles supprimé';
 
   @override
   String get foldersAllFilesGrantedTitle =>
@@ -4935,13 +4941,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get actionRefresh => 'Actualiser';
 
   @override
-  String get refreshPull => 'Pull to refresh';
+  String get refreshPull => 'Tirer pour actualiser';
 
   @override
-  String get refreshRelease => 'Release to refresh';
+  String get refreshRelease => 'Relâcher pour actualiser';
 
   @override
-  String get refreshLoading => 'Refreshing…';
+  String get refreshLoading => 'Actualisation…';
 
   @override
   String get sessionDetailTitle => 'Détails de la session';
@@ -5476,7 +5482,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get lyricsResumeSync => 'Reprendre la synchronisation';
 
   @override
-  String get lyricsTimingInSync => 'In sync';
+  String get lyricsTimingInSync => 'Synchronisé';
 
   @override
   String lyricsTimingSeconds(String value) {

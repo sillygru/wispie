@@ -1,64 +1,233 @@
 {
   "desktopAppName": "Wispie",
+  "@desktopAppName": {
+    "description": "Application name shown in the desktop window and desktop UI."
+  },
   "desktopLibrary": "Library",
+  "@desktopLibrary": {
+    "description": "Navigation label for the desktop music library."
+  },
   "desktopSettings": "Settings",
+  "@desktopSettings": {
+    "description": "Navigation label for desktop settings."
+  },
   "desktopPlaybackSettings": "Playback",
+  "@desktopPlaybackSettings": {
+    "description": "Desktop settings section for playback options."
+  },
   "desktopAllTracks": "All tracks",
+  "@desktopAllTracks": {
+    "description": "Desktop library filter that shows every track."
+  },
   "desktopFavorites": "Favorites",
+  "@desktopFavorites": {
+    "description": "Desktop library view containing favorited tracks."
+  },
   "desktopPlaylists": "Playlists",
+  "@desktopPlaylists": {
+    "description": "Desktop library view listing playlists."
+  },
   "desktopFolder": "Music folder",
+  "@desktopFolder": {
+    "description": "Label for a music folder in the desktop library."
+  },
   "desktopMusicFolders": "Music folders",
+  "@desktopMusicFolders": {
+    "description": "Heading for the desktop music-folder list."
+  },
   "desktopExpandFolder": "Expand folder",
+  "@desktopExpandFolder": {
+    "description": "Accessible action label for expanding a music folder."
+  },
   "desktopCollapseFolder": "Collapse folder",
+  "@desktopCollapseFolder": {
+    "description": "Accessible action label for collapsing a music folder."
+  },
   "desktopRemoveFromLibrary": "Remove from library",
+  "@desktopRemoveFromLibrary": {
+    "description": "Desktop action that removes a folder or track from the library."
+  },
   "desktopOpenFolder": "Open music folder",
+  "@desktopOpenFolder": {
+    "description": "Desktop action for opening a music folder."
+  },
   "desktopReload": "Refresh library",
+  "@desktopReload": {
+    "description": "Desktop action that refreshes the library contents."
+  },
   "desktopQuit": "Quit Wispie",
+  "@desktopQuit": {
+    "description": "Desktop app menu action that exits Wispie."
+  },
   "desktopSearch": "Search tracks, artists, albums",
+  "@desktopSearch": {
+    "description": "Placeholder describing the desktop library search fields."
+  },
   "desktopTrack": "Track",
+  "@desktopTrack": {
+    "description": "Column heading for a track name in the desktop library."
+  },
   "desktopArtist": "Artist",
+  "@desktopArtist": {
+    "description": "Column heading for an artist name in the desktop library."
+  },
   "desktopAlbum": "Album",
+  "@desktopAlbum": {
+    "description": "Column heading for an album name in the desktop library."
+  },
   "desktopTime": "Time",
+  "@desktopTime": {
+    "description": "Column heading for track duration in the desktop library."
+  },
   "desktopNowPlaying": "Now playing",
+  "@desktopNowPlaying": {
+    "description": "Heading for the desktop now-playing panel."
+  },
   "desktopNothingPlaying": "Nothing playing",
+  "@desktopNothingPlaying": {
+    "description": "Empty-state message when desktop playback is idle."
+  },
   "desktopPickTrack": "Choose a track to start listening.",
+  "@desktopPickTrack": {
+    "description": "Empty-state prompt asking the listener to choose a track."
+  },
   "desktopQueue": "Up next",
+  "@desktopQueue": {
+    "description": "Heading for the desktop upcoming queue."
+  },
   "desktopLyrics": "Lyrics",
+  "@desktopLyrics": {
+    "description": "Heading for lyrics in the desktop player panel."
+  },
   "desktopLyricsLoading": "Looking for lyrics…",
+  "@desktopLyricsLoading": {
+    "description": "Status shown while the desktop app looks up lyrics."
+  },
   "desktopLyricsUnavailable": "No lyrics found for this track.",
+  "@desktopLyricsUnavailable": {
+    "description": "Empty-state message when lyrics are unavailable on desktop."
+  },
   "desktopShowPlayerPanel": "Show now playing panel",
+  "@desktopShowPlayerPanel": {
+    "description": "Accessible action label for showing the now-playing panel."
+  },
   "desktopHidePlayerPanel": "Hide now playing panel",
+  "@desktopHidePlayerPanel": {
+    "description": "Accessible action label for hiding the now-playing panel."
+  },
   "desktopQueueEmpty": "No tracks queued",
+  "@desktopQueueEmpty": {
+    "description": "Empty-state message for the desktop playback queue."
+  },
   "desktopPlay": "Play",
+  "@desktopPlay": {
+    "description": "Accessible action label that starts or resumes playback."
+  },
   "desktopPause": "Pause",
+  "@desktopPause": {
+    "description": "Accessible action label that pauses playback."
+  },
   "desktopPrevious": "Previous",
+  "@desktopPrevious": {
+    "description": "Accessible action label that plays the previous track."
+  },
   "desktopNext": "Next",
+  "@desktopNext": {
+    "description": "Accessible action label that plays the next track."
+  },
   "desktopVolume": "Volume",
+  "@desktopVolume": {
+    "description": "Accessible label for the desktop volume control."
+  },
   "desktopMute": "Mute",
+  "@desktopMute": {
+    "description": "Accessible action label that mutes desktop audio."
+  },
   "desktopUnmute": "Unmute",
+  "@desktopUnmute": {
+    "description": "Accessible action label that restores desktop audio."
+  },
   "desktopNoMusicFolders": "No music folders added.",
+  "@desktopNoMusicFolders": {
+    "description": "Empty-state message when no desktop music folders have been added."
+  },
   "desktopLoading": "Loading music…",
+  "@desktopLoading": {
+    "description": "Status shown while the desktop library is loading."
+  },
   "desktopNoLibrary": "Your library is empty. Open a music folder to start listening.",
+  "@desktopNoLibrary": {
+    "description": "Empty-state guidance shown when the desktop library has no music folders."
+  },
   "desktopNoTracks": "No tracks here yet.",
+  "@desktopNoTracks": {
+    "description": "Empty-state message for a desktop library section with no tracks."
+  },
   "desktopNoResults": "No matching tracks.",
+  "@desktopNoResults": {
+    "description": "Empty-state message when desktop search finds no matching tracks."
+  },
   "desktopLibraryError": "Could not open the Wispie library.",
+  "@desktopLibraryError": {
+    "description": "Error shown when the desktop app cannot open the library."
+  },
   "desktopDocumentsUnavailable": "Could not locate the Documents folder.",
+  "@desktopDocumentsUnavailable": {
+    "description": "Error shown when the desktop app cannot locate the Documents folder."
+  },
   "desktopFavorite": "Favorite",
+  "@desktopFavorite": {
+    "description": "Desktop action that adds a track to favorites."
+  },
   "desktopUnfavorite": "Unfavorite",
+  "@desktopUnfavorite": {
+    "description": "Desktop action that removes a track from favorites."
+  },
   "desktopFavoriteError": "Could not update favorites.",
+  "@desktopFavoriteError": {
+    "description": "Error shown when the desktop app cannot update favorites."
+  },
   "desktopFolderError": "Could not open the music folder.",
+  "@desktopFolderError": {
+    "description": "Error shown when the desktop app cannot open a music folder."
+  },
   "desktopSettingsError": "Could not access Wispie settings.",
+  "@desktopSettingsError": {
+    "description": "Error shown when desktop settings cannot be accessed."
+  },
   "desktopPlaybackError": "Could not play this track.",
+  "@desktopPlaybackError": {
+    "description": "Error shown when the desktop app cannot play a track."
+  },
   "desktopQueueRestoreError": "Could not restore the listening queue.",
+  "@desktopQueueRestoreError": {
+    "description": "Error shown when the saved desktop queue cannot be restored."
+  },
   "desktopQueueSaveError": "Could not save the listening queue.",
+  "@desktopQueueSaveError": {
+    "description": "Error shown when the desktop queue cannot be saved."
+  },
   "desktopSeekError": "This track could not be moved to that position.",
+  "@desktopSeekError": {
+    "description": "Error shown when seeking to a position in the current track fails."
+  },
   "desktopStatsError": "Could not save listening history.",
+  "@desktopStatsError": {
+    "description": "Error shown when desktop listening history cannot be saved."
+  },
   "desktopTracksCount": "{count} tracks",
   "@desktopTracksCount": {
+    "description": "Plural count of tracks in the desktop library; {count} is the number of tracks.",
     "placeholders": { "count": { "type": "int" } }
   },
   "desktopTrackCountOne": "1 track",
+  "@desktopTrackCountOne": {
+    "description": "Singular track count shown in the desktop library."
+  },
   "desktopFollowLyrics": "Follow",
+  "@desktopFollowLyrics": {
+    "description": "Toggle label for following the current playback position in lyrics."
+  },
   "settingsLanguageTitle": "Language",
   "@settingsLanguageTitle": {
     "description": "Language label shared by the language picker row/sheet and the settings group header"
@@ -1275,13 +1444,32 @@
     "description": "Group header label for Now Playing appearance options"
   },
   "appearanceGroupNavigation": "Navigation",
+  "@appearanceGroupNavigation": {
+    "description": "Heading for navigation appearance settings."
+  },
   "appearanceBottomNavShapeTitle": "Bottom navigation shape",
+  "@appearanceBottomNavShapeTitle": {
+    "description": "Setting that controls the shape of the bottom navigation bar."
+  },
   "appearanceBottomNavShapeDefault": "Default",
+  "@appearanceBottomNavShapeDefault": {
+    "description": "Bottom navigation shape option using the default shape."
+  },
   "appearanceBottomNavShapeScreen": "Match screen",
+  "@appearanceBottomNavShapeScreen": {
+    "description": "Bottom navigation shape option that follows the current screen."
+  },
   "appearanceBottomNavShapeCustom": "Custom",
+  "@appearanceBottomNavShapeCustom": {
+    "description": "Bottom navigation shape option using a custom shape."
+  },
   "appearanceBottomNavRadiusTitle": "Corner radius",
+  "@appearanceBottomNavRadiusTitle": {
+    "description": "Setting label for the bottom navigation corner radius."
+  },
   "appearanceBottomNavRadiusValue": "{radius} dp",
   "@appearanceBottomNavRadiusValue": {
+    "description": "Formatted corner radius value; {radius} is the configured size in dp.",
     "placeholders": {
       "radius": {
         "type": "int",
@@ -1290,13 +1478,32 @@
     }
   },
   "appearanceGroupScrolling": "Scrolling",
+  "@appearanceGroupScrolling": {
+    "description": "Heading for scrolling appearance settings."
+  },
   "appearanceCurvedScrollbarTitle": "Curved scrollbar",
+  "@appearanceCurvedScrollbarTitle": {
+    "description": "Setting label for curved scrollbar corners."
+  },
   "appearanceCurvedScrollbarSubtitle": "Follow the display corners when a list reaches the screen edge",
+  "@appearanceCurvedScrollbarSubtitle": {
+    "description": "Explains that the scrollbar follows display corners at the screen edge."
+  },
   "appearanceScrollbarRadiusTitle": "Scrollbar corner radius",
+  "@appearanceScrollbarRadiusTitle": {
+    "description": "Setting label for the scrollbar corner radius."
+  },
   "appearanceScrollbarRadiusAutomatic": "Automatic",
+  "@appearanceScrollbarRadiusAutomatic": {
+    "description": "Scrollbar radius option that selects a suitable value automatically."
+  },
   "appearanceScrollbarRadiusSquare": "Square",
+  "@appearanceScrollbarRadiusSquare": {
+    "description": "Scrollbar radius option with square corners."
+  },
   "appearanceScrollbarRadiusValue": "{radius} dp",
   "@appearanceScrollbarRadiusValue": {
+    "description": "Formatted scrollbar corner radius; {radius} is the configured size in dp.",
     "placeholders": {
       "radius": {
         "type": "int",
@@ -2052,6 +2259,9 @@
     "description": "Default display name when no username is set"
   },
   "appName": "wispie",
+  "@appName": {
+    "description": "App name shown in the app drawer."
+  },
   "profileAppVersion": "wispie v{version}",
   "@profileAppVersion": {
     "description": "Label showing the app version on the profile screen",
@@ -4742,6 +4952,9 @@
     "description": "Snackbar message shown while rescanning the music library"
   },
   "libraryChangesTitle": "Library files changed",
+  "@libraryChangesTitle": {
+    "description": "Dialog title shown after the app detects changes to library files."
+  },
   "libraryChangesCounts": "{added} new\n{changed} changed\n{deleted} deleted",
   "@libraryChangesCounts": {
     "description": "Counts of new, modified and deleted music files found on startup",
@@ -4752,7 +4965,13 @@
     }
   },
   "libraryChangesKeep": "Keep as is",
+  "@libraryChangesKeep": {
+    "description": "Dialog action that keeps the current library state after file changes."
+  },
   "libraryChangesRescan": "Re-scan library",
+  "@libraryChangesRescan": {
+    "description": "Dialog action that rescans the library after file changes."
+  },
   "settingsResultsFor": "Results for \"{query}\"",
   "@settingsResultsFor": {
     "description": "Title shown above settings search results for a query",
@@ -5216,12 +5435,14 @@
   },
   "lyricsUnknownLengthWithTrack": "Lyrics length unknown · track {duration}",
   "@lyricsUnknownLengthWithTrack": {
+    "description": "Timing display when lyrics have unknown duration; {duration} is the track duration.",
     "placeholders": {
       "duration": {"type": "String"}
     }
   },
   "lyricsDurationDifference": "{duration} · track {trackDuration} ({difference})",
   "@lyricsDurationDifference": {
+    "description": "Lyrics timing summary; placeholders show lyric duration, track duration, and their difference.",
     "placeholders": {
       "duration": {"type": "String"},
       "trackDuration": {"type": "String"},
@@ -6012,8 +6233,17 @@
     "description": "Generic refresh tooltip"
   },
   "refreshPull": "Pull to refresh",
+  "@refreshPull": {
+    "description": "Pull-to-refresh prompt shown before the refresh gesture is triggered."
+  },
   "refreshRelease": "Release to refresh",
+  "@refreshRelease": {
+    "description": "Pull-to-refresh prompt shown when releasing will trigger a refresh."
+  },
   "refreshLoading": "Refreshing…",
+  "@refreshLoading": {
+    "description": "Status shown while pull-to-refresh is running."
+  },
   "sessionDetailTitle": "Session Details",
   "@sessionDetailTitle": {
     "description": "App bar title on a past listening session"
@@ -7651,32 +7881,114 @@
     "description": "Subtitle of the Batch Replace Songs row in Library settings"
   },
   "storageWispieCacheTitle": "wispie cache",
+  "@storageWispieCacheTitle": {
+    "description": "Storage category for Wispie-generated cache files."
+  },
   "storageWispieCacheSubtitle": "Rebuilt on demand. Nothing here is your data.",
+  "@storageWispieCacheSubtitle": {
+    "description": "Explains that the Wispie cache can be rebuilt and does not contain user data."
+  },
   "storageCleanCacheAction": "Clean up",
+  "@storageCleanCacheAction": {
+    "description": "Action that removes unused or oversized cache files."
+  },
   "storageCleanCacheTitle": "Clean up cache?",
+  "@storageCleanCacheTitle": {
+    "description": "Confirmation dialog title for cleaning the cache."
+  },
   "storageCleanCacheBody": "Deletes cached files nothing refers to, empty files, and anything over its size limit. Everything is rebuilt when needed.",
+  "@storageCleanCacheBody": {
+    "description": "Confirmation details describing which cache files will be removed."
+  },
   "storageCleanCacheSuccess": "Cleaned {size}",
-  "@storageCleanCacheSuccess": {"placeholders": {"size": {"type": "String"}}},
+  "@storageCleanCacheSuccess": {
+    "description": "Success message after cleaning the cache; {size} is the amount of storage reclaimed.",
+    "placeholders": {
+      "size": {"type":"String"}
+    }
+  },
   "storageCleanCacheNothing": "Cache is already tidy",
+  "@storageCleanCacheNothing": {
+    "description": "Status shown when the cache-cleaning operation has nothing to remove."
+  },
   "storageCleanCacheError": "Error cleaning cache: {error}",
-  "@storageCleanCacheError": {"placeholders": {"error": {"type": "String"}}},
+  "@storageCleanCacheError": {
+    "description": "Error message when cache cleaning fails; {error} contains the failure detail.",
+    "placeholders": {
+      "error": {"type":"String"}
+    }
+  },
   "storageCacheEmpty": "Empty",
+  "@storageCacheEmpty": {
+    "description": "Size label shown when a cache bucket contains no data."
+  },
   "storageClearBucketTitle": "Clear {name}?",
-  "@storageClearBucketTitle": {"placeholders": {"name": {"type": "String"}}},
+  "@storageClearBucketTitle": {
+    "description": "Confirmation dialog title for clearing a cache category; {name} is the category name.",
+    "placeholders": {
+      "name": {"type":"String"}
+    }
+  },
   "storageClearBucketBody": "These files are rebuilt the next time they are needed.",
+  "@storageClearBucketBody": {
+    "description": "Confirmation detail explaining that cleared bucket files will be rebuilt when needed."
+  },
   "storageClearBucketSuccess": "Cleared {name}",
-  "@storageClearBucketSuccess": {"placeholders": {"name": {"type": "String"}}},
+  "@storageClearBucketSuccess": {
+    "description": "Success message after clearing a cache category; {name} is the category name.",
+    "placeholders": {
+      "name": {"type":"String"}
+    }
+  },
   "storageClearBucketError": "Error clearing {name}: {error}",
-  "@storageClearBucketError": {"placeholders": {"name": {"type": "String"}, "error": {"type": "String"}}},
+  "@storageClearBucketError": {
+    "description": "Error message when clearing a cache category fails; {name} is the category and {error} is the failure detail.",
+    "placeholders": {
+      "name": {"type":"String"},
+      "error": {"type":"String"}
+    }
+  },
   "storageClearWispieCacheTitle": "Clear wispie cache?",
+  "@storageClearWispieCacheTitle": {
+    "description": "Confirmation dialog title for clearing the entire Wispie cache."
+  },
   "storageClearWispieCacheBody": "Every cached file is deleted and rebuilt when needed. Your library, playlists and statistics are untouched.",
+  "@storageClearWispieCacheBody": {
+    "description": "Confirmation detail explaining that clearing cache leaves the library and statistics intact."
+  },
   "storageClearWispieCacheSuccess": "wispie cache cleared",
+  "@storageClearWispieCacheSuccess": {
+    "description": "Success message shown after the Wispie cache has been cleared."
+  },
   "storageRemoteArtTitle": "Downloaded Artwork",
+  "@storageRemoteArtTitle": {
+    "description": "Storage category for artwork downloaded from online sources."
+  },
   "storageRemoteArtSubtitle": "Artwork fetched online for themes",
+  "@storageRemoteArtSubtitle": {
+    "description": "Explains that this artwork is fetched online for themes."
+  },
   "storageNotificationCacheTitle": "Notification Art",
+  "@storageNotificationCacheTitle": {
+    "description": "Storage category for cover images used in media notifications."
+  },
   "storageNotificationCacheSubtitle": "Square covers for the media notification",
+  "@storageNotificationCacheSubtitle": {
+    "description": "Explains that the notification cache stores square cover images."
+  },
   "storageYoutubeCacheTitle": "Online Pages",
+  "@storageYoutubeCacheTitle": {
+    "description": "Storage category for cached online pages and feed data."
+  },
   "storageYoutubeCacheSubtitle": "Cached YouTube pages and the home feed",
+  "@storageYoutubeCacheSubtitle": {
+    "description": "Explains that cached YouTube pages and the home feed are stored here."
+  },
   "storageBackupsLocation": "Saved in {path}",
-  "@storageBackupsLocation": {"placeholders": {"path": {"type": "String"}}}
+  "@storageBackupsLocation": {
+    "description": "Backup location label; {path} is the folder where backups are saved.",
+    "placeholders": {
+      "path": {"type":"String"}
+    }
+  }
 }

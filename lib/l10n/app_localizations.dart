@@ -105,343 +105,343 @@ abstract class AppLocalizations {
     Locale('pt', 'PT')
   ];
 
-  /// No description provided for @desktopAppName.
+  /// Application name shown in the desktop window and desktop UI.
   ///
   /// In en, this message translates to:
   /// **'Wispie'**
   String get desktopAppName;
 
-  /// No description provided for @desktopLibrary.
+  /// Navigation label for the desktop music library.
   ///
   /// In en, this message translates to:
   /// **'Library'**
   String get desktopLibrary;
 
-  /// No description provided for @desktopSettings.
+  /// Navigation label for desktop settings.
   ///
   /// In en, this message translates to:
   /// **'Settings'**
   String get desktopSettings;
 
-  /// No description provided for @desktopPlaybackSettings.
+  /// Desktop settings section for playback options.
   ///
   /// In en, this message translates to:
   /// **'Playback'**
   String get desktopPlaybackSettings;
 
-  /// No description provided for @desktopAllTracks.
+  /// Desktop library filter that shows every track.
   ///
   /// In en, this message translates to:
   /// **'All tracks'**
   String get desktopAllTracks;
 
-  /// No description provided for @desktopFavorites.
+  /// Desktop library view containing favorited tracks.
   ///
   /// In en, this message translates to:
   /// **'Favorites'**
   String get desktopFavorites;
 
-  /// No description provided for @desktopPlaylists.
+  /// Desktop library view listing playlists.
   ///
   /// In en, this message translates to:
   /// **'Playlists'**
   String get desktopPlaylists;
 
-  /// No description provided for @desktopFolder.
+  /// Label for a music folder in the desktop library.
   ///
   /// In en, this message translates to:
   /// **'Music folder'**
   String get desktopFolder;
 
-  /// No description provided for @desktopMusicFolders.
+  /// Heading for the desktop music-folder list.
   ///
   /// In en, this message translates to:
   /// **'Music folders'**
   String get desktopMusicFolders;
 
-  /// No description provided for @desktopExpandFolder.
+  /// Accessible action label for expanding a music folder.
   ///
   /// In en, this message translates to:
   /// **'Expand folder'**
   String get desktopExpandFolder;
 
-  /// No description provided for @desktopCollapseFolder.
+  /// Accessible action label for collapsing a music folder.
   ///
   /// In en, this message translates to:
   /// **'Collapse folder'**
   String get desktopCollapseFolder;
 
-  /// No description provided for @desktopRemoveFromLibrary.
+  /// Desktop action that removes a folder or track from the library.
   ///
   /// In en, this message translates to:
   /// **'Remove from library'**
   String get desktopRemoveFromLibrary;
 
-  /// No description provided for @desktopOpenFolder.
+  /// Desktop action for opening a music folder.
   ///
   /// In en, this message translates to:
   /// **'Open music folder'**
   String get desktopOpenFolder;
 
-  /// No description provided for @desktopReload.
+  /// Desktop action that refreshes the library contents.
   ///
   /// In en, this message translates to:
   /// **'Refresh library'**
   String get desktopReload;
 
-  /// No description provided for @desktopQuit.
+  /// Desktop app menu action that exits Wispie.
   ///
   /// In en, this message translates to:
   /// **'Quit Wispie'**
   String get desktopQuit;
 
-  /// No description provided for @desktopSearch.
+  /// Placeholder describing the desktop library search fields.
   ///
   /// In en, this message translates to:
   /// **'Search tracks, artists, albums'**
   String get desktopSearch;
 
-  /// No description provided for @desktopTrack.
+  /// Column heading for a track name in the desktop library.
   ///
   /// In en, this message translates to:
   /// **'Track'**
   String get desktopTrack;
 
-  /// No description provided for @desktopArtist.
+  /// Column heading for an artist name in the desktop library.
   ///
   /// In en, this message translates to:
   /// **'Artist'**
   String get desktopArtist;
 
-  /// No description provided for @desktopAlbum.
+  /// Column heading for an album name in the desktop library.
   ///
   /// In en, this message translates to:
   /// **'Album'**
   String get desktopAlbum;
 
-  /// No description provided for @desktopTime.
+  /// Column heading for track duration in the desktop library.
   ///
   /// In en, this message translates to:
   /// **'Time'**
   String get desktopTime;
 
-  /// No description provided for @desktopNowPlaying.
+  /// Heading for the desktop now-playing panel.
   ///
   /// In en, this message translates to:
   /// **'Now playing'**
   String get desktopNowPlaying;
 
-  /// No description provided for @desktopNothingPlaying.
+  /// Empty-state message when desktop playback is idle.
   ///
   /// In en, this message translates to:
   /// **'Nothing playing'**
   String get desktopNothingPlaying;
 
-  /// No description provided for @desktopPickTrack.
+  /// Empty-state prompt asking the listener to choose a track.
   ///
   /// In en, this message translates to:
   /// **'Choose a track to start listening.'**
   String get desktopPickTrack;
 
-  /// No description provided for @desktopQueue.
+  /// Heading for the desktop upcoming queue.
   ///
   /// In en, this message translates to:
   /// **'Up next'**
   String get desktopQueue;
 
-  /// No description provided for @desktopLyrics.
+  /// Heading for lyrics in the desktop player panel.
   ///
   /// In en, this message translates to:
   /// **'Lyrics'**
   String get desktopLyrics;
 
-  /// No description provided for @desktopLyricsLoading.
+  /// Status shown while the desktop app looks up lyrics.
   ///
   /// In en, this message translates to:
   /// **'Looking for lyrics…'**
   String get desktopLyricsLoading;
 
-  /// No description provided for @desktopLyricsUnavailable.
+  /// Empty-state message when lyrics are unavailable on desktop.
   ///
   /// In en, this message translates to:
   /// **'No lyrics found for this track.'**
   String get desktopLyricsUnavailable;
 
-  /// No description provided for @desktopShowPlayerPanel.
+  /// Accessible action label for showing the now-playing panel.
   ///
   /// In en, this message translates to:
   /// **'Show now playing panel'**
   String get desktopShowPlayerPanel;
 
-  /// No description provided for @desktopHidePlayerPanel.
+  /// Accessible action label for hiding the now-playing panel.
   ///
   /// In en, this message translates to:
   /// **'Hide now playing panel'**
   String get desktopHidePlayerPanel;
 
-  /// No description provided for @desktopQueueEmpty.
+  /// Empty-state message for the desktop playback queue.
   ///
   /// In en, this message translates to:
   /// **'No tracks queued'**
   String get desktopQueueEmpty;
 
-  /// No description provided for @desktopPlay.
+  /// Accessible action label that starts or resumes playback.
   ///
   /// In en, this message translates to:
   /// **'Play'**
   String get desktopPlay;
 
-  /// No description provided for @desktopPause.
+  /// Accessible action label that pauses playback.
   ///
   /// In en, this message translates to:
   /// **'Pause'**
   String get desktopPause;
 
-  /// No description provided for @desktopPrevious.
+  /// Accessible action label that plays the previous track.
   ///
   /// In en, this message translates to:
   /// **'Previous'**
   String get desktopPrevious;
 
-  /// No description provided for @desktopNext.
+  /// Accessible action label that plays the next track.
   ///
   /// In en, this message translates to:
   /// **'Next'**
   String get desktopNext;
 
-  /// No description provided for @desktopVolume.
+  /// Accessible label for the desktop volume control.
   ///
   /// In en, this message translates to:
   /// **'Volume'**
   String get desktopVolume;
 
-  /// No description provided for @desktopMute.
+  /// Accessible action label that mutes desktop audio.
   ///
   /// In en, this message translates to:
   /// **'Mute'**
   String get desktopMute;
 
-  /// No description provided for @desktopUnmute.
+  /// Accessible action label that restores desktop audio.
   ///
   /// In en, this message translates to:
   /// **'Unmute'**
   String get desktopUnmute;
 
-  /// No description provided for @desktopNoMusicFolders.
+  /// Empty-state message when no desktop music folders have been added.
   ///
   /// In en, this message translates to:
   /// **'No music folders added.'**
   String get desktopNoMusicFolders;
 
-  /// No description provided for @desktopLoading.
+  /// Status shown while the desktop library is loading.
   ///
   /// In en, this message translates to:
   /// **'Loading music…'**
   String get desktopLoading;
 
-  /// No description provided for @desktopNoLibrary.
+  /// Empty-state guidance shown when the desktop library has no music folders.
   ///
   /// In en, this message translates to:
   /// **'Your library is empty. Open a music folder to start listening.'**
   String get desktopNoLibrary;
 
-  /// No description provided for @desktopNoTracks.
+  /// Empty-state message for a desktop library section with no tracks.
   ///
   /// In en, this message translates to:
   /// **'No tracks here yet.'**
   String get desktopNoTracks;
 
-  /// No description provided for @desktopNoResults.
+  /// Empty-state message when desktop search finds no matching tracks.
   ///
   /// In en, this message translates to:
   /// **'No matching tracks.'**
   String get desktopNoResults;
 
-  /// No description provided for @desktopLibraryError.
+  /// Error shown when the desktop app cannot open the library.
   ///
   /// In en, this message translates to:
   /// **'Could not open the Wispie library.'**
   String get desktopLibraryError;
 
-  /// No description provided for @desktopDocumentsUnavailable.
+  /// Error shown when the desktop app cannot locate the Documents folder.
   ///
   /// In en, this message translates to:
   /// **'Could not locate the Documents folder.'**
   String get desktopDocumentsUnavailable;
 
-  /// No description provided for @desktopFavorite.
+  /// Desktop action that adds a track to favorites.
   ///
   /// In en, this message translates to:
   /// **'Favorite'**
   String get desktopFavorite;
 
-  /// No description provided for @desktopUnfavorite.
+  /// Desktop action that removes a track from favorites.
   ///
   /// In en, this message translates to:
   /// **'Unfavorite'**
   String get desktopUnfavorite;
 
-  /// No description provided for @desktopFavoriteError.
+  /// Error shown when the desktop app cannot update favorites.
   ///
   /// In en, this message translates to:
   /// **'Could not update favorites.'**
   String get desktopFavoriteError;
 
-  /// No description provided for @desktopFolderError.
+  /// Error shown when the desktop app cannot open a music folder.
   ///
   /// In en, this message translates to:
   /// **'Could not open the music folder.'**
   String get desktopFolderError;
 
-  /// No description provided for @desktopSettingsError.
+  /// Error shown when desktop settings cannot be accessed.
   ///
   /// In en, this message translates to:
   /// **'Could not access Wispie settings.'**
   String get desktopSettingsError;
 
-  /// No description provided for @desktopPlaybackError.
+  /// Error shown when the desktop app cannot play a track.
   ///
   /// In en, this message translates to:
   /// **'Could not play this track.'**
   String get desktopPlaybackError;
 
-  /// No description provided for @desktopQueueRestoreError.
+  /// Error shown when the saved desktop queue cannot be restored.
   ///
   /// In en, this message translates to:
   /// **'Could not restore the listening queue.'**
   String get desktopQueueRestoreError;
 
-  /// No description provided for @desktopQueueSaveError.
+  /// Error shown when the desktop queue cannot be saved.
   ///
   /// In en, this message translates to:
   /// **'Could not save the listening queue.'**
   String get desktopQueueSaveError;
 
-  /// No description provided for @desktopSeekError.
+  /// Error shown when seeking to a position in the current track fails.
   ///
   /// In en, this message translates to:
   /// **'This track could not be moved to that position.'**
   String get desktopSeekError;
 
-  /// No description provided for @desktopStatsError.
+  /// Error shown when desktop listening history cannot be saved.
   ///
   /// In en, this message translates to:
   /// **'Could not save listening history.'**
   String get desktopStatsError;
 
-  /// No description provided for @desktopTracksCount.
+  /// Plural count of tracks in the desktop library; {count} is the number of tracks.
   ///
   /// In en, this message translates to:
   /// **'{count} tracks'**
   String desktopTracksCount(int count);
 
-  /// No description provided for @desktopTrackCountOne.
+  /// Singular track count shown in the desktop library.
   ///
   /// In en, this message translates to:
   /// **'1 track'**
   String get desktopTrackCountOne;
 
-  /// No description provided for @desktopFollowLyrics.
+  /// Toggle label for following the current playback position in lyrics.
   ///
   /// In en, this message translates to:
   /// **'Follow'**
@@ -2049,85 +2049,85 @@ abstract class AppLocalizations {
   /// **'Now Playing'**
   String get appearanceGroupNowPlaying;
 
-  /// No description provided for @appearanceGroupNavigation.
+  /// Heading for navigation appearance settings.
   ///
   /// In en, this message translates to:
   /// **'Navigation'**
   String get appearanceGroupNavigation;
 
-  /// No description provided for @appearanceBottomNavShapeTitle.
+  /// Setting that controls the shape of the bottom navigation bar.
   ///
   /// In en, this message translates to:
   /// **'Bottom navigation shape'**
   String get appearanceBottomNavShapeTitle;
 
-  /// No description provided for @appearanceBottomNavShapeDefault.
+  /// Bottom navigation shape option using the default shape.
   ///
   /// In en, this message translates to:
   /// **'Default'**
   String get appearanceBottomNavShapeDefault;
 
-  /// No description provided for @appearanceBottomNavShapeScreen.
+  /// Bottom navigation shape option that follows the current screen.
   ///
   /// In en, this message translates to:
   /// **'Match screen'**
   String get appearanceBottomNavShapeScreen;
 
-  /// No description provided for @appearanceBottomNavShapeCustom.
+  /// Bottom navigation shape option using a custom shape.
   ///
   /// In en, this message translates to:
   /// **'Custom'**
   String get appearanceBottomNavShapeCustom;
 
-  /// No description provided for @appearanceBottomNavRadiusTitle.
+  /// Setting label for the bottom navigation corner radius.
   ///
   /// In en, this message translates to:
   /// **'Corner radius'**
   String get appearanceBottomNavRadiusTitle;
 
-  /// No description provided for @appearanceBottomNavRadiusValue.
+  /// Formatted corner radius value; {radius} is the configured size in dp.
   ///
   /// In en, this message translates to:
   /// **'{radius} dp'**
   String appearanceBottomNavRadiusValue(int radius);
 
-  /// No description provided for @appearanceGroupScrolling.
+  /// Heading for scrolling appearance settings.
   ///
   /// In en, this message translates to:
   /// **'Scrolling'**
   String get appearanceGroupScrolling;
 
-  /// No description provided for @appearanceCurvedScrollbarTitle.
+  /// Setting label for curved scrollbar corners.
   ///
   /// In en, this message translates to:
   /// **'Curved scrollbar'**
   String get appearanceCurvedScrollbarTitle;
 
-  /// No description provided for @appearanceCurvedScrollbarSubtitle.
+  /// Explains that the scrollbar follows display corners at the screen edge.
   ///
   /// In en, this message translates to:
   /// **'Follow the display corners when a list reaches the screen edge'**
   String get appearanceCurvedScrollbarSubtitle;
 
-  /// No description provided for @appearanceScrollbarRadiusTitle.
+  /// Setting label for the scrollbar corner radius.
   ///
   /// In en, this message translates to:
   /// **'Scrollbar corner radius'**
   String get appearanceScrollbarRadiusTitle;
 
-  /// No description provided for @appearanceScrollbarRadiusAutomatic.
+  /// Scrollbar radius option that selects a suitable value automatically.
   ///
   /// In en, this message translates to:
   /// **'Automatic'**
   String get appearanceScrollbarRadiusAutomatic;
 
-  /// No description provided for @appearanceScrollbarRadiusSquare.
+  /// Scrollbar radius option with square corners.
   ///
   /// In en, this message translates to:
   /// **'Square'**
   String get appearanceScrollbarRadiusSquare;
 
-  /// No description provided for @appearanceScrollbarRadiusValue.
+  /// Formatted scrollbar corner radius; {radius} is the configured size in dp.
   ///
   /// In en, this message translates to:
   /// **'{radius} dp'**
@@ -3117,7 +3117,7 @@ abstract class AppLocalizations {
   /// **'User'**
   String get profileDefaultName;
 
-  /// No description provided for @appName.
+  /// App name shown in the app drawer.
   ///
   /// In en, this message translates to:
   /// **'wispie'**
@@ -6609,7 +6609,7 @@ abstract class AppLocalizations {
   /// **'Scanning library…'**
   String get settingsScanningLibrary;
 
-  /// No description provided for @libraryChangesTitle.
+  /// Dialog title shown after the app detects changes to library files.
   ///
   /// In en, this message translates to:
   /// **'Library files changed'**
@@ -6621,13 +6621,13 @@ abstract class AppLocalizations {
   /// **'{added} new\n{changed} changed\n{deleted} deleted'**
   String libraryChangesCounts(int added, int changed, int deleted);
 
-  /// No description provided for @libraryChangesKeep.
+  /// Dialog action that keeps the current library state after file changes.
   ///
   /// In en, this message translates to:
   /// **'Keep as is'**
   String get libraryChangesKeep;
 
-  /// No description provided for @libraryChangesRescan.
+  /// Dialog action that rescans the library after file changes.
   ///
   /// In en, this message translates to:
   /// **'Re-scan library'**
@@ -7179,13 +7179,13 @@ abstract class AppLocalizations {
   /// **'Unknown length'**
   String get lyricsUnknownLength;
 
-  /// No description provided for @lyricsUnknownLengthWithTrack.
+  /// Timing display when lyrics have unknown duration; {duration} is the track duration.
   ///
   /// In en, this message translates to:
   /// **'Lyrics length unknown · track {duration}'**
   String lyricsUnknownLengthWithTrack(String duration);
 
-  /// No description provided for @lyricsDurationDifference.
+  /// Lyrics timing summary; placeholders show lyric duration, track duration, and their difference.
   ///
   /// In en, this message translates to:
   /// **'{duration} · track {trackDuration} ({difference})'**
@@ -8128,19 +8128,19 @@ abstract class AppLocalizations {
   /// **'Refresh'**
   String get actionRefresh;
 
-  /// No description provided for @refreshPull.
+  /// Pull-to-refresh prompt shown before the refresh gesture is triggered.
   ///
   /// In en, this message translates to:
   /// **'Pull to refresh'**
   String get refreshPull;
 
-  /// No description provided for @refreshRelease.
+  /// Pull-to-refresh prompt shown when releasing will trigger a refresh.
   ///
   /// In en, this message translates to:
   /// **'Release to refresh'**
   String get refreshRelease;
 
-  /// No description provided for @refreshLoading.
+  /// Status shown while pull-to-refresh is running.
   ///
   /// In en, this message translates to:
   /// **'Refreshing…'**
@@ -10114,139 +10114,139 @@ abstract class AppLocalizations {
   /// **'Swap songs for better files from another folder'**
   String get settingsSearchBatchReplaceSubtitle;
 
-  /// No description provided for @storageWispieCacheTitle.
+  /// Storage category for Wispie-generated cache files.
   ///
   /// In en, this message translates to:
   /// **'wispie cache'**
   String get storageWispieCacheTitle;
 
-  /// No description provided for @storageWispieCacheSubtitle.
+  /// Explains that the Wispie cache can be rebuilt and does not contain user data.
   ///
   /// In en, this message translates to:
   /// **'Rebuilt on demand. Nothing here is your data.'**
   String get storageWispieCacheSubtitle;
 
-  /// No description provided for @storageCleanCacheAction.
+  /// Action that removes unused or oversized cache files.
   ///
   /// In en, this message translates to:
   /// **'Clean up'**
   String get storageCleanCacheAction;
 
-  /// No description provided for @storageCleanCacheTitle.
+  /// Confirmation dialog title for cleaning the cache.
   ///
   /// In en, this message translates to:
   /// **'Clean up cache?'**
   String get storageCleanCacheTitle;
 
-  /// No description provided for @storageCleanCacheBody.
+  /// Confirmation details describing which cache files will be removed.
   ///
   /// In en, this message translates to:
   /// **'Deletes cached files nothing refers to, empty files, and anything over its size limit. Everything is rebuilt when needed.'**
   String get storageCleanCacheBody;
 
-  /// No description provided for @storageCleanCacheSuccess.
+  /// Success message after cleaning the cache; {size} is the amount of storage reclaimed.
   ///
   /// In en, this message translates to:
   /// **'Cleaned {size}'**
   String storageCleanCacheSuccess(String size);
 
-  /// No description provided for @storageCleanCacheNothing.
+  /// Status shown when the cache-cleaning operation has nothing to remove.
   ///
   /// In en, this message translates to:
   /// **'Cache is already tidy'**
   String get storageCleanCacheNothing;
 
-  /// No description provided for @storageCleanCacheError.
+  /// Error message when cache cleaning fails; {error} contains the failure detail.
   ///
   /// In en, this message translates to:
   /// **'Error cleaning cache: {error}'**
   String storageCleanCacheError(String error);
 
-  /// No description provided for @storageCacheEmpty.
+  /// Size label shown when a cache bucket contains no data.
   ///
   /// In en, this message translates to:
   /// **'Empty'**
   String get storageCacheEmpty;
 
-  /// No description provided for @storageClearBucketTitle.
+  /// Confirmation dialog title for clearing a cache category; {name} is the category name.
   ///
   /// In en, this message translates to:
   /// **'Clear {name}?'**
   String storageClearBucketTitle(String name);
 
-  /// No description provided for @storageClearBucketBody.
+  /// Confirmation detail explaining that cleared bucket files will be rebuilt when needed.
   ///
   /// In en, this message translates to:
   /// **'These files are rebuilt the next time they are needed.'**
   String get storageClearBucketBody;
 
-  /// No description provided for @storageClearBucketSuccess.
+  /// Success message after clearing a cache category; {name} is the category name.
   ///
   /// In en, this message translates to:
   /// **'Cleared {name}'**
   String storageClearBucketSuccess(String name);
 
-  /// No description provided for @storageClearBucketError.
+  /// Error message when clearing a cache category fails; {name} is the category and {error} is the failure detail.
   ///
   /// In en, this message translates to:
   /// **'Error clearing {name}: {error}'**
   String storageClearBucketError(String name, String error);
 
-  /// No description provided for @storageClearWispieCacheTitle.
+  /// Confirmation dialog title for clearing the entire Wispie cache.
   ///
   /// In en, this message translates to:
   /// **'Clear wispie cache?'**
   String get storageClearWispieCacheTitle;
 
-  /// No description provided for @storageClearWispieCacheBody.
+  /// Confirmation detail explaining that clearing cache leaves the library and statistics intact.
   ///
   /// In en, this message translates to:
   /// **'Every cached file is deleted and rebuilt when needed. Your library, playlists and statistics are untouched.'**
   String get storageClearWispieCacheBody;
 
-  /// No description provided for @storageClearWispieCacheSuccess.
+  /// Success message shown after the Wispie cache has been cleared.
   ///
   /// In en, this message translates to:
   /// **'wispie cache cleared'**
   String get storageClearWispieCacheSuccess;
 
-  /// No description provided for @storageRemoteArtTitle.
+  /// Storage category for artwork downloaded from online sources.
   ///
   /// In en, this message translates to:
   /// **'Downloaded Artwork'**
   String get storageRemoteArtTitle;
 
-  /// No description provided for @storageRemoteArtSubtitle.
+  /// Explains that this artwork is fetched online for themes.
   ///
   /// In en, this message translates to:
   /// **'Artwork fetched online for themes'**
   String get storageRemoteArtSubtitle;
 
-  /// No description provided for @storageNotificationCacheTitle.
+  /// Storage category for cover images used in media notifications.
   ///
   /// In en, this message translates to:
   /// **'Notification Art'**
   String get storageNotificationCacheTitle;
 
-  /// No description provided for @storageNotificationCacheSubtitle.
+  /// Explains that the notification cache stores square cover images.
   ///
   /// In en, this message translates to:
   /// **'Square covers for the media notification'**
   String get storageNotificationCacheSubtitle;
 
-  /// No description provided for @storageYoutubeCacheTitle.
+  /// Storage category for cached online pages and feed data.
   ///
   /// In en, this message translates to:
   /// **'Online Pages'**
   String get storageYoutubeCacheTitle;
 
-  /// No description provided for @storageYoutubeCacheSubtitle.
+  /// Explains that cached YouTube pages and the home feed are stored here.
   ///
   /// In en, this message translates to:
   /// **'Cached YouTube pages and the home feed'**
   String get storageYoutubeCacheSubtitle;
 
-  /// No description provided for @storageBackupsLocation.
+  /// Backup location label; {path} is the folder where backups are saved.
   ///
   /// In en, this message translates to:
   /// **'Saved in {path}'**
