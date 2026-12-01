@@ -1,0 +1,168 @@
+use std::{
+    collections::HashMap,
+    fs,
+    io::{ErrorKind, Write},
+    path::Path,
+    time::Duration,
+};
+
+use serde_json::{json, Value};
+
+use crate::{file_workflow::atomic_write, queue_ops::restore_cursor, LibraryTrack};
+
+const DESKTOP_SESSION: &str = "desktop_playback_state.json";
+const FLUTTER_SESSION: &str = "playback_state.json";
+
+pub struct RestoredQueue {
+    pub tracks: Vec<LibraryTrack>,
+    pub index: usize,
+    pub position: Duration,
+}
+
+pub fn restore_local_queue(
+    directory: &Path,
+    library: &[LibraryTrack],
+    playable: impl Fn(&str) -> bool,
+) -> Result<Option<RestoredQueue>, String> {
+    let bytes = match fs::read(directory.join(DESKTOP_SESSION)) {
+        Err(error) if error.kind() == ErrorKind::NotFound => {
+            fs::read(directory.join(FLUTTER_SESSION))
+        }
+        result => result,
+    };
+    let state: Value = match bytes {
+        Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| error.to_string())?,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error.to_string()),
+    };
+    let entries = state["last_effective_queue"]
+        .as_array()
+        .or_else(|| state["last_original_queue"].as_array());
+    let by_path: HashMap<_, _> = library
+        .iter()
+        .map(|track| (track.path.as_str(), track))
+        .collect();
+    let by_filename: HashMap<_, _> = library
+        .iter()
+        .rev()
+        .map(|track| (track.filename.as_str(), track))
+        .collect();
+    let saved_id = state["last_queue_id"].as_str().filter(|id| !id.is_empty());
+    let mut current_id = None;
+    let mut ids = Vec::new();
+    let mut names = Vec::new();
+    let mut surviving = Vec::new();
+    let mut tracks = Vec::new();
+    let mut paths = HashMap::new();
+    for (index, entry) in entries.into_iter().flatten().enumerate() {
+        let song = &entry["song"];
+        let Some(filename) = song["filename"].as_str().filter(|name| !name.is_empty()) else {
+            continue;
+        };
+        // The cursor is keyed per entry, including repeated filenames and malformed IDs.
+        let id = index.to_string();
+        if current_id.is_none() && saved_id.is_some() && entry["queueId"].as_str() == saved_id {
+            current_id = Some(id.clone());
+        }
+        ids.push(id.clone());
+        names.push(filename);
+        if song["source"]
+            .as_str()
+            .is_some_and(|source| source != "local")
+        {
+            continue;
+        }
+        let text = |key: &str| song[key].as_str().unwrap_or_default();
+        let fallback = || LibraryTrack {
+            filename: filename.to_owned(),
+            title: text("title").to_owned(),
+            artist: text("artist").to_owned(),
+            album: text("album").to_owned(),
+            path: text("url").to_owned(),
+            cover: song["cover_url"].as_str().map(str::to_owned),
+            duration_ms: song["duration"]
+                .as_f64()
+                .filter(|value| *value > 0.0)
+                .map(|value| (value * 1000.0).round() as i64),
+        };
+        let mut exists = |path: &str| {
+            *paths
+                .entry(path.to_owned())
+                .or_insert_with(|| playable(path))
+        };
+        let saved_path = text("url");
+        let track = if exists(saved_path) {
+            by_path
+                .get(saved_path)
+                .filter(|track| track.filename == filename)
+                .map_or_else(fallback, |&track| track.clone())
+        } else if let Some(&track) = by_filename
+            .get(filename)
+            .filter(|track| exists(&track.path))
+        {
+            track.clone()
+        } else {
+            continue;
+        };
+        surviving.push(id);
+        tracks.push(track);
+    }
+    if tracks.is_empty() {
+        return Ok(None);
+    }
+    let cursor = restore_cursor(&json!({
+        "queueIds": ids,
+        "filenames": names,
+        "survivingIds": surviving,
+        "currentId": current_id,
+        "currentFilename": state["last_song_filename"],
+    }));
+    let index = cursor["index"].as_u64().unwrap_or_default() as usize;
+    let position = if cursor["resume"] == true {
+        Duration::from_millis(state["last_position_ms"].as_u64().unwrap_or_default())
+    } else {
+        Duration::ZERO
+    };
+    Ok(Some(RestoredQueue {
+        tracks,
+        index,
+        position,
+    }))
+}
+
+pub fn save_local_queue(
+    directory: &Path,
+    tracks: &[LibraryTrack],
+    index: usize,
+    position: Duration,
+) -> Result<(), String> {
+    let entries: Vec<_> = tracks
+        .iter()
+        .enumerate()
+        .map(|(index, track)| {
+            json!({
+                "queueId": index.to_string(),
+                "song": {
+                    "filename": track.filename,
+                    "title": track.title,
+                    "artist": track.artist,
+                    "album": track.album,
+                    "url": track.path,
+                    "cover_url": track.cover,
+                    "duration": track.duration_ms.map(|ms| ms as f64 / 1000.0),
+                    "source": "local",
+                },
+            })
+        })
+        .collect();
+    let state = json!({
+        "last_effective_queue": entries,
+        "last_queue_id": index.to_string(),
+        "last_song_filename": tracks.get(index).map(|track| &track.filename),
+        "last_position_ms": position.as_millis().min(u128::from(u64::MAX)) as u64,
+    });
+    atomic_write(&directory.join(DESKTOP_SESSION), |_, file| {
+        let bytes = serde_json::to_vec(&state).map_err(|error| error.to_string())?;
+        file.write_all(&bytes).map_err(|error| error.to_string())
+    })
+}

@@ -1,13 +1,17 @@
+mod settings_page;
+
 use std::{ops::Range, path::Path, sync::Arc, time::Duration};
 
-use super::{Desktop, FocusSearch, OpenFolder, Page, Refresh, TogglePlayback, labels};
-use crate::library::title;
+use super::{
+    Desktop, FocusSearch, OpenFolder, OpenSettings, Page, Refresh, TogglePlayback, labels,
+};
+use crate::{icons::Glyph, library::title};
 use gpui::{
-    AnyElement, Context, Focusable, FontWeight, IntoElement, MouseButton, ObjectFit, PathBuilder,
-    RenderImage, SharedString, Window, canvas, div, img, point, prelude::*, px, rgb, uniform_list,
+    AnyElement, Context, Focusable, FontWeight, IntoElement, MouseButton, ObjectFit, RenderImage,
+    SharedString, Window, div, img, prelude::*, px, rgb, uniform_list,
 };
 use gpui_component::{
-    Disableable, Selectable,
+    Disableable, Selectable, Sizable,
     button::{Button, ButtonVariants},
     input::Input,
     menu::{ContextMenuExt, PopupMenuItem},
@@ -25,35 +29,66 @@ pub(crate) mod color {
     pub const MUTED: u32 = 0xb7bac6;
     pub const APRICOT: u32 = 0xffb092;
     pub const INK: u32 = 0x331e29;
-    pub const VINYL: u32 = 0x482f3a;
+    pub const WARM_SURFACE: u32 = 0x3e2d38;
+    pub const STRIPE: u32 = 0x1b1e24;
 }
 
-const ROW_HEIGHT: f32 = 46.0;
+const ROW_HEIGHT: f32 = 56.0;
+const QUEUE_ROW_HEIGHT: f32 = 48.0;
+const TITLE_SIZE: f32 = 34.0;
+const BRAND_SIZE: f32 = 24.0;
+const CARD_TITLE_SIZE: f32 = 18.0;
+const THUMB_SIZE: f32 = 40.0;
+const QUEUE_THUMB: f32 = 32.0;
+const PLAY_BUTTON: f32 = 44.0;
+const COVER_SIZE: f32 = 216.0;
+const PLAYER_BREAKPOINT: f32 = 990.0;
+const ALBUM_BREAKPOINT: f32 = 870.0;
+const TRANSPORT_TRACK_WIDTH: f32 = 208.0;
+const VOLUME_WIDTH: f32 = 148.0;
+const SEARCH_WIDTH: f32 = 260.0;
 const SIDEBAR_WIDTH: f32 = 192.0;
 const PLAYER_WIDTH: f32 = 248.0;
 const TIME_WIDTH: f32 = 52.0;
-const FAVORITE_WIDTH: f32 = 108.0;
+const FAVORITE_WIDTH: f32 = 40.0;
 const FOLDER_INDENT: f32 = 12.0;
 const FOLDER_MAX_INDENT: f32 = 48.0;
 const DISCLOSURE_WIDTH: f32 = 24.0;
-const DISCLOSURE_ICON_SIZE: f32 = 8.0;
+const ICON_SIZE: f32 = 18.0;
 
 pub fn render(
     app: &mut Desktop,
     window: &mut Window,
     cx: &mut Context<Desktop>,
 ) -> impl IntoElement {
-    let player_visible = window.viewport_size().width >= px(990.0);
-    let cover = player_visible
-        .then(|| app.now_playing_artwork(window, cx))
-        .flatten();
+    app.artwork.prepare(window, cx);
+    let width = window.viewport_size().width;
+    let player_visible = width >= px(PLAYER_BREAKPOINT);
+    let show_album = width >= px(ALBUM_BREAKPOINT);
+    let (cover, thumb) = match app.playback.current() {
+        Some(track) => (
+            player_visible
+                .then(|| app.artwork.get(track, true, window, cx))
+                .flatten(),
+            app.artwork.get(track, false, window, cx),
+        ),
+        None => (None, None),
+    };
     div()
         .key_context("WispiePlayer")
         .track_focus(&app.focus)
         .on_action(cx.listener(|app, _: &TogglePlayback, window, cx| app.toggle(window, cx)))
         .on_action(cx.listener(|app, _: &FocusSearch, window, cx| {
+            if app.page == Page::Settings {
+                app.navigate(Page::Library, window, cx);
+            }
             app.search.focus_handle(cx).focus(window);
         }))
+        .on_action(
+            cx.listener(|app, _: &OpenSettings, window, cx| {
+                app.navigate(Page::Settings, window, cx)
+            }),
+        )
         .on_action(cx.listener(|app, _: &OpenFolder, _, cx| app.open_folder(cx)))
         .on_action(cx.listener(|app, _: &Refresh, _, cx| app.refresh(cx)))
         .size_full()
@@ -68,7 +103,12 @@ pub fn render(
                 .flex_1()
                 .min_h_0()
                 .child(sidebar(app, cx))
-                .child(catalog(app, cx))
+                .when(app.page == Page::Settings, |layout| {
+                    layout.child(settings_page::render(app, cx))
+                })
+                .when(app.page != Page::Settings, |layout| {
+                    layout.child(catalog(app, show_album, cx))
+                })
                 .when(player_visible, |layout| {
                     layout.child(now_playing(app, cover, cx))
                 }),
@@ -90,7 +130,7 @@ pub fn render(
                 )
             },
         )
-        .child(transport(app, cx))
+        .child(transport(app, thumb, cx))
 }
 
 fn sidebar(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
@@ -106,7 +146,11 @@ fn sidebar(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
             div()
                 .px_2()
                 .py_2()
-                .text_size(px(27.0))
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(glyph(Glyph::Album))
+                .text_size(px(BRAND_SIZE))
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color::APRICOT))
                 .child(labels::APP_NAME),
@@ -127,6 +171,8 @@ fn sidebar(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                 .child(
                     Button::new("open-folder")
                         .ghost()
+                        .justify_start()
+                        .icon(glyph(Glyph::FolderAdd))
                         .label(labels::OPEN_FOLDER)
                         .disabled(app.loading_folder || app.loading_library)
                         .on_click(cx.listener(|app, _, _, cx| app.open_folder(cx))),
@@ -134,10 +180,13 @@ fn sidebar(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                 .child(
                     Button::new("refresh")
                         .ghost()
+                        .justify_start()
+                        .icon(glyph(Glyph::Refresh))
                         .label(labels::RELOAD)
                         .disabled(app.loading_library || app.loading_folder)
                         .on_click(cx.listener(|app, _, _, cx| app.refresh(cx))),
-                ),
+                )
+                .child(nav(app, Page::Settings, labels::SETTINGS, cx)),
         )
 }
 
@@ -198,7 +247,11 @@ fn folder_branch(app: &Desktop, path: &Path, indent: f32, cx: &Context<Desktop>)
                 } else {
                     labels::EXPAND_FOLDER
                 })
-                .child(disclosure_icon(expanded))
+                .icon(glyph(if expanded {
+                    Glyph::ArrowDown
+                } else {
+                    Glyph::ArrowRight
+                }))
                 .on_click(cx.listener(move |app, _, _, cx| app.toggle_folder(&path, cx))),
         );
     }
@@ -248,45 +301,26 @@ fn folder_branch(app: &Desktop, path: &Path, indent: f32, cx: &Context<Desktop>)
         .into_any_element()
 }
 
-fn disclosure_icon(expanded: bool) -> impl IntoElement {
-    canvas(
-        |_, _, _| (),
-        move |bounds, (), window, _| {
-            let center = bounds.center();
-            let radius = bounds.size.width / 2.0;
-            let mut path = PathBuilder::fill();
-            let (start, middle, end) = if expanded {
-                (
-                    point(-radius, -radius / 2.0),
-                    point(radius, -radius / 2.0),
-                    point(px(0.0), radius / 2.0),
-                )
-            } else {
-                (
-                    point(-radius / 2.0, -radius),
-                    point(radius / 2.0, px(0.0)),
-                    point(-radius / 2.0, radius),
-                )
-            };
-            path.move_to(center + start);
-            path.line_to(center + middle);
-            path.line_to(center + end);
-            path.close();
-            if let Ok(path) = path.build() {
-                window.paint_path(path, rgb(color::MUTED));
-            }
-        },
-    )
-    .size(px(DISCLOSURE_ICON_SIZE))
+fn glyph(icon: Glyph) -> gpui_component::Icon {
+    icon.icon().size(px(ICON_SIZE))
+}
+
+fn icon_button(id: &'static str, icon: Glyph, tooltip: &'static str) -> Button {
+    Button::new(id)
+        .ghost()
+        .compact()
+        .icon(glyph(icon))
+        .tooltip(tooltip)
 }
 
 fn nav(app: &Desktop, page: Page, name: &str, cx: &Context<Desktop>) -> impl IntoElement + use<> {
-    let id = match &page {
-        Page::Library => "all-tracks".into(),
-        Page::Favorites => "favorites".into(),
-        Page::Folder => "folder".into(),
-        Page::MusicFolder(path) => format!("music-folder-{}", path.display()),
-        Page::Playlist(id) => format!("playlist-{id}"),
+    let (id, icon) = match &page {
+        Page::Library => ("all-tracks".into(), Glyph::Library),
+        Page::Favorites => ("favorites".into(), Glyph::Favorite),
+        Page::Settings => ("settings".into(), Glyph::Settings),
+        Page::Folder => ("folder".into(), Glyph::Folder),
+        Page::MusicFolder(path) => (format!("music-folder-{}", path.display()), Glyph::Folder),
+        Page::Playlist(id) => (format!("playlist-{id}"), Glyph::Playlist),
     };
     let selected = app.page == page;
     Button::new(gpui::SharedString::from(id))
@@ -295,14 +329,19 @@ fn nav(app: &Desktop, page: Page, name: &str, cx: &Context<Desktop>) -> impl Int
         .flex_none()
         .w_full()
         .justify_start()
-        .text_size(px(14.0))
-        .child(div().w_full().truncate().child(name.to_owned()))
+        .gap_2()
+        .when(selected, |row| {
+            row.bg(rgb(color::SELECTED)).text_color(rgb(color::APRICOT))
+        })
+        .child(glyph(icon))
+        .child(div().flex_1().min_w_0().truncate().child(name.to_owned()))
         .on_click(cx.listener(move |app, _, window, cx| app.navigate(page.clone(), window, cx)))
 }
 
-fn catalog(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
+fn catalog(app: &Desktop, show_album: bool, cx: &Context<Desktop>) -> impl IntoElement {
     let title = match &app.page {
         Page::Library => labels::LIBRARY,
+        Page::Settings => labels::SETTINGS,
         Page::Favorites => labels::FAVORITES,
         Page::Playlist(id) => app
             .saved
@@ -347,7 +386,7 @@ fn catalog(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
         .min_w_0()
         .min_h_0()
         .px_6()
-        .pt_5()
+        .py_5()
         .child(
             div()
                 .flex()
@@ -355,22 +394,34 @@ fn catalog(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                 .justify_between()
                 .gap_4()
                 .pb_5()
+                .child(div().flex_1().min_w_0().child(page_title(title)).when(
+                    !app.visible.is_empty(),
+                    |header| {
+                        header.child(
+                            div()
+                                .text_sm()
+                                .text_color(rgb(color::MUTED))
+                                .child(track_count(app.visible.len())),
+                        )
+                    },
+                ))
                 .child(
                     div()
-                        .flex_1()
-                        .min_w_0()
-                        .text_size(px(34.0))
-                        .font_weight(FontWeight::BOLD)
-                        .truncate()
-                        .child(title.to_owned()),
-                )
-                .child(
-                    div()
-                        .w(px(230.0))
+                        .w(px(SEARCH_WIDTH))
+                        .max_w(gpui::relative(0.52))
                         .flex_none()
-                        .rounded_md()
+                        .flex()
+                        .items_center()
+                        .pl_3()
+                        .rounded_lg()
                         .bg(rgb(color::SURFACE))
-                        .child(Input::new(&app.search).appearance(false)),
+                        .child(glyph(Glyph::Search).text_color(rgb(color::MUTED)))
+                        .child(
+                            div()
+                                .min_w_0()
+                                .flex_1()
+                                .child(Input::new(&app.search).appearance(false)),
+                        ),
                 ),
         )
         .when_some(error, |layout, error| {
@@ -392,15 +443,20 @@ fn catalog(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
         .when(!app.visible.is_empty(), |layout| {
             layout
                 .child(
-                    track_columns(labels::TRACK, labels::ARTIST, labels::ALBUM, labels::TIME)
-                        .when(app.page != Page::Folder, |row| {
-                            row.child(div().w(px(FAVORITE_WIDTH)).flex_none())
-                        })
-                        .h(px(34.0))
-                        .text_size(px(12.0))
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .bg(rgb(color::SURFACE))
-                        .rounded_md(),
+                    track_columns(
+                        div().truncate().child(labels::TRACK),
+                        labels::ARTIST,
+                        show_album.then_some(labels::ALBUM),
+                        labels::TIME,
+                    )
+                    .when(app.page != Page::Folder, |row| {
+                        row.child(div().w(px(FAVORITE_WIDTH)).flex_none())
+                    })
+                    .h(px(34.0))
+                    .text_size(px(12.0))
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .bg(rgb(color::SURFACE))
+                    .rounded_md(),
                 )
                 .child(
                     div()
@@ -411,8 +467,10 @@ fn catalog(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                             uniform_list(
                                 "tracks",
                                 app.visible.len(),
-                                cx.processor(|app, range: Range<usize>, _, cx| {
-                                    range.map(|index| track_row(app, index, cx)).collect()
+                                cx.processor(move |app, range: Range<usize>, window, cx| {
+                                    range
+                                        .map(|index| track_row(app, index, show_album, window, cx))
+                                        .collect()
                                 }),
                             )
                             .size_full()
@@ -420,14 +478,15 @@ fn catalog(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                         )
                         .vertical_scrollbar(&app.scroll),
                 )
-                .child(
-                    div()
-                        .py_2()
-                        .text_xs()
-                        .text_color(rgb(color::MUTED))
-                        .child(track_count(app.visible.len())),
-                )
         })
+}
+
+fn page_title(title: &str) -> gpui::Div {
+    div()
+        .text_size(px(TITLE_SIZE))
+        .font_weight(FontWeight::BOLD)
+        .truncate()
+        .child(title.to_owned())
 }
 
 fn track_count(count: usize) -> String {
@@ -438,14 +497,19 @@ fn track_count(count: usize) -> String {
     }
 }
 
-fn track_columns(title: &str, artist: &str, album: &str, time: &str) -> gpui::Div {
+fn track_columns(
+    title: impl IntoElement,
+    artist: &str,
+    album: Option<&str>,
+    time: &str,
+) -> gpui::Div {
     div()
         .w_full()
         .flex()
         .items_center()
         .gap_3()
         .px_3()
-        .child(div().min_w_0().flex_1().truncate().child(title.to_owned()))
+        .child(div().min_w_0().flex_1().child(title))
         .child(
             div()
                 .w(gpui::relative(0.23))
@@ -454,14 +518,16 @@ fn track_columns(title: &str, artist: &str, album: &str, time: &str) -> gpui::Di
                 .text_color(rgb(color::MUTED))
                 .child(artist.to_owned()),
         )
-        .child(
-            div()
-                .w(gpui::relative(0.21))
-                .min_w_0()
-                .truncate()
-                .text_color(rgb(color::MUTED))
-                .child(album.to_owned()),
-        )
+        .when_some(album, |row, album| {
+            row.child(
+                div()
+                    .w(gpui::relative(0.21))
+                    .min_w_0()
+                    .truncate()
+                    .text_color(rgb(color::MUTED))
+                    .child(album.to_owned()),
+            )
+        })
         .child(
             div()
                 .w(px(TIME_WIDTH))
@@ -472,9 +538,23 @@ fn track_columns(title: &str, artist: &str, album: &str, time: &str) -> gpui::Di
         )
 }
 
-fn track_row(app: &Desktop, index: usize, cx: &Context<Desktop>) -> impl IntoElement + use<> {
+fn track_row(
+    app: &mut Desktop,
+    index: usize,
+    show_album: bool,
+    window: &mut Window,
+    cx: &mut Context<Desktop>,
+) -> impl IntoElement + use<> {
     let track_index = app.visible[index];
-    let track = &app.catalog().tracks[track_index];
+    let track = if app.page == Page::Folder {
+        app.folder
+            .as_ref()
+            .map_or(&app.saved, |(_, catalog)| catalog)
+    } else {
+        &app.saved
+    };
+    let track = &track.tracks[track_index];
+    let cover = app.artwork.get(track, false, window, cx);
     let favorite = app.page != Page::Folder && app.saved.is_favorite(track_index);
     let playing = app
         .playback
@@ -485,40 +565,64 @@ fn track_row(app: &Desktop, index: usize, cx: &Context<Desktop>) -> impl IntoEle
         .and_then(|ms| u64::try_from(ms).ok())
         .map(|ms| time_label(Duration::from_millis(ms)))
         .unwrap_or_default();
-    track_columns(title(track), &track.artist, &track.album, &time)
-        .when(app.page != Page::Folder, |row| {
-            row.child(
-                div()
-                    .w(px(FAVORITE_WIDTH))
-                    .flex_none()
-                    .flex()
-                    .justify_end()
-                    .child(
-                        Button::new("favorite")
-                            .ghost()
-                            .selected(favorite)
-                            .label(if favorite {
-                                labels::UNFAVORITE
-                            } else {
-                                labels::FAVORITE
-                            })
-                            .disabled(app.loading_library)
-                            .on_click(cx.listener(move |app, _, _, cx| {
-                                cx.stop_propagation();
-                                app.set_favorite(track_index, !favorite, cx);
-                            })),
-                    ),
-            )
-        })
-        .h(px(ROW_HEIGHT))
-        .rounded_md()
-        .id(index)
-        .when(playing, |row| {
-            row.bg(rgb(color::SELECTED)).text_color(rgb(color::APRICOT))
-        })
-        .cursor_pointer()
-        .hover(|row| row.bg(rgb(color::HOVER)))
-        .on_click(cx.listener(move |app, _, window, cx| app.play_visible(index, window, cx)))
+    let track_title = div()
+        .flex()
+        .min_w_0()
+        .items_center()
+        .gap_3()
+        .child(artwork(cover, THUMB_SIZE, Glyph::Music))
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .font_weight(FontWeight::MEDIUM)
+                .child(title(track).to_owned()),
+        );
+    track_columns(
+        track_title,
+        &track.artist,
+        show_album.then_some(track.album.as_str()),
+        &time,
+    )
+    .when(app.page != Page::Folder, |row| {
+        row.child(
+            div()
+                .w(px(FAVORITE_WIDTH))
+                .flex_none()
+                .flex()
+                .justify_end()
+                .child(
+                    Button::new("favorite")
+                        .ghost()
+                        .compact()
+                        .icon(if favorite {
+                            glyph(Glyph::FavoriteFilled).text_color(rgb(color::APRICOT))
+                        } else {
+                            glyph(Glyph::Favorite).text_color(rgb(color::MUTED))
+                        })
+                        .tooltip(if favorite {
+                            labels::UNFAVORITE
+                        } else {
+                            labels::FAVORITE
+                        })
+                        .disabled(app.loading_library)
+                        .on_click(cx.listener(move |app, _, _, cx| {
+                            cx.stop_propagation();
+                            app.set_favorite(track_index, !favorite, cx);
+                        })),
+                ),
+        )
+    })
+    .h(px(ROW_HEIGHT))
+    .rounded_lg()
+    .id(index)
+    .when(index.is_multiple_of(2), |row| row.bg(rgb(color::STRIPE)))
+    .when(playing, |row| {
+        row.bg(rgb(color::SELECTED)).text_color(rgb(color::APRICOT))
+    })
+    .cursor_pointer()
+    .hover(|row| row.bg(rgb(color::HOVER)))
+    .on_click(cx.listener(move |app, _, window, cx| app.play_visible(index, window, cx)))
 }
 
 fn now_playing(
@@ -533,41 +637,60 @@ fn now_playing(
         .flex_none()
         .flex()
         .flex_col()
+        .min_h_0()
         .bg(rgb(color::SIDEBAR))
         .p_4()
         .gap_4()
         .child(
             div()
-                .rounded_lg()
-                .bg(rgb(color::APRICOT))
-                .text_color(rgb(color::INK))
-                .p_4()
+                .rounded_xl()
+                .overflow_hidden()
+                .bg(rgb(color::WARM_SURFACE))
                 .flex()
                 .flex_col()
-                .gap_3()
-                .child(section_label(labels::NOW_PLAYING))
-                .child(artwork(cover))
                 .child(
-                    div()
-                        .w_full()
-                        .text_size(px(18.0))
-                        .font_weight(FontWeight::BOLD)
-                        .truncate()
-                        .child(track.map_or(labels::NOTHING_PLAYING, title).to_owned()),
+                    section_label(labels::NOW_PLAYING)
+                        .p_3()
+                        .text_color(rgb(color::APRICOT)),
                 )
+                .child(artwork(cover, COVER_SIZE, Glyph::Album))
                 .child(
                     div()
-                        .text_sm()
-                        .when_some(track, |label, track| {
-                            label.truncate().child(track.artist.clone())
-                        })
-                        .when(track.is_none(), |label| label.child(labels::PICK_TRACK)),
+                        .p_3()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(
+                            div()
+                                .text_size(px(CARD_TITLE_SIZE))
+                                .font_weight(FontWeight::BOLD)
+                                .truncate()
+                                .child(track.map_or(labels::NOTHING_PLAYING, title).to_owned()),
+                        )
+                        .child(
+                            div()
+                                .text_sm()
+                                .text_color(rgb(color::MUTED))
+                                .when_some(track, |label, track| {
+                                    label.truncate().child(track.artist.clone())
+                                })
+                                .when(track.is_none(), |label| label.child(labels::PICK_TRACK)),
+                        ),
                 ),
         )
-        .child(section_label(labels::QUEUE))
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .px_1()
+                .child(glyph(Glyph::Queue).text_color(rgb(color::APRICOT)))
+                .child(section_label(labels::QUEUE)),
+        )
         .when(queue_start >= app.playback.queue.len(), |panel| {
             panel.child(
                 div()
+                    .px_1()
                     .text_sm()
                     .text_color(rgb(color::MUTED))
                     .child(labels::QUEUE_EMPTY),
@@ -578,37 +701,9 @@ fn now_playing(
                 uniform_list(
                     "queue",
                     app.playback.queue.len() - queue_start,
-                    cx.processor(move |app, range: Range<usize>, _, cx| {
+                    cx.processor(move |app, range: Range<usize>, window, cx| {
                         range
-                            .filter_map(|row| {
-                                let index = queue_start + row;
-                                let track = app.playback.queue.get(index)?;
-                                Some(
-                                    div()
-                                        .id(row)
-                                        .h(px(ROW_HEIGHT))
-                                        .rounded_md()
-                                        .flex()
-                                        .flex_col()
-                                        .justify_center()
-                                        .px_2()
-                                        .cursor_pointer()
-                                        .hover(|row| row.bg(rgb(color::HOVER)))
-                                        .child(div().truncate().child(title(track).to_owned()))
-                                        .child(
-                                            div()
-                                                .truncate()
-                                                .text_xs()
-                                                .text_color(rgb(color::MUTED))
-                                                .child(track.artist.clone()),
-                                        )
-                                        .on_click(cx.listener(move |app, _, window, cx| {
-                                            app.playback.start(index, "manual");
-                                            app.tick(window, cx);
-                                            cx.notify();
-                                        })),
-                                )
-                            })
+                            .filter_map(|row| queue_row(app, queue_start + row, window, cx))
                             .collect()
                     }),
                 )
@@ -618,10 +713,50 @@ fn now_playing(
         })
 }
 
-fn artwork(cover: Option<Arc<RenderImage>>) -> gpui::Div {
+fn queue_row(
+    app: &mut Desktop,
+    index: usize,
+    window: &mut Window,
+    cx: &mut Context<Desktop>,
+) -> Option<impl IntoElement + use<>> {
+    let track = app.playback.queue.get(index)?;
+    let cover = app.artwork.get(track, false, window, cx);
+    Some(
+        div()
+            .id(index)
+            .h(px(QUEUE_ROW_HEIGHT))
+            .rounded_lg()
+            .flex()
+            .items_center()
+            .gap_2()
+            .px_2()
+            .cursor_pointer()
+            .hover(|row| row.bg(rgb(color::HOVER)))
+            .child(artwork(cover, QUEUE_THUMB, Glyph::Music))
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .child(div().truncate().child(title(track).to_owned()))
+                    .child(
+                        div()
+                            .truncate()
+                            .text_xs()
+                            .text_color(rgb(color::MUTED))
+                            .child(track.artist.clone()),
+                    ),
+            )
+            .on_click(cx.listener(move |app, _, window, cx| {
+                app.play_at(index, Duration::ZERO, window, cx)
+            })),
+    )
+}
+
+fn artwork(cover: Option<Arc<RenderImage>>, edge: f32, placeholder: Glyph) -> gpui::Div {
     div()
-        .size(px(184.0))
-        .rounded_md()
+        .size(px(edge))
+        .flex_none()
+        .rounded_lg()
         .overflow_hidden()
         .bg(rgb(color::INK))
         .flex()
@@ -632,14 +767,10 @@ fn artwork(cover: Option<Arc<RenderImage>>) -> gpui::Div {
                 art.child(img(cover).size_full().object_fit(ObjectFit::Cover))
             } else {
                 art.child(
-                    div()
-                        .size(px(136.0))
-                        .rounded_full()
-                        .bg(rgb(color::VINYL))
-                        .flex()
-                        .items_center()
-                        .justify_center()
-                        .child(div().size(px(46.0)).rounded_full().bg(rgb(color::APRICOT))),
+                    placeholder
+                        .icon()
+                        .size(px(edge * 0.42))
+                        .text_color(rgb(color::APRICOT)),
                 )
             }
         })
@@ -652,7 +783,11 @@ fn section_label(text: &'static str) -> gpui::Div {
         .child(text)
 }
 
-fn transport(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
+fn transport(
+    app: &Desktop,
+    cover: Option<Arc<RenderImage>>,
+    cx: &Context<Desktop>,
+) -> impl IntoElement {
     let playback = &app.playback;
     let audio = &playback.audio;
     let current = playback.current();
@@ -667,23 +802,32 @@ fn transport(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
         .bg(rgb(color::SURFACE))
         .child(
             div()
-                .w(px(170.0))
+                .w(px(TRANSPORT_TRACK_WIDTH))
                 .flex_none()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(artwork(cover, THUMB_SIZE, Glyph::Music))
                 .child(
                     div()
-                        .truncate()
-                        .font_weight(FontWeight::SEMIBOLD)
-                        .child(current.map_or(labels::NOTHING_PLAYING, title).to_owned()),
-                )
-                .when_some(current, |label, track| {
-                    label.child(
-                        div()
-                            .truncate()
-                            .text_xs()
-                            .text_color(rgb(color::MUTED))
-                            .child(track.artist.clone()),
-                    )
-                }),
+                        .flex_1()
+                        .min_w_0()
+                        .child(
+                            div()
+                                .truncate()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(current.map_or(labels::NOTHING_PLAYING, title).to_owned()),
+                        )
+                        .when_some(current, |label, track| {
+                            label.child(
+                                div()
+                                    .truncate()
+                                    .text_xs()
+                                    .text_color(rgb(color::MUTED))
+                                    .child(track.artist.clone()),
+                            )
+                        }),
+                ),
         )
         .child(
             div()
@@ -692,24 +836,22 @@ fn transport(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                 .gap_1()
                 .flex_none()
                 .child(
-                    Button::new("previous")
-                        .ghost()
-                        .label(labels::PREVIOUS)
+                    icon_button("previous", Glyph::Previous, labels::PREVIOUS)
                         .disabled(!playback.current.is_some_and(|index| index > 0))
                         .on_click(cx.listener(|app, _, window, cx| app.previous(window, cx))),
                 )
                 .child(
                     Button::new("play-pause")
                         .primary()
-                        .w(px(72.0))
-                        .label(if playing { labels::PAUSE } else { labels::PLAY })
-                        .disabled(audio.player.is_none() && app.visible.is_empty())
+                        .with_size(px(PLAY_BUTTON))
+                        .rounded_full()
+                        .icon(glyph(if playing { Glyph::Pause } else { Glyph::Play }))
+                        .tooltip(if playing { labels::PAUSE } else { labels::PLAY })
+                        .disabled(current.is_none() && app.visible.is_empty())
                         .on_click(cx.listener(|app, _, window, cx| app.toggle(window, cx))),
                 )
                 .child(
-                    Button::new("next")
-                        .ghost()
-                        .label(labels::NEXT)
+                    icon_button("next", Glyph::Next, labels::NEXT)
                         .disabled(
                             !playback
                                 .current
@@ -733,7 +875,7 @@ fn transport(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                         .flex_none()
                         .text_right()
                         .child(time_label(
-                            app.scrub_target(cx).unwrap_or_else(|| audio.position()),
+                            app.scrub_target(cx).unwrap_or_else(|| playback.position()),
                         )),
                 )
                 .child(
@@ -761,19 +903,43 @@ fn transport(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                                 app.finish_scrub(window, cx);
                             }),
                         )
-                        .child(Slider::new(&app.seek).disabled(!app.can_seek())),
+                        .child(
+                            Slider::new(&app.seek)
+                                .bg(rgb(color::APRICOT))
+                                .disabled(!app.can_seek()),
+                        ),
                 )
                 .child(audio.duration.map(time_label).unwrap_or_default()),
         )
         .child(
             div()
-                .w(px(112.0))
+                .w(px(VOLUME_WIDTH))
                 .flex_none()
-                .text_xs()
-                .text_color(rgb(color::MUTED))
-                .child(labels::VOLUME)
-                .child(Slider::new(&app.volume)),
+                .flex()
+                .items_center()
+                .gap_2()
+                .child(mute_button(app, cx))
+                .when(app.page != Page::Settings, |control| {
+                    control.child(volume_slider(app))
+                }),
         )
+}
+
+fn mute_button(app: &Desktop, cx: &Context<Desktop>) -> Button {
+    let volume = app.playback.audio.volume;
+    let (icon, label) = if volume == 0.0 {
+        (Glyph::VolumeOff, labels::UNMUTE)
+    } else if volume < 0.5 {
+        (Glyph::VolumeLow, labels::MUTE)
+    } else {
+        (Glyph::VolumeHigh, labels::MUTE)
+    };
+    icon_button("mute", icon, label)
+        .on_click(cx.listener(|app, _, window, cx| app.toggle_mute(window, cx)))
+}
+
+fn volume_slider(app: &Desktop) -> Slider {
+    Slider::new(&app.volume).bg(rgb(color::APRICOT))
 }
 
 fn time_label(duration: Duration) -> String {

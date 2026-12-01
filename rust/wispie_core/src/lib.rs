@@ -41,6 +41,7 @@ pub mod online_meta;
 mod palette;
 mod palette_jpeg;
 mod playback;
+pub mod playback_session;
 mod prosody;
 pub mod provider_cache;
 pub mod provider_requests;
@@ -69,7 +70,7 @@ pub mod youtube_http;
 pub mod youtube_session;
 pub mod youtube_stream;
 
-pub use cover_thumbnail::load_cover_thumbnail;
+pub use cover_thumbnail::{load_cover_thumbnail, prune_cover_thumbnails};
 pub use db::{
     Library, LibraryList, LibraryPlaylist, LibraryPlaylistSong, LibraryTrack, SyncApplyResult,
     LIBRARY_DATA_FILE, LIBRARY_STATS_FILE,

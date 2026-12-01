@@ -24,7 +24,7 @@ impl Default for Audio {
 }
 
 impl Audio {
-    pub fn play(&mut self, track: &LibraryTrack) -> Result<(), String> {
+    pub fn play(&mut self, track: &LibraryTrack, position: Duration) -> Result<bool, String> {
         let path = local_path(&track.path).ok_or_else(|| track.path.clone())?;
         let file = File::open(&path).map_err(|error| format!("{}: {error}", path.display()))?;
         let source = Decoder::try_from(file).map_err(|error| error.to_string())?;
@@ -38,13 +38,14 @@ impl Audio {
         let output = self.output.as_ref().expect("audio output opened");
         let player = Player::connect_new(output.mixer());
         player.set_volume(self.volume);
+        let position = duration.map_or(position, |duration| position.min(duration));
+        player.pause();
+        player.append(source);
+        let seek_failed = !position.is_zero() && player.try_seek(position).is_err();
         self.player = Some(player);
-        self.player
-            .as_ref()
-            .expect("player connected")
-            .append(source);
         self.duration = duration;
-        Ok(())
+        self.player.as_ref().expect("player connected").play();
+        Ok(seek_failed)
     }
 
     pub fn position(&self) -> Duration {

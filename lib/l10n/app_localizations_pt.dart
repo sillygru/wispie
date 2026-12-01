@@ -15,6 +15,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get desktopLibrary => 'Library';
 
   @override
+  String get desktopSettings => 'Settings';
+
+  @override
+  String get desktopPlaybackSettings => 'Playback';
+
+  @override
   String get desktopAllTracks => 'All tracks';
 
   @override
@@ -93,6 +99,15 @@ class AppLocalizationsPt extends AppLocalizations {
   String get desktopVolume => 'Volume';
 
   @override
+  String get desktopMute => 'Mute';
+
+  @override
+  String get desktopUnmute => 'Unmute';
+
+  @override
+  String get desktopNoMusicFolders => 'No music folders added.';
+
+  @override
   String get desktopLoading => 'Loading music…';
 
   @override
@@ -129,6 +144,13 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get desktopPlaybackError => 'Could not play this track.';
+
+  @override
+  String get desktopQueueRestoreError =>
+      'Could not restore the listening queue.';
+
+  @override
+  String get desktopQueueSaveError => 'Could not save the listening queue.';
 
   @override
   String get desktopSeekError =>

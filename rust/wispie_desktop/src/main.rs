@@ -1,4 +1,6 @@
+mod artwork;
 mod audio;
+mod icons;
 mod library;
 mod settings;
 mod stats;
@@ -17,27 +19,39 @@ use std::{
 
 use gpui::{
     App, AppContext, Application, Bounds, Context, Entity, FocusHandle, KeyBinding, Menu, MenuItem,
-    PathPromptOptions, Render, RenderImage, ScrollHandle, ScrollStrategy, Subscription,
-    TitlebarOptions, UniformListScrollHandle, Window, WindowBounds, WindowOptions, actions,
-    prelude::*, px, rgb, size,
+    PathPromptOptions, Render, ScrollHandle, ScrollStrategy, Subscription, Task, TitlebarOptions,
+    UniformListScrollHandle, Window, WindowBounds, WindowOptions, actions, prelude::*, px, rgb,
+    size,
 };
 use gpui_component::{
     Root, Theme, ThemeMode,
     input::{InputEvent, InputState},
     slider::{SliderEvent, SliderState, SliderValue},
 };
-use wispie_core::{LIBRARY_DATA_FILE, Library, LibraryTrack};
+use wispie_core::{
+    LIBRARY_DATA_FILE, Library, LibraryTrack,
+    playback_session::{RestoredQueue, restore_local_queue, save_local_queue},
+    prune_cover_thumbnails,
+};
 
 use crate::{
+    artwork::Artwork,
     audio::Audio,
-    library::{ArtworkSource, Catalog, MusicFolder, TrackArtwork},
+    library::{Catalog, MusicFolder, local_path},
     settings::Settings,
     stats::Stats,
 };
 
 actions!(
     wispie,
-    [TogglePlayback, FocusSearch, OpenFolder, Refresh, Quit]
+    [
+        TogglePlayback,
+        FocusSearch,
+        OpenFolder,
+        OpenSettings,
+        Refresh,
+        Quit
+    ]
 );
 
 #[derive(Clone, PartialEq, Eq, Default)]
@@ -45,6 +59,7 @@ enum Page {
     #[default]
     Library,
     Favorites,
+    Settings,
     Playlist(String),
     MusicFolder(PathBuf),
     Folder,
@@ -58,7 +73,8 @@ enum FolderChange {
 #[derive(Default)]
 struct Playback {
     audio: Audio,
-    queue: Vec<LibraryTrack>,
+    queue: Arc<[LibraryTrack]>,
+    resume_position: Duration,
     current: Option<usize>,
     error: Option<String>,
     stats: Option<Stats>,
@@ -71,13 +87,35 @@ impl Playback {
         self.current.and_then(|index| self.queue.get(index))
     }
 
-    fn start(&mut self, index: usize, source: &'static str) -> bool {
+    fn restore(&mut self, saved: RestoredQueue) {
+        self.queue = saved.tracks.into();
+        self.current = Some(saved.index);
+        self.audio.duration = self
+            .current()
+            .and_then(|track| track.duration_ms)
+            .and_then(|ms| u64::try_from(ms).ok())
+            .map(Duration::from_millis);
+        self.resume_position = self
+            .audio
+            .duration
+            .map_or(saved.position, |duration| saved.position.min(duration));
+    }
+
+    fn position(&self) -> Duration {
+        if self.audio.player.is_some() {
+            self.audio.position()
+        } else {
+            self.resume_position
+        }
+    }
+
+    fn start(&mut self, index: usize, source: &'static str, position: Duration) -> bool {
         let Some(track) = self.queue.get(index) else {
             return false;
         };
         let switched_at = Instant::now();
-        match self.audio.play(track) {
-            Ok(()) => {
+        match self.audio.play(track, position) {
+            Ok(seek_failed) => {
                 if let Some(stats) = &mut self.stats {
                     stats.checkpoint(switched_at, true);
                     if !self.external_queue {
@@ -85,7 +123,8 @@ impl Playback {
                     }
                 }
                 self.current = Some(index);
-                self.error = None;
+                self.error = seek_failed.then(|| labels::SEEK_ERROR.to_owned());
+                self.resume_position = Duration::ZERO;
                 self.scrub_changed = None;
                 true
             }
@@ -99,7 +138,7 @@ impl Playback {
     fn advance(&mut self) {
         if let Some(current) = self.current {
             for index in current + 1..self.queue.len() {
-                if self.start(index, "linear") {
+                if self.start(index, "linear", Duration::ZERO) {
                     return;
                 }
             }
@@ -141,7 +180,13 @@ struct Desktop {
     visible: Vec<usize>,
     scroll: UniformListScrollHandle,
     playback: Playback,
-    artwork_sources: Vec<ArtworkSource>,
+    artwork: Artwork,
+    settings_scroll: ScrollHandle,
+    restore_pending: bool,
+    seek_needs_sync: bool,
+    checkpoint_at: Option<Instant>,
+    checkpoint_write: Option<Task<()>>,
+    audible_volume: f32,
 }
 
 impl Desktop {
@@ -158,6 +203,11 @@ impl Desktop {
         if let Some(volume) = settings.volume() {
             playback.audio.set_volume(volume);
         }
+        let audible_volume = if playback.audio.volume > 0.0 {
+            playback.audio.volume
+        } else {
+            Audio::default().volume
+        };
         let volume = cx.new(|_| {
             SliderState::new()
                 .min(0.0)
@@ -178,10 +228,10 @@ impl Desktop {
                     cx.notify();
                 }
             }),
-            cx.subscribe(&volume, |this, _, event, _| {
+            cx.subscribe(&volume, |this, _, event, cx| {
                 if let SliderEvent::Change(SliderValue::Single(value)) = event {
-                    this.playback.audio.set_volume(*value);
-                    this.pending_volume = Some(*value);
+                    this.set_volume(*value);
+                    cx.notify();
                 }
             }),
             cx.observe_window_bounds(window, |this, window, _| {
@@ -199,11 +249,19 @@ impl Desktop {
                     cx.notify();
                 }
             }),
-            cx.on_app_quit(|this, _| {
+            cx.on_app_quit(|this, cx| {
                 this.playback.stats.take();
-                std::future::ready(())
+                let write = this.finish_checkpoint(cx);
+                async move {
+                    if let Some(write) = write {
+                        write.await;
+                    }
+                }
             }),
-            cx.on_release(|this, _| {
+            cx.on_release(|this, cx| {
+                if let Some(write) = this.finish_checkpoint(cx) {
+                    cx.background_executor().block(write);
+                }
                 if (this.pending_volume.is_some() || this.pending_window.is_some())
                     && let Err(error) =
                         Settings::save_controls(this.pending_volume, this.pending_window)
@@ -235,9 +293,19 @@ impl Desktop {
             visible: Vec::new(),
             scroll: UniformListScrollHandle::new(),
             playback,
-            artwork_sources: Vec::new(),
+            artwork: Artwork::default(),
+            settings_scroll: ScrollHandle::new(),
+            restore_pending: true,
+            seek_needs_sync: false,
+            checkpoint_at: None,
+            checkpoint_write: None,
+            audible_volume,
         };
         desktop.refresh(cx);
+        if let Some(cache) = artwork::cache_directory() {
+            cx.background_spawn(async move { prune_cover_thumbnails(&cache) })
+                .detach();
+        }
         cx.spawn_in(window, async move |this, cx| {
             loop {
                 gpui::Timer::after(Duration::from_millis(250)).await;
@@ -267,6 +335,7 @@ impl Desktop {
         self.library_error = None;
         cx.notify();
         let directory = self.saved_directory.clone();
+        let restore_pending = self.restore_pending;
         let load = cx.background_spawn(async move {
             if let Some(change) = &change {
                 match change {
@@ -283,15 +352,37 @@ impl Desktop {
                 ),
             };
             let directory = directory.map_or_else(library::library_directory, Ok)?;
-            Catalog::open(&directory, &settings)
-                .map(|catalog| (directory, catalog, change, settings_error))
+            let catalog = Catalog::open(&directory, &settings)?;
+            let restore = if restore_pending {
+                restore_local_queue(&directory, &catalog.tracks, |path| {
+                    local_path(path).is_some_and(|path| path.is_file())
+                })
+            } else {
+                Ok(None)
+            };
+            Ok::<_, String>((directory, catalog, change, settings_error, restore))
         });
         cx.spawn(async move |this, cx| {
             let result = load.await;
             let _ = this.update(cx, |this, cx| {
                 this.loading_library = false;
                 match result {
-                    Ok((directory, catalog, change, settings_error)) => {
+                    Ok((directory, catalog, change, settings_error, restore)) => {
+                        this.restore_pending = false;
+                        this.artwork.invalidate = true;
+                        if this.playback.current.is_none() {
+                            match restore {
+                                Ok(Some(saved)) => {
+                                    this.playback.restore(saved);
+                                    this.seek_needs_sync = true;
+                                }
+                                Ok(None) => {}
+                                Err(error) => {
+                                    this.playback.error =
+                                        Some(format!("{} {error}", labels::QUEUE_RESTORE_ERROR));
+                                }
+                            }
+                        }
                         this.saved_directory = Some(directory);
                         this.saved = catalog;
                         this.settings_error = settings_error;
@@ -299,7 +390,9 @@ impl Desktop {
                             .retain(|path| this.saved.folders.contains_key(path));
                         if let Some(FolderChange::Add(path)) = change {
                             this.expanded_folders.insert(path.clone());
-                            this.page = Page::MusicFolder(path);
+                            if this.page != Page::Settings {
+                                this.page = Page::MusicFolder(path);
+                            }
                         }
                         let missing = match &this.page {
                             Page::MusicFolder(_) => this.music_folder().is_none(),
@@ -445,6 +538,7 @@ impl Desktop {
         let tokens: Vec<_> = query.split_whitespace().collect();
         self.visible = match &self.page {
             Page::Library => catalog.all_tracks.clone(),
+            Page::Settings => Vec::new(),
             Page::Folder if self.folder.is_none() => Vec::new(),
             Page::Folder => catalog.all_tracks.clone(),
             Page::MusicFolder(_) => self
@@ -505,7 +599,9 @@ impl Desktop {
         let previous = std::mem::replace(&mut self.playback.queue, queue);
         let external =
             std::mem::replace(&mut self.playback.external_queue, self.page == Page::Folder);
-        if !self.playback.start(index, "manual") {
+        if self.playback.start(index, "manual", Duration::ZERO) {
+            self.checkpoint(cx);
+        } else {
             self.playback.queue = previous;
             self.playback.external_queue = external;
         }
@@ -526,7 +622,10 @@ impl Desktop {
                 if let Some(stats) = &mut self.playback.stats {
                     stats.checkpoint(now, false);
                 }
+                self.checkpoint(cx);
             }
+        } else if let Some(index) = self.playback.current {
+            self.play_at(index, self.playback.resume_position, window, cx);
         } else if !self.visible.is_empty() {
             self.play_visible(0, window, cx);
         }
@@ -535,18 +634,75 @@ impl Desktop {
 
     fn previous(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(index) = self.playback.current.and_then(|index| index.checked_sub(1)) {
-            self.playback.start(index, "manual");
-            self.tick(window, cx);
-            cx.notify();
+            self.play_at(index, Duration::ZERO, window, cx);
         }
     }
 
     fn next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(index) = self.playback.current {
-            self.playback.start(index + 1, "manual");
-            self.tick(window, cx);
-            cx.notify();
+            self.play_at(index + 1, Duration::ZERO, window, cx);
         }
+    }
+
+    fn play_at(
+        &mut self,
+        index: usize,
+        position: Duration,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.playback.start(index, "manual", position) {
+            self.checkpoint(cx);
+        }
+        self.tick(window, cx);
+        cx.notify();
+    }
+
+    fn checkpoint(&mut self, cx: &App) {
+        let (Some(directory), Some(index)) = (self.saved_directory.clone(), self.playback.current)
+        else {
+            return;
+        };
+        let previous = self.checkpoint_write.take();
+        let queue = self.playback.queue.clone();
+        let position = self.playback.position();
+        self.checkpoint_at = Some(Instant::now());
+        self.checkpoint_write = Some(cx.background_executor().spawn(async move {
+            if let Some(previous) = previous {
+                previous.await;
+            }
+            if let Err(error) = save_local_queue(&directory, &queue, index, position) {
+                eprintln!("{} {error}", labels::QUEUE_SAVE_ERROR);
+            }
+        }));
+    }
+
+    fn finish_checkpoint(&mut self, cx: &App) -> Option<Task<()>> {
+        if self.checkpoint_at.is_some() && self.playback.playing() {
+            self.checkpoint(cx);
+        }
+        self.checkpoint_at = None;
+        self.checkpoint_write.take()
+    }
+
+    fn set_volume(&mut self, value: f32) {
+        if value > 0.0 {
+            self.audible_volume = value;
+        }
+        self.playback.audio.set_volume(value);
+        self.pending_volume = Some(value);
+    }
+
+    fn toggle_mute(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let volume = if self.playback.audio.volume > 0.0 {
+            0.0
+        } else {
+            self.audible_volume
+        };
+        self.set_volume(volume);
+        self.volume
+            .update(cx, |slider, cx| slider.set_value(volume, window, cx));
+        cx.notify();
     }
 
     fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -558,13 +714,22 @@ impl Desktop {
                 .map(|error| format!("{} {error}", labels::SETTINGS_ERROR));
             cx.notify();
         }
+        if std::mem::take(&mut self.seek_needs_sync) {
+            self.sync_seek(window, cx);
+        }
         let Some(player) = &self.playback.audio.player else {
             return;
         };
         if player.empty() {
             self.playback.advance();
+            self.checkpoint(cx);
         } else if player.is_paused() {
             return;
+        } else if self
+            .checkpoint_at
+            .is_none_or(|saved| saved.elapsed() >= Duration::from_secs(10))
+        {
+            self.checkpoint(cx);
         }
 
         if self.playback.scrub_changed.is_none() {
@@ -579,60 +744,14 @@ impl Desktop {
             .duration
             .filter(|duration| !duration.is_zero())
             .map_or(0.0, |duration| {
-                (audio.position().as_secs_f32() / duration.as_secs_f32()).clamp(0.0, 1.0)
+                (self.playback.position().as_secs_f32() / duration.as_secs_f32()).clamp(0.0, 1.0)
             });
         self.seek
             .update(cx, |seek, cx| seek.set_value(fraction, window, cx));
     }
 
-    fn now_playing_artwork(
-        &mut self,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) -> Option<Arc<RenderImage>> {
-        let current = self.playback.current;
-        let tracks = match current {
-            Some(index) => [
-                self.playback.queue.get(index),
-                self.playback.queue.get(index + 1),
-                index
-                    .checked_sub(1)
-                    .and_then(|index| self.playback.queue.get(index)),
-            ],
-            None => [
-                self.visible
-                    .first()
-                    .and_then(|&index| self.catalog().tracks.get(index)),
-                None,
-                None,
-            ],
-        };
-        let sources: Vec<_> = tracks
-            .into_iter()
-            .flatten()
-            .map(TrackArtwork::source)
-            .collect();
-        for source in self
-            .artwork_sources
-            .iter()
-            .filter(|source| !sources.contains(source))
-        {
-            if let Some(Some(image)) = window.get_asset::<TrackArtwork>(source, cx) {
-                cx.drop_image(image, Some(window));
-            }
-            cx.remove_asset::<TrackArtwork>(source);
-        }
-        self.artwork_sources = sources;
-        let (selected, nearby) = self.artwork_sources.split_first()?;
-        let artwork = window.use_asset::<TrackArtwork>(selected, cx).flatten();
-        for source in nearby {
-            window.use_asset::<TrackArtwork>(source, cx);
-        }
-        current.and(artwork)
-    }
-
     fn can_seek(&self) -> bool {
-        self.playback.audio.player.is_some()
+        self.playback.current.is_some()
             && self
                 .playback
                 .audio
@@ -660,11 +779,18 @@ impl Desktop {
         if self.playback.scrub_changed.take().is_none() {
             return;
         }
-        if let (Some(target), Some(player)) = (target, &self.playback.audio.player) {
-            self.playback.error = player
-                .try_seek(target)
-                .err()
-                .map(|_| labels::SEEK_ERROR.to_owned());
+        if let Some(target) = target {
+            if let Some(player) = &self.playback.audio.player {
+                self.playback.error = player
+                    .try_seek(target)
+                    .err()
+                    .map(|_| labels::SEEK_ERROR.to_owned());
+            } else {
+                self.playback.resume_position = target;
+            }
+            if self.playback.error.is_none() {
+                self.checkpoint(cx);
+            }
         }
         self.sync_seek(window, cx);
         cx.notify();
@@ -705,75 +831,79 @@ fn main() {
         _ => None,
     };
     let settings = Settings::load().unwrap_or_default();
-    Application::new().run(move |cx: &mut App| {
-        gpui_component::init(cx);
-        Theme::change(ThemeMode::Dark, None, cx);
-        let colors = &mut Theme::global_mut(cx).colors;
-        colors.primary = rgb(view::color::APRICOT).into();
-        colors.primary_foreground = rgb(view::color::INK).into();
-        colors.primary_hover = rgb(view::color::APRICOT).into();
-        colors.primary_active = rgb(view::color::APRICOT).into();
-        colors.accent = rgb(view::color::SELECTED).into();
-        colors.accent_foreground = rgb(view::color::TEXT).into();
+    Application::new()
+        .with_assets(icons::DesktopAssets)
+        .run(move |cx: &mut App| {
+            gpui_component::init(cx);
+            Theme::change(ThemeMode::Dark, None, cx);
+            let colors = &mut Theme::global_mut(cx).colors;
+            colors.primary = rgb(view::color::APRICOT).into();
+            colors.primary_foreground = rgb(view::color::INK).into();
+            colors.primary_hover = rgb(view::color::APRICOT).into();
+            colors.primary_active = rgb(view::color::APRICOT).into();
+            colors.accent = rgb(view::color::SELECTED).into();
+            colors.accent_foreground = rgb(view::color::TEXT).into();
 
-        cx.on_action(|_: &Quit, cx| cx.quit());
-        cx.set_menus(vec![Menu {
-            name: labels::APP_NAME.into(),
-            items: vec![
-                MenuItem::action(labels::OPEN_FOLDER, OpenFolder),
-                MenuItem::action(labels::RELOAD, Refresh),
-                MenuItem::separator(),
-                MenuItem::action(labels::QUIT, Quit),
-            ],
-        }]);
-        cx.bind_keys([
-            KeyBinding::new("space", TogglePlayback, Some("WispiePlayer && !Input")),
-            KeyBinding::new("secondary-f", FocusSearch, None),
-            KeyBinding::new("secondary-o", OpenFolder, None),
-            KeyBinding::new("secondary-r", Refresh, None),
-            KeyBinding::new("secondary-q", Quit, None),
-        ]);
-        cx.on_window_closed(|cx| cx.quit()).detach();
+            cx.on_action(|_: &Quit, cx| cx.quit());
+            cx.set_menus(vec![Menu {
+                name: labels::APP_NAME.into(),
+                items: vec![
+                    MenuItem::action(labels::OPEN_FOLDER, OpenFolder),
+                    MenuItem::action(labels::RELOAD, Refresh),
+                    MenuItem::action(labels::SETTINGS, OpenSettings),
+                    MenuItem::separator(),
+                    MenuItem::action(labels::QUIT, Quit),
+                ],
+            }]);
+            cx.bind_keys([
+                KeyBinding::new("space", TogglePlayback, Some("WispiePlayer && !Input")),
+                KeyBinding::new("secondary-f", FocusSearch, None),
+                KeyBinding::new("secondary-o", OpenFolder, None),
+                KeyBinding::new("secondary-r", Refresh, None),
+                KeyBinding::new("secondary-,", OpenSettings, None),
+                KeyBinding::new("secondary-q", Quit, None),
+            ]);
+            cx.on_window_closed(|cx| cx.quit()).detach();
 
-        let (width, height) = settings.window_size().unwrap_or((1180.0, 760.0));
-        let minimum = size(px(780.0), px(560.0));
-        let bounds = Bounds::centered(
-            None,
-            size(px(width).max(minimum.width), px(height).max(minimum.height)),
-            cx,
-        );
-        let bounds = if settings.maximized() {
-            WindowBounds::Maximized(bounds)
-        } else {
-            WindowBounds::Windowed(bounds)
-        };
-        let result = cx.open_window(
-            WindowOptions {
-                app_id: Some(settings::APP_ID.into()),
-                titlebar: Some(TitlebarOptions {
-                    title: Some(labels::APP_NAME.into()),
+            let (width, height) = settings.window_size().unwrap_or((1180.0, 760.0));
+            let minimum = size(px(780.0), px(560.0));
+            let bounds = Bounds::centered(
+                None,
+                size(px(width).max(minimum.width), px(height).max(minimum.height)),
+                cx,
+            );
+            let bounds = if settings.maximized() {
+                WindowBounds::Maximized(bounds)
+            } else {
+                WindowBounds::Windowed(bounds)
+            };
+            let result = cx.open_window(
+                WindowOptions {
+                    app_id: Some(settings::APP_ID.into()),
+                    titlebar: Some(TitlebarOptions {
+                        title: Some(labels::APP_NAME.into()),
+                        ..Default::default()
+                    }),
+                    window_bounds: Some(bounds),
+                    window_min_size: Some(minimum),
                     ..Default::default()
-                }),
-                window_bounds: Some(bounds),
-                window_min_size: Some(minimum),
-                ..Default::default()
-            },
-            |window, cx| {
-                let app = cx.new(|cx| {
-                    let mut app = Desktop::new(window, cx, &settings);
-                    if let Some(folder) = folder {
-                        app.scan_folder(folder, cx);
-                    }
-                    app
-                });
-                cx.new(|cx| Root::new(app, window, cx))
-            },
-        );
-        if let Err(error) = result {
-            eprintln!("{error}");
-            cx.quit();
-        } else {
-            cx.activate(true);
-        }
-    });
+                },
+                |window, cx| {
+                    let app = cx.new(|cx| {
+                        let mut app = Desktop::new(window, cx, &settings);
+                        if let Some(folder) = folder {
+                            app.scan_folder(folder, cx);
+                        }
+                        app
+                    });
+                    cx.new(|cx| Root::new(app, window, cx))
+                },
+            );
+            if let Err(error) = result {
+                eprintln!("{error}");
+                cx.quit();
+            } else {
+                cx.activate(true);
+            }
+        });
 }

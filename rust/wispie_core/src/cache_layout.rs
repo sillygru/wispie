@@ -630,19 +630,29 @@ pub fn prune(
             }
         }
 
-        if total > budget {
-            files.sort_unstable();
-            for (_, file, bytes) in files {
-                if total <= budget * 4 / 5 {
-                    break;
-                }
-                if fs::remove_file(file).is_ok() {
-                    total -= bytes;
-                    result.evicted += 1;
-                    result.bytes += bytes;
-                }
-            }
-        }
+        trim_cache_files(files, total, budget, &mut result);
     }
     result
+}
+
+pub(crate) fn trim_cache_files(
+    mut files: Vec<(Option<std::time::SystemTime>, PathBuf, u64)>,
+    mut total: u64,
+    budget: u64,
+    result: &mut Pruned,
+) {
+    if total <= budget {
+        return;
+    }
+    files.sort_unstable();
+    for (_, file, bytes) in files {
+        if total <= budget * 4 / 5 {
+            break;
+        }
+        if fs::remove_file(file).is_ok() {
+            total -= bytes;
+            result.evicted += 1;
+            result.bytes += bytes;
+        }
+    }
 }

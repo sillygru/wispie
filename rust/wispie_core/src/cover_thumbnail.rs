@@ -1,10 +1,46 @@
-use crate::{cache_layout::CacheName, cover, formats, image_sig::recover_embedded_cover, meta};
+use crate::{
+    cache_layout::{trim_cache_files, CacheName, Pruned},
+    cover, formats,
+    image_sig::recover_embedded_cover,
+    meta,
+};
 use image::codecs::png::PngEncoder;
 use image::{DynamicImage, ImageEncoder, RgbaImage};
 use libjpeg_turbo_rs::{Decoder, PixelFormat, ScalingFactor, Subsampling};
-use std::{fs, path::Path, time::UNIX_EPOCH};
+use std::{
+    fs,
+    path::Path,
+    sync::atomic::{AtomicUsize, Ordering},
+    time::UNIX_EPOCH,
+};
 
 const CACHE_DIRECTORY: &str = "cover_thumbnails_v1";
+const DISK_BUDGET: u64 = 128 * 1024 * 1024;
+static WRITES: AtomicUsize = AtomicUsize::new(0);
+
+pub fn prune_cover_thumbnails(cache: &Path) {
+    trim(&cache.join(CACHE_DIRECTORY));
+}
+
+fn trim(cache: &Path) {
+    let Ok(entries) = fs::read_dir(cache) else {
+        return;
+    };
+    let mut total = 0;
+    let mut files = Vec::new();
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().is_none_or(|ext| ext != "img") {
+            continue;
+        }
+        let Ok(metadata) = entry.metadata() else {
+            continue;
+        };
+        total += metadata.len();
+        files.push((metadata.modified().ok(), path, metadata.len()));
+    }
+    trim_cache_files(files, total, DISK_BUDGET, &mut Pruned::default());
+}
 
 /// Reads or creates a display-sized cover. The derivative is invalidated when
 /// its source changes, independently of the full-size library cover cache.
@@ -86,6 +122,11 @@ fn cached_thumbnail(
                     .is_some_and(|path| fs::create_dir_all(path).is_ok())
             {
                 cover::write_atomic(&target, &encoded);
+                if let Some(cache) = cache
+                    .filter(|_| (WRITES.fetch_add(1, Ordering::Relaxed) + 1).is_multiple_of(256))
+                {
+                    trim(cache);
+                }
             }
         }
     }

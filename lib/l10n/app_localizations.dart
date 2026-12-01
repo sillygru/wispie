@@ -117,6 +117,18 @@ abstract class AppLocalizations {
   /// **'Library'**
   String get desktopLibrary;
 
+  /// No description provided for @desktopSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Settings'**
+  String get desktopSettings;
+
+  /// No description provided for @desktopPlaybackSettings.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback'**
+  String get desktopPlaybackSettings;
+
   /// No description provided for @desktopAllTracks.
   ///
   /// In en, this message translates to:
@@ -273,6 +285,24 @@ abstract class AppLocalizations {
   /// **'Volume'**
   String get desktopVolume;
 
+  /// No description provided for @desktopMute.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute'**
+  String get desktopMute;
+
+  /// No description provided for @desktopUnmute.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute'**
+  String get desktopUnmute;
+
+  /// No description provided for @desktopNoMusicFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'No music folders added.'**
+  String get desktopNoMusicFolders;
+
   /// No description provided for @desktopLoading.
   ///
   /// In en, this message translates to:
@@ -344,6 +374,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not play this track.'**
   String get desktopPlaybackError;
+
+  /// No description provided for @desktopQueueRestoreError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not restore the listening queue.'**
+  String get desktopQueueRestoreError;
+
+  /// No description provided for @desktopQueueSaveError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the listening queue.'**
+  String get desktopQueueSaveError;
 
   /// No description provided for @desktopSeekError.
   ///
