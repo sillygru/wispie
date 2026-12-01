@@ -201,11 +201,17 @@ abstract class AppLocalizations {
   /// **'Quit Wispie'**
   String get desktopQuit;
 
-  /// Placeholder describing the desktop library search fields.
+  /// Placeholder in the desktop catalogue search box.
   ///
   /// In en, this message translates to:
-  /// **'Search tracks, artists, albums'**
+  /// **'Search library'**
   String get desktopSearch;
+
+  /// Tooltip on a desktop search result showing the lyric line that matched the query.
+  ///
+  /// In en, this message translates to:
+  /// **'Includes “{line}”'**
+  String desktopSearchLyricsIncludes(String line);
 
   /// Column heading for a track name in the desktop library.
   ///

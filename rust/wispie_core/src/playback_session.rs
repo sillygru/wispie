@@ -87,6 +87,7 @@ pub fn restore_local_queue(
                 .collect(),
             path: text("url").to_owned(),
             cover: song["cover_url"].as_str().map(str::to_owned),
+            has_lyrics: song["has_lyrics"].as_bool().unwrap_or_default(),
             duration_ms: song["duration"]
                 .as_f64()
                 .filter(|value| *value > 0.0)

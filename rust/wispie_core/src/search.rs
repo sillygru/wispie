@@ -7,7 +7,13 @@ use crate::model::{
 };
 use serde_json::json;
 use std::cmp::Ordering;
+use std::collections::HashSet;
 use std::sync::{OnceLock, RwLock};
+
+mod fuzzy_index;
+mod library_index;
+
+pub use library_index::{LibrarySearchHit, LibrarySearchIndex, SearchFilter};
 
 const FUZZY_LIMIT: usize = 30;
 
@@ -94,23 +100,22 @@ fn word_match_score(text: &str, tokens: &[&str]) -> u8 {
     if text.is_empty() {
         return 2;
     }
-    let words = word_split(text);
-    if words.is_empty() {
-        return 2;
-    }
-
     let mut score = 0;
     for token in tokens {
-        if words.iter().any(|word| word == token) {
-            continue;
-        }
-        if words.iter().any(|word| word.starts_with(token)) {
-            if score < 1 {
-                score = 1;
+        let mut best = 2;
+        for word in words(text) {
+            if word == *token {
+                best = 0;
+                break;
             }
-            continue;
+            if word.starts_with(token) {
+                best = 1;
+            }
         }
-        return 2;
+        if best == 2 {
+            return best;
+        }
+        score = score.max(best);
     }
     score
 }
@@ -127,6 +132,7 @@ static PREPARED: OnceLock<RwLock<Option<Prepared>>> = OnceLock::new();
 struct Prepared {
     generation: u64,
     songs: Vec<FuzzySong>,
+    index: fuzzy_index::FuzzyIndex,
 }
 
 fn prepared_slot() -> &'static RwLock<Option<Prepared>> {
@@ -136,12 +142,20 @@ fn prepared_slot() -> &'static RwLock<Option<Prepared>> {
 /// Stages the whole library once, so a keystroke only crosses with its tokens.
 pub fn prepare(request: PrepareRequest, emitter: &Emitter) -> Result<(), String> {
     let count = request.songs.len();
+    let index = fuzzy_index::FuzzyIndex::new(request.songs.iter().map(|song| {
+        [
+            song.title().to_lowercase(),
+            song.artist().to_lowercase(),
+            song.album().to_lowercase(),
+        ]
+    }));
     let mut slot = prepared_slot()
         .write()
         .map_err(|_| "search cache poisoned".to_string())?;
     *slot = Some(Prepared {
         generation: request.generation,
         songs: request.songs,
+        index,
     });
     emitter.emit(Emit::Json(json!({ "count": count })));
     Ok(())
@@ -160,21 +174,19 @@ pub fn fuzzy(request: FuzzyRequest, emitter: &Emitter) -> Result<(), String> {
     }
 
     let songs = &prepared.songs;
-    let mut scored: Vec<Scored> = Vec::new();
-
-    for (index, song) in songs.iter().enumerate() {
-        if request.exclude.iter().any(|name| name == song.filename()) {
-            continue;
-        }
-        if let Some((field, cost)) = first_matching_field(song, &request) {
-            scored.push(Scored {
-                cost: cost * 10 + field.rank() as i64,
-                field,
-                taste: song.taste(),
-                index,
-            });
-        }
-    }
+    let excluded: HashSet<_> = request.exclude.iter().map(String::as_str).collect();
+    let fields = [request.titles, request.artists, request.albums];
+    let mut scored: Vec<_> = prepared
+        .index
+        .query(request.tokens.iter().map(String::as_str))
+        .matches(fields, |index| !excluded.contains(songs[index].filename()))
+        .map(|(index, field, cost)| Scored {
+            cost,
+            field,
+            taste: songs[index].taste(),
+            index,
+        })
+        .collect();
 
     scored.sort_by(|a, b| {
         a.cost
@@ -201,144 +213,13 @@ pub fn fuzzy(request: FuzzyRequest, emitter: &Emitter) -> Result<(), String> {
 }
 
 struct Scored {
-    cost: i64,
+    cost: usize,
     field: FuzzyField,
     taste: f64,
     index: usize,
 }
 
-/// Field order is also the rank: a title hit beats an artist hit.
-fn first_matching_field(song: &FuzzySong, request: &FuzzyRequest) -> Option<(FuzzyField, i64)> {
-    for field in fields_of(request) {
-        let lower = text_of(song, field).to_lowercase();
-        if let Some(cost) = fuzzy_field_cost(&request.tokens, &lower) {
-            return Some((field, cost));
-        }
-    }
-    None
-}
-
-fn fields_of(request: &FuzzyRequest) -> Vec<FuzzyField> {
-    let mut fields = Vec::new();
-    if request.titles {
-        fields.push(FuzzyField::Songs);
-    }
-    if request.artists {
-        fields.push(FuzzyField::Artists);
-    }
-    if request.albums {
-        fields.push(FuzzyField::Albums);
-    }
-    fields
-}
-
-fn text_of(song: &FuzzySong, field: FuzzyField) -> &str {
-    match field {
-        FuzzyField::Songs => song.title(),
-        FuzzyField::Artists => song.artist(),
-        FuzzyField::Albums => song.album(),
-    }
-}
-
-/// Total typo cost if every token matches some word within tolerance.
-fn fuzzy_field_cost(tokens: &[String], text: &str) -> Option<i64> {
-    if text.is_empty() {
-        return None;
-    }
-    let words = word_split(text);
-    let mut total = 0i64;
-
-    for token in tokens {
-        let token_units: Vec<u16> = token.encode_utf16().collect();
-        let token_len = token_units.len();
-        let max_cost = if token_len <= 3 {
-            0
-        } else if token_len <= 7 {
-            1
-        } else {
-            2
-        };
-
-        let mut best: Option<i64> = None;
-        for word in &words {
-            let word_units: Vec<u16> = word.encode_utf16().collect();
-            if word_units.len() < token_len.saturating_sub(max_cost) {
-                continue;
-            }
-            // Prefix compare so a half-typed, slightly wrong word still matches.
-            let head = if word_units.len() > token_len {
-                &word_units[..token_len]
-            } else {
-                &word_units[..]
-            };
-            let distance = edit_distance(&token_units, head, max_cost as i64);
-            if distance <= max_cost as i64 && best.map(|b| distance < b).unwrap_or(true) {
-                best = Some(distance);
-            }
-        }
-        total += best?;
-    }
-    Some(total)
-}
-
-/// Optimal string alignment distance, over UTF-16 units like `codeUnitAt`.
-fn edit_distance(a: &[u16], b: &[u16], limit: i64) -> i64 {
-    let limit = limit.max(0) as usize;
-    if a.len().abs_diff(b.len()) > limit {
-        return limit as i64 + 1;
-    }
-
-    let mut prev2 = vec![0usize; b.len() + 1];
-    let mut prev: Vec<usize> = (0..=b.len()).collect();
-    let mut cur = vec![0usize; b.len() + 1];
-
-    for i in 1..=a.len() {
-        cur[0] = i;
-        let mut row_min = cur[0];
-        for j in 1..=b.len() {
-            let cost = usize::from(a[i - 1] != b[j - 1]);
-            let mut value = prev[j - 1] + cost;
-            if prev[j] + 1 < value {
-                value = prev[j] + 1;
-            }
-            if cur[j - 1] + 1 < value {
-                value = cur[j - 1] + 1;
-            }
-            if i > 1
-                && j > 1
-                && a[i - 1] == b[j - 2]
-                && a[i - 2] == b[j - 1]
-                && prev2[j - 2] + 1 < value
-            {
-                value = prev2[j - 2] + 1;
-            }
-            cur[j] = value;
-            if value < row_min {
-                row_min = value;
-            }
-        }
-        if row_min > limit {
-            return limit as i64 + 1;
-        }
-        std::mem::swap(&mut prev2, &mut prev);
-        std::mem::swap(&mut prev, &mut cur);
-    }
-    prev[b.len()] as i64
-}
-
-/// Splits on anything that is not a letter or a digit, as `[^\p{L}\p{N}]+`.
-fn word_split(text: &str) -> Vec<String> {
-    let mut words = Vec::new();
-    let mut current = String::new();
-    for ch in text.chars() {
-        if ch.is_alphanumeric() {
-            current.push(ch);
-        } else if !current.is_empty() {
-            words.push(std::mem::take(&mut current));
-        }
-    }
-    if !current.is_empty() {
-        words.push(current);
-    }
-    words
+fn words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(|ch: char| !ch.is_alphanumeric())
+        .filter(|word| !word.is_empty())
 }

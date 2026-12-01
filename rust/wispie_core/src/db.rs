@@ -16,7 +16,7 @@ mod identity;
 mod maintenance;
 pub(crate) mod playback;
 mod restore;
-mod search_index;
+pub(crate) mod search_index;
 mod smart_queue;
 mod song_files;
 mod sync_store;
@@ -703,6 +703,7 @@ pub struct LibraryTrack {
     pub path: String,
     pub cover: Option<String>,
     pub duration_ms: Option<i64>,
+    pub has_lyrics: bool,
 }
 
 #[derive(serde::Serialize)]
@@ -887,6 +888,7 @@ fn library_tracks(connection: &Connection) -> Result<Vec<LibraryTrack>, String> 
                 path: row.get::<_, Option<String>>("url")?.unwrap_or_default(),
                 cover: row.get("cover_url")?,
                 duration_ms: row.get("duration_ms")?,
+                has_lyrics: row.get::<_, Option<i64>>("has_lyrics")?.unwrap_or(0) != 0,
             })
         })
         .map_err(|error| error.to_string())?

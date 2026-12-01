@@ -4,6 +4,8 @@ mod transport;
 
 use std::{ops::Range, path::Path, sync::Arc, time::Duration};
 
+use wispie_core::SearchFilter;
+
 use super::{
     Desktop, FocusSearch, OpenFolder, OpenSettings, Page, PanelTab, Refresh, TogglePlayback, labels,
 };
@@ -19,6 +21,7 @@ use gpui_component::{
     menu::{ContextMenuExt, PopupMenuItem},
     scroll::ScrollableElement,
     slider::Slider,
+    tooltip::Tooltip,
 };
 
 pub(crate) mod color {
@@ -423,6 +426,7 @@ fn catalog(app: &Desktop, columns: Columns, cx: &Context<Desktop>) -> impl IntoE
     };
     let empty = if (app.page == Page::Folder && app.loading_folder)
         || (app.page != Page::Folder && app.loading_library)
+        || app.search_task.is_some()
     {
         labels::LOADING
     } else if app.page == Page::Library && app.saved.tracks.is_empty() {
@@ -505,6 +509,7 @@ fn catalog(app: &Desktop, columns: Columns, cx: &Context<Desktop>) -> impl IntoE
                         ),
                 ),
         )
+        .child(search_filters(app, cx))
         .when_some(error, |layout, error| {
             layout.child(div().pb_3().text_color(rgb(color::APRICOT)).child(error))
         })
@@ -563,6 +568,34 @@ fn catalog(app: &Desktop, columns: Columns, cx: &Context<Desktop>) -> impl IntoE
                         .vertical_scrollbar(&app.scroll),
                 )
         })
+}
+
+fn search_filters(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
+    div().flex().flex_wrap().gap_2().pb_3().children(
+        [
+            ("search-all", labels::SEARCH_ALL, SearchFilter::All),
+            ("search-songs", labels::SEARCH_SONGS, SearchFilter::Songs),
+            (
+                "search-artists",
+                labels::SEARCH_ARTISTS,
+                SearchFilter::Artists,
+            ),
+            ("search-albums", labels::SEARCH_ALBUMS, SearchFilter::Albums),
+            ("search-lyrics", labels::LYRICS, SearchFilter::Lyrics),
+        ]
+        .into_iter()
+        .map(|(id, label, filter)| {
+            Button::new(id)
+                .small()
+                .ghost()
+                .label(label)
+                .selected(app.search_filter == filter)
+                .on_click(cx.listener(move |app, _, _, cx| {
+                    app.search_filter = filter;
+                    app.search_visible(cx);
+                }))
+        }),
+    )
 }
 
 fn page_title(title: &str) -> gpui::Div {
@@ -636,7 +669,8 @@ fn track_row(
     window: &mut Window,
     cx: &mut Context<Desktop>,
 ) -> impl IntoElement + use<> {
-    let track_index = app.visible[index];
+    let hit = app.visible[index];
+    let track_index = hit.index;
     let track = if app.page == Page::Folder {
         app.folder
             .as_ref()
@@ -644,6 +678,10 @@ fn track_row(
     } else {
         &app.saved
     };
+    let lyric_tooltip = track
+        .search
+        .lyric_line(hit)
+        .map(|line| SharedString::from(labels::SEARCH_LYRICS_INCLUDES.replace("{line}", line)));
     let track = &track.tracks[track_index];
     let cover = app.artwork.get(track, false, window, cx);
     let favorite = app.page != Page::Folder && app.saved.is_favorite(track_index);
@@ -693,7 +731,10 @@ fn track_row(
                         )
                     },
                 ),
-        );
+        )
+        .when(lyric_tooltip.is_some(), |title| {
+            title.child(glyph(Glyph::Lyrics).text_color(rgb(color::APRICOT)))
+        });
     track_columns(
         track_title,
         (columns != Columns::Compact).then_some(track.artist.as_str()),
@@ -732,6 +773,13 @@ fn track_row(
     .h(px(ROW_HEIGHT))
     .rounded_lg()
     .id(index)
+    .when_some(lyric_tooltip, |row, tooltip| {
+        row.tooltip(move |window, cx| {
+            Tooltip::new(tooltip.clone())
+                .max_w(px(SEARCH_WIDTH))
+                .build(window, cx)
+        })
+    })
     .when(playing, |row| row.bg(rgb(color::SELECTED)))
     .cursor_pointer()
     .hover(|row| row.bg(rgb(color::HOVER)))

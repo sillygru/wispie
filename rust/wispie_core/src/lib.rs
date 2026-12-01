@@ -83,6 +83,7 @@ pub use recommendations::{
 pub use scan::{
     browse_audio_folder, browse_audio_folder_excluding, browse_audio_folder_with_directories,
 };
+pub use search::{LibrarySearchHit, LibrarySearchIndex, SearchFilter};
 pub use sync_checkpoint::{CheckpointGuard, CloudCheckpoint, LocalCheckpoint};
 
 pub use youtube::{catalogue_request, page_request};

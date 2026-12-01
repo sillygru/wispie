@@ -139,9 +139,15 @@ pub fn read_sidecar(song: &Path) -> TrackLyrics {
     let Some(filename) = song.file_name().and_then(|name| name.to_str()) else {
         return TrackLyrics::default();
     };
-    let index = index_directories([directory]);
+    read_indexed_sidecar(&index_directories([directory]), filename)
+}
+
+pub(crate) fn read_indexed_sidecar(
+    index: &crate::lyrics_files::LyricsIndex,
+    filename: &str,
+) -> TrackLyrics {
     let mut best = TrackLyrics::default();
-    for path in lookup(&index, filename).into_iter().flatten() {
+    for path in lookup(index, filename).into_iter().flatten() {
         let Ok(bytes) = fs::read(path) else {
             continue;
         };

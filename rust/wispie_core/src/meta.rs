@@ -2,6 +2,7 @@
 //! Same containers, no per-frame Dart objects, duration from stream properties.
 
 use lofty::config::{ParseOptions, ParsingMode, WriteOptions};
+use lofty::file::TaggedFile;
 use lofty::picture::{Picture, PictureType};
 use lofty::prelude::*;
 use lofty::probe::Probe;
@@ -67,10 +68,7 @@ pub fn read_tags(path: &Path, want_picture: bool) -> Result<Tags, String> {
         .get_string(ItemKey::Year)
         .or_else(|| tag.get_string(ItemKey::RecordingDate))
         .and_then(parse_year);
-    tags.has_lyrics = tag
-        .get_string(ItemKey::Lyrics)
-        .map(|lyrics| !lyrics.trim().is_empty())
-        .unwrap_or(false);
+    tags.has_lyrics = lyrics_tag(&tagged).is_some();
 
     if want_picture {
         if let Some(picture) = tag.pictures().first() {
@@ -79,6 +77,28 @@ pub fn read_tags(path: &Path, want_picture: bool) -> Result<Tags, String> {
     }
 
     Ok(tags)
+}
+
+fn lyrics_tag(tagged: &TaggedFile) -> Option<&str> {
+    tagged
+        .primary_tag()
+        .into_iter()
+        .chain(tagged.tags())
+        .filter_map(|tag| tag.get_string(ItemKey::Lyrics))
+        .find(|lyrics| !lyrics.trim().is_empty())
+}
+
+pub(crate) fn read_lyrics_tag(path: &Path) -> Option<String> {
+    let tagged = Probe::open(path)
+        .ok()?
+        .options(
+            ParseOptions::new()
+                .read_cover_art(false)
+                .read_properties(false),
+        )
+        .read()
+        .ok()?;
+    lyrics_tag(&tagged).map(crate::search_index::plain_text)
 }
 
 pub fn read_cover_picture(path: &Path) -> Result<Option<Vec<u8>>, String> {

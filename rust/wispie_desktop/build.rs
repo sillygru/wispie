@@ -10,6 +10,10 @@ fn main() {
 
     for (key, value) in labels {
         let key = match key.as_str() {
+            "libraryAll" => "SearchAll",
+            "gradientDetailSongs" => "SearchSongs",
+            "searchFilterArtists" => "SearchArtists",
+            "gradientDetailAlbums" => "SearchAlbums",
             "profileShuffleSection" => "Shuffle",
             "profileSmart" => "SmartShuffle",
             "profileFamiliar" => "ShuffleFamiliar",

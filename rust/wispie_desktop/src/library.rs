@@ -8,7 +8,8 @@ use url::Url;
 #[cfg(target_os = "macos")]
 use wispie_core::{LIBRARY_DATA_FILE, LIBRARY_STATS_FILE};
 use wispie_core::{
-    Library, LibraryList, LibraryTrack, browse_audio_folder, browse_audio_folder_with_directories,
+    Library, LibraryList, LibrarySearchIndex, LibraryTrack, browse_audio_folder,
+    browse_audio_folder_with_directories,
 };
 
 use crate::settings::Settings;
@@ -34,7 +35,7 @@ pub struct Catalog {
     pub favorites: HashSet<String>,
     pub folder_roots: Vec<PathBuf>,
     pub folders: BTreeMap<PathBuf, MusicFolder>,
-    search_text: Vec<String>,
+    pub search: Arc<LibrarySearchIndex>,
 }
 
 impl Catalog {
@@ -81,7 +82,7 @@ impl Catalog {
                 Err(error) => folder.error = Some(error),
             }
         }
-        let mut catalog = Self::from_tracks(tracks);
+        let mut catalog = Self::from_tracks(tracks, Some(directory));
         let by_name: HashMap<_, _> = catalog
             .all_tracks
             .iter()
@@ -131,10 +132,10 @@ impl Catalog {
     }
 
     pub fn folder(path: &Path) -> Result<Self, String> {
-        browse_audio_folder(path).map(Self::from_tracks)
+        browse_audio_folder(path).map(|tracks| Self::from_tracks(tracks, None))
     }
 
-    fn from_tracks(tracks: Vec<LibraryTrack>) -> Self {
+    fn from_tracks(tracks: Vec<LibraryTrack>, directory: Option<&Path>) -> Self {
         let mut names = HashSet::new();
         let mut tracks: Vec<_> = tracks
             .into_iter()
@@ -151,28 +152,13 @@ impl Catalog {
             .filter_map(|(index, (_, first))| first.then_some(index))
             .collect();
         let tracks: Vec<_> = tracks.into_iter().map(|(track, _)| track).collect();
-        let search_text = tracks
-            .iter()
-            .map(|track| {
-                format!(
-                    "{} {} {} {}",
-                    track.title, track.artist, track.album, track.filename
-                )
-                .to_lowercase()
-            })
-            .collect();
+        let search = Arc::new(LibrarySearchIndex::new(&tracks, directory, local_path));
         Self {
             tracks: tracks.into(),
             all_tracks,
-            search_text,
+            search,
             ..Self::default()
         }
-    }
-
-    pub fn matches(&self, index: usize, tokens: &[&str]) -> bool {
-        tokens
-            .iter()
-            .all(|token| self.search_text[index].contains(token))
     }
 
     pub fn is_favorite(&self, index: usize) -> bool {

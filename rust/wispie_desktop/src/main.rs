@@ -31,7 +31,7 @@ use gpui_component::{
     slider::{SliderEvent, SliderState, SliderValue},
 };
 use wispie_core::{
-    LIBRARY_DATA_FILE, Library, LibraryTrack,
+    LIBRARY_DATA_FILE, Library, LibrarySearchHit, LibraryTrack, SearchFilter,
     playback_session::{RestoredQueue, restore_local_queue, save_local_queue},
     prune_cover_thumbnails,
 };
@@ -194,7 +194,11 @@ struct Desktop {
     page: Page,
     expanded_folders: HashSet<PathBuf>,
     sidebar_scroll: ScrollHandle,
-    visible: Vec<usize>,
+    visible: Vec<LibrarySearchHit>,
+    search_scope: Vec<usize>,
+    search_members: Arc<[bool]>,
+    search_filter: SearchFilter,
+    search_task: Option<Task<()>>,
     scroll: UniformListScrollHandle,
     playback: Playback,
     shuffle: Shuffle,
@@ -244,7 +248,7 @@ impl Desktop {
         let subscriptions = [
             cx.subscribe(&search, |this, _, event, cx| {
                 if matches!(event, InputEvent::Change) {
-                    this.update_visible(cx);
+                    this.search_visible(cx);
                 }
             }),
             cx.subscribe(&seek, |this, _, _, cx| {
@@ -329,6 +333,10 @@ impl Desktop {
             expanded_folders: HashSet::new(),
             sidebar_scroll: ScrollHandle::new(),
             visible: Vec::new(),
+            search_scope: Vec::new(),
+            search_members: Arc::default(),
+            search_filter: SearchFilter::default(),
+            search_task: None,
             scroll: UniformListScrollHandle::new(),
             playback,
             shuffle,
@@ -581,9 +589,7 @@ impl Desktop {
 
     fn update_visible(&mut self, cx: &mut Context<Self>) {
         let catalog = self.catalog();
-        let query = self.search.read(cx).value().to_lowercase();
-        let tokens: Vec<_> = query.split_whitespace().collect();
-        self.visible = match &self.page {
+        self.search_scope = match &self.page {
             Page::Library => catalog.all_tracks.clone(),
             Page::Settings => Vec::new(),
             Page::Folder if self.folder.is_none() => Vec::new(),
@@ -604,11 +610,46 @@ impl Desktop {
                 .find(|playlist| &playlist.id == id)
                 .map(|playlist| playlist.tracks.clone())
                 .unwrap_or_default(),
+        };
+        let mut members = vec![false; self.catalog().tracks.len()];
+        for &index in &self.search_scope {
+            members[index] = true;
         }
-        .into_iter()
-        .filter(|index| catalog.matches(*index, &tokens))
-        .collect();
-        self.scroll.scroll_to_item(0, ScrollStrategy::Top);
+        self.search_members = members.into();
+        self.visible.clear();
+        self.search_visible(cx);
+    }
+
+    fn search_visible(&mut self, cx: &mut Context<Self>) {
+        self.search_task = None;
+        let query = self.search.read(cx).value();
+        if query.trim().is_empty() || self.search_scope.is_empty() {
+            self.visible.clear();
+            self.visible.extend(
+                self.search_scope
+                    .iter()
+                    .copied()
+                    .map(LibrarySearchHit::from),
+            );
+            self.scroll.scroll_to_item(0, ScrollStrategy::Top);
+            cx.notify();
+            return;
+        }
+
+        let search = self.catalog().search.clone();
+        let members = self.search_members.clone();
+        let filter = self.search_filter;
+        let results = cx
+            .background_spawn(async move { search.search(&query, filter, |index| members[index]) });
+        self.search_task = Some(cx.spawn(async move |entity, cx| {
+            let results = results.await;
+            let _ = entity.update(cx, |this, cx| {
+                this.visible = results;
+                this.search_task = None;
+                this.scroll.scroll_to_item(0, ScrollStrategy::Top);
+                cx.notify();
+            });
+        }));
         cx.notify();
     }
 
@@ -642,7 +683,7 @@ impl Desktop {
         let queue = self
             .visible
             .iter()
-            .map(|&index| catalog.tracks[index].clone())
+            .map(|hit| catalog.tracks[hit.index].clone())
             .collect();
         let previous = std::mem::replace(&mut self.playback.queue, queue);
         let external =

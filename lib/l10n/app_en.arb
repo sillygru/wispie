@@ -63,9 +63,18 @@
   "@desktopQuit": {
     "description": "Desktop app menu action that exits Wispie."
   },
-  "desktopSearch": "Search tracks, artists, albums",
+  "desktopSearch": "Search library",
   "@desktopSearch": {
-    "description": "Placeholder describing the desktop library search fields."
+    "description": "Placeholder in the desktop catalogue search box."
+  },
+  "desktopSearchLyricsIncludes": "Includes “{line}”",
+  "@desktopSearchLyricsIncludes": {
+    "description": "Tooltip on a desktop search result showing the lyric line that matched the query.",
+    "placeholders": {
+      "line": {
+        "type": "String"
+      }
+    }
   },
   "desktopTrack": "Track",
   "@desktopTrack": {

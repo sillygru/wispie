@@ -84,6 +84,7 @@ pub fn browse_audio_folder_with_directories(
                 path: song.url,
                 cover: song.cover_url,
                 duration_ms: song.duration.map(|seconds| (seconds * 1000.0) as i64),
+                has_lyrics: song.has_lyrics,
             })),
             Emit::Done {
                 unreachable: failed,

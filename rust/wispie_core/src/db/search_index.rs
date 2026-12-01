@@ -1,8 +1,26 @@
+use std::{collections::HashMap, path::Path};
+
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
 
 use super::{in_transaction, read_rows, row_to_json, text_field, with};
 use crate::search_index::{criteria, matches_json};
+
+pub(crate) fn indexed_lyrics(directory: &Path) -> Result<HashMap<String, String>, String> {
+    let path = directory.join("wispie_search_index.db");
+    if !path.try_exists().map_err(|error| error.to_string())? {
+        return Ok(HashMap::new());
+    }
+    let (db, _, _) = super::open_connection(&path, None, None, true, 0)?;
+    let mut statement = db.prepare(
+        "SELECT filename, lyrics_content FROM search_index WHERE lyrics_content IS NOT NULL AND lyrics_content != ''",
+    ).map_err(|error| error.to_string())?;
+    let rows = statement
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .map_err(|error| error.to_string())?;
+    rows.collect::<Result<_, _>>()
+        .map_err(|error| error.to_string())
+}
 
 pub(super) fn create(db: &Connection) -> Result<(), String> {
     db.execute_batch(

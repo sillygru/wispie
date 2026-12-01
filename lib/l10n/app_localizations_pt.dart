@@ -58,7 +58,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get desktopQuit => 'Sair do Wispie';
 
   @override
-  String get desktopSearch => 'Pesquisar faixas, artistas e álbuns';
+  String get desktopSearch => 'Pesquisar na biblioteca';
+
+  @override
+  String desktopSearchLyricsIncludes(String line) {
+    return 'Contém “$line”';
+  }
 
   @override
   String get desktopTrack => 'Faixa';
@@ -6274,7 +6279,12 @@ class AppLocalizationsPtPt extends AppLocalizationsPt {
   String get desktopQuit => 'Sair do Wispie';
 
   @override
-  String get desktopSearch => 'Pesquisar faixas, artistas e álbuns';
+  String get desktopSearch => 'Pesquisar na biblioteca';
+
+  @override
+  String desktopSearchLyricsIncludes(String line) {
+    return 'Contém «$line»';
+  }
 
   @override
   String get desktopTrack => 'Faixa';

@@ -58,7 +58,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopQuit => 'Quit Wispie';
 
   @override
-  String get desktopSearch => 'Search tracks, artists, albums';
+  String get desktopSearch => 'Search library';
+
+  @override
+  String desktopSearchLyricsIncludes(String line) {
+    return 'Includes “$line”';
+  }
 
   @override
   String get desktopTrack => 'Track';

@@ -42,7 +42,7 @@ impl Desktop {
         let tracks: Vec<_> = self
             .visible
             .iter()
-            .map(|&index| catalog.tracks[index].clone())
+            .map(|hit| catalog.tracks[hit.index].clone())
             .collect();
         let external = self.page == Page::Folder;
         let settings = self.shuffle.settings;
