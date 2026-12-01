@@ -1,5 +1,6 @@
 use rusqlite::{params, Connection, OptionalExtension};
 use serde_json::{json, Value};
+use std::path::Path;
 
 use super::{arguments, in_transaction, read_rows, text_field, with};
 
@@ -70,11 +71,27 @@ fn write(db: &mut Connection, payload: &Value) -> Result<Value, String> {
         .ok_or("missing playback events")?;
     let hlc = payload["hlc"].as_i64().ok_or("missing playback clock")?;
     let sync = payload["sync"].as_bool().unwrap_or(false);
+    write_events(db, events, hlc, sync)?;
+    Ok(json!({}))
+}
+
+pub(crate) fn write_local_events(directory: &Path, events: &[Value]) -> Result<(), String> {
+    let (mut db, _, _) = super::open_connection(
+        &directory.join(super::LIBRARY_STATS_FILE),
+        Some("stats"),
+        Some(true),
+        false,
+        crate::hlc::now(),
+    )?;
+    write_events(&mut db, events, crate::hlc::now(), false)
+}
+
+fn write_events(db: &mut Connection, events: &[Value], hlc: i64, sync: bool) -> Result<(), String> {
     in_transaction(db, |db| {
         for event in events {
             write_event(db, event, hlc, sync)?;
         }
-        Ok(json!({}))
+        Ok(())
     })
 }
 
@@ -203,7 +220,7 @@ fn write_event(db: &Connection, event: &Value, hlc: i64, sync: bool) -> Result<(
     Ok(())
 }
 
-fn event_uid() -> Result<String, String> {
+pub(crate) fn event_uid() -> Result<String, String> {
     let mut bytes = [0; 16];
     getrandom::getrandom(&mut bytes).map_err(|error| error.to_string())?;
     bytes[6] = (bytes[6] & 0x0f) | 0x40;

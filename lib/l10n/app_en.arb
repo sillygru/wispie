@@ -6,6 +6,9 @@
   "desktopPlaylists": "Playlists",
   "desktopFolder": "Music folder",
   "desktopMusicFolders": "Music folders",
+  "desktopExpandFolder": "Expand folder",
+  "desktopCollapseFolder": "Collapse folder",
+  "desktopRemoveFromLibrary": "Remove from library",
   "desktopOpenFolder": "Open music folder",
   "desktopReload": "Refresh library",
   "desktopQuit": "Quit Wispie",
@@ -37,6 +40,7 @@
   "desktopSettingsError": "Could not access Wispie settings.",
   "desktopPlaybackError": "Could not play this track.",
   "desktopSeekError": "This track could not be moved to that position.",
+  "desktopStatsError": "Could not save listening history.",
   "desktopTracksCount": "{count} tracks",
   "@desktopTracksCount": {
     "placeholders": { "count": { "type": "int" } }

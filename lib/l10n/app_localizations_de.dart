@@ -30,6 +30,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get desktopMusicFolders => 'Music folders';
 
   @override
+  String get desktopExpandFolder => 'Expand folder';
+
+  @override
+  String get desktopCollapseFolder => 'Collapse folder';
+
+  @override
+  String get desktopRemoveFromLibrary => 'Remove from library';
+
+  @override
   String get desktopOpenFolder => 'Open music folder';
 
   @override
@@ -124,6 +133,9 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get desktopSeekError =>
       'This track could not be moved to that position.';
+
+  @override
+  String get desktopStatsError => 'Could not save listening history.';
 
   @override
   String desktopTracksCount(int count) {

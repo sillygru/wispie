@@ -26,6 +26,7 @@ mod image_sig;
 mod insights;
 mod library_repair;
 mod library_view;
+pub mod listening;
 mod lrclib_match;
 mod lyrics_files;
 mod lyrics_view;
@@ -75,7 +76,9 @@ pub use recommendations::{
     Recommendation, RecommendationListen, RecommendationRefresh, RecommendationTrack,
 };
 
-pub use scan::{browse_audio_folder, browse_audio_folder_excluding};
+pub use scan::{
+    browse_audio_folder, browse_audio_folder_excluding, browse_audio_folder_with_directories,
+};
 pub use sync_checkpoint::{CheckpointGuard, CloudCheckpoint, LocalCheckpoint};
 
 pub use youtube::{catalogue_request, page_request};

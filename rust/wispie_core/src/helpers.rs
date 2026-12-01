@@ -254,22 +254,12 @@ pub fn run(request: Value, bytes: Option<&[u8]>, emitter: &Emitter) -> Result<()
                 .and_then(Value::as_object)
                 .cloned()
                 .unwrap_or_default();
-            let mut event = stats;
-            event.insert(
-                "platform".to_string(),
-                Value::String(text(&request, "platform")?.to_string()),
-            );
-            event.insert(
-                "session_id".to_string(),
-                Value::String(text(&request, "sessionId")?.to_string()),
-            );
-            event.insert(
-                "device_id".to_string(),
-                Value::String(text(&request, "deviceId")?.to_string()),
-            );
-            event.insert(
-                "timestamp".to_string(),
-                json!(number(&request, "timestamp")?),
+            let event = crate::listening::stamp_event(
+                stats,
+                text(&request, "platform")?,
+                text(&request, "sessionId")?,
+                text(&request, "deviceId")?,
+                number(&request, "timestamp")?,
             );
             emitter.emit(Emit::Json(json!({ "event": event })));
         }
@@ -283,7 +273,9 @@ pub fn run(request: Value, bytes: Option<&[u8]>, emitter: &Emitter) -> Result<()
         }
         "stats_trim" => {
             let pending = integer(&request, "pending")?.max(0);
-            let max = integer(&request, "max").unwrap_or(500).max(0);
+            let max = integer(&request, "max")
+                .unwrap_or(crate::listening::MAX_PENDING_EVENTS as i64)
+                .max(0);
             emitter.emit(Emit::Json(json!({ "drop": (pending - max).max(0) })));
         }
         "taste_scores" => {

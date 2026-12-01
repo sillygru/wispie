@@ -1,5 +1,5 @@
 use std::{
-    collections::{HashMap, HashSet},
+    collections::{BTreeMap, HashMap, HashSet},
     path::{Path, PathBuf},
 };
 
@@ -7,7 +7,7 @@ use url::Url;
 #[cfg(target_os = "macos")]
 use wispie_core::{LIBRARY_DATA_FILE, LIBRARY_STATS_FILE};
 use wispie_core::{
-    Library, LibraryList, LibraryTrack, browse_audio_folder, browse_audio_folder_excluding,
+    Library, LibraryList, LibraryTrack, browse_audio_folder, browse_audio_folder_with_directories,
 };
 
 use crate::settings::Settings;
@@ -18,8 +18,9 @@ pub struct Playlist {
     pub tracks: Vec<usize>,
 }
 
+#[derive(Default)]
 pub struct MusicFolder {
-    pub path: PathBuf,
+    pub children: Vec<PathBuf>,
     pub tracks: Vec<usize>,
     pub error: Option<String>,
 }
@@ -27,9 +28,11 @@ pub struct MusicFolder {
 #[derive(Default)]
 pub struct Catalog {
     pub tracks: Vec<LibraryTrack>,
+    pub all_tracks: Vec<usize>,
     pub playlists: Vec<Playlist>,
-    pub favorites: Vec<usize>,
-    pub folders: Vec<MusicFolder>,
+    pub favorites: HashSet<String>,
+    pub folder_roots: Vec<PathBuf>,
+    pub folders: BTreeMap<PathBuf, MusicFolder>,
     search_text: Vec<String>,
 }
 
@@ -40,47 +43,52 @@ impl Catalog {
             .filenames(LibraryList::Hidden)?
             .into_iter()
             .collect();
-        let mut tracks = library.tracks()?;
-        tracks.retain(|track| !hidden.contains(&track.filename));
-        let mut names: HashSet<_> = tracks.iter().map(|track| track.filename.clone()).collect();
-        let mut paths = HashSet::new();
         let excluded = settings.excluded_folders();
-        let folders: Vec<_> = settings
-            .music_folders()
-            .filter(|path| paths.insert(path.clone()))
-            .map(|path| {
-                let result = browse_audio_folder_excluding(&path, &excluded).map(|scanned| {
-                    let mut filenames = Vec::new();
-                    for track in scanned {
-                        if hidden.contains(&track.filename) {
-                            continue;
-                        }
-                        filenames.push(track.filename.clone());
-                        if names.insert(track.filename.clone()) {
-                            tracks.push(track);
-                        }
-                    }
-                    filenames
-                });
-                (path, result)
-            })
+        let is_excluded = |path: &Path| excluded.iter().any(|folder| path.starts_with(folder));
+        let mut tracks = library.tracks()?;
+        tracks.retain(|track| {
+            !hidden.contains(&track.filename)
+                && !local_path(&track.path).is_some_and(|path| is_excluded(&path))
+        });
+        let mut track_paths: HashSet<_> = tracks
+            .iter()
+            .filter_map(|track| local_path(&track.path))
             .collect();
+        let mut folders = BTreeMap::<PathBuf, MusicFolder>::new();
+        let mut seen_roots = HashSet::new();
+        let mut roots = Vec::new();
+        for root in settings.music_folders() {
+            if is_excluded(&root) || !seen_roots.insert(root.clone()) {
+                continue;
+            }
+            let mut directories = Vec::new();
+            let result = browse_audio_folder_with_directories(&root, &excluded, |path| {
+                directories.push(path.to_path_buf());
+            });
+            let folder = folders.entry(root.clone()).or_default();
+            roots.push(root);
+            match result {
+                Ok(scanned) => {
+                    tracks.extend(scanned.into_iter().filter(|track| {
+                        !hidden.contains(&track.filename)
+                            && local_path(&track.path).is_some_and(|path| track_paths.insert(path))
+                    }));
+                    for directory in directories {
+                        folders.entry(directory).or_default();
+                    }
+                }
+                Err(error) => folder.error = Some(error),
+            }
+        }
         let mut catalog = Self::from_tracks(tracks);
         let by_name: HashMap<_, _> = catalog
-            .tracks
+            .all_tracks
             .iter()
-            .enumerate()
-            .map(|(index, track)| (track.filename.as_str(), index))
+            .map(|&index| (catalog.tracks[index].filename.as_str(), index))
             .collect();
-        let favorites: HashSet<_> = library
+        catalog.favorites = library
             .filenames(LibraryList::Favorites)?
             .into_iter()
-            .collect();
-        catalog.favorites = catalog
-            .tracks
-            .iter()
-            .enumerate()
-            .filter_map(|(index, track)| favorites.contains(&track.filename).then_some(index))
             .collect();
         catalog.playlists = library
             .playlists()?
@@ -95,27 +103,29 @@ impl Catalog {
                     .collect(),
             })
             .collect();
-        catalog.folders = folders
-            .into_iter()
-            .map(|(path, result)| {
-                let (mut tracks, error) = match result {
-                    Ok(filenames) => (
-                        filenames
-                            .iter()
-                            .filter_map(|name| by_name.get(name.as_str()).copied())
-                            .collect::<Vec<_>>(),
-                        None,
-                    ),
-                    Err(error) => (Vec::new(), Some(error)),
-                };
-                tracks.sort_unstable();
-                MusicFolder {
-                    path,
-                    tracks,
-                    error,
+        let paths: Vec<_> = folders.keys().cloned().collect();
+        for path in paths {
+            if let Some(parent) = path.parent().and_then(|parent| folders.get_mut(parent)) {
+                parent.children.push(path);
+            }
+        }
+        for (index, track) in catalog.tracks.iter().enumerate() {
+            if let Some(path) = local_path(&track.path) {
+                for parent in path.ancestors().skip(1) {
+                    if let Some(folder) = folders.get_mut(parent) {
+                        folder.tracks.push(index);
+                    }
                 }
-            })
-            .collect();
+            }
+        }
+        for folder in folders.values_mut() {
+            let mut names = HashSet::new();
+            folder
+                .tracks
+                .retain(|&index| names.insert(catalog.tracks[index].filename.as_str()));
+        }
+        catalog.folder_roots = roots;
+        catalog.folders = folders;
         Ok(catalog)
     }
 
@@ -123,8 +133,23 @@ impl Catalog {
         browse_audio_folder(path).map(Self::from_tracks)
     }
 
-    fn from_tracks(mut tracks: Vec<LibraryTrack>) -> Self {
-        tracks.sort_by_cached_key(|track| (title(track).to_lowercase(), track.filename.clone()));
+    fn from_tracks(tracks: Vec<LibraryTrack>) -> Self {
+        let mut names = HashSet::new();
+        let mut tracks: Vec<_> = tracks
+            .into_iter()
+            .map(|track| {
+                let first = names.insert(track.filename.clone());
+                (track, first)
+            })
+            .collect();
+        tracks
+            .sort_by_cached_key(|(track, _)| (title(track).to_lowercase(), track.filename.clone()));
+        let all_tracks = tracks
+            .iter()
+            .enumerate()
+            .filter_map(|(index, (_, first))| first.then_some(index))
+            .collect();
+        let tracks: Vec<_> = tracks.into_iter().map(|(track, _)| track).collect();
         let search_text = tracks
             .iter()
             .map(|track| {
@@ -137,6 +162,7 @@ impl Catalog {
             .collect();
         Self {
             tracks,
+            all_tracks,
             search_text,
             ..Self::default()
         }
@@ -146,6 +172,10 @@ impl Catalog {
         tokens
             .iter()
             .all(|token| self.search_text[index].contains(token))
+    }
+
+    pub fn is_favorite(&self, index: usize) -> bool {
+        self.favorites.contains(&self.tracks[index].filename)
     }
 }
 

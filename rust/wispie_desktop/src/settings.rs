@@ -13,6 +13,7 @@ const WINDOW_WIDTH: &str = "flutter.desktop_window_width_v1";
 const WINDOW_HEIGHT: &str = "flutter.desktop_window_height_v1";
 const WINDOW_MAXIMIZED: &str = "flutter.desktop_window_maximized_v1";
 const VOLUME: &str = "flutter.desktop_volume";
+const DEVICE_ID: &str = "flutter.sync_device_id";
 
 #[cfg(target_os = "macos")]
 const KEYS: &[&str] = &[
@@ -23,6 +24,7 @@ const KEYS: &[&str] = &[
     WINDOW_HEIGHT,
     WINDOW_MAXIMIZED,
     VOLUME,
+    DEVICE_ID,
 ];
 
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
@@ -54,6 +56,21 @@ impl Settings {
             .as_f64()
             .filter(|value| (0.0..=1.0).contains(value))
             .map(|value| value as f32)
+    }
+
+    pub fn ensure_device_id(&self) -> Result<String, String> {
+        if let Some(id) = self.0.get(DEVICE_ID).and_then(Value::as_str) {
+            return Ok(id.to_owned());
+        }
+        let mut id = wispie_core::listening::new_device_id()?;
+        Self::update(|settings| {
+            if let Some(current) = settings.0.get(DEVICE_ID).and_then(Value::as_str) {
+                id = current.to_owned();
+                return Map::new();
+            }
+            Map::from_iter([(DEVICE_ID.to_owned(), json!(id))])
+        })?;
+        Ok(id)
     }
 
     pub fn window_size(&self) -> Option<(f32, f32)> {
@@ -91,9 +108,36 @@ impl Settings {
                 .to_string();
                 records.push(record);
             }
-            [(MUSIC_FOLDERS.to_owned(), json!(records))]
+            let excluded: Vec<_> = settings
+                .strings(EXCLUDED_FOLDERS)
                 .into_iter()
-                .collect()
+                .filter(|excluded| Path::new(excluded) != Path::new(path))
+                .collect();
+            Map::from_iter([
+                (MUSIC_FOLDERS.to_owned(), json!(records)),
+                (EXCLUDED_FOLDERS.to_owned(), json!(excluded)),
+            ])
+        })
+    }
+
+    pub fn remove_music_folder(path: &Path) -> Result<(), String> {
+        let value = path.to_str().ok_or_else(|| path.display().to_string())?;
+        Self::update(|settings| {
+            let records: Vec<_> = settings
+                .folder_records()
+                .into_iter()
+                .filter(|record| {
+                    !folder_path(record).is_some_and(|folder| Path::new(&folder) == path)
+                })
+                .collect();
+            let mut excluded = settings.strings(EXCLUDED_FOLDERS);
+            if !excluded.iter().any(|folder| path.starts_with(folder)) {
+                excluded.push(value);
+            }
+            Map::from_iter([
+                (MUSIC_FOLDERS.to_owned(), json!(records)),
+                (EXCLUDED_FOLDERS.to_owned(), json!(excluded)),
+            ])
         })
     }
 
@@ -205,6 +249,10 @@ mod platform {
                     Value::Number(value) => {
                         let number = CFNumber::new_f64(value.as_f64().expect("settings number"));
                         CFPreferencesSetAppValue(&key, Some(&number), &domain);
+                    }
+                    Value::String(value) => {
+                        let value = CFString::from_str(&value);
+                        CFPreferencesSetAppValue(&key, Some(&value), &domain);
                     }
                     _ => unreachable!("unsupported setting value"),
                 }

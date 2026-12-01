@@ -147,6 +147,24 @@ abstract class AppLocalizations {
   /// **'Music folders'**
   String get desktopMusicFolders;
 
+  /// No description provided for @desktopExpandFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand folder'**
+  String get desktopExpandFolder;
+
+  /// No description provided for @desktopCollapseFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Collapse folder'**
+  String get desktopCollapseFolder;
+
+  /// No description provided for @desktopRemoveFromLibrary.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from library'**
+  String get desktopRemoveFromLibrary;
+
   /// No description provided for @desktopOpenFolder.
   ///
   /// In en, this message translates to:
@@ -332,6 +350,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This track could not be moved to that position.'**
   String get desktopSeekError;
+
+  /// No description provided for @desktopStatsError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save listening history.'**
+  String get desktopStatsError;
 
   /// No description provided for @desktopTracksCount.
   ///

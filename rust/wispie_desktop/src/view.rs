@@ -1,13 +1,14 @@
-use std::{ops::Range, time::Duration};
+use std::{ops::Range, path::Path, time::Duration};
 
 use gpui::{
-    Context, Focusable, FontWeight, IntoElement, ObjectFit, Window, div, img, prelude::*, px, rgb,
-    uniform_list,
+    AnyElement, Context, Focusable, FontWeight, IntoElement, MouseButton, ObjectFit, PathBuilder,
+    SharedString, Window, canvas, div, img, point, prelude::*, px, rgb, uniform_list,
 };
 use gpui_component::{
     Disableable, Selectable,
     button::{Button, ButtonVariants},
     input::Input,
+    menu::{ContextMenuExt, PopupMenuItem},
     scroll::ScrollableElement,
     slider::Slider,
 };
@@ -34,6 +35,10 @@ const SIDEBAR_WIDTH: f32 = 192.0;
 const PLAYER_WIDTH: f32 = 248.0;
 const TIME_WIDTH: f32 = 52.0;
 const FAVORITE_WIDTH: f32 = 108.0;
+const FOLDER_INDENT: f32 = 12.0;
+const FOLDER_MAX_INDENT: f32 = 48.0;
+const DISCLOSURE_WIDTH: f32 = 24.0;
+const DISCLOSURE_ICON_SIZE: f32 = 8.0;
 
 pub fn render(app: &Desktop, window: &Window, cx: &Context<Desktop>) -> impl IntoElement {
     div()
@@ -102,36 +107,11 @@ fn sidebar(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
         )
         .child(
             div()
-                .id("navigation")
-                .flex()
-                .flex_col()
                 .flex_1()
                 .min_h_0()
-                .gap_1()
-                .child(nav(app, Page::Library, labels::ALL_TRACKS, cx))
-                .child(nav(app, Page::Favorites, labels::FAVORITES, cx))
-                .when(app.folder.is_some() || app.page == Page::Folder, |list| {
-                    list.child(nav(app, Page::Folder, labels::FOLDER, cx))
-                })
-                .when(!app.saved.folders.is_empty(), |list| {
-                    list.child(section_label(labels::MUSIC_FOLDERS).px_2().pt_5().pb_1())
-                })
-                .children(app.saved.folders.iter().map(|folder| {
-                    let name = folder.path.file_name().unwrap_or(folder.path.as_os_str());
-                    nav(
-                        app,
-                        Page::MusicFolder(folder.path.clone()),
-                        &name.to_string_lossy(),
-                        cx,
-                    )
-                }))
-                .when(!app.saved.playlists.is_empty(), |list| {
-                    list.child(section_label(labels::PLAYLISTS).px_2().pt_5().pb_1())
-                })
-                .children(app.saved.playlists.iter().map(|playlist| {
-                    nav(app, Page::Playlist(playlist.id.clone()), &playlist.name, cx)
-                }))
-                .overflow_y_scrollbar(),
+                .relative()
+                .child(sidebar_navigation(app, cx))
+                .vertical_scrollbar(&app.sidebar_scroll),
         )
         .child(
             div()
@@ -155,6 +135,145 @@ fn sidebar(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
         )
 }
 
+fn sidebar_navigation(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
+    div()
+        .id("navigation")
+        .size_full()
+        .flex()
+        .flex_col()
+        .gap_1()
+        .track_scroll(&app.sidebar_scroll)
+        .overflow_y_scroll()
+        .child(nav(app, Page::Library, labels::ALL_TRACKS, cx))
+        .child(nav(app, Page::Favorites, labels::FAVORITES, cx))
+        .when(app.folder.is_some() || app.page == Page::Folder, |list| {
+            list.child(nav(app, Page::Folder, labels::FOLDER, cx))
+        })
+        .when(!app.saved.folder_roots.is_empty(), |list| {
+            list.child(section_label(labels::MUSIC_FOLDERS).px_2().pt_5().pb_1())
+        })
+        .children(
+            app.saved
+                .folder_roots
+                .iter()
+                .map(|path| folder_branch(app, path, 0.0, cx)),
+        )
+        .when(!app.saved.playlists.is_empty(), |list| {
+            list.child(section_label(labels::PLAYLISTS).px_2().pt_5().pb_1())
+        })
+        .children(
+            app.saved
+                .playlists
+                .iter()
+                .map(|playlist| nav(app, Page::Playlist(playlist.id.clone()), &playlist.name, cx)),
+        )
+}
+
+fn folder_branch(app: &Desktop, path: &Path, indent: f32, cx: &Context<Desktop>) -> AnyElement {
+    let folder = &app.saved.folders[path];
+    let name = path
+        .file_name()
+        .unwrap_or(path.as_os_str())
+        .to_string_lossy();
+    let expanded = app.expanded_folders.contains(path);
+    let mut row = div().flex().items_center().pl(px(indent)).flex_none();
+    if folder.children.is_empty() {
+        row = row.child(div().w(px(DISCLOSURE_WIDTH)).flex_none());
+    } else {
+        let path = path.to_path_buf();
+        row = row.child(
+            Button::new("disclosure")
+                .ghost()
+                .compact()
+                .w(px(DISCLOSURE_WIDTH))
+                .flex_none()
+                .tooltip(if expanded {
+                    labels::COLLAPSE_FOLDER
+                } else {
+                    labels::EXPAND_FOLDER
+                })
+                .child(disclosure_icon(expanded))
+                .on_click(cx.listener(move |app, _, _, cx| app.toggle_folder(&path, cx))),
+        );
+    }
+
+    let remove_path = path.to_path_buf();
+    let disabled = app.loading_library || app.loading_folder;
+    let app_handle = cx.entity().downgrade();
+    let sidebar_scroll = app.sidebar_scroll.clone();
+    div()
+        .id(SharedString::from(path.to_string_lossy().into_owned()))
+        .flex()
+        .flex_col()
+        .flex_none()
+        .child(
+            row.child(div().flex_1().min_w_0().child(nav(
+                app,
+                Page::MusicFolder(path.to_path_buf()),
+                &name,
+                cx,
+            )))
+            .context_menu(move |menu, window, _| {
+                if !sidebar_scroll.bounds().contains(&window.mouse_position()) {
+                    return menu;
+                }
+                let app_handle = app_handle.clone();
+                let remove_path = remove_path.clone();
+                menu.item(
+                    PopupMenuItem::new(labels::REMOVE_FROM_LIBRARY)
+                        .disabled(disabled)
+                        .on_click(move |_, _, cx| {
+                            let _ = app_handle.update(cx, |app, cx| {
+                                app.remove_folder(remove_path.clone(), cx);
+                            });
+                        }),
+                )
+            }),
+        )
+        .when(expanded, |branch| {
+            let indent = (indent + FOLDER_INDENT).min(FOLDER_MAX_INDENT);
+            branch.children(
+                folder
+                    .children
+                    .iter()
+                    .map(|child| folder_branch(app, child, indent, cx)),
+            )
+        })
+        .into_any_element()
+}
+
+fn disclosure_icon(expanded: bool) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |bounds, (), window, _| {
+            let center = bounds.center();
+            let radius = bounds.size.width / 2.0;
+            let mut path = PathBuilder::fill();
+            let (start, middle, end) = if expanded {
+                (
+                    point(-radius, -radius / 2.0),
+                    point(radius, -radius / 2.0),
+                    point(px(0.0), radius / 2.0),
+                )
+            } else {
+                (
+                    point(-radius / 2.0, -radius),
+                    point(radius / 2.0, px(0.0)),
+                    point(-radius / 2.0, radius),
+                )
+            };
+            path.move_to(center + start);
+            path.line_to(center + middle);
+            path.line_to(center + end);
+            path.close();
+            if let Ok(path) = path.build() {
+                window.paint_path(path, rgb(color::MUTED));
+            }
+        },
+    )
+    .size(px(DISCLOSURE_ICON_SIZE))
+}
+
 fn nav(app: &Desktop, page: Page, name: &str, cx: &Context<Desktop>) -> impl IntoElement + use<> {
     let id = match &page {
         Page::Library => "all-tracks".into(),
@@ -167,6 +286,7 @@ fn nav(app: &Desktop, page: Page, name: &str, cx: &Context<Desktop>) -> impl Int
     Button::new(gpui::SharedString::from(id))
         .ghost()
         .selected(selected)
+        .flex_none()
         .w_full()
         .justify_start()
         .text_size(px(14.0))
@@ -349,7 +469,7 @@ fn track_columns(title: &str, artist: &str, album: &str, time: &str) -> gpui::Di
 fn track_row(app: &Desktop, index: usize, cx: &Context<Desktop>) -> impl IntoElement + use<> {
     let track_index = app.visible[index];
     let track = &app.catalog().tracks[track_index];
-    let favorite = app.saved.favorites.binary_search(&track_index).is_ok();
+    let favorite = app.page != Page::Folder && app.saved.is_favorite(track_index);
     let playing = app
         .playback
         .current()
@@ -473,7 +593,7 @@ fn now_playing(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                                                 .child(track.artist.clone()),
                                         )
                                         .on_click(cx.listener(move |app, _, window, cx| {
-                                            app.playback.start(index);
+                                            app.playback.start(index, "manual");
                                             app.tick(window, cx);
                                             cx.notify();
                                         })),
@@ -601,12 +721,41 @@ fn transport(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                 .gap_2()
                 .text_xs()
                 .text_color(rgb(color::MUTED))
-                .child(time_label(audio.position()))
                 .child(
-                    div().flex_1().min_w_0().child(
-                        Slider::new(&app.seek)
-                            .disabled(audio.player.is_none() || audio.duration.is_none()),
-                    ),
+                    div()
+                        .w(px(TIME_WIDTH))
+                        .flex_none()
+                        .text_right()
+                        .child(time_label(
+                            app.scrub_target(cx).unwrap_or_else(|| audio.position()),
+                        )),
+                )
+                .child(
+                    div()
+                        .id("seek")
+                        .flex_1()
+                        .min_w_0()
+                        .capture_any_mouse_down(cx.listener(
+                            |app, event: &gpui::MouseDownEvent, _, _| {
+                                if event.button == MouseButton::Left {
+                                    app.begin_scrub();
+                                }
+                            },
+                        ))
+                        .capture_any_mouse_up(cx.listener(
+                            |app, event: &gpui::MouseUpEvent, window, cx| {
+                                if event.button == MouseButton::Left {
+                                    app.finish_scrub(window, cx);
+                                }
+                            },
+                        ))
+                        .on_mouse_up_out(
+                            MouseButton::Left,
+                            cx.listener(|app, _, window, cx| {
+                                app.finish_scrub(window, cx);
+                            }),
+                        )
+                        .child(Slider::new(&app.seek).disabled(!app.can_seek())),
                 )
                 .child(audio.duration.map(time_label).unwrap_or_default()),
         )

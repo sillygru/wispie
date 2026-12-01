@@ -42,7 +42,7 @@ enum Piece {
 }
 
 pub fn run(request: ScanRequest, emitter: &Emitter) -> Result<(), String> {
-    scan(request, |event| emitter.emit(event))
+    scan(request, |_| {}, |event| emitter.emit(event))
 }
 
 pub fn browse_audio_folder(root: &Path) -> Result<Vec<LibraryTrack>, String> {
@@ -53,6 +53,18 @@ pub fn browse_audio_folder_excluding(
     root: &Path,
     excluded_folders: &[String],
 ) -> Result<Vec<LibraryTrack>, String> {
+    let mut tracks = browse_audio_folder_with_directories(root, excluded_folders, |_| {})?;
+    // The shared library identifies tracks by filename.
+    let mut seen = std::collections::HashSet::new();
+    tracks.retain(|track| seen.insert(track.filename.clone()));
+    Ok(tracks)
+}
+
+pub fn browse_audio_folder_with_directories(
+    root: &Path,
+    excluded_folders: &[String],
+    visit_directory: impl FnMut(&Path),
+) -> Result<Vec<LibraryTrack>, String> {
     let mut tracks = Vec::new();
     let mut unreachable = Vec::new();
     scan(
@@ -61,6 +73,7 @@ pub fn browse_audio_folder_excluding(
             excluded_folders: excluded_folders.to_vec(),
             ..Default::default()
         },
+        visit_directory,
         |event| match event {
             Emit::Songs(songs) => tracks.extend(songs.into_iter().map(|song| LibraryTrack {
                 filename: song.filename,
@@ -81,13 +94,14 @@ pub fn browse_audio_folder_excluding(
     if !unreachable.is_empty() {
         return Err(unreachable.join(", "));
     }
-    // The shared library identifies tracks by filename.
-    let mut seen = std::collections::HashSet::new();
-    tracks.retain(|track| seen.insert(track.filename.clone()));
     Ok(tracks)
 }
 
-fn scan(request: ScanRequest, mut emit: impl FnMut(Emit)) -> Result<(), String> {
+fn scan(
+    request: ScanRequest,
+    visit_directory: impl FnMut(&Path),
+    mut emit: impl FnMut(Emit),
+) -> Result<(), String> {
     let covers_dir = PathBuf::from(&request.covers_dir);
     if !covers_dir.as_os_str().is_empty() && !covers_dir.exists() {
         if let Err(e) = fs::create_dir_all(&covers_dir) {
@@ -102,6 +116,7 @@ fn scan(request: ScanRequest, mut emit: impl FnMut(Emit)) -> Result<(), String> 
         &request.excluded_folders,
         request.include_videos,
         true,
+        visit_directory,
     );
     let mut lyrics = lyrics_files::index_paths(lyric_files);
     lyrics_files::merge(
@@ -213,6 +228,7 @@ fn collect(
     excluded_folders: &[String],
     include_videos: bool,
     collect_lyrics: bool,
+    mut visit_directory: impl FnMut(&Path),
 ) -> (Vec<PathBuf>, Vec<String>, Vec<PathBuf>) {
     let mut files = Vec::new();
     let mut unreachable = Vec::new();
@@ -233,6 +249,9 @@ fn collect(
         for entry in entries {
             match entry {
                 Ok(entry) => {
+                    if entry.file_type().is_dir() {
+                        visit_directory(entry.path());
+                    }
                     if !entry.file_type().is_file() {
                         continue;
                     }
@@ -300,6 +319,7 @@ pub fn library_changes(request: LibraryChangesRequest, emitter: &Emitter) -> Res
             &request.excluded_folders,
             request.include_videos,
             false,
+            |_| {},
         );
         if !unreachable.is_empty() || !Path::new(root).is_dir() {
             emitter.emit(Emit::Json(json!({ "changes": null })));

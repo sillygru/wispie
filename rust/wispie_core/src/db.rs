@@ -14,7 +14,7 @@
 pub(crate) mod files;
 mod identity;
 mod maintenance;
-mod playback;
+pub(crate) mod playback;
 mod restore;
 mod search_index;
 mod song_files;
