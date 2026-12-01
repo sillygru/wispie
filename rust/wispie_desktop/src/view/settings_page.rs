@@ -1,4 +1,4 @@
-use gpui::{Context, FontWeight, IntoElement, SharedString, div, prelude::*, px, rgb};
+use gpui::{Context, FontWeight, IntoElement, SharedString, canvas, div, prelude::*, rgb};
 use gpui_component::{
     Disableable,
     button::{Button, ButtonVariants},
@@ -7,9 +7,8 @@ use gpui_component::{
     switch::Switch,
 };
 
-use super::{
-    Desktop, Glyph, VOLUME_WIDTH, color, glyph, icon_button, labels, page_title, volume_slider,
-};
+use super::{Desktop, Glyph, color, glyph, icon_button, labels, page_title};
+use crate::shuffle::DISCOVERY_DIVISIONS;
 
 pub fn render(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
     let busy = app.loading_library || app.loading_folder;
@@ -33,17 +32,6 @@ pub fn render(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                 .when_some(app.library_error.clone(), |pane, error| {
                     pane.child(div().text_color(rgb(color::APRICOT)).child(error))
                 })
-                .child(
-                    card(labels::PLAYBACK_SETTINGS).child(
-                        div()
-                            .flex()
-                            .items_center()
-                            .justify_between()
-                            .gap_4()
-                            .child(labels::VOLUME)
-                            .child(div().w(px(VOLUME_WIDTH)).child(volume_slider(app))),
-                    ),
-                )
                 .child(shuffle_settings(app, cx))
                 .child(
                     card(labels::MUSIC_FOLDERS)
@@ -153,11 +141,7 @@ fn shuffle_settings(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
                 .flex_col()
                 .gap_2()
                 .child(labels::SHUFFLE_DISCOVERY)
-                .child(
-                    Slider::new(&app.shuffle.discovery)
-                        .bg(rgb(color::APRICOT))
-                        .text_color(rgb(color::TEXT)),
-                )
+                .child(discovery_slider(app))
                 .child(
                     div()
                         .flex()
@@ -188,6 +172,52 @@ fn shuffle_settings(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
                 })),
             labels::SHUFFLE_SPACING_DESCRIPTION,
         ))
+}
+
+fn discovery_slider(app: &Desktop) -> gpui::Div {
+    let width = app.shuffle.discovery_width.clone();
+    div()
+        .flex()
+        .flex_col()
+        .px_2()
+        .child(
+            div()
+                .relative()
+                .h_6()
+                .flex()
+                .child(
+                    Slider::new(&app.shuffle.discovery)
+                        .bg(rgb(color::APRICOT))
+                        .text_color(rgb(color::APRICOT)),
+                )
+                .child(
+                    canvas(
+                        move |bounds, window, _| {
+                            // GPUI positions the fill and thumb using the previous layout's width.
+                            if width.replace(bounds.size.width) != bounds.size.width {
+                                window.request_animation_frame();
+                            }
+                        },
+                        |_, _, _, _| {},
+                    )
+                    .absolute()
+                    .size_full(),
+                ),
+        )
+        .child(
+            div()
+                .flex()
+                .justify_between()
+                .children((0..=DISCOVERY_DIVISIONS).map(|_| {
+                    div().w_0().flex().justify_center().child(
+                        div()
+                            .flex_none()
+                            .size_1()
+                            .rounded_full()
+                            .bg(rgb(color::DIM)),
+                    )
+                })),
+        )
 }
 
 fn shuffle_switch(switch: Switch, description: &'static str) -> gpui::Div {

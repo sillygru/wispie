@@ -194,7 +194,7 @@ fn rename_data(db: &Connection, from: &str, to: &str, hlc: i64, now: f64) -> Res
     Ok(())
 }
 
-fn delete(db: &Connection, filename: &str) -> Result<(), String> {
+pub(super) fn delete(db: &Connection, filename: &str) -> Result<(), String> {
     for table in [
         "song",
         "song_identity",

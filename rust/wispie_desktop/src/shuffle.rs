@@ -1,14 +1,17 @@
-use std::{path::PathBuf, sync::Arc, time::Duration};
+use std::{cell::Cell, path::PathBuf, rc::Rc, sync::Arc, time::Duration};
 
-use gpui::{AppContext, Context, Entity, Task, Timer, Window};
+use gpui::{AppContext, Context, Entity, Pixels, Task, Timer, Window};
 use gpui_component::slider::SliderState;
 use wispie_core::{Library, LibraryTrack, SmartShuffleSettings};
 
 use crate::{Desktop, Page, Settings, labels, library::library_directory};
 
+pub const DISCOVERY_DIVISIONS: u8 = 10;
+
 pub struct Shuffle {
     pub settings: SmartShuffleSettings,
     pub discovery: Entity<SliderState>,
+    pub discovery_width: Rc<Cell<Pixels>>,
     pub pending_save: Option<Task<()>>,
     pub starting: Option<Task<()>>,
     pub reordering: Option<Task<()>>,
@@ -16,15 +19,17 @@ pub struct Shuffle {
 
 impl Shuffle {
     pub fn new(settings: SmartShuffleSettings, cx: &mut Context<Desktop>) -> Self {
+        let divisions = f64::from(DISCOVERY_DIVISIONS);
         Self {
             settings,
             discovery: cx.new(|_| {
                 SliderState::new()
                     .min(0.0)
-                    .max(1.0)
-                    .step(0.1)
-                    .default_value(settings.discovery_level as f32)
+                    .max(f32::from(DISCOVERY_DIVISIONS))
+                    .step(1.0)
+                    .default_value((settings.discovery_level * divisions).round() as f32)
             }),
+            discovery_width: Rc::default(),
             pending_save: None,
             starting: None,
             reordering: None,
@@ -104,8 +109,8 @@ impl Desktop {
         self.tick(window, cx);
     }
 
-    pub fn change_shuffle_discovery(&mut self, value: f32, cx: &mut Context<Self>) {
-        let value = f64::from((value * 10.0).round()) / 10.0;
+    pub fn change_shuffle_discovery(&mut self, step: f32, cx: &mut Context<Self>) {
+        let value = f64::from(step) / f64::from(DISCOVERY_DIVISIONS);
         if self.shuffle.settings.discovery_level == value {
             return;
         }

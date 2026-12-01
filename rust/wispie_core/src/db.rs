@@ -774,37 +774,98 @@ impl Library {
     }
 
     pub fn set_favorite(&mut self, filename: &str, favorite: bool) -> Result<(), String> {
+        self.set_list_item(LibraryList::Favorites, filename, favorite)
+    }
+
+    pub fn set_list_item(
+        &mut self,
+        list: LibraryList,
+        filename: &str,
+        present: bool,
+    ) -> Result<(), String> {
         let transaction = self
             .data
             .transaction_with_behavior(TransactionBehavior::Immediate)
-            .map_err(|error| format!("begin favorite update: {error}"))?;
+            .map_err(|error| error.to_string())?;
+        let (table, _, entity) = list.fields();
         let last: i64 = transaction
             .query_row(
-                "SELECT MAX(
-                    COALESCE((SELECT hlc FROM favorite WHERE filename = ?1), 0),
-                    COALESCE((SELECT hlc FROM sync_tombstone WHERE entity = 'favorites' AND key = ?1), 0)
-                )",
-                [filename],
+                &format!(
+                    "SELECT MAX(
+                    COALESCE((SELECT hlc FROM {table} WHERE filename = ?1), 0),
+                    COALESCE((SELECT hlc FROM sync_tombstone WHERE entity = ?2 AND key = ?1), 0)
+                )"
+                ),
+                rusqlite::params![filename, entity],
                 |row| row.get(0),
             )
-            .map_err(|error| format!("read favorite clock: {error}"))?;
+            .map_err(|error| error.to_string())?;
         crate::hlc::observe(last);
-        let hlc = crate::hlc::now();
-        let now = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .as_secs_f64();
         write_user_list_item(
             &transaction,
-            LibraryList::Favorites,
+            list,
             filename,
-            favorite,
-            hlc,
-            now,
+            present,
+            crate::hlc::now(),
+            local_timestamp(),
         )?;
-        transaction
-            .commit()
-            .map_err(|error| format!("commit favorite update: {error}"))
+        transaction.commit().map_err(|error| error.to_string())
+    }
+
+    pub fn create_playlist(&mut self, name: &str, filename: &str) -> Result<(), String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err("playlist name is empty".into());
+        }
+        let now = local_timestamp();
+        self.save_playlist(
+            &LibraryPlaylist {
+                id: crate::helpers::uuid_v4()?,
+                name: name.to_owned(),
+                description: None,
+                is_recommendation: 0,
+                created_at: now,
+                updated_at: now,
+                songs: vec![LibraryPlaylistSong {
+                    song_filename: filename.to_owned(),
+                    added_at: now,
+                }],
+            },
+            crate::hlc::now(),
+        )
+    }
+
+    pub fn add_to_playlist(&mut self, id: &str, filename: &str) -> Result<(), String> {
+        playlist_add_songs(
+            &json!({
+                "playlistId": id,
+                "filenames": [filename],
+                "now": local_timestamp(),
+                "hlc": crate::hlc::now(),
+            }),
+            &mut self.data,
+            true,
+        )
+        .map(|_| ())
+    }
+
+    pub fn delete_local_file(&mut self, filename: &str, path: &Path) -> Result<(), String> {
+        in_transaction(&mut self.data, |db| {
+            song_files::delete(db, filename)?;
+            std::fs::remove_file(path).map_err(|error| format!("{}: {error}", path.display()))
+        })
+    }
+
+    pub fn merged_memberships(&self) -> Result<HashMap<String, String>, String> {
+        let mut statement = self
+            .data
+            .prepare("SELECT filename, group_id FROM merged_song WHERE group_id IS NOT NULL")
+            .map_err(|error| error.to_string())?;
+        let rows = statement
+            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+            .map_err(|error| error.to_string())?;
+        rows.collect::<Result<_, _>>()
+            .map_err(|error| error.to_string())
     }
 
     pub fn build_sync_payloads(&mut self, request: &Value) -> Result<Value, String> {
@@ -868,6 +929,10 @@ impl Library {
             version(&self.stats).map_err(|error| error.to_string())?,
         ))
     }
+}
+
+fn local_timestamp() -> f64 {
+    chrono::Utc::now().timestamp_millis() as f64 / 1000.0
 }
 
 fn library_tracks(connection: &Connection) -> Result<Vec<LibraryTrack>, String> {
@@ -1758,7 +1823,7 @@ fn playlist_op(payload: &Value) -> Result<Value, String> {
         "save" => with(payload, |connection| playlist_save(payload, connection)),
         "delete" => with(payload, |connection| playlist_delete(payload, connection)),
         "add_songs" => with(payload, |connection| {
-            playlist_add_songs(payload, connection)
+            playlist_add_songs(payload, connection, false)
         }),
         "remove_songs" => with(payload, |connection| {
             playlist_remove_songs(payload, connection)
@@ -1923,7 +1988,11 @@ fn playlist_delete(payload: &Value, connection: &mut Connection) -> Result<Value
     })
 }
 
-fn playlist_add_songs(payload: &Value, connection: &mut Connection) -> Result<Value, String> {
+fn playlist_add_songs(
+    payload: &Value,
+    connection: &mut Connection,
+    editable_only: bool,
+) -> Result<Value, String> {
     let id = payload
         .get("playlistId")
         .and_then(Value::as_str)
@@ -1955,6 +2024,19 @@ fn playlist_add_songs(payload: &Value, connection: &mut Connection) -> Result<Va
         .unwrap_or(false);
 
     in_transaction(connection, |connection| {
+        if editable_only {
+            let editable = connection
+                .query_row(
+                    "SELECT EXISTS(SELECT 1 FROM playlist WHERE id = ? AND COALESCE(is_recommendation, 0) = 0)",
+                    [&id],
+                    |row| row.get::<_, bool>(0),
+                )
+                .map_err(|error| error.to_string())?;
+            if !editable {
+                return Err("playlist is missing or read-only".into());
+            }
+        }
+
         let mut added = 0usize;
         for filename in &filenames {
             let exists: bool = {

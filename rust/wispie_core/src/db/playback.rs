@@ -209,7 +209,7 @@ fn write_event(db: &Connection, event: &Value, hlc: i64, sync: bool) -> Result<(
         let uid = if let Some(uid) = uid {
             uid
         } else {
-            generated = event_uid()?;
+            generated = crate::helpers::uuid_v4()?;
             &generated
         };
         db.execute(
@@ -220,22 +220,6 @@ fn write_event(db: &Connection, event: &Value, hlc: i64, sync: bool) -> Result<(
         ).map_err(|error| error.to_string())?;
     }
     Ok(())
-}
-
-pub(crate) fn event_uid() -> Result<String, String> {
-    let mut bytes = [0; 16];
-    getrandom::getrandom(&mut bytes).map_err(|error| error.to_string())?;
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    let hex: String = bytes.iter().map(|byte| format!("{byte:02x}")).collect();
-    Ok(format!(
-        "{}-{}-{}-{}-{}",
-        &hex[..8],
-        &hex[8..12],
-        &hex[12..16],
-        &hex[16..20],
-        &hex[20..]
-    ))
 }
 
 fn repair(db: &mut Connection, payload: &Value) -> Result<Value, String> {

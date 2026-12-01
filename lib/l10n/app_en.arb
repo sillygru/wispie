@@ -11,10 +11,6 @@
   "@desktopSettings": {
     "description": "Navigation label for desktop settings."
   },
-  "desktopPlaybackSettings": "Playback",
-  "@desktopPlaybackSettings": {
-    "description": "Desktop settings section for playback options."
-  },
   "desktopShuffleError": "Could not generate the Smart Shuffle queue.",
   "@desktopShuffleError": {
     "description": "Error prefix shown by the standalone desktop player when Smart Shuffle cannot order a queue."
@@ -187,6 +183,60 @@
   "desktopDocumentsUnavailable": "Could not locate the Documents folder.",
   "@desktopDocumentsUnavailable": {
     "description": "Error shown when the desktop app cannot locate the Documents folder."
+  },
+  "desktopPlayNext": "Play next",
+  "@desktopPlayNext": {
+    "description": "Desktop song menu action that moves or inserts a track after the current track."
+  },
+  "desktopAddToQueue": "Add to queue",
+  "@desktopAddToQueue": {
+    "description": "Desktop song menu action that appends a track to the playback queue."
+  },
+  "desktopAddToPlaylist": "Add to playlist",
+  "@desktopAddToPlaylist": {
+    "description": "Desktop song submenu that lists playlists available for the selected track."
+  },
+  "desktopNewPlaylist": "New",
+  "@desktopNewPlaylist": {
+    "description": "Final entry in the desktop Add to playlist submenu that opens the playlist creation dialog."
+  },
+  "desktopCreatePlaylist": "Create playlist",
+  "@desktopCreatePlaylist": {
+    "description": "Title and confirmation action for creating a playlist with the selected desktop track."
+  },
+  "desktopPlaylistName": "Playlist name",
+  "@desktopPlaylistName": {
+    "description": "Label and placeholder for the playlist name input in the desktop creation dialog."
+  },
+  "desktopSuggestLess": "Suggest less",
+  "@desktopSuggestLess": {
+    "description": "Desktop song menu toggle that reduces a track’s weight in Smart Shuffle."
+  },
+  "desktopDeleteTrack": "Delete",
+  "@desktopDeleteTrack": {
+    "description": "Desktop song menu and confirmation action that permanently deletes the selected music file."
+  },
+  "desktopHideTrackWarning": "Hide “{title}” from the library? It will be excluded from future Smart Shuffle sessions.",
+  "@desktopHideTrackWarning": {
+    "description": "Confirmation shown before hiding a desktop track. The title is the selected track’s display name.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopDeleteTrackWarning": "Permanently delete “{title}” from this device? This cannot be undone.",
+  "@desktopDeleteTrackWarning": {
+    "description": "Confirmation shown before deleting the actual desktop music file. The title is the selected track’s display name.",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "desktopSongActionError": "Could not update the track.",
+  "@desktopSongActionError": {
+    "description": "Error shown when a desktop song menu action fails."
   },
   "desktopFavorite": "Favorite",
   "@desktopFavorite": {

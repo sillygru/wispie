@@ -6,7 +6,7 @@ use std::{
 use serde_json::{json, Map, Value};
 use sha1::{Digest, Sha1};
 
-use crate::{db::playback::event_uid, playback::stats_record};
+use crate::{helpers::uuid_v4, playback::stats_record};
 
 pub const MAX_PENDING_EVENTS: usize = 500;
 
@@ -59,7 +59,7 @@ impl ListeningSession {
         foreground: bool,
     ) -> Result<Self, String> {
         Ok(Self {
-            id: event_uid()?,
+            id: uuid_v4()?,
             platform,
             device_id,
             foreground,
@@ -75,7 +75,7 @@ impl ListeningSession {
         now: Instant,
     ) -> Result<(), String> {
         self.current = Some(Listen {
-            id: event_uid()?,
+            id: uuid_v4()?,
             filename: filename.to_owned(),
             source,
             duration: duration.unwrap_or_default(),

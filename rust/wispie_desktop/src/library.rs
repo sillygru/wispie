@@ -8,7 +8,7 @@ use url::Url;
 #[cfg(target_os = "macos")]
 use wispie_core::{LIBRARY_DATA_FILE, LIBRARY_STATS_FILE};
 use wispie_core::{
-    Library, LibraryList, LibrarySearchIndex, LibraryTrack, browse_audio_folder,
+    Library, LibraryList, LibraryPlaylist, LibrarySearchIndex, LibraryTrack, browse_audio_folder,
     browse_audio_folder_with_directories,
 };
 
@@ -18,6 +18,7 @@ pub struct Playlist {
     pub id: String,
     pub name: String,
     pub tracks: Vec<usize>,
+    pub editable: bool,
 }
 
 #[derive(Default)]
@@ -33,6 +34,9 @@ pub struct Catalog {
     pub all_tracks: Vec<usize>,
     pub playlists: Vec<Playlist>,
     pub favorites: HashSet<String>,
+    pub suggest_less: HashSet<String>,
+    pub hidden: HashSet<String>,
+    pub merged: HashMap<String, String>,
     pub folder_roots: Vec<PathBuf>,
     pub folders: BTreeMap<PathBuf, MusicFolder>,
     pub search: Arc<LibrarySearchIndex>,
@@ -83,28 +87,17 @@ impl Catalog {
             }
         }
         let mut catalog = Self::from_tracks(tracks, Some(directory));
-        let by_name: HashMap<_, _> = catalog
-            .all_tracks
-            .iter()
-            .map(|&index| (catalog.tracks[index].filename.as_str(), index))
-            .collect();
         catalog.favorites = library
             .filenames(LibraryList::Favorites)?
             .into_iter()
             .collect();
-        catalog.playlists = library
-            .playlists()?
+        catalog.suggest_less = library
+            .filenames(LibraryList::SuggestLess)?
             .into_iter()
-            .map(|playlist| Playlist {
-                id: playlist.id,
-                name: playlist.name,
-                tracks: playlist
-                    .songs
-                    .iter()
-                    .filter_map(|song| by_name.get(song.song_filename.as_str()).copied())
-                    .collect(),
-            })
             .collect();
+        catalog.hidden = hidden;
+        catalog.merged = library.merged_memberships()?;
+        catalog.set_playlists(library.playlists()?);
         let paths: Vec<_> = folders.keys().cloned().collect();
         for path in paths {
             if let Some(parent) = path.parent().and_then(|parent| folders.get_mut(parent)) {
@@ -129,6 +122,38 @@ impl Catalog {
         catalog.folder_roots = roots;
         catalog.folders = folders;
         Ok(catalog)
+    }
+
+    pub fn set_playlists(&mut self, playlists: Vec<LibraryPlaylist>) {
+        let by_name: HashMap<_, _> = self
+            .all_tracks
+            .iter()
+            .map(|&index| (self.tracks[index].filename.as_str(), index))
+            .collect();
+        self.playlists = playlists
+            .into_iter()
+            .map(|playlist| Playlist {
+                id: playlist.id,
+                name: playlist.name,
+                editable: playlist.is_recommendation == 0,
+                tracks: playlist
+                    .songs
+                    .iter()
+                    .filter_map(|song| by_name.get(song.song_filename.as_str()).copied())
+                    .collect(),
+            })
+            .collect();
+    }
+
+    pub fn remove_track(&mut self, filename: &str) {
+        let keep = |index: &usize| self.tracks[*index].filename != filename;
+        self.all_tracks.retain(keep);
+        for playlist in &mut self.playlists {
+            playlist.tracks.retain(keep);
+        }
+        for folder in self.folders.values_mut() {
+            folder.tracks.retain(keep);
+        }
     }
 
     pub fn folder(path: &Path) -> Result<Self, String> {

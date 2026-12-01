@@ -1,0 +1,223 @@
+use std::{
+    path::{Path, PathBuf},
+    time::{Duration, Instant},
+};
+
+use gpui::{AppContext, Context, ScrollStrategy, Window};
+use wispie_core::{
+    Library, LibraryList, LibraryTrack,
+    playback_session::{RestoredQueue, queue_local_track},
+};
+
+use crate::{Desktop, labels, library::local_path};
+
+impl Desktop {
+    pub fn queue_track(
+        &mut self,
+        track: LibraryTrack,
+        play_next: bool,
+        external: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.shuffle.starting = None;
+        self.shuffle.reordering = None;
+        let queue = queue_local_track(
+            &self.playback.queue,
+            self.playback.current,
+            track,
+            play_next,
+            &self.saved.merged,
+        );
+        let previous = std::mem::replace(&mut self.playback.queue, queue.into());
+        if self.playback.current.is_none() {
+            let previous_external = std::mem::replace(&mut self.playback.external_queue, external);
+            self.play_at(0, Duration::ZERO, window, cx);
+            if self.playback.current.is_none() {
+                self.playback.queue = previous;
+                self.playback.external_queue = previous_external;
+            }
+        } else {
+            self.queue_scroll.scroll_to_item(0, ScrollStrategy::Top);
+            self.checkpoint(cx);
+            cx.notify();
+        }
+    }
+
+    pub fn update_song_list(
+        &mut self,
+        list: LibraryList,
+        filename: String,
+        present: bool,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let written_filename = filename.clone();
+        let error = match list {
+            LibraryList::Favorites => labels::FAVORITE_ERROR,
+            _ => labels::SONG_ACTION_ERROR,
+        };
+        self.write_library(
+            error,
+            move |library| match list {
+                LibraryList::Favorites => library.set_favorite(&written_filename, present),
+                _ => library.set_list_item(list, &written_filename, present),
+            },
+            move |app, (), _| {
+                let names = match list {
+                    LibraryList::Favorites => &mut app.saved.favorites,
+                    LibraryList::SuggestLess => &mut app.saved.suggest_less,
+                    LibraryList::Hidden => &mut app.saved.hidden,
+                };
+                if present {
+                    names.insert(filename.clone());
+                } else {
+                    names.remove(&filename);
+                }
+                if present && matches!(list, LibraryList::Hidden) {
+                    app.saved.remove_track(&filename);
+                }
+            },
+            cx,
+        )
+    }
+
+    pub fn add_to_playlist(&mut self, id: String, filename: String, cx: &mut Context<Self>) {
+        self.write_library(
+            labels::SONG_ACTION_ERROR,
+            move |library| {
+                library.add_to_playlist(&id, &filename)?;
+                library.playlists()
+            },
+            |app, playlists, _| app.saved.set_playlists(playlists),
+            cx,
+        );
+    }
+
+    pub fn create_playlist(
+        &mut self,
+        name: String,
+        filename: String,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.write_library(
+            labels::SONG_ACTION_ERROR,
+            move |library| {
+                library.create_playlist(&name, &filename)?;
+                library.playlists()
+            },
+            |app, playlists, _| app.saved.set_playlists(playlists),
+            cx,
+        )
+    }
+
+    pub fn delete_track(
+        &mut self,
+        filename: String,
+        path: PathBuf,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let written_filename = filename.clone();
+        let deleted_path = path.clone();
+        self.write_library(
+            labels::SONG_ACTION_ERROR,
+            move |library| library.delete_local_file(&written_filename, &path),
+            move |app, (), cx| {
+                app.remove_deleted_from_queue(&deleted_path, cx);
+                app.saved.favorites.remove(&filename);
+                app.saved.suggest_less.remove(&filename);
+                app.saved.merged.remove(&filename);
+                app.saved.remove_track(&filename);
+                if let Some((_, folder)) = &mut app.folder {
+                    folder.remove_track(&filename);
+                }
+            },
+            cx,
+        )
+    }
+
+    fn remove_deleted_from_queue(&mut self, path: &Path, cx: &mut Context<Self>) {
+        let playback = &mut self.playback;
+        let Some(current) = playback.current else {
+            return;
+        };
+        let keep = |track: &LibraryTrack| local_path(&track.path).as_deref() != Some(path);
+        let tracks: Vec<_> = playback
+            .queue
+            .iter()
+            .filter(|track| keep(track))
+            .cloned()
+            .collect();
+        if tracks.len() == playback.queue.len() {
+            return;
+        }
+        let index = playback.queue[..current]
+            .iter()
+            .filter(|track| keep(track))
+            .count();
+        if keep(&playback.queue[current]) {
+            playback.current = Some(index);
+            playback.queue = tracks.into();
+        } else {
+            if let Some(stats) = &mut playback.stats {
+                stats.checkpoint(Instant::now(), true);
+            }
+            playback.audio.player = None;
+            playback.audio.duration = None;
+            playback.scrub_changed = None;
+            playback.current = None;
+            playback.queue = Default::default();
+            playback.resume_position = Duration::ZERO;
+            if !tracks.is_empty() {
+                playback.restore(RestoredQueue {
+                    index: index.min(tracks.len() - 1),
+                    tracks,
+                    position: Duration::ZERO,
+                    smart_shuffle: playback.smart_shuffle,
+                });
+            }
+            self.seek_needs_sync = true;
+            self.sync_lyrics(true, cx);
+        }
+        self.shuffle.starting = None;
+        self.shuffle.reordering = None;
+        self.queue_scroll.scroll_to_item(0, ScrollStrategy::Top);
+        self.checkpoint(cx);
+    }
+
+    pub fn can_edit_library(&self) -> bool {
+        !self.loading_library && !self.loading_folder && self.saved_directory.is_some()
+    }
+
+    fn write_library<T: Send + 'static>(
+        &mut self,
+        error_label: &'static str,
+        write: impl FnOnce(&mut Library) -> Result<T, String> + Send + 'static,
+        apply: impl FnOnce(&mut Self, T, &mut Context<Self>) + 'static,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if !self.can_edit_library() {
+            return false;
+        }
+        let Some(directory) = self.saved_directory.clone() else {
+            return false;
+        };
+        self.loading_library = true;
+        self.library_error = None;
+        cx.notify();
+        let write =
+            cx.background_spawn(async move { write(&mut Library::open_local(&directory)?) });
+        cx.spawn(async move |entity, cx| {
+            let result = write.await;
+            let _ = entity.update(cx, |app, cx| {
+                app.loading_library = false;
+                match result {
+                    Ok(value) => apply(app, value, cx),
+                    Err(error) => app.library_error = Some(format!("{error_label} {error}")),
+                }
+                app.update_visible(cx);
+            });
+        })
+        .detach();
+        true
+    }
+}

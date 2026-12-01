@@ -18,9 +18,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get desktopSettings => 'Paramètres';
 
   @override
-  String get desktopPlaybackSettings => 'Lecture';
-
-  @override
   String get desktopShuffleError =>
       'Could not generate the Smart Shuffle queue.';
 
@@ -151,6 +148,43 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get desktopDocumentsUnavailable =>
       'Impossible de trouver le dossier Documents.';
+
+  @override
+  String get desktopPlayNext => 'Play next';
+
+  @override
+  String get desktopAddToQueue => 'Add to queue';
+
+  @override
+  String get desktopAddToPlaylist => 'Add to playlist';
+
+  @override
+  String get desktopNewPlaylist => 'New';
+
+  @override
+  String get desktopCreatePlaylist => 'Create playlist';
+
+  @override
+  String get desktopPlaylistName => 'Playlist name';
+
+  @override
+  String get desktopSuggestLess => 'Suggest less';
+
+  @override
+  String get desktopDeleteTrack => 'Delete';
+
+  @override
+  String desktopHideTrackWarning(String title) {
+    return 'Hide “$title” from the library? It will be excluded from future Smart Shuffle sessions.';
+  }
+
+  @override
+  String desktopDeleteTrackWarning(String title) {
+    return 'Permanently delete “$title” from this device? This cannot be undone.';
+  }
+
+  @override
+  String get desktopSongActionError => 'Could not update the track.';
 
   @override
   String get desktopFavorite => 'Ajouter aux favoris';

@@ -88,7 +88,6 @@ fn track_card(
 ) -> gpui::Div {
     let track = app.playback.current();
     let metadata = div()
-        .w_full()
         .min_w_0()
         .flex()
         .flex_col()
@@ -96,22 +95,17 @@ fn track_card(
         .when(expanded, |metadata| metadata.text_center())
         .child(
             div()
-                .w_full()
-                .line_clamp(if expanded { 2 } else { 1 })
-                .text_ellipsis()
                 .font_weight(FontWeight::BOLD)
                 .when(expanded, |title| title.text_lg())
-                .when(!expanded, |title| title.text_sm())
+                .when(!expanded, |title| title.text_sm().truncate())
                 .child(track.map_or(labels::NOTHING_PLAYING, title).to_owned()),
         )
         .when_some(track, |metadata, track| {
             metadata.child(
                 div()
-                    .w_full()
-                    .line_clamp(1)
-                    .text_ellipsis()
                     .text_xs()
                     .text_color(rgb(color::MUTED))
+                    .when(!expanded, |artist| artist.truncate())
                     .child(track.artist.clone()),
             )
         });
@@ -133,7 +127,6 @@ fn track_card(
         .flex_none()
         .flex()
         .flex_col()
-        .items_center()
         .gap_3()
         .p_4()
         .rounded_2xl()
@@ -141,14 +134,17 @@ fn track_card(
         .child(
             div()
                 .text_xs()
+                .text_center()
                 .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color::APRICOT))
                 .child(labels::NOW_PLAYING),
         )
         .child(
-            artwork(cover, COVER_SIZE, Glyph::Album)
-                .rounded_2xl()
-                .shadow_lg(),
+            div().flex().justify_center().child(
+                artwork(cover, COVER_SIZE, Glyph::Album)
+                    .rounded_2xl()
+                    .shadow_lg(),
+            ),
         )
         .child(metadata)
 }

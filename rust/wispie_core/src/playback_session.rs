@@ -8,7 +8,11 @@ use std::{
 
 use serde_json::{json, Value};
 
-use crate::{file_workflow::atomic_write, queue_ops::restore_cursor, LibraryTrack};
+use crate::{
+    file_workflow::atomic_write,
+    queue_ops::{plan_play_next, restore_cursor},
+    LibraryTrack,
+};
 
 const DESKTOP_SESSION: &str = "desktop_playback_state.json";
 const FLUTTER_SESSION: &str = "playback_state.json";
@@ -137,6 +141,49 @@ pub fn restore_local_queue(
         position,
         smart_shuffle: state["smart_shuffle"].as_bool().unwrap_or(false),
     }))
+}
+
+pub fn queue_local_track(
+    queue: &[LibraryTrack],
+    current: Option<usize>,
+    track: LibraryTrack,
+    play_next: bool,
+    merged: &HashMap<String, String>,
+) -> Vec<LibraryTrack> {
+    let mut queue = queue.to_vec();
+    if !play_next {
+        queue.push(track);
+        return queue;
+    }
+
+    let names: Vec<_> = queue.iter().map(|track| &track.filename).collect();
+    let siblings: Vec<_> = merged
+        .get(&track.filename)
+        .into_iter()
+        .flat_map(|group| {
+            names
+                .iter()
+                .filter(|&&name| merged.get(name) == Some(group))
+        })
+        .collect();
+    let plan = plan_play_next(&json!({
+        "queueIds": names,
+        "filenames": names,
+        "currentIndex": current.map_or(-1, |index| index as i64),
+        "candidateFilename": track.filename,
+        "mergedSiblings": siblings,
+    }));
+    if let Some(removed) = plan["remove"].as_array() {
+        for index in removed.iter().filter_map(Value::as_u64) {
+            queue.remove(index as usize);
+        }
+    }
+    let track = match plan["from"].as_u64() {
+        Some(index) => queue.remove(index as usize),
+        None => track,
+    };
+    queue.insert(plan["to"].as_u64().unwrap_or_default() as usize, track);
+    queue
 }
 
 pub fn save_local_queue(

@@ -5,6 +5,7 @@ mod library;
 mod lyrics;
 mod settings;
 mod shuffle;
+mod song_actions;
 mod stats;
 mod view;
 
@@ -31,7 +32,7 @@ use gpui_component::{
     slider::{SliderEvent, SliderState, SliderValue},
 };
 use wispie_core::{
-    LIBRARY_DATA_FILE, Library, LibrarySearchHit, LibraryTrack, SearchFilter,
+    LIBRARY_DATA_FILE, LibrarySearchHit, LibraryTrack, SearchFilter,
     playback_session::{RestoredQueue, restore_local_queue, save_local_queue},
     prune_cover_thumbnails,
 };
@@ -263,11 +264,17 @@ impl Desktop {
                     cx.notify();
                 }
             }),
-            cx.subscribe(&shuffle.discovery, |this, _, event, cx| {
-                if let SliderEvent::Change(SliderValue::Single(value)) = event {
-                    this.change_shuffle_discovery(*value, cx);
-                }
-            }),
+            cx.subscribe_in(
+                &shuffle.discovery,
+                window,
+                |this, slider, event, window, cx| {
+                    if let SliderEvent::Change(SliderValue::Single(step)) = event {
+                        // GPUI rounds the value but leaves the thumb at the raw pointer position.
+                        slider.update(cx, |slider, cx| slider.set_value(*step, window, cx));
+                        this.change_shuffle_discovery(*step, cx);
+                    }
+                },
+            ),
             cx.subscribe_in(&lyrics, window, |this, _, event: &SeekLyric, window, cx| {
                 this.seek_to(event.0, window, cx);
             }),
@@ -476,42 +483,6 @@ impl Desktop {
         }
     }
 
-    fn set_favorite(&mut self, track_index: usize, favorite: bool, cx: &mut Context<Self>) {
-        if self.loading_library {
-            return;
-        }
-        let Some(directory) = self.saved_directory.clone() else {
-            return;
-        };
-        let filename = self.saved.tracks[track_index].filename.clone();
-        let written_filename = filename.clone();
-        self.loading_library = true;
-        self.library_error = None;
-        cx.notify();
-        let write = cx.background_spawn(async move {
-            Library::open_local(&directory)?.set_favorite(&written_filename, favorite)
-        });
-        cx.spawn(async move |this, cx| {
-            let result = write.await;
-            let _ = this.update(cx, |this, cx| {
-                this.loading_library = false;
-                match result {
-                    Ok(()) if favorite => {
-                        this.saved.favorites.insert(filename);
-                    }
-                    Ok(()) => {
-                        this.saved.favorites.remove(&filename);
-                    }
-                    Err(error) => {
-                        this.library_error = Some(format!("{} {error}", labels::FAVORITE_ERROR));
-                    }
-                }
-                this.update_visible(cx);
-            });
-        })
-        .detach();
-    }
-
     fn open_folder(&mut self, cx: &mut Context<Self>) {
         if self.loading_folder || self.loading_library {
             return;
@@ -593,7 +564,12 @@ impl Desktop {
             Page::Library => catalog.all_tracks.clone(),
             Page::Settings => Vec::new(),
             Page::Folder if self.folder.is_none() => Vec::new(),
-            Page::Folder => catalog.all_tracks.clone(),
+            Page::Folder => catalog
+                .all_tracks
+                .iter()
+                .copied()
+                .filter(|&index| !self.saved.hidden.contains(&catalog.tracks[index].filename))
+                .collect(),
             Page::MusicFolder(_) => self
                 .music_folder()
                 .map(|folder| folder.tracks.clone())
@@ -756,10 +732,10 @@ impl Desktop {
     }
 
     fn checkpoint(&mut self, cx: &App) {
-        let (Some(directory), Some(index)) = (self.saved_directory.clone(), self.playback.current)
-        else {
+        let Some(directory) = self.saved_directory.clone() else {
             return;
         };
+        let index = self.playback.current.unwrap_or_default();
         let previous = self.checkpoint_write.take();
         let queue = self.playback.queue.clone();
         let position = self.playback.position();

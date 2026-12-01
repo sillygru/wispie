@@ -3,19 +3,18 @@ use gpui_component::{
     Disableable, Sizable,
     button::{Button, ButtonVariants},
     slider::Slider,
+    tooltip::Tooltip,
 };
 use std::sync::Arc;
 
-use super::{
-    Desktop, Glyph, Page, VOLUME_WIDTH, artwork, color, glyph, icon_button, labels, time_label,
-    volume_slider,
-};
+use super::{Desktop, Glyph, artwork, color, glyph, icon_button, labels, time_label};
 use crate::library::title;
 
 const TRANSPORT_THUMB: f32 = 42.0;
 const PLAY_SIZE: f32 = 40.0;
 const TIME_WIDTH: f32 = 44.0;
 const SEEK_MAX_WIDTH: f32 = 560.0;
+const VOLUME_WIDTH: f32 = 120.0;
 
 pub fn render(
     app: &Desktop,
@@ -88,9 +87,13 @@ pub fn render(
                 .justify_end()
                 .gap_2()
                 .child(mute_button(app, cx))
-                .when(app.page != Page::Settings, |control| {
-                    control.child(div().w(px(VOLUME_WIDTH)).child(volume_slider(app)))
-                })
+                .child(
+                    div()
+                        .id("volume")
+                        .w(px(VOLUME_WIDTH))
+                        .tooltip(|window, cx| Tooltip::new(labels::VOLUME).build(window, cx))
+                        .child(Slider::new(&app.volume).bg(rgb(color::APRICOT))),
+                )
                 .child(
                     icon_button(
                         "player-panel",

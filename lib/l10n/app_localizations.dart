@@ -123,12 +123,6 @@ abstract class AppLocalizations {
   /// **'Settings'**
   String get desktopSettings;
 
-  /// Desktop settings section for playback options.
-  ///
-  /// In en, this message translates to:
-  /// **'Playback'**
-  String get desktopPlaybackSettings;
-
   /// Error prefix shown by the standalone desktop player when Smart Shuffle cannot order a queue.
   ///
   /// In en, this message translates to:
@@ -380,6 +374,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not locate the Documents folder.'**
   String get desktopDocumentsUnavailable;
+
+  /// Desktop song menu action that moves or inserts a track after the current track.
+  ///
+  /// In en, this message translates to:
+  /// **'Play next'**
+  String get desktopPlayNext;
+
+  /// Desktop song menu action that appends a track to the playback queue.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to queue'**
+  String get desktopAddToQueue;
+
+  /// Desktop song submenu that lists playlists available for the selected track.
+  ///
+  /// In en, this message translates to:
+  /// **'Add to playlist'**
+  String get desktopAddToPlaylist;
+
+  /// Final entry in the desktop Add to playlist submenu that opens the playlist creation dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'New'**
+  String get desktopNewPlaylist;
+
+  /// Title and confirmation action for creating a playlist with the selected desktop track.
+  ///
+  /// In en, this message translates to:
+  /// **'Create playlist'**
+  String get desktopCreatePlaylist;
+
+  /// Label and placeholder for the playlist name input in the desktop creation dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist name'**
+  String get desktopPlaylistName;
+
+  /// Desktop song menu toggle that reduces a track’s weight in Smart Shuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest less'**
+  String get desktopSuggestLess;
+
+  /// Desktop song menu and confirmation action that permanently deletes the selected music file.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get desktopDeleteTrack;
+
+  /// Confirmation shown before hiding a desktop track. The title is the selected track’s display name.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide “{title}” from the library? It will be excluded from future Smart Shuffle sessions.'**
+  String desktopHideTrackWarning(String title);
+
+  /// Confirmation shown before deleting the actual desktop music file. The title is the selected track’s display name.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete “{title}” from this device? This cannot be undone.'**
+  String desktopDeleteTrackWarning(String title);
+
+  /// Error shown when a desktop song menu action fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update the track.'**
+  String get desktopSongActionError;
 
   /// Desktop action that adds a track to favorites.
   ///

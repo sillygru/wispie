@@ -1,10 +1,11 @@
 mod player_panel;
 mod settings_page;
+mod song_menu;
 mod transport;
 
 use std::{ops::Range, path::Path, sync::Arc, time::Duration};
 
-use wispie_core::SearchFilter;
+use wispie_core::{LibraryList, SearchFilter};
 
 use super::{
     Desktop, FocusSearch, OpenFolder, OpenSettings, Page, PanelTab, Refresh, TogglePlayback, labels,
@@ -15,12 +16,11 @@ use gpui::{
     Window, div, img, prelude::*, px, rgb, uniform_list,
 };
 use gpui_component::{
-    Disableable, Selectable, Sizable,
+    Disableable, Root, Selectable, Sizable,
     button::{Button, ButtonVariants},
     input::Input,
     menu::{ContextMenuExt, PopupMenuItem},
     scroll::ScrollableElement,
-    slider::Slider,
     tooltip::Tooltip,
 };
 
@@ -46,7 +46,6 @@ const THUMB_SIZE: f32 = 36.0;
 const PLAYER_BREAKPOINT: f32 = 1024.0;
 const ALBUM_MIN_WIDTH: f32 = 640.0;
 const ARTIST_MIN_WIDTH: f32 = 450.0;
-const VOLUME_WIDTH: f32 = 120.0;
 const SEARCH_WIDTH: f32 = 272.0;
 const SIDEBAR_WIDTH: f32 = 216.0;
 const PLAYER_WIDTH: f32 = 316.0;
@@ -158,6 +157,7 @@ pub fn render(
             },
         )
         .child(transport::render(app, thumb, player_visible, cx))
+        .children(Root::render_dialog_layer(window, cx))
 }
 
 fn sidebar(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
@@ -417,7 +417,10 @@ fn catalog(app: &Desktop, columns: Columns, cx: &Context<Desktop>) -> impl IntoE
             .unwrap_or(labels::FOLDER),
     };
     let error = match &app.page {
-        Page::Folder => app.folder_error.clone(),
+        Page::Folder => app
+            .folder_error
+            .clone()
+            .or_else(|| app.library_error.clone()),
         _ => app
             .music_folder()
             .and_then(|folder| folder.error.as_ref())
@@ -684,7 +687,12 @@ fn track_row(
         .map(|line| SharedString::from(labels::SEARCH_LYRICS_INCLUDES.replace("{line}", line)));
     let track = &track.tracks[track_index];
     let cover = app.artwork.get(track, false, window, cx);
-    let favorite = app.page != Page::Folder && app.saved.is_favorite(track_index);
+    let favorite = app.saved.favorites.contains(&track.filename);
+    let favorite_filename = track.filename.clone();
+    let menu_track = track.clone();
+    let menu_app = cx.entity().downgrade();
+    let external = app.page == Page::Folder;
+    let scroll = app.scroll.clone();
     let playing = app
         .playback
         .current()
@@ -735,7 +743,7 @@ fn track_row(
         .when(lyric_tooltip.is_some(), |title| {
             title.child(glyph(Glyph::Lyrics).text_color(rgb(color::APRICOT)))
         });
-    track_columns(
+    let row = track_columns(
         track_title,
         (columns != Columns::Compact).then_some(track.artist.as_str()),
         (columns == Columns::Full).then_some(track.album.as_str()),
@@ -762,10 +770,15 @@ fn track_row(
                         } else {
                             labels::FAVORITE
                         })
-                        .disabled(app.loading_library)
+                        .disabled(!app.can_edit_library())
                         .on_click(cx.listener(move |app, _, _, cx| {
                             cx.stop_propagation();
-                            app.set_favorite(track_index, !favorite, cx);
+                            app.update_song_list(
+                                LibraryList::Favorites,
+                                favorite_filename.clone(),
+                                !favorite,
+                                cx,
+                            );
                         })),
                 ),
         )
@@ -783,7 +796,21 @@ fn track_row(
     .when(playing, |row| row.bg(rgb(color::SELECTED)))
     .cursor_pointer()
     .hover(|row| row.bg(rgb(color::HOVER)))
-    .on_click(cx.listener(move |app, _, window, cx| app.play_visible(index, window, cx)))
+    .on_click(cx.listener(move |app, _, window, cx| app.play_visible(index, window, cx)));
+    div()
+        .id(("song-menu", track_index))
+        .child(row.context_menu(move |menu, window, cx| {
+            if !scroll
+                .0
+                .borrow()
+                .base_handle
+                .bounds()
+                .contains(&window.mouse_position())
+            {
+                return menu;
+            }
+            song_menu::render(menu, menu_app.clone(), &menu_track, external, window, cx)
+        }))
 }
 
 fn artwork(cover: Option<Arc<RenderImage>>, edge: f32, placeholder: Glyph) -> gpui::Div {
@@ -833,10 +860,6 @@ pub(crate) fn panel_empty(icon: Glyph, message: &'static str) -> gpui::Div {
         .text_color(rgb(color::MUTED))
         .child(glyph(icon).text_color(rgb(color::APRICOT)))
         .child(message)
-}
-
-fn volume_slider(app: &Desktop) -> Slider {
-    Slider::new(&app.volume).bg(rgb(color::APRICOT))
 }
 
 fn time_label(duration: Duration) -> String {

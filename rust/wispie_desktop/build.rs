@@ -10,6 +10,7 @@ fn main() {
 
     for (key, value) in labels {
         let key = match key.as_str() {
+            "actionCancel" => "Cancel",
             "libraryAll" => "SearchAll",
             "gradientDetailSongs" => "SearchSongs",
             "searchFilterArtists" => "SearchArtists",
