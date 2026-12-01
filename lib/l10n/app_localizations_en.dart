@@ -183,6 +183,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopTrackCountOne => '1 track';
 
   @override
+  String get desktopFollowLyrics => 'Follow';
+
+  @override
   String get settingsLanguageTitle => 'Language';
 
   @override

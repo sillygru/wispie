@@ -58,6 +58,7 @@
     "placeholders": { "count": { "type": "int" } }
   },
   "desktopTrackCountOne": "1 track",
+  "desktopFollowLyrics": "Follow",
   "settingsLanguageTitle": "Language",
   "@settingsLanguageTitle": {
     "description": "Language label shared by the language picker row/sheet and the settings group header"

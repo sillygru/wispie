@@ -22,14 +22,20 @@ pub struct LyricLine {
 #[derive(Clone)]
 pub struct TimedWord {
     pub text_range: Range<usize>,
-    start_us: i64,
-    end_us: Option<i64>,
+    pub start_us: i64,
+    pub end_us: Option<i64>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub struct LyricCursor {
     pub line: usize,
     pub word: Option<usize>,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+pub struct WordHighlight {
+    pub sung_end: usize,
+    pub active: Option<Range<usize>>,
 }
 
 impl TrackLyrics {
@@ -45,6 +51,84 @@ impl TrackLyrics {
             .filter(|&word| words[word].end_us.is_none_or(|end| position_us < end));
         Some(LyricCursor { line, word })
     }
+
+    pub fn word_highlight(&self, line_index: usize, position_us: i64) -> Option<WordHighlight> {
+        let line = self.lines.get(line_index)?;
+        if line.words.is_empty() {
+            return None;
+        }
+        let idx = line
+            .words
+            .partition_point(|word| word.start_us <= position_us)
+            .checked_sub(1)?;
+        let word = &line.words[idx];
+        let finished = word.end_us.is_some_and(|end| position_us >= end);
+        if finished {
+            Some(WordHighlight {
+                sung_end: word.text_range.end,
+                active: None,
+            })
+        } else {
+            Some(WordHighlight {
+                sung_end: word.text_range.start,
+                active: Some(word.text_range.clone()),
+            })
+        }
+    }
+
+    pub fn with_fallback_words(mut self) -> Self {
+        let starts: Vec<Option<i64>> = self.lines.iter().map(|line| line.start_us).collect();
+        for (i, line) in self.lines.iter_mut().enumerate() {
+            if !line.words.is_empty() {
+                continue;
+            }
+            let Some(start) = line.start_us else {
+                continue;
+            };
+            let next_start = starts
+                .get(i + 1)
+                .and_then(|s| *s)
+                .unwrap_or_else(|| start.saturating_add(5_000_000));
+            let duration = next_start.saturating_sub(start).clamp(600_000, 10_000_000);
+            line.words = split_words_evenly(&line.text, start, duration);
+        }
+        self
+    }
+}
+
+fn split_words_evenly(text: &str, start_us: i64, duration_us: i64) -> Vec<TimedWord> {
+    let mut ranges = Vec::new();
+    let mut word_start = None;
+    for (idx, ch) in text.char_indices() {
+        if ch.is_whitespace() {
+            if let Some(start) = word_start.take() {
+                ranges.push(start..idx);
+            }
+        } else if word_start.is_none() {
+            word_start = Some(idx);
+        }
+    }
+    if let Some(start) = word_start {
+        ranges.push(start..text.len());
+    }
+    let total_chars: usize = ranges.iter().map(|r| text[r.clone()].chars().count()).sum();
+    if total_chars == 0 {
+        return Vec::new();
+    }
+    let mut words = Vec::with_capacity(ranges.len());
+    let mut elapsed_chars = 0usize;
+    for range in ranges {
+        let chars = text[range.clone()].chars().count();
+        let w_start = start_us + (duration_us * elapsed_chars as i64) / total_chars as i64;
+        elapsed_chars += chars;
+        let w_end = start_us + (duration_us * elapsed_chars as i64) / total_chars as i64;
+        words.push(TimedWord {
+            text_range: range,
+            start_us: w_start,
+            end_us: Some(w_end.max(w_start + 1)),
+        });
+    }
+    words
 }
 
 /// Prefer real word timing when both sidecar formats are present.
@@ -129,11 +213,12 @@ fn parse_lrc(text: &str) -> TrackLyrics {
         for tag in word_tag.captures_iter(rest) {
             let span = tag.get(0).expect("matched word tag");
             let next = time(&tag[1]);
+            let effective_start = word_start.or_else(|| starts.first().copied());
             append_word(
                 &mut content,
                 &mut words,
                 &rest[last..span.start()],
-                word_start,
+                effective_start,
                 next,
             );
             word_start = next;

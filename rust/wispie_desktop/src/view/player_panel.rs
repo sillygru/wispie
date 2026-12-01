@@ -12,9 +12,9 @@ use gpui_component::{
 use super::{Desktop, Glyph, PLAYER_WIDTH, PanelTab, artwork, color, glyph, labels, panel_empty};
 use crate::library::title;
 
-const COVER_SIZE: f32 = 152.0;
-const QUEUE_THUMB: f32 = 32.0;
-const QUEUE_ROW_HEIGHT: f32 = 48.0;
+const COVER_SIZE: f32 = 172.0;
+const QUEUE_THUMB: f32 = 36.0;
+const QUEUE_ROW_HEIGHT: f32 = 52.0;
 
 pub fn render(
     app: &Desktop,
@@ -93,20 +93,23 @@ fn track_card(
         .flex()
         .flex_col()
         .gap_1()
-        .when(expanded, |metadata| metadata.items_center().text_center())
+        .when(expanded, |metadata| metadata.text_center())
         .child(
             div()
                 .w_full()
-                .truncate()
+                .line_clamp(if expanded { 2 } else { 1 })
+                .text_ellipsis()
                 .font_weight(FontWeight::BOLD)
                 .when(expanded, |title| title.text_lg())
+                .when(!expanded, |title| title.text_sm())
                 .child(track.map_or(labels::NOTHING_PLAYING, title).to_owned()),
         )
         .when_some(track, |metadata, track| {
             metadata.child(
                 div()
                     .w_full()
-                    .truncate()
+                    .line_clamp(1)
+                    .text_ellipsis()
                     .text_xs()
                     .text_color(rgb(color::MUTED))
                     .child(track.artist.clone()),
@@ -117,9 +120,11 @@ fn track_card(
         return div()
             .flex()
             .items_center()
-            .gap_2()
-            .px_2()
-            .py_1()
+            .gap_3()
+            .px_3()
+            .py_2()
+            .rounded_xl()
+            .bg(rgb(color::WARM_SURFACE))
             .child(artwork(thumb, QUEUE_THUMB, Glyph::Album))
             .child(metadata.flex_1());
     }
@@ -131,16 +136,20 @@ fn track_card(
         .items_center()
         .gap_3()
         .p_4()
-        .rounded_xl()
+        .rounded_2xl()
         .bg(rgb(color::WARM_SURFACE))
         .child(
             div()
                 .text_xs()
-                .font_weight(FontWeight::SEMIBOLD)
+                .font_weight(FontWeight::BOLD)
                 .text_color(rgb(color::APRICOT))
                 .child(labels::NOW_PLAYING),
         )
-        .child(artwork(cover, COVER_SIZE, Glyph::Album))
+        .child(
+            artwork(cover, COVER_SIZE, Glyph::Album)
+                .rounded_2xl()
+                .shadow_lg(),
+        )
         .child(metadata)
 }
 
@@ -181,7 +190,7 @@ fn queue_row(
         div()
             .id(index)
             .h(px(QUEUE_ROW_HEIGHT))
-            .rounded_md()
+            .rounded_lg()
             .flex()
             .items_center()
             .gap_3()
@@ -196,10 +205,19 @@ fn queue_row(
                     .min_w_0()
                     .flex()
                     .flex_col()
-                    .child(div().truncate().text_sm().child(title(track).to_owned()))
+                    .gap_0p5()
                     .child(
                         div()
-                            .truncate()
+                            .line_clamp(1)
+                            .text_ellipsis()
+                            .text_sm()
+                            .font_weight(FontWeight::MEDIUM)
+                            .child(title(track).to_owned()),
+                    )
+                    .child(
+                        div()
+                            .line_clamp(1)
+                            .text_ellipsis()
                             .text_xs()
                             .text_color(rgb(color::MUTED))
                             .child(track.artist.clone()),

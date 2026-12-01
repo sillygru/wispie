@@ -441,6 +441,12 @@ abstract class AppLocalizations {
   /// **'1 track'**
   String get desktopTrackCountOne;
 
+  /// No description provided for @desktopFollowLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Follow'**
+  String get desktopFollowLyrics;
+
   /// Language label shared by the language picker row/sheet and the settings group header
   ///
   /// In en, this message translates to:

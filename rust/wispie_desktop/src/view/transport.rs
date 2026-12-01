@@ -7,13 +7,13 @@ use gpui_component::{
 use std::sync::Arc;
 
 use super::{
-    Desktop, Glyph, Page, THUMB_SIZE, VOLUME_WIDTH, artwork, color, glyph, icon_button, labels,
-    time_label, volume_slider,
+    Desktop, Glyph, Page, VOLUME_WIDTH, artwork, color, glyph, icon_button, labels, time_label,
+    volume_slider,
 };
 use crate::library::title;
 
-const WING_WIDTH: f32 = 220.0;
-const PLAY_SIZE: f32 = 38.0;
+const TRANSPORT_THUMB: f32 = 42.0;
+const PLAY_SIZE: f32 = 40.0;
 const TIME_WIDTH: f32 = 44.0;
 const SEEK_MAX_WIDTH: f32 = 560.0;
 
@@ -28,27 +28,29 @@ pub fn render(
         .flex_none()
         .flex()
         .items_center()
-        .gap_3()
-        .px_4()
-        .py_2()
+        .gap_4()
+        .px_5()
+        .py_2p5()
         .bg(rgb(color::SURFACE))
         .child(
             div()
-                .w(px(WING_WIDTH))
-                .flex_none()
+                .flex_1()
+                .min_w_0()
                 .flex()
                 .items_center()
                 .gap_3()
-                .child(artwork(cover, THUMB_SIZE, Glyph::Music))
+                .child(artwork(cover, TRANSPORT_THUMB, Glyph::Music))
                 .child(
                     div()
                         .flex_1()
                         .min_w_0()
                         .flex()
                         .flex_col()
+                        .gap_0p5()
                         .child(
                             div()
-                                .truncate()
+                                .line_clamp(1)
+                                .text_ellipsis()
                                 .text_sm()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .child(current.map_or(labels::NOTHING_PLAYING, title).to_owned()),
@@ -56,7 +58,8 @@ pub fn render(
                         .when_some(current, |label, track| {
                             label.child(
                                 div()
-                                    .truncate()
+                                    .line_clamp(1)
+                                    .text_ellipsis()
                                     .text_xs()
                                     .text_color(rgb(color::MUTED))
                                     .child(track.artist.clone()),
@@ -68,6 +71,7 @@ pub fn render(
             div()
                 .flex_1()
                 .min_w_0()
+                .max_w(px(SEEK_MAX_WIDTH))
                 .flex()
                 .flex_col()
                 .items_center()
@@ -77,8 +81,8 @@ pub fn render(
         )
         .child(
             div()
-                .w(px(WING_WIDTH))
-                .flex_none()
+                .flex_1()
+                .min_w_0()
                 .flex()
                 .items_center()
                 .justify_end()

@@ -29,6 +29,7 @@ pub(crate) mod color {
     pub const SELECTED: u32 = 0x3c3036;
     pub const TEXT: u32 = 0xf6f3ee;
     pub const MUTED: u32 = 0xb5b7c3;
+    pub const DIM: u32 = 0x6f7280;
     pub const APRICOT: u32 = 0xffb092;
     pub const INK: u32 = 0x2f1e28;
     pub const WARM_SURFACE: u32 = 0x382a34;
@@ -45,7 +46,7 @@ const ARTIST_MIN_WIDTH: f32 = 450.0;
 const VOLUME_WIDTH: f32 = 120.0;
 const SEARCH_WIDTH: f32 = 272.0;
 const SIDEBAR_WIDTH: f32 = 216.0;
-const PLAYER_WIDTH: f32 = 294.0;
+const PLAYER_WIDTH: f32 = 316.0;
 const TIME_WIDTH: f32 = 48.0;
 const FAVORITE_WIDTH: f32 = 32.0;
 const FOLDER_INDENT: f32 = 12.0;
@@ -356,8 +357,11 @@ fn nav_row(
         .overflow_hidden()
         .tooltip(name.to_owned())
         .when(selected, |row| {
-            row.bg(rgb(color::SELECTED)).text_color(rgb(color::APRICOT))
+            row.bg(rgb(color::SELECTED))
+                .text_color(rgb(color::APRICOT))
+                .font_weight(FontWeight::SEMIBOLD)
         })
+        .rounded_lg()
         .child(
             div()
                 .flex()
@@ -367,7 +371,8 @@ fn nav_row(
                 .child(
                     div()
                         .w(px(width - 16.0 - ICON_SIZE - 8.0))
-                        .truncate()
+                        .line_clamp(1)
+                        .text_ellipsis()
                         .text_sm()
                         .child(name.to_owned()),
                 ),
@@ -470,7 +475,9 @@ fn catalog(app: &Desktop, columns: Columns, cx: &Context<Desktop>) -> impl IntoE
                             gpui::relative(0.52)
                         })
                         .flex_none()
-                        .rounded_lg()
+                        .rounded_xl()
+                        .px_1()
+                        .py_0p5()
                         .bg(rgb(color::SURFACE))
                         .child(
                             Input::new(&app.search)
@@ -543,7 +550,8 @@ fn page_title(title: &str) -> gpui::Div {
     div()
         .text_size(px(TITLE_SIZE))
         .font_weight(FontWeight::BOLD)
-        .truncate()
+        .line_clamp(1)
+        .text_ellipsis()
         .child(title.to_owned())
 }
 
@@ -574,7 +582,8 @@ fn track_columns(
                     .w(gpui::relative(0.24))
                     .flex_none()
                     .min_w_0()
-                    .truncate()
+                    .line_clamp(1)
+                    .text_ellipsis()
                     .text_color(rgb(color::MUTED))
                     .child(artist.to_owned()),
             )
@@ -585,7 +594,8 @@ fn track_columns(
                     .w(gpui::relative(0.22))
                     .flex_none()
                     .min_w_0()
-                    .truncate()
+                    .line_clamp(1)
+                    .text_ellipsis()
                     .text_color(rgb(color::MUTED))
                     .child(album.to_owned()),
             )
@@ -641,8 +651,14 @@ fn track_row(
                 .flex_col()
                 .child(
                     div()
-                        .truncate()
-                        .font_weight(FontWeight::MEDIUM)
+                        .line_clamp(1)
+                        .text_ellipsis()
+                        .font_weight(if playing {
+                            FontWeight::SEMIBOLD
+                        } else {
+                            FontWeight::MEDIUM
+                        })
+                        .when(playing, |title| title.text_color(rgb(color::APRICOT)))
                         .child(title(track).to_owned()),
                 )
                 .when(
@@ -650,7 +666,8 @@ fn track_row(
                     |block| {
                         block.child(
                             div()
-                                .truncate()
+                                .line_clamp(1)
+                                .text_ellipsis()
                                 .text_xs()
                                 .text_color(rgb(color::MUTED))
                                 .child(track.artist.clone()),
@@ -694,11 +711,9 @@ fn track_row(
         )
     })
     .h(px(ROW_HEIGHT))
-    .rounded_md()
+    .rounded_lg()
     .id(index)
-    .when(playing, |row| {
-        row.bg(rgb(color::SELECTED)).text_color(rgb(color::APRICOT))
-    })
+    .when(playing, |row| row.bg(rgb(color::SELECTED)))
     .cursor_pointer()
     .hover(|row| row.bg(rgb(color::HOVER)))
     .on_click(cx.listener(move |app, _, window, cx| app.play_visible(index, window, cx)))
@@ -732,6 +747,7 @@ fn section_label(text: &'static str) -> gpui::Div {
     div()
         .text_xs()
         .font_weight(FontWeight::SEMIBOLD)
+        .text_color(rgb(color::MUTED))
         .child(text)
 }
 

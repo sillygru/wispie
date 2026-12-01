@@ -39,7 +39,7 @@ use crate::{
     artwork::Artwork,
     audio::Audio,
     library::{Catalog, MusicFolder, local_path},
-    lyrics::LyricsPane,
+    lyrics::{LyricsPane, SeekLyric},
     settings::Settings,
     stats::Stats,
 };
@@ -171,7 +171,7 @@ struct Desktop {
     search: Entity<InputState>,
     seek: Entity<SliderState>,
     volume: Entity<SliderState>,
-    _subscriptions: [Subscription; 7],
+    _subscriptions: [Subscription; 8],
     saved: Catalog,
     folder: Option<(PathBuf, Catalog)>,
     saved_directory: Option<PathBuf>,
@@ -190,6 +190,7 @@ struct Desktop {
     playback: Playback,
     artwork: Artwork,
     lyrics: Entity<LyricsPane>,
+    lyrics_frame_pending: bool,
     panel_tab: PanelTab,
     panel_override: Option<bool>,
     queue_scroll: UniformListScrollHandle,
@@ -228,6 +229,7 @@ impl Desktop {
                 .default_value(playback.audio.volume)
         });
 
+        let lyrics = cx.new(|_| LyricsPane::new());
         let subscriptions = [
             cx.subscribe(&search, |this, _, event, cx| {
                 if matches!(event, InputEvent::Change) {
@@ -245,6 +247,9 @@ impl Desktop {
                     this.set_volume(*value);
                     cx.notify();
                 }
+            }),
+            cx.subscribe_in(&lyrics, window, |this, _, event: &SeekLyric, window, cx| {
+                this.seek_to(event.0, window, cx);
             }),
             cx.observe_window_bounds(window, |this, window, _| {
                 let size = window.window_bounds().get_bounds().size;
@@ -306,7 +311,8 @@ impl Desktop {
             scroll: UniformListScrollHandle::new(),
             playback,
             artwork: Artwork::default(),
-            lyrics: cx.new(|_| LyricsPane::new()),
+            lyrics,
+            lyrics_frame_pending: false,
             panel_tab: PanelTab::Queue,
             panel_override: None,
             queue_scroll: UniformListScrollHandle::new(),
@@ -324,26 +330,14 @@ impl Desktop {
         }
         cx.spawn_in(window, async move |this, cx| {
             let transport_interval = Duration::from_millis(250);
-            let mut interval = transport_interval;
-            let mut next_tick = Instant::now();
             loop {
-                gpui::Timer::after(interval).await;
+                gpui::Timer::after(transport_interval).await;
                 let update = this.update_in(cx, |this, window, cx| {
-                    let now = Instant::now();
-                    if now >= next_tick {
-                        this.tick(window, cx);
-                        next_tick = now + transport_interval;
-                    }
-                    if this.panel_tab == PanelTab::Lyrics && view::panel_visible(this, window) {
-                        this.sync_lyrics(cx);
-                        Duration::from_millis(40)
-                    } else {
-                        transport_interval
-                    }
+                    this.tick(window, cx);
+                    this.queue_lyrics_frame(window, cx);
                 });
-                match update {
-                    Ok(next) => interval = next,
-                    Err(_) => break,
+                if update.is_err() {
+                    break;
                 }
             }
         })
@@ -686,6 +680,9 @@ impl Desktop {
         if self.playback.start(index, "manual", position) {
             self.queue_scroll.scroll_to_item(0, ScrollStrategy::Top);
             self.checkpoint(cx);
+            if self.panel_tab == PanelTab::Lyrics {
+                self.sync_lyrics(true, cx);
+            }
         }
         self.tick(window, cx);
         cx.notify();
@@ -738,19 +735,40 @@ impl Desktop {
         cx.notify();
     }
 
-    fn sync_lyrics(&self, cx: &mut Context<Self>) {
+    fn sync_lyrics(&self, jump: bool, cx: &mut Context<Self>) -> bool {
         let path = self.playback.current().map(|track| track.path.as_str());
-        let position = self
-            .scrub_target(cx)
-            .unwrap_or_else(|| self.playback.position());
-        self.lyrics
-            .update(cx, |lyrics, cx| lyrics.sync(path, position, cx));
+        let scrub = self.scrub_target(cx);
+        let position = scrub.unwrap_or_else(|| self.playback.position());
+        let playing = scrub.is_none() && self.playback.playing();
+        self.lyrics.update(cx, |lyrics, cx| {
+            lyrics.sync(path, position, playing, jump || scrub.is_some(), cx)
+        })
+    }
+
+    fn lyrics_visible(&self, window: &Window) -> bool {
+        self.panel_tab == PanelTab::Lyrics && view::panel_visible(self, window)
+    }
+
+    fn queue_lyrics_frame(&mut self, window: &Window, cx: &Context<Self>) {
+        if self.lyrics_frame_pending || !self.lyrics_visible(window) {
+            return;
+        }
+        self.lyrics_frame_pending = true;
+        let desktop = cx.weak_entity();
+        window.on_next_frame(move |window, cx| {
+            let _ = desktop.update(cx, |app, cx| {
+                app.lyrics_frame_pending = false;
+                if app.lyrics_visible(window) && app.sync_lyrics(false, cx) {
+                    app.queue_lyrics_frame(window, cx);
+                }
+            });
+        });
     }
 
     fn select_panel(&mut self, tab: PanelTab, cx: &mut Context<Self>) {
         self.panel_tab = tab;
         if tab == PanelTab::Lyrics {
-            self.sync_lyrics(cx);
+            self.sync_lyrics(true, cx);
         }
         cx.notify();
     }
@@ -759,7 +777,7 @@ impl Desktop {
         let visible = !view::panel_visible(self, window);
         self.panel_override = Some(visible);
         if visible && self.panel_tab == PanelTab::Lyrics {
-            self.sync_lyrics(cx);
+            self.sync_lyrics(true, cx);
         }
         cx.notify();
     }
@@ -840,25 +858,44 @@ impl Desktop {
             return;
         }
         if let Some(target) = target {
-            if let Some(player) = &self.playback.audio.player {
-                self.playback.error = player
-                    .try_seek(target)
-                    .err()
-                    .map(|_| labels::SEEK_ERROR.to_owned());
-            } else {
-                self.playback.resume_position = target;
-            }
-            if self.playback.error.is_none() {
-                self.checkpoint(cx);
-            }
+            self.seek_to(target, window, cx);
+        } else {
+            self.sync_seek(window, cx);
+            cx.notify();
+        }
+    }
+
+    fn seek_to(&mut self, target: Duration, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.can_seek() {
+            return;
+        }
+        let target = self
+            .playback
+            .audio
+            .duration
+            .map_or(target, |duration| target.min(duration));
+        if let Some(player) = &self.playback.audio.player {
+            self.playback.error = player
+                .try_seek(target)
+                .err()
+                .map(|_| labels::SEEK_ERROR.to_owned());
+        } else {
+            self.playback.resume_position = target;
+        }
+        if self.playback.error.is_none() {
+            self.checkpoint(cx);
         }
         self.sync_seek(window, cx);
+        if self.panel_tab == PanelTab::Lyrics {
+            self.sync_lyrics(true, cx);
+        }
         cx.notify();
     }
 }
 
 impl Render for Desktop {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        self.queue_lyrics_frame(window, cx);
         view::render(self, window, cx)
     }
 }
