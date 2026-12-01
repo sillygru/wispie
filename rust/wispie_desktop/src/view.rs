@@ -1,8 +1,10 @@
-use std::{ops::Range, path::Path, time::Duration};
+use std::{ops::Range, path::Path, sync::Arc, time::Duration};
 
+use super::{Desktop, FocusSearch, OpenFolder, Page, Refresh, TogglePlayback, labels};
+use crate::library::title;
 use gpui::{
     AnyElement, Context, Focusable, FontWeight, IntoElement, MouseButton, ObjectFit, PathBuilder,
-    SharedString, Window, canvas, div, img, point, prelude::*, px, rgb, uniform_list,
+    RenderImage, SharedString, Window, canvas, div, img, point, prelude::*, px, rgb, uniform_list,
 };
 use gpui_component::{
     Disableable, Selectable,
@@ -12,10 +14,6 @@ use gpui_component::{
     scroll::ScrollableElement,
     slider::Slider,
 };
-use wispie_core::LibraryTrack;
-
-use super::{Desktop, FocusSearch, OpenFolder, Page, Refresh, TogglePlayback, labels};
-use crate::library::{local_path, title};
 
 pub(crate) mod color {
     pub const CANVAS: u32 = 0x16181c;
@@ -40,7 +38,15 @@ const FOLDER_MAX_INDENT: f32 = 48.0;
 const DISCLOSURE_WIDTH: f32 = 24.0;
 const DISCLOSURE_ICON_SIZE: f32 = 8.0;
 
-pub fn render(app: &Desktop, window: &Window, cx: &Context<Desktop>) -> impl IntoElement {
+pub fn render(
+    app: &mut Desktop,
+    window: &mut Window,
+    cx: &mut Context<Desktop>,
+) -> impl IntoElement {
+    let player_visible = window.viewport_size().width >= px(990.0);
+    let cover = player_visible
+        .then(|| app.now_playing_artwork(window, cx))
+        .flatten();
     div()
         .key_context("WispiePlayer")
         .track_focus(&app.focus)
@@ -63,8 +69,8 @@ pub fn render(app: &Desktop, window: &Window, cx: &Context<Desktop>) -> impl Int
                 .min_h_0()
                 .child(sidebar(app, cx))
                 .child(catalog(app, cx))
-                .when(window.viewport_size().width >= px(990.0), |layout| {
-                    layout.child(now_playing(app, cx))
+                .when(player_visible, |layout| {
+                    layout.child(now_playing(app, cover, cx))
                 }),
         )
         .when_some(
@@ -515,7 +521,11 @@ fn track_row(app: &Desktop, index: usize, cx: &Context<Desktop>) -> impl IntoEle
         .on_click(cx.listener(move |app, _, window, cx| app.play_visible(index, window, cx)))
 }
 
-fn now_playing(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
+fn now_playing(
+    app: &Desktop,
+    cover: Option<Arc<RenderImage>>,
+    cx: &Context<Desktop>,
+) -> impl IntoElement {
     let track = app.playback.current();
     let queue_start = app.playback.current.map_or(0, |index| index + 1);
     div()
@@ -536,7 +546,7 @@ fn now_playing(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                 .flex_col()
                 .gap_3()
                 .child(section_label(labels::NOW_PLAYING))
-                .child(artwork(track))
+                .child(artwork(cover))
                 .child(
                     div()
                         .w_full()
@@ -608,11 +618,7 @@ fn now_playing(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
         })
 }
 
-fn artwork(track: Option<&LibraryTrack>) -> gpui::Div {
-    let path = track
-        .and_then(|track| track.cover.as_deref())
-        .and_then(local_path)
-        .filter(|path| path.is_file());
+fn artwork(cover: Option<Arc<RenderImage>>) -> gpui::Div {
     div()
         .size(px(184.0))
         .rounded_md()
@@ -622,8 +628,8 @@ fn artwork(track: Option<&LibraryTrack>) -> gpui::Div {
         .items_center()
         .justify_center()
         .map(|art| {
-            if let Some(path) = path {
-                art.child(img(path).size_full().object_fit(ObjectFit::Cover))
+            if let Some(cover) = cover {
+                art.child(img(cover).size_full().object_fit(ObjectFit::Cover))
             } else {
                 art.child(
                     div()

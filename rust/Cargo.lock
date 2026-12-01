@@ -8295,6 +8295,7 @@ dependencies = [
  "dirs 6.0.0",
  "gpui",
  "gpui-component",
+ "image",
  "objc2-core-foundation",
  "rodio",
  "serde_json",

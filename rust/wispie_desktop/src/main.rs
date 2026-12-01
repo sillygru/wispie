@@ -11,14 +11,15 @@ mod labels {
 use std::{
     collections::HashSet,
     path::PathBuf,
+    sync::Arc,
     time::{Duration, Instant},
 };
 
 use gpui::{
     App, AppContext, Application, Bounds, Context, Entity, FocusHandle, KeyBinding, Menu, MenuItem,
-    PathPromptOptions, Render, ScrollHandle, ScrollStrategy, Subscription, TitlebarOptions,
-    UniformListScrollHandle, Window, WindowBounds, WindowOptions, actions, prelude::*, px, rgb,
-    size,
+    PathPromptOptions, Render, RenderImage, ScrollHandle, ScrollStrategy, Subscription,
+    TitlebarOptions, UniformListScrollHandle, Window, WindowBounds, WindowOptions, actions,
+    prelude::*, px, rgb, size,
 };
 use gpui_component::{
     Root, Theme, ThemeMode,
@@ -29,7 +30,7 @@ use wispie_core::{LIBRARY_DATA_FILE, Library, LibraryTrack};
 
 use crate::{
     audio::Audio,
-    library::{Catalog, MusicFolder},
+    library::{ArtworkSource, Catalog, MusicFolder, TrackArtwork},
     settings::Settings,
     stats::Stats,
 };
@@ -140,6 +141,7 @@ struct Desktop {
     visible: Vec<usize>,
     scroll: UniformListScrollHandle,
     playback: Playback,
+    artwork_sources: Vec<ArtworkSource>,
 }
 
 impl Desktop {
@@ -233,6 +235,7 @@ impl Desktop {
             visible: Vec::new(),
             scroll: UniformListScrollHandle::new(),
             playback,
+            artwork_sources: Vec::new(),
         };
         desktop.refresh(cx);
         cx.spawn_in(window, async move |this, cx| {
@@ -580,6 +583,52 @@ impl Desktop {
             });
         self.seek
             .update(cx, |seek, cx| seek.set_value(fraction, window, cx));
+    }
+
+    fn now_playing_artwork(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Option<Arc<RenderImage>> {
+        let current = self.playback.current;
+        let tracks = match current {
+            Some(index) => [
+                self.playback.queue.get(index),
+                self.playback.queue.get(index + 1),
+                index
+                    .checked_sub(1)
+                    .and_then(|index| self.playback.queue.get(index)),
+            ],
+            None => [
+                self.visible
+                    .first()
+                    .and_then(|&index| self.catalog().tracks.get(index)),
+                None,
+                None,
+            ],
+        };
+        let sources: Vec<_> = tracks
+            .into_iter()
+            .flatten()
+            .map(TrackArtwork::source)
+            .collect();
+        for source in self
+            .artwork_sources
+            .iter()
+            .filter(|source| !sources.contains(source))
+        {
+            if let Some(Some(image)) = window.get_asset::<TrackArtwork>(source, cx) {
+                cx.drop_image(image, Some(window));
+            }
+            cx.remove_asset::<TrackArtwork>(source);
+        }
+        self.artwork_sources = sources;
+        let (selected, nearby) = self.artwork_sources.split_first()?;
+        let artwork = window.use_asset::<TrackArtwork>(selected, cx).flatten();
+        for source in nearby {
+            window.use_asset::<TrackArtwork>(source, cx);
+        }
+        current.and(artwork)
     }
 
     fn can_seek(&self) -> bool {

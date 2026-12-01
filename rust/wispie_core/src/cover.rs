@@ -145,10 +145,8 @@ fn compute_content_key(bytes: &[u8]) -> String {
 fn find_existing_cover(covers_dir: &Path, content_key: &str) -> Option<String> {
     for ext in [".jpg", ".webp", ".png", ".jpeg"] {
         let path = covers_dir.join(format!("{content_key}{ext}"));
-        if let Ok(metadata) = fs::metadata(&path) {
-            if metadata.len() > 0 {
-                return Some(path.to_string_lossy().to_string());
-            }
+        if is_valid_cover_file(&path, false) {
+            return Some(path.to_string_lossy().to_string());
         }
     }
     None
@@ -191,6 +189,11 @@ pub fn save_optimized_cover(
         return Err("empty cover payload".to_string());
     }
 
+    let key = compute_content_key(raw);
+    if let Some(existing) = find_existing_cover(covers_dir, &key) {
+        return Ok(existing);
+    }
+
     let decoded = image::load_from_memory(raw)
         .map_err(|error| format!("cover payload does not decode: {error}"))?;
     if decoded.width() < MIN_COVER_DIMENSION || decoded.height() < MIN_COVER_DIMENSION {
@@ -199,11 +202,6 @@ pub fn save_optimized_cover(
             decoded.width(),
             decoded.height()
         ));
-    }
-
-    let key = compute_content_key(raw);
-    if let Some(existing) = find_existing_cover(covers_dir, &key) {
-        return Ok(existing);
     }
 
     let ext = detected_extension(raw)
@@ -268,7 +266,7 @@ fn encode_jpeg(image: &DynamicImage) -> Result<Vec<u8>, String> {
     Ok(buffer)
 }
 
-fn write_atomic(target: &Path, bytes: &[u8]) -> String {
+pub(crate) fn write_atomic(target: &Path, bytes: &[u8]) -> String {
     let parent = target.parent().unwrap_or_else(|| Path::new("."));
     let stem = target
         .file_stem()
@@ -309,14 +307,17 @@ pub fn extract_cover_without_ffmpeg(
         return None;
     }
 
-    if let Ok(tags) = meta::read_tags(file_path, true) {
-        if let Some(picture) = tags.picture {
-            if let Some((offset, kind)) = recover_embedded_cover(&picture) {
-                if let Ok(path) =
-                    save_optimized_cover(&picture[offset..], covers_dir, Some(kind.extension()))
-                {
-                    return Some(path);
-                }
+    let picture = meta::read_cover_picture(file_path).unwrap_or_else(|_| {
+        meta::read_tags(file_path, true)
+            .ok()
+            .and_then(|tags| tags.picture)
+    });
+    if let Some(picture) = picture {
+        if let Some((offset, kind)) = recover_embedded_cover(&picture) {
+            if let Ok(path) =
+                save_optimized_cover(&picture[offset..], covers_dir, Some(kind.extension()))
+            {
+                return Some(path);
             }
         }
     }
@@ -354,6 +355,15 @@ fn read_at(file: &mut File, position: u64, length: usize) -> Option<Vec<u8>> {
 /// for a bare signature finds plenty of false starts, and re-reading the file
 /// from each one turns one artless song into gigabytes of I/O.
 pub fn manual_extract(file_path: &Path, covers_dir: &Path) -> Option<String> {
+    recover_cover(file_path, |payload, extension| {
+        save_optimized_cover(payload, covers_dir, Some(extension)).ok()
+    })
+}
+
+pub(crate) fn recover_cover<T>(
+    file_path: &Path,
+    mut accept: impl FnMut(&[u8], &str) -> Option<T>,
+) -> Option<T> {
     let mut file = File::open(file_path).ok()?;
     let length = file.metadata().ok()?.len();
     if length == 0 {
@@ -367,7 +377,7 @@ pub fn manual_extract(file_path: &Path, covers_dir: &Path) -> Option<String> {
         FIRST_SCAN_LIMIT
     } as usize;
     let head = read_at(&mut file, 0, first_length)?;
-    if let Some(found) = scan_for_image(&head, 0, &mut file, covers_dir) {
+    if let Some(found) = scan_for_image(&head, 0, &mut file, &mut accept) {
         return Some(found);
     }
 
@@ -375,7 +385,7 @@ pub fn manual_extract(file_path: &Path, covers_dir: &Path) -> Option<String> {
         let footer_length = FOOTER_SCAN_LIMIT.min(length - first_length as u64) as usize;
         let footer_start = length - footer_length as u64;
         let footer = read_at(&mut file, footer_start, footer_length)?;
-        if let Some(found) = scan_for_image(&footer, footer_start, &mut file, covers_dir) {
+        if let Some(found) = scan_for_image(&footer, footer_start, &mut file, &mut accept) {
             return Some(found);
         }
     }
@@ -383,12 +393,12 @@ pub fn manual_extract(file_path: &Path, covers_dir: &Path) -> Option<String> {
     None
 }
 
-fn scan_for_image(
+fn scan_for_image<T>(
     bytes: &[u8],
     base_offset: u64,
     file: &mut File,
-    covers_dir: &Path,
-) -> Option<String> {
+    accept: &mut impl FnMut(&[u8], &str) -> Option<T>,
+) -> Option<T> {
     let mut from = 0usize;
     let mut tried = 0usize;
     while tried < MAX_IMAGE_CANDIDATES {
@@ -413,7 +423,7 @@ fn scan_for_image(
             &owned
         };
 
-        if let Ok(saved) = save_optimized_cover(payload, covers_dir, Some(extension)) {
+        if let Some(saved) = accept(payload, extension) {
             return Some(saved);
         }
         from = end.min(bytes.len());

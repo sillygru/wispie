@@ -14,6 +14,7 @@ mod bulk_rename;
 pub mod cache_layout;
 mod content_id;
 mod cover;
+mod cover_thumbnail;
 mod db;
 pub mod decode_gate;
 mod emitter;
@@ -68,6 +69,7 @@ pub mod youtube_http;
 pub mod youtube_session;
 pub mod youtube_stream;
 
+pub use cover_thumbnail::load_cover_thumbnail;
 pub use db::{
     Library, LibraryList, LibraryPlaylist, LibraryPlaylistSong, LibraryTrack, SyncApplyResult,
     LIBRARY_DATA_FILE, LIBRARY_STATS_FILE,

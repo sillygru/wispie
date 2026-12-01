@@ -1,7 +1,7 @@
 //! Tag reading through `lofty`, replacing `audio_metadata_reader` for the scan.
 //! Same containers, no per-frame Dart objects, duration from stream properties.
 
-use lofty::config::WriteOptions;
+use lofty::config::{ParseOptions, ParsingMode, WriteOptions};
 use lofty::picture::{Picture, PictureType};
 use lofty::prelude::*;
 use lofty::probe::Probe;
@@ -28,6 +28,7 @@ pub struct Tags {
 pub fn read_tags(path: &Path, want_picture: bool) -> Result<Tags, String> {
     let tagged = Probe::open(path)
         .map_err(|e| e.to_string())?
+        .options(ParseOptions::new().read_cover_art(want_picture))
         .read()
         .map_err(|e| e.to_string())?;
 
@@ -78,6 +79,35 @@ pub fn read_tags(path: &Path, want_picture: bool) -> Result<Tags, String> {
     }
 
     Ok(tags)
+}
+
+pub fn read_cover_picture(path: &Path) -> Result<Option<Vec<u8>>, String> {
+    let mut options = ParseOptions::new().read_properties(false);
+    if path
+        .extension()
+        .is_some_and(|ext| ext.eq_ignore_ascii_case("flac"))
+    {
+        options = options.parsing_mode(ParsingMode::Strict);
+    }
+    let tagged = Probe::open(path)
+        .map_err(|e| e.to_string())?
+        .options(options)
+        .read()
+        .map_err(|e| e.to_string())?;
+    let picture = tagged
+        .primary_tag()
+        .into_iter()
+        .chain(tagged.tags())
+        .flat_map(|tag| tag.pictures())
+        .find(|picture| picture.pic_type() == PictureType::CoverFront)
+        .or_else(|| {
+            tagged
+                .primary_tag()
+                .into_iter()
+                .chain(tagged.tags())
+                .find_map(|tag| tag.pictures().first())
+        });
+    Ok(picture.map(|picture| picture.data().to_vec()))
 }
 
 #[derive(serde::Deserialize)]

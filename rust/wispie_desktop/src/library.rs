@@ -1,16 +1,55 @@
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     path::{Path, PathBuf},
+    sync::Arc,
 };
 
+use gpui::{App, Asset, RenderImage};
 use url::Url;
 #[cfg(target_os = "macos")]
 use wispie_core::{LIBRARY_DATA_FILE, LIBRARY_STATS_FILE};
 use wispie_core::{
     Library, LibraryList, LibraryTrack, browse_audio_folder, browse_audio_folder_with_directories,
+    load_cover_thumbnail,
 };
 
-use crate::settings::Settings;
+use crate::settings::{APP_ID, Settings};
+
+pub struct TrackArtwork;
+
+pub type ArtworkSource = (String, Option<String>);
+
+impl TrackArtwork {
+    pub fn source(track: &LibraryTrack) -> ArtworkSource {
+        (track.path.clone(), track.cover.clone())
+    }
+}
+
+impl Asset for TrackArtwork {
+    type Source = ArtworkSource;
+    type Output = Option<Arc<RenderImage>>;
+
+    #[allow(
+        clippy::manual_async_fn,
+        reason = "The future must not capture the GPUI app"
+    )]
+    fn load(
+        (track, cover): Self::Source,
+        _: &mut App,
+    ) -> impl Future<Output = Self::Output> + Send + 'static {
+        async move {
+            let track = local_path(&track);
+            let cover = cover.as_deref().and_then(local_path);
+            let cache = dirs::cache_dir().map(|directory| directory.join(APP_ID));
+            let mut pixels =
+                load_cover_thumbnail(track.as_deref(), cover.as_deref(), cache.as_deref(), 384)?;
+            for pixel in pixels.pixels_mut() {
+                pixel.0.swap(0, 2);
+            }
+            Some(Arc::new(RenderImage::new([image::Frame::new(pixels)])))
+        }
+    }
+}
 
 pub struct Playlist {
     pub id: String,
