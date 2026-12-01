@@ -1,0 +1,208 @@
+use gpui::{Context, FontWeight, IntoElement, MouseButton, RenderImage, div, prelude::*, px, rgb};
+use gpui_component::{
+    Disableable, Sizable,
+    button::{Button, ButtonVariants},
+    slider::Slider,
+};
+use std::sync::Arc;
+
+use super::{
+    Desktop, Glyph, Page, THUMB_SIZE, VOLUME_WIDTH, artwork, color, glyph, icon_button, labels,
+    time_label, volume_slider,
+};
+use crate::library::title;
+
+const WING_WIDTH: f32 = 220.0;
+const PLAY_SIZE: f32 = 38.0;
+const TIME_WIDTH: f32 = 44.0;
+const SEEK_MAX_WIDTH: f32 = 560.0;
+
+pub fn render(
+    app: &Desktop,
+    cover: Option<Arc<RenderImage>>,
+    panel_visible: bool,
+    cx: &Context<Desktop>,
+) -> impl IntoElement {
+    let current = app.playback.current();
+    div()
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap_3()
+        .px_4()
+        .py_2()
+        .bg(rgb(color::SURFACE))
+        .child(
+            div()
+                .w(px(WING_WIDTH))
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap_3()
+                .child(artwork(cover, THUMB_SIZE, Glyph::Music))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .flex()
+                        .flex_col()
+                        .child(
+                            div()
+                                .truncate()
+                                .text_sm()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .child(current.map_or(labels::NOTHING_PLAYING, title).to_owned()),
+                        )
+                        .when_some(current, |label, track| {
+                            label.child(
+                                div()
+                                    .truncate()
+                                    .text_xs()
+                                    .text_color(rgb(color::MUTED))
+                                    .child(track.artist.clone()),
+                            )
+                        }),
+                ),
+        )
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap_1()
+                .child(playback_controls(app, cx))
+                .child(timeline(app, cx)),
+        )
+        .child(
+            div()
+                .w(px(WING_WIDTH))
+                .flex_none()
+                .flex()
+                .items_center()
+                .justify_end()
+                .gap_2()
+                .child(mute_button(app, cx))
+                .when(app.page != Page::Settings, |control| {
+                    control.child(div().w(px(VOLUME_WIDTH)).child(volume_slider(app)))
+                })
+                .child(
+                    icon_button(
+                        "player-panel",
+                        Glyph::Panel,
+                        if panel_visible {
+                            labels::HIDE_PLAYER_PANEL
+                        } else {
+                            labels::SHOW_PLAYER_PANEL
+                        },
+                    )
+                    .when(panel_visible, |button| {
+                        button
+                            .bg(rgb(color::SELECTED))
+                            .text_color(rgb(color::APRICOT))
+                    })
+                    .on_click(cx.listener(|app, _, window, cx| app.toggle_panel(window, cx))),
+                ),
+        )
+}
+
+fn playback_controls(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
+    let playback = &app.playback;
+    let playing = playback.playing();
+    div()
+        .flex()
+        .items_center()
+        .gap_3()
+        .child(
+            icon_button("previous", Glyph::Previous, labels::PREVIOUS)
+                .disabled(!playback.current.is_some_and(|index| index > 0))
+                .on_click(cx.listener(|app, _, window, cx| app.previous(window, cx))),
+        )
+        .child(
+            Button::new("play-pause")
+                .primary()
+                .with_size(px(PLAY_SIZE))
+                .rounded_full()
+                .icon(glyph(if playing { Glyph::Pause } else { Glyph::Play }))
+                .tooltip(if playing { labels::PAUSE } else { labels::PLAY })
+                .disabled(playback.current().is_none() && app.visible.is_empty())
+                .on_click(cx.listener(|app, _, window, cx| app.toggle(window, cx))),
+        )
+        .child(
+            icon_button("next", Glyph::Next, labels::NEXT)
+                .disabled(
+                    !playback
+                        .current
+                        .is_some_and(|index| index + 1 < playback.queue.len()),
+                )
+                .on_click(cx.listener(|app, _, window, cx| app.next(window, cx))),
+        )
+}
+
+fn timeline(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
+    let playback = &app.playback;
+    div()
+        .w_full()
+        .max_w(px(SEEK_MAX_WIDTH))
+        .min_w_0()
+        .flex()
+        .items_center()
+        .gap_2()
+        .text_xs()
+        .text_color(rgb(color::MUTED))
+        .child(
+            div()
+                .w(px(TIME_WIDTH))
+                .flex_none()
+                .text_right()
+                .child(time_label(
+                    app.scrub_target(cx).unwrap_or_else(|| playback.position()),
+                )),
+        )
+        .child(
+            div()
+                .id("seek")
+                .flex_1()
+                .min_w_0()
+                .capture_any_mouse_down(cx.listener(|app, event: &gpui::MouseDownEvent, _, _| {
+                    if event.button == MouseButton::Left {
+                        app.begin_scrub();
+                    }
+                }))
+                .capture_any_mouse_up(cx.listener(|app, event: &gpui::MouseUpEvent, window, cx| {
+                    if event.button == MouseButton::Left {
+                        app.finish_scrub(window, cx);
+                    }
+                }))
+                .on_mouse_up_out(
+                    MouseButton::Left,
+                    cx.listener(|app, _, window, cx| app.finish_scrub(window, cx)),
+                )
+                .child(
+                    Slider::new(&app.seek)
+                        .bg(rgb(color::APRICOT))
+                        .text_color(rgb(color::TEXT))
+                        .disabled(!app.can_seek()),
+                ),
+        )
+        .child(
+            div()
+                .w(px(TIME_WIDTH))
+                .flex_none()
+                .child(playback.audio.duration.map(time_label).unwrap_or_default()),
+        )
+}
+
+fn mute_button(app: &Desktop, cx: &Context<Desktop>) -> Button {
+    let volume = app.playback.audio.volume;
+    let (icon, label) = if volume == 0.0 {
+        (Glyph::VolumeOff, labels::UNMUTE)
+    } else if volume < 0.5 {
+        (Glyph::VolumeLow, labels::MUTE)
+    } else {
+        (Glyph::VolumeHigh, labels::MUTE)
+    };
+    icon_button("mute", icon, label)
+        .on_click(cx.listener(|app, _, window, cx| app.toggle_mute(window, cx)))
+}

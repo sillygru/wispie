@@ -49,6 +49,8 @@ icons! {
     Library => "icons/library.svg",
     Music => "icons/music.svg",
     Album => "icons/album.svg",
+    Lyrics => "icons/lyrics.svg",
+    Panel => "icons/panel.svg",
     Queue => "icons/queue.svg",
     Playlist => "icons/playlist.svg",
     Folder => "icons/folder.svg",

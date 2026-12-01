@@ -2,6 +2,7 @@ mod artwork;
 mod audio;
 mod icons;
 mod library;
+mod lyrics;
 mod settings;
 mod stats;
 mod view;
@@ -38,6 +39,7 @@ use crate::{
     artwork::Artwork,
     audio::Audio,
     library::{Catalog, MusicFolder, local_path},
+    lyrics::LyricsPane,
     settings::Settings,
     stats::Stats,
 };
@@ -63,6 +65,12 @@ enum Page {
     Playlist(String),
     MusicFolder(PathBuf),
     Folder,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum PanelTab {
+    Queue,
+    Lyrics,
 }
 
 enum FolderChange {
@@ -181,6 +189,10 @@ struct Desktop {
     scroll: UniformListScrollHandle,
     playback: Playback,
     artwork: Artwork,
+    lyrics: Entity<LyricsPane>,
+    panel_tab: PanelTab,
+    panel_override: Option<bool>,
+    queue_scroll: UniformListScrollHandle,
     settings_scroll: ScrollHandle,
     restore_pending: bool,
     seek_needs_sync: bool,
@@ -294,6 +306,10 @@ impl Desktop {
             scroll: UniformListScrollHandle::new(),
             playback,
             artwork: Artwork::default(),
+            lyrics: cx.new(|_| LyricsPane::new()),
+            panel_tab: PanelTab::Queue,
+            panel_override: None,
+            queue_scroll: UniformListScrollHandle::new(),
             settings_scroll: ScrollHandle::new(),
             restore_pending: true,
             seek_needs_sync: false,
@@ -307,13 +323,27 @@ impl Desktop {
                 .detach();
         }
         cx.spawn_in(window, async move |this, cx| {
+            let transport_interval = Duration::from_millis(250);
+            let mut interval = transport_interval;
+            let mut next_tick = Instant::now();
             loop {
-                gpui::Timer::after(Duration::from_millis(250)).await;
-                if this
-                    .update_in(cx, |this, window, cx| this.tick(window, cx))
-                    .is_err()
-                {
-                    break;
+                gpui::Timer::after(interval).await;
+                let update = this.update_in(cx, |this, window, cx| {
+                    let now = Instant::now();
+                    if now >= next_tick {
+                        this.tick(window, cx);
+                        next_tick = now + transport_interval;
+                    }
+                    if this.panel_tab == PanelTab::Lyrics && view::panel_visible(this, window) {
+                        this.sync_lyrics(cx);
+                        Duration::from_millis(40)
+                    } else {
+                        transport_interval
+                    }
+                });
+                match update {
+                    Ok(next) => interval = next,
+                    Err(_) => break,
                 }
             }
         })
@@ -370,6 +400,7 @@ impl Desktop {
                     Ok((directory, catalog, change, settings_error, restore)) => {
                         this.restore_pending = false;
                         this.artwork.invalidate = true;
+                        this.lyrics.update(cx, |lyrics, cx| lyrics.invalidate(cx));
                         if this.playback.current.is_none() {
                             match restore {
                                 Ok(Some(saved)) => {
@@ -600,6 +631,7 @@ impl Desktop {
         let external =
             std::mem::replace(&mut self.playback.external_queue, self.page == Page::Folder);
         if self.playback.start(index, "manual", Duration::ZERO) {
+            self.queue_scroll.scroll_to_item(0, ScrollStrategy::Top);
             self.checkpoint(cx);
         } else {
             self.playback.queue = previous;
@@ -652,6 +684,7 @@ impl Desktop {
         cx: &mut Context<Self>,
     ) {
         if self.playback.start(index, "manual", position) {
+            self.queue_scroll.scroll_to_item(0, ScrollStrategy::Top);
             self.checkpoint(cx);
         }
         self.tick(window, cx);
@@ -705,6 +738,32 @@ impl Desktop {
         cx.notify();
     }
 
+    fn sync_lyrics(&self, cx: &mut Context<Self>) {
+        let path = self.playback.current().map(|track| track.path.as_str());
+        let position = self
+            .scrub_target(cx)
+            .unwrap_or_else(|| self.playback.position());
+        self.lyrics
+            .update(cx, |lyrics, cx| lyrics.sync(path, position, cx));
+    }
+
+    fn select_panel(&mut self, tab: PanelTab, cx: &mut Context<Self>) {
+        self.panel_tab = tab;
+        if tab == PanelTab::Lyrics {
+            self.sync_lyrics(cx);
+        }
+        cx.notify();
+    }
+
+    fn toggle_panel(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let visible = !view::panel_visible(self, window);
+        self.panel_override = Some(visible);
+        if visible && self.panel_tab == PanelTab::Lyrics {
+            self.sync_lyrics(cx);
+        }
+        cx.notify();
+    }
+
     fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.pending_volume.is_some() || self.pending_window.is_some() {
             let volume = self.pending_volume.take();
@@ -722,6 +781,7 @@ impl Desktop {
         };
         if player.empty() {
             self.playback.advance();
+            self.queue_scroll.scroll_to_item(0, ScrollStrategy::Top);
             self.checkpoint(cx);
         } else if player.is_paused() {
             return;

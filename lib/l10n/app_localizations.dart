@@ -249,6 +249,36 @@ abstract class AppLocalizations {
   /// **'Up next'**
   String get desktopQueue;
 
+  /// No description provided for @desktopLyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics'**
+  String get desktopLyrics;
+
+  /// No description provided for @desktopLyricsLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for lyrics…'**
+  String get desktopLyricsLoading;
+
+  /// No description provided for @desktopLyricsUnavailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No lyrics found for this track.'**
+  String get desktopLyricsUnavailable;
+
+  /// No description provided for @desktopShowPlayerPanel.
+  ///
+  /// In en, this message translates to:
+  /// **'Show now playing panel'**
+  String get desktopShowPlayerPanel;
+
+  /// No description provided for @desktopHidePlayerPanel.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide now playing panel'**
+  String get desktopHidePlayerPanel;
+
   /// No description provided for @desktopQueueEmpty.
   ///
   /// In en, this message translates to:

@@ -30,6 +30,7 @@ mod library_view;
 pub mod listening;
 mod lrclib_match;
 mod lyrics_files;
+pub mod lyrics_track;
 mod lyrics_view;
 mod match_plan;
 mod media;

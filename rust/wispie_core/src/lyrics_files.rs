@@ -190,7 +190,7 @@ pub fn read_text(path: &Path) -> Result<String, String> {
     }
 }
 
-fn is_ttml(path: &Path) -> bool {
+pub(crate) fn is_ttml(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
         .is_some_and(|extension| extension.eq_ignore_ascii_case("ttml"))
@@ -256,7 +256,7 @@ fn timestamp_centis(raw: &str) -> Option<i64> {
     timestamp_seconds(raw).map(|seconds| (seconds * 100.0).round() as i64)
 }
 
-fn timestamp_seconds(raw: &str) -> Option<f64> {
+pub(crate) fn timestamp_seconds(raw: &str) -> Option<f64> {
     let parts: Vec<&str> = raw.trim().split(':').collect();
     let total = match parts.as_slice() {
         [seconds] => seconds.parse::<f64>().ok()?,

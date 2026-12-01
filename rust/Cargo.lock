@@ -8276,6 +8276,7 @@ dependencies = [
  "lofty",
  "rayon",
  "regex",
+ "roxmltree",
  "rusqlite",
  "serde",
  "serde_json",

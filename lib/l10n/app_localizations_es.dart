@@ -81,6 +81,21 @@ class AppLocalizationsEs extends AppLocalizations {
   String get desktopQueue => 'Up next';
 
   @override
+  String get desktopLyrics => 'Lyrics';
+
+  @override
+  String get desktopLyricsLoading => 'Looking for lyrics…';
+
+  @override
+  String get desktopLyricsUnavailable => 'No lyrics found for this track.';
+
+  @override
+  String get desktopShowPlayerPanel => 'Show now playing panel';
+
+  @override
+  String get desktopHidePlayerPanel => 'Hide now playing panel';
+
+  @override
   String get desktopQueueEmpty => 'No tracks queued';
 
   @override
