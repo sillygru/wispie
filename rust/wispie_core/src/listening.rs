@@ -10,6 +10,10 @@ use crate::{helpers::uuid_v4, playback::stats_record};
 
 pub const MAX_PENDING_EVENTS: usize = 500;
 
+pub(crate) fn known_artist(artist: &str) -> bool {
+    !matches!(artist.trim(), "" | "Unknown Artist")
+}
+
 pub fn new_device_id() -> Result<String, String> {
     let mut bytes = [0; 16];
     getrandom::getrandom(&mut bytes).map_err(|error| error.to_string())?;

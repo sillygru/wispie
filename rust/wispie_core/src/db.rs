@@ -34,7 +34,7 @@ use serde_json::{json, Map, Value};
 
 use crate::emitter::{Emit, Emitter};
 
-pub const STATS_VERSION: i64 = 6;
+pub const STATS_VERSION: i64 = 7;
 pub const DATA_VERSION: i64 = 14;
 pub const LIBRARY_DATA_FILE: &str = "wispie_data.db";
 pub const LIBRARY_STATS_FILE: &str = "wispie_stats.db";
@@ -79,6 +79,7 @@ const STATS_TABLES: &[&str] = &[
       uid TEXT,
       session_id TEXT,
       song_filename TEXT,
+      artist TEXT,
       timestamp REAL,
       duration_played REAL,
       total_length REAL,
@@ -312,6 +313,7 @@ const STATS_LATE_COLUMNS: &[(&str, &str, &str)] = &[
     ("playevent", "source", "TEXT"),
     ("playevent", "uid", "TEXT"),
     ("playevent", "queue_id", "TEXT"),
+    ("playevent", "artist", "TEXT"),
 ];
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
@@ -995,6 +997,9 @@ fn upgrade(connection: &Connection, stats: bool, from: i64, base_hlc: i64) -> Re
         }
         if from < 6 {
             prune_machine_skip_bursts(connection, base_hlc)?;
+        }
+        if from < 7 {
+            add_column_if_missing(connection, "playevent", "artist", "TEXT")?;
         }
         return Ok(());
     }

@@ -81,6 +81,7 @@ fn entity(name: &str) -> Result<Entity, String> {
                 "background_duration",
                 "source",
                 "queue_id",
+                "artist",
             ],
         ),
         "settings" => ("sync_setting_meta", &["key"], &[]),
@@ -314,6 +315,15 @@ fn apply_records(db: &Connection, payload: &Value, bulk: bool) -> Result<Value, 
         let key = keys.iter().map(display).collect::<Vec<_>>().join("\0");
         if bulk {
             insert_row(db, spec.table, "IGNORE", &incoming)?;
+            if name == "play_events" {
+                if let Some(artist) = incoming["artist"].as_str() {
+                    db.execute(
+                        "UPDATE playevent SET artist = ? WHERE uid = ? AND artist IS NULL",
+                        params![artist, &key],
+                    )
+                    .map_err(|error| error.to_string())?;
+                }
+            }
         } else {
             if let Some(tomb) = tomb_clock(db, name, &key)? {
                 if tomb > hlc {
@@ -504,6 +514,12 @@ fn sanitize_event(row: &mut Map<String, Value>) -> bool {
     ] {
         row.insert(col.into(), json!(value));
     }
+    if !row["artist"]
+        .as_str()
+        .is_some_and(crate::listening::known_artist)
+    {
+        row.insert("artist".into(), Value::Null);
+    }
     true
 }
 
@@ -569,6 +585,7 @@ fn merge_play(name: &str, a: &Value, b: &Value) -> Value {
         "foreground_duration": max("foreground_duration"), "background_duration": max("background_duration"),
         "source": text("source", None, false),
         "queue_id": winner["queue_id"].as_str().or_else(|| other["queue_id"].as_str()),
+        "artist": text("artist", None, false),
     })
 }
 

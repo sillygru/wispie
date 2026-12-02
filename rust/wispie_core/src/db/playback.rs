@@ -3,6 +3,7 @@ use serde_json::{json, Value};
 use std::path::Path;
 
 use super::{arguments, in_transaction, read_rows, text_field, with};
+use crate::listening::known_artist;
 
 pub(super) const TASTE_SQL: &str =
     "SELECT song_filename, timestamp, play_ratio, duration_played, total_length,
@@ -13,6 +14,7 @@ pub(super) fn run(payload: &Value) -> Result<Value, String> {
     with(payload, |db| {
         match op {
             "write" => return write(db, payload),
+            "backfill_artists" => return backfill_artists(db, payload),
             "repair" => return repair(db, payload),
             "device_counts" => {
                 let device = text_field(payload, "device")?;
@@ -57,7 +59,7 @@ pub(super) fn run(payload: &Value) -> Result<Value, String> {
             "skips" => "SELECT song_filename, COUNT(CASE WHEN play_ratio < 0.10 THEN 1 END) AS skip_count,
                         AVG(play_ratio) AS avg_ratio FROM playevent GROUP BY song_filename",
             "history" => "SELECT * FROM playevent ORDER BY timestamp DESC LIMIT ?",
-            "samples" => "SELECT song_filename, timestamp, duration_played, total_length, play_ratio
+            "samples" => "SELECT song_filename, timestamp, duration_played, total_length, play_ratio, artist
                           FROM playevent ORDER BY timestamp ASC",
             "last_event" => "SELECT timestamp FROM playevent ORDER BY timestamp DESC LIMIT 1",
             _ => return Err(format!("unknown playback operation {op}")),
@@ -65,6 +67,34 @@ pub(super) fn run(payload: &Value) -> Result<Value, String> {
         let args = arguments(payload)?;
         Ok(json!({"rows": read_rows(db, sql, rusqlite::params_from_iter(args))?}))
     })
+}
+
+fn backfill_artists(db: &Connection, payload: &Value) -> Result<Value, String> {
+    let path = text_field(payload, "library_path")?;
+    let hlc = payload["hlc"].as_i64().ok_or("missing playback clock")?;
+    db.execute("ATTACH DATABASE ? AS artist_library", [path])
+        .map_err(|error| error.to_string())?;
+    let update = db.execute(
+        "WITH missing AS (
+             SELECT DISTINCT song_filename FROM playevent WHERE artist IS NULL
+         ), artists AS MATERIALIZED (
+             SELECT missing.song_filename,
+                    CASE WHEN trim(song.artist) NOT IN ('', 'Unknown Artist') THEN song.artist
+                         WHEN trim(remote_song.artist) NOT IN ('', 'Unknown Artist') THEN remote_song.artist
+                    END AS name
+             FROM missing
+             LEFT JOIN artist_library.song ON song.filename = missing.song_filename
+             LEFT JOIN artist_library.remote_song ON remote_song.filename = missing.song_filename
+         )
+         UPDATE playevent SET artist = artists.name, hlc = max(coalesce(hlc, 0), ?), dirty = 1
+         FROM artists WHERE playevent.song_filename = artists.song_filename
+         AND playevent.artist IS NULL AND artists.name IS NOT NULL",
+        [hlc],
+    );
+    let detach = db.execute_batch("DETACH DATABASE artist_library");
+    let count = update.map_err(|error| error.to_string())?;
+    detach.map_err(|error| error.to_string())?;
+    Ok(json!({"count": count}))
 }
 
 fn write(db: &mut Connection, payload: &Value) -> Result<Value, String> {
@@ -108,6 +138,7 @@ fn write_event(db: &Connection, event: &Value, hlc: i64, sync: bool) -> Result<(
     let device = event["device_id"].as_str();
     let queue = event["queue_id"].as_str();
     let source = event["source"].as_str();
+    let artist = event["artist"].as_str().filter(|name| known_artist(name));
     let uid = event["uid"].as_str();
     let platform = event["platform"].as_str().unwrap_or("unknown");
     db.execute(
@@ -196,9 +227,10 @@ fn write_event(db: &Connection, event: &Value, hlc: i64, sync: bool) -> Result<(
         };
         db.execute(
             "UPDATE playevent SET duration_played = ?, foreground_duration = ?, background_duration = ?,
-             total_length = ?, timestamp = ?, play_ratio = ?, hlc = ?, dirty = ?, source = COALESCE(source, ?)
+             total_length = ?, timestamp = ?, play_ratio = ?, hlc = ?, dirty = ?,
+             source = COALESCE(source, ?), artist = COALESCE(artist, ?)
              WHERE id = ?",
-            params![duration, fg, bg, length, timestamp, ratio, hlc, dirty, source, last["id"].as_i64()],
+            params![duration, fg, bg, length, timestamp, ratio, hlc, dirty, source, artist, last["id"].as_i64()],
         ).map_err(|error| error.to_string())?;
     } else {
         if length > 0.0 && duration > length * 1.05 + 10.0 {
@@ -214,9 +246,9 @@ fn write_event(db: &Connection, event: &Value, hlc: i64, sync: bool) -> Result<(
         };
         db.execute(
             "INSERT INTO playevent (uid, session_id, song_filename, timestamp, duration_played, total_length,
-             play_ratio, foreground_duration, background_duration, source, queue_id, hlc, dirty)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            params![uid, session, filename, timestamp, duration, length, ratio, fg, bg, source, queue, hlc, dirty],
+             play_ratio, foreground_duration, background_duration, source, queue_id, hlc, dirty, artist)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            params![uid, session, filename, timestamp, duration, length, ratio, fg, bg, source, queue, hlc, dirty, artist],
         ).map_err(|error| error.to_string())?;
     }
     Ok(())

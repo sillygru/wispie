@@ -78,12 +78,11 @@ enum StatsRange {
 }
 
 /// One play event, reduced to the columns the insights actually need.
-///
-/// [DatabaseService] keeps the full row; this read model means the builder
-/// never has to know a SQLite column name or repeat the `num?` coercion dance,
-/// and every value it reads is non-null by construction.
 class PlayEventSample extends Equatable {
   final String filename;
+
+  /// Stored artist for plays whose track metadata is no longer available.
+  final String? artist;
 
   /// When the track started.
   final DateTime at;
@@ -102,6 +101,7 @@ class PlayEventSample extends Equatable {
     required this.at,
     required this.played,
     required this.playRatio,
+    this.artist,
   });
 
   factory PlayEventSample.fromRow(Map<String, Object?> row) {
@@ -117,6 +117,7 @@ class PlayEventSample extends Equatable {
 
     return PlayEventSample(
       filename: row['song_filename'] as String? ?? '',
+      artist: row['artist'] as String?,
       at: DateTime.fromMillisecondsSinceEpoch(
         (((row['timestamp'] as num?)?.toDouble() ?? 0) * 1000).round(),
       ),
@@ -143,7 +144,7 @@ class PlayEventSample extends Equatable {
   }
 
   @override
-  List<Object?> get props => [filename, at, played, playRatio];
+  List<Object?> get props => [filename, artist, at, played, playRatio];
 }
 
 /// How much listening one cell of a histogram holds.

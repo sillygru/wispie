@@ -1879,6 +1879,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       unawaited(_statsService.trackStats({
         'uid': _currentListenId ??= const Uuid().v4(),
         'song_filename': _currentSongFilename!,
+        'artist': song?.artist,
         'duration_played': record.durationPlayed,
         'foreground_duration': record.foreground,
         'background_duration': record.background,

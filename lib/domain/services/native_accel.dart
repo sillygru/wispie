@@ -518,6 +518,7 @@ class NativeAccel {
     return _askBytes({
       'command': 'insights',
       'filenames': filenames,
+      'eventArtists': [for (final event in events) event.artist],
       'songs': songs,
       'favorites': favorites.toList(growable: false),
       'range': range,
@@ -937,6 +938,7 @@ typedef NativeWord = ({int startUs, int endUs, String text});
 
 typedef NativePlayEvent = ({
   String filename,
+  String? artist,
   int timestampMs,
   int playedMs,
   double playRatio,

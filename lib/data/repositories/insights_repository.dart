@@ -2,11 +2,6 @@ import '../../domain/models/listening_insights.dart';
 import '../../services/database_service.dart';
 
 /// Reads the play-event log as [PlayEventSample]s.
-///
-/// Deliberately narrow: it selects only the four columns the insights need and
-/// leaves every decision about *what those numbers mean* to
-/// `buildInsights`. The full `playevent` row carries session ids, device ids
-/// and foreground/background splits that no stats screen reads.
 class InsightsRepository {
   /// Every recorded play, oldest first.
   ///

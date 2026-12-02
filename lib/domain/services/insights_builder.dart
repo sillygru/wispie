@@ -17,6 +17,7 @@ ListeningInsights buildInsights({
       for (final event in events)
         (
           filename: event.filename,
+          artist: event.artist,
           timestampMs: event.at.millisecondsSinceEpoch,
           playedMs: event.played.inMilliseconds,
           playRatio: event.playRatio,

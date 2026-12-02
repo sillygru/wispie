@@ -5,10 +5,13 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 
+use crate::listening::known_artist;
+
 #[derive(Deserialize)]
 #[serde(default, rename_all = "camelCase")]
 struct Request {
     filenames: Vec<String>,
+    event_artists: Vec<Option<String>>,
     songs: Vec<LibrarySong>,
     favorites: HashSet<String>,
     range: String,
@@ -21,6 +24,7 @@ impl Default for Request {
     fn default() -> Self {
         Self {
             filenames: Vec::new(),
+            event_artists: Vec::new(),
             songs: Vec::new(),
             favorites: HashSet::new(),
             range: "month".to_string(),
@@ -40,8 +44,9 @@ struct DateParts {
 }
 
 #[derive(Default)]
-struct Event {
+struct Event<'a> {
     filename: String,
+    artist: Option<&'a str>,
     timestamp_ms: i64,
     played_ms: i64,
     play_ratio: f64,
@@ -76,7 +81,7 @@ pub fn run(payload: Value, bytes: &[u8]) -> Result<Value, String> {
         return Err("insights event payload is not a whole number of rows".to_string());
     }
     let mut events = Vec::with_capacity(rows.len());
-    for row in rows {
+    for (index, row) in rows.iter().enumerate() {
         let filename_index = u32::from_le_bytes(row[0..4].try_into().unwrap()) as usize;
         let filename = request
             .filenames
@@ -84,6 +89,7 @@ pub fn run(payload: Value, bytes: &[u8]) -> Result<Value, String> {
             .ok_or_else(|| "insights event filename index is out of range".to_string())?;
         events.push(Event {
             filename: filename.clone(),
+            artist: request.event_artists.get(index).and_then(Option::as_deref),
             timestamp_ms: i64::from_le_bytes(row[4..12].try_into().unwrap()),
             played_ms: i64::from_le_bytes(row[12..20].try_into().unwrap()),
             play_ratio: f64::from_le_bytes(row[20..28].try_into().unwrap()),
@@ -176,15 +182,20 @@ pub fn run(payload: Value, bytes: &[u8]) -> Result<Value, String> {
         plays += 1;
         unique_songs.insert(event.filename.as_str());
         tally(&mut song_tally, event.filename.clone(), played);
-        let Some(song) = library.get(&event.filename) else {
+        let song = library.get(&event.filename);
+        let artist = song
+            .map(|song| song.artist.as_str())
+            .filter(|artist| known_artist(artist))
+            .or_else(|| event.artist.filter(|artist| known_artist(artist)));
+        if let Some(artist) = artist {
+            tally(&mut artists, artist.to_owned(), played);
+        }
+        let Some(song) = song else {
             continue;
         };
         discovered.insert(event.filename.as_str());
         if request.favorites.contains(&event.filename) {
             favorite_plays += 1;
-        }
-        if real_name(&song.artist, "Unknown Artist") {
-            tally(&mut artists, song.artist.clone(), played);
         }
         if real_name(&song.album, "Unknown Album") {
             tally(

@@ -60,13 +60,17 @@ class DatabaseService {
         'wispie_stats.db',
         schema: DatabaseSchema.stats,
       );
+      Database? library;
       try {
-        _userDataDatabase = await _openDatabase(
+        library = await _openDatabase(
           'wispie_data.db',
           schema: DatabaseSchema.userData,
         );
+        await _backfillPlayEventArtists(stats, library);
+        _userDataDatabase = library;
         _statsDatabase = stats;
       } catch (_) {
+        await library?.close();
         await stats.close();
         rethrow;
       }
@@ -74,6 +78,15 @@ class DatabaseService {
       debugPrint('Database initialization failed: $e');
       rethrow;
     }
+  }
+
+  Future<void> _backfillPlayEventArtists(
+      Database stats, Database library) async {
+    await stats.coreCommand('playback', {
+      'op': 'backfill_artists',
+      'library_path': library.path,
+      'hlc': Hlc.instance.now(),
+    });
   }
 
   // Schema is canonical in rust/wispie_core/src/db.rs; the core runs the
@@ -493,6 +506,9 @@ class DatabaseService {
     await _ensureInitialized();
     if (_userDataDatabase == null) return;
     if (songs.isEmpty && !replaceLibrary) return;
+    if (replaceLibrary) {
+      await _backfillPlayEventArtists(_statsDatabase!, _userDataDatabase!);
+    }
     await _userDataDatabase!.coreCommand('song_op', {
       'op': 'write_batch',
       'preserveCoverUrl': preserveCoverUrl,
@@ -599,6 +615,7 @@ class DatabaseService {
     if (_userDataDatabase == null) return;
     final list = filenames.toList();
     if (list.isEmpty) return;
+    await _backfillPlayEventArtists(_statsDatabase!, _userDataDatabase!);
     await _userDataDatabase!
         .coreCommand('song_op', {'op': 'delete', 'filenames': list});
   }
@@ -727,6 +744,7 @@ class DatabaseService {
   Future<void> clearSongs() async {
     await _ensureInitialized();
     if (_userDataDatabase == null) return;
+    await _backfillPlayEventArtists(_statsDatabase!, _userDataDatabase!);
     await _userDataDatabase!.coreCommand('song_op', {'op': 'clear'});
   }
 
@@ -1095,6 +1113,7 @@ class DatabaseService {
     await _ensureInitialized();
     final data = _userDataDatabase;
     if (data == null) return;
+    await _backfillPlayEventArtists(_statsDatabase!, data);
     await data
         .coreCommand('song_files', {'op': 'delete', 'filename': filename});
     SongIdentityRepository.generation++;
@@ -1714,6 +1733,7 @@ class DatabaseService {
         'kind': 'stats',
         'path': statsDbPath,
       });
+      await _backfillPlayEventArtists(_statsDatabase!, _userDataDatabase!);
     }
     if (dataDbPath == null) return;
     await _userDataDatabase!.coreCommand('restore', {

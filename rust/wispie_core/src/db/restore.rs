@@ -85,6 +85,22 @@ fn restore_stats(
                 |row| row.get(0),
             ).map_err(|error| error.to_string())?;
             if exists {
+                if let Some(artist) = row["artist"]
+                    .as_str()
+                    .filter(|name| crate::listening::known_artist(name))
+                {
+                    db.execute(
+                        "UPDATE playevent SET artist = ? WHERE session_id = ? AND song_filename = ?
+                         AND timestamp = ? AND artist IS NULL",
+                        params![
+                            artist,
+                            to_sql(&row["session_id"]),
+                            to_sql(&row["song_filename"]),
+                            to_sql(&row["timestamp"])
+                        ],
+                    )
+                    .map_err(|error| error.to_string())?;
+                }
                 continue;
             }
         }
