@@ -624,7 +624,7 @@ fn display(value: &Value) -> String {
     }
 }
 
-fn current_queue(raw: Option<&Value>) -> Option<Map<String, Value>> {
+pub(crate) fn current_queue(raw: Option<&Value>) -> Option<Map<String, Value>> {
     let Some(Value::String(text)) = raw else {
         return None;
     };
@@ -634,7 +634,7 @@ fn current_queue(raw: Option<&Value>) -> Option<Map<String, Value>> {
     }
 }
 
-fn current_queue_names(queue: &Map<String, Value>) -> Vec<String> {
+pub(crate) fn current_queue_names(queue: &Map<String, Value>) -> Vec<String> {
     let mut names = Vec::new();
     if let Some(Value::String(current)) = queue.get("current") {
         names.push(current.clone());
@@ -647,7 +647,7 @@ fn current_queue_names(queue: &Map<String, Value>) -> Vec<String> {
     names
 }
 
-fn remap_queue(queue: &Map<String, Value>, mapping: &Map<String, Value>) -> String {
+pub(crate) fn remap_queue(queue: &Map<String, Value>, mapping: &Map<String, Value>) -> String {
     let remap_list = |value: Option<&Value>| -> Option<Vec<String>> {
         match value {
             Some(Value::Array(rows)) => Some(
@@ -677,13 +677,12 @@ fn remap_queue(queue: &Map<String, Value>, mapping: &Map<String, Value>) -> Stri
     Value::Object(out).to_string()
 }
 
-/// A name the mapping does not resolve, or resolves to null, drops the record.
-/// The caller always builds the mapping from `refs_collect` over the same
-/// records, so a missing entry means "no local filename for this one".
+/// Only an explicit null drops a reference.
 fn mapped_name(name: &str, mapping: &Map<String, Value>) -> Option<String> {
     match mapping.get(name) {
         Some(Value::String(target)) => Some(target.clone()),
-        _ => None,
+        Some(_) => None,
+        None => Some(name.to_string()),
     }
 }
 
@@ -741,7 +740,32 @@ fn tombstone_part(entity: &str) -> Option<usize> {
         .map(|(_, part)| *part)
 }
 
+pub(crate) fn remap_tombstone_key(
+    entity: &str,
+    key: &str,
+    mapping: &Map<String, Value>,
+) -> Option<String> {
+    let Some(part) = tombstone_part(entity) else {
+        return Some(key.to_owned());
+    };
+    let mut parts: Vec<_> = key.split(NAME_SEP).collect();
+    let Some(name) = parts.get(part) else {
+        return Some(key.to_owned());
+    };
+    let target = mapped_name(name, mapping)?;
+    parts[part] = &target;
+    Some(parts.join("\0"))
+}
+
 pub(crate) fn remap_song_names(records: &Value, mapping: &Map<String, Value>) -> Value {
+    remap_song_names_with_tombstones(records, mapping, mapping)
+}
+
+pub(crate) fn remap_song_names_with_tombstones(
+    records: &Value,
+    mapping: &Map<String, Value>,
+    tombstones: &Map<String, Value>,
+) -> Value {
     let Value::Object(entries) = records else {
         return records.clone();
     };
@@ -770,9 +794,11 @@ pub(crate) fn remap_song_names(records: &Value, mapping: &Map<String, Value>) ->
                         updated[field] = Value::String(target);
                         kept.push(updated);
                     }
-                    // A priority name with no local match stays as-is; the group
-                    // itself is still valid.
-                    None if array == "merged_groups" => kept.push(row.clone()),
+                    None if array == "merged_groups" => {
+                        let mut updated = row.clone();
+                        updated[field] = Value::Null;
+                        kept.push(updated);
+                    }
                     None => {}
                 }
             }
@@ -789,6 +815,7 @@ pub(crate) fn remap_song_names(records: &Value, mapping: &Map<String, Value>) ->
                         .filter_map(|name| mapped_name(name, mapping))
                         .collect();
                     let mut updated = row.clone();
+                    updated["song_count"] = json!(names.len());
                     updated["songs_json"] = Value::String(json!(names).to_string());
                     updated
                 })
@@ -811,21 +838,10 @@ pub(crate) fn remap_song_names(records: &Value, mapping: &Map<String, Value>) ->
             let mut kept = Vec::with_capacity(rows.len());
             for row in rows {
                 let entity = row.get("entity").map(display).unwrap_or_default();
-                let Some(part) = tombstone_part(&entity) else {
-                    kept.push(row.clone());
-                    continue;
-                };
                 let key = row.get("key").map(display).unwrap_or_default();
-                let mut parts: Vec<String> = key.split(NAME_SEP).map(str::to_string).collect();
-                if part >= parts.len() {
-                    kept.push(row.clone());
-                    continue;
-                }
-                if let Some(target) = mapped_name(&parts[part], mapping) {
-                    parts[part] = target;
-                    let separator = NAME_SEP.to_string();
+                if let Some(target) = remap_tombstone_key(&entity, &key, tombstones) {
                     let mut updated = row.clone();
-                    updated["key"] = Value::String(parts.join(&separator));
+                    updated["key"] = Value::String(target);
                     kept.push(updated);
                 }
             }

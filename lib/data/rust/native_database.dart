@@ -85,6 +85,12 @@ class Database {
   ) =>
       _acrossLibraryAndStats(stats, 'rename_library_files', fields);
 
+  Future<Map<String, Object?>> reconcileSongIdentity(
+    Database stats,
+    Map<String, Object?> fields,
+  ) =>
+      _acrossLibraryAndStats(stats, 'identity_reconcile', fields);
+
   Future<Map<String, Object?>> buildSyncPayloads(
     Database stats,
     Map<String, Object?> fields,

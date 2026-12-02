@@ -233,6 +233,7 @@ class BackupService {
     final documents = <String, Object?>{};
     if (options.includeUserStats || options.includeUserData) {
       await database.init();
+      await SongIdentityService.instance.ensureIndexed();
     }
     if (options.includeUserStats) {
       documents['songs'] = [
@@ -511,6 +512,47 @@ class BackupService {
         'has_data': dataDbPath != null,
       });
 
+  Set<String> _playbackFilenames(Object? playback) {
+    if (playback is! Map) return const {};
+    return {
+      if (playback['last_song_filename'] case final String filename) filename,
+      for (final key in ['last_effective_queue', 'last_original_queue'])
+        if (playback[key] case final List entries)
+          for (final entry in entries)
+            if (entry is Map && entry['song'] is Map)
+              if (entry['song']['filename'] case final String filename)
+                filename,
+    };
+  }
+
+  Map<String, dynamic> _remapPlaybackState(
+      Map<String, dynamic> state, Map<String, String?> mapping) {
+    if (mapping.isEmpty) return state;
+
+    String? resolve(String? name) =>
+        mapping.containsKey(name) ? mapping[name] : name;
+
+    final updated = {
+      ...state,
+      'last_song_filename': resolve(state['last_song_filename'] as String?),
+    };
+    for (final key in ['last_effective_queue', 'last_original_queue']) {
+      if (state[key] case final List entries) {
+        updated[key] = [
+          for (final entry in entries)
+            if (entry is Map && entry['song'] is Map)
+              if (resolve(entry['song']['filename'] as String?)
+                  case final name?)
+                {
+                  ...entry,
+                  'song': {...entry['song'] as Map, 'filename': name}
+                },
+        ];
+      }
+    }
+    return updated;
+  }
+
   Future<void> _applyImport({
     required String importPath,
     String? statsDbPath,
@@ -523,6 +565,8 @@ class BackupService {
     final storage = StorageService();
     List<Song>? importedRows;
     late Map<String, dynamic> documents;
+    Map<String, String?> identityMapping = const {};
+    final requireIdentity = plan['replace_databases'] != true;
     for (final step in (plan['steps'] as List).cast<String>()) {
       switch (step) {
         case 'import_rows':
@@ -530,6 +574,8 @@ class BackupService {
             statsDbPath: statsDbPath,
             dataDbPath: dataDbPath,
             options: options,
+            identityMapping: identityMapping,
+            requireIdentity: requireIdentity,
           );
         case 'read_documents':
           documents = await _backupWorkflow({
@@ -537,6 +583,24 @@ class BackupService {
             'root': importPath,
             'selected': plan['documents'],
           });
+          if (documents['identity'] is Map ||
+              dataDbPath != null ||
+              statsDbPath != null ||
+              documents.containsKey('playback') ||
+              documents.containsKey('queue')) {
+            if (requireIdentity) {
+              await SongIdentityService.instance.ensureIndexed();
+            }
+            identityMapping =
+                await DatabaseService.instance.prepareRestoreSongIdentity(
+              identity:
+                  (documents['identity'] as Map?)?.cast<String, dynamic>(),
+              dataDbPath: dataDbPath,
+              backupRoot: importPath,
+              filenames: _playbackFilenames(documents['playback']),
+              requireIdentity: requireIdentity,
+            );
+          }
         case 'apply_documents':
           if (documents['songs'] case final List rows) {
             importedRows = [for (final row in rows) Song.fromJson(row)];
@@ -547,11 +611,16 @@ class BackupService {
             );
           }
           if (documents['playback'] case final Map state) {
-            await storage.savePlaybackState(state.cast<String, dynamic>());
+            await storage.savePlaybackState(
+              _remapPlaybackState(
+                  state.cast<String, dynamic>(), identityMapping),
+            );
           }
           if (documents['queue'] case final List rows) {
             await DatabaseService.instance.importQueueHistory(
               rows.cast<Map<String, dynamic>>(),
+              identityMapping: identityMapping,
+              requireIdentity: requireIdentity,
             );
           }
           if (documents['settings'] case final Map settings) {
@@ -579,11 +648,7 @@ class BackupService {
                 : (value, label) => onProgress(value.clamp(0.0, 0.85), label),
           );
         case 'reconcile_identity':
-          if (await SongIdentityService.instance.hasUnmatchedNames(
-              await DatabaseService.instance.getAllSongs())) {
-            onProgress?.call(0.9, 'Matching renamed files…');
-            await SongIdentityService.instance.reconcileFromLibrary();
-          }
+          await SongIdentityService.instance.reconcileFromLibrary();
         case 'invalidate_search_index':
           await _invalidateSearchIndex();
         default:

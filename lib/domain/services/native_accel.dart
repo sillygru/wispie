@@ -826,31 +826,6 @@ class NativeAccel {
         'dropUnresolvable': dropUnresolvable,
       });
 
-  static int identityPrepare(
-    List<Map<String, Object?>> rows, {
-    required int generation,
-  }) =>
-      _ask({
-        'command': 'identity_prepare',
-        'generation': generation,
-        'rows': rows,
-      })['count'] as int;
-
-  static Map<String, dynamic> identityResolve({
-    required int generation,
-    required String filename,
-    String? remoteCid,
-  }) =>
-      _ask({
-        'command': 'identity_resolve',
-        'generation': generation,
-        'filename': filename,
-        if (remoteCid != null) 'remoteCid': remoteCid,
-      });
-
-  static Map<String, dynamic> identityHeals({required int generation}) =>
-      _ask({'command': 'identity_heals', 'generation': generation});
-
   static Map<String, dynamic> searchIndexPlan({
     required List<Map<String, Object?>> songs,
     required List<Map<String, Object?>> existing,

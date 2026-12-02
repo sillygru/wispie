@@ -48,9 +48,39 @@ pub(super) fn apply_data_rows(
     hlc: i64,
     now: f64,
 ) -> Result<(), String> {
+    let mut mapping = serde_json::Map::new();
+    if renames.is_empty() {
+        return Ok(());
+    }
+    let queue = data
+        .query_row(
+            "SELECT queue_json FROM current_queue WHERE id = 'current'",
+            [],
+            |row| row.get::<_, Option<String>>(0),
+        )
+        .optional()
+        .map_err(|error| error.to_string())?
+        .flatten();
     for &(from, to) in renames {
         if from != to {
             rename_data(data, from, to, hlc, now)?;
+            mapping.insert(from.to_owned(), json!(to));
+        }
+    }
+    super::sync_store::rename_song_tombstones(data, &mapping)?;
+    if let Some(raw) = queue {
+        let value = Value::String(raw);
+        if let Some(queue) = crate::sync::current_queue(Some(&value)) {
+            if crate::sync::current_queue_names(&queue)
+                .iter()
+                .any(|name| mapping.contains_key(name))
+            {
+                let updated = crate::sync::remap_queue(&queue, &mapping);
+                data.execute(
+                    "UPDATE current_queue SET queue_json = ?1, hlc = ?2, dirty = 1 WHERE id = 'current'",
+                    params![updated, hlc],
+                ).map_err(|error| error.to_string())?;
+            }
         }
     }
     Ok(())
@@ -108,6 +138,7 @@ fn rename_data(db: &Connection, from: &str, to: &str, hlc: i64, now: f64) -> Res
             ("favorite", true),
             ("suggestless", true),
             ("hidden", true),
+            ("merged_song", true),
         ] {
             db.execute(
                 &format!(
@@ -133,10 +164,6 @@ fn rename_data(db: &Connection, from: &str, to: &str, hlc: i64, now: f64) -> Res
         db.execute(
             "UPDATE translated_lyrics SET filename = ?2 WHERE filename = ?1",
             params![from, to],
-        )?;
-        db.execute(
-            "UPDATE merged_song SET filename = ?2, hlc = ?3, dirty = 1 WHERE filename = ?1",
-            params![from, to, hlc],
         )?;
         db.execute(
             "UPDATE merged_song_group SET priority_filename = ?2, hlc = ?3, dirty = 1

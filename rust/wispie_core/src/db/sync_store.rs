@@ -441,6 +441,46 @@ fn merge_tombstone(db: &Connection, record: &Value, bulk: bool) -> Result<(), St
     )
 }
 
+pub(super) fn rename_song_tombstones(
+    db: &Connection,
+    mapping: &Map<String, Value>,
+) -> Result<(), String> {
+    let records = read_rows(
+        db,
+        "SELECT entity, key, hlc, dirty FROM sync_tombstone
+         WHERE entity IN ('favorites', 'hidden', 'suggestless', 'merged_songs', 'playlist_songs')",
+        [],
+    )?;
+    for mut record in records {
+        let entity = text_field(&record, "entity")?;
+        let key = text_field(&record, "key")?;
+        let Some(target) =
+            crate::sync::remap_tombstone_key(entity, key, mapping).filter(|target| target != key)
+        else {
+            continue;
+        };
+        let entity = entity.to_owned();
+        let dirty = record["dirty"].as_i64().unwrap_or_default();
+        db.execute(
+            "DELETE FROM sync_tombstone WHERE entity = ? AND key = ?",
+            params![entity, key],
+        )
+        .map_err(|error| error.to_string())?;
+        let clock = clock(&record);
+        let previous = tomb_clock(db, &entity, &target)?;
+        record["key"] = json!(target);
+        merge_tombstone(db, &record, false)?;
+        if dirty != 0 && previous.is_none_or(|previous| clock > previous) {
+            db.execute(
+                "UPDATE sync_tombstone SET dirty = 1 WHERE entity = ? AND key = ? AND hlc = ?",
+                params![entity, target, clock],
+            )
+            .map_err(|error| error.to_string())?;
+        }
+    }
+    Ok(())
+}
+
 fn rebuild_snapshot(db: &Connection, record: &Value) -> Result<(), String> {
     let id = display(&record["id"]);
     db.execute(
@@ -634,17 +674,44 @@ pub(super) fn apply_payload(
     let timestamp = request["now_ms"].as_i64().unwrap_or_default() as f64 / 1000.0;
 
     let remapped;
-    let (records, learned_identities) = if bulk {
-        (&payload["records"], 0)
-    } else {
-        let (mapping, learned) = prepare_song_remaps(data, payload, timestamp)?;
-        if mapping.is_empty() {
-            (&payload["records"], learned)
-        } else {
-            remapped = crate::sync::remap_song_names(&payload["records"], &mapping);
-            (&remapped, learned)
+    let (mapping, learned_identities) = prepare_song_remaps(data, payload)?;
+    let mut tombstones = Map::new();
+    if payload["records"]["tombstones"]
+        .as_array()
+        .is_some_and(|rows| !rows.is_empty())
+    {
+        for name in crate::sync::collect_song_names(
+            &json!({"tombstones": payload["records"]["tombstones"]}),
+        ) {
+            let verified = crate::identity::stable_remote_name(&name)
+                || payload["identity"]
+                    .get(&name)
+                    .and_then(crate::identity::fingerprint)
+                    .is_some();
+            let target = if verified {
+                mapping.get(&name).cloned().unwrap_or(Value::Null)
+            } else {
+                Value::Null
+            };
+            tombstones.insert(name, target);
         }
+    }
+    let changed = [&mapping, &tombstones].into_iter().any(|names| {
+        names
+            .iter()
+            .any(|(name, target)| target.as_str() != Some(name.as_str()))
+    });
+    let records = if changed {
+        remapped = crate::sync::remap_song_names_with_tombstones(
+            &payload["records"],
+            &mapping,
+            &tombstones,
+        );
+        &remapped
+    } else {
+        &payload["records"]
     };
+    let insert_only = bulk && !changed;
 
     let values = |entity: &str| {
         records[entity]
@@ -720,8 +787,8 @@ pub(super) fn apply_payload(
         for chunk in list.chunks(500) {
             let batch =
                 json!({"entity": entity, "rows": chunk, "remote_device": remote, "device": local});
-            let outcome = in_transaction(db, |db| apply_records(db, &batch, bulk))?;
-            count += if bulk {
+            let outcome = in_transaction(db, |db| apply_records(db, &batch, insert_only))?;
+            count += if insert_only {
                 outcome["count"].as_u64().unwrap_or_default() as usize
             } else {
                 chunk.len()
@@ -800,49 +867,13 @@ pub(super) fn apply_payload(
 fn prepare_song_remaps(
     data: &mut Connection,
     payload: &Value,
-    now: f64,
 ) -> Result<(Map<String, Value>, usize), String> {
-    let names = crate::sync::collect_song_names(&payload["records"]);
-    if names.is_empty() {
-        return Ok((Map::new(), 0));
-    }
-    let known = {
-        let mut stmt = data
-            .prepare("SELECT filename, cid, status FROM song_identity")
-            .map_err(|error| error.to_string())?;
-        let rows = stmt
-            .query_map([], |row| {
-                let status = match row.get::<_, i64>(2)? {
-                    1 => "orphan",
-                    2 => "alias",
-                    _ => "live",
-                };
-                Ok(crate::identity::IdentityRow {
-                    filename: row.get(0)?,
-                    cid: row.get(1)?,
-                    status: status.into(),
-                    mtime: None,
-                })
-            })
-            .map_err(|error| error.to_string())?;
-        rows.collect::<Result<Vec<_>, _>>()
-            .map_err(|error| error.to_string())?
-    };
-    let (mapping, learned) =
-        crate::identity::resolve_sync_names(&known, names, payload["identity"].as_object());
-    if !learned.is_empty() {
-        in_transaction(data, |db| {
-            let mut statement = db.prepare_cached("INSERT OR IGNORE INTO song_identity (filename, cid, status, seen_at) VALUES (?, ?, 1, ?)")
-                .map_err(|error| error.to_string())?;
-            for (name, cid) in &learned {
-                statement
-                    .execute(params![name, cid, now])
-                    .map_err(|error| error.to_string())?;
-            }
-            Ok(())
-        })?;
-    }
-    Ok((mapping, learned.len()))
+    super::identity::resolve_external(
+        data,
+        crate::sync::collect_song_names(&payload["records"]),
+        payload["identity"].as_object(),
+        payload["local_tracks"].as_object(),
+    )
 }
 
 pub(super) fn build_payloads(
@@ -989,6 +1020,22 @@ fn attach_song_metadata(data: &Connection, payload: &mut Value) -> Result<(), St
     }
     if !identity.is_empty() {
         payload["identity"] = Value::Object(identity);
+    }
+    let unverified = song_names
+        .iter()
+        .filter(|name| {
+            !name.starts_with("youtube:")
+                && payload["identity"]
+                    .get(*name)
+                    .and_then(crate::identity::fingerprint)
+                    .is_none()
+        })
+        .cloned()
+        .collect();
+    let mut metadata = super::identity::song_metadata(data, &unverified)?;
+    metadata.retain(|name, row| crate::identity::TrackEvidence::from_row(name, row).is_some());
+    if !metadata.is_empty() {
+        payload["local_tracks"] = Value::Object(metadata);
     }
     let remote: Vec<_> = names
         .into_iter()

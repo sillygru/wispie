@@ -1,10 +1,42 @@
+use std::{fs::File, io::BufReader, path::Path};
+
 use rusqlite::{params, Connection, OpenFlags};
-use serde_json::{json, Value};
+use serde_json::{json, Map, Value};
 
 use super::{backfill_play_event_uids, in_transaction, read_rows, text_field, to_sql, with};
 
 pub(super) fn run(payload: &Value) -> Result<Value, String> {
     let kind = text_field(payload, "kind")?;
+    if kind == "prepare_identity" {
+        let remote = match payload["identity"].as_object() {
+            Some(identity) => identity.clone(),
+            None => payload["identity_path"]
+                .as_str()
+                .map(|path| crate::db::export_backup_song_identity(std::path::Path::new(path)))
+                .transpose()?
+                .unwrap_or_default(),
+        };
+        let strict = payload["require_identity"] == true;
+        let metadata = if strict {
+            backup_track_metadata(payload)?
+        } else {
+            Map::new()
+        };
+        let names = remote
+            .keys()
+            .chain(metadata.keys())
+            .cloned()
+            .chain(super::string_list(payload, "filenames"))
+            .collect();
+        return with(payload, |db| {
+            let (mapping, _) = if strict {
+                super::identity::resolve_external(db, names, Some(&remote), Some(&metadata))?
+            } else {
+                super::identity::resolve_and_learn(db, names, Some(&remote))?
+            };
+            Ok(json!({"mapping": mapping}))
+        });
+    }
     if kind == "queue_history" {
         return with(payload, |db| {
             in_transaction(db, |db| restore_queue_history(db, payload))
@@ -19,10 +51,11 @@ pub(super) fn run(payload: &Value) -> Result<Value, String> {
         .as_bool()
         .ok_or("missing restore mode")?;
     let hlc = payload["hlc"].as_i64().ok_or("missing restore clock")?;
+    let mapping = ReferenceMapping::from_payload(payload);
     with(payload, |db| {
         in_transaction(db, |db| {
             match kind {
-                "stats" => restore_stats(db, &source, additive, hlc)?,
+                "stats" => restore_stats(db, &source, additive, hlc, mapping)?,
                 "userdata" => restore_data(db, &source, payload, additive, hlc)?,
                 _ => return Err(format!("unknown restore database {kind}")),
             }
@@ -34,12 +67,18 @@ pub(super) fn run(payload: &Value) -> Result<Value, String> {
 fn restore_queue_history(db: &Connection, payload: &Value) -> Result<Value, String> {
     db.execute_batch("DELETE FROM queue_snapshot_song; DELETE FROM queue_snapshot")
         .map_err(|error| error.to_string())?;
+    let mapping = ReferenceMapping::from_payload(payload);
     for row in payload["snapshots"]
         .as_array()
         .ok_or("missing queue history")?
     {
         let id = text_field(row, "id")?;
-        let songs = row["songs"].as_array().ok_or("missing snapshot songs")?;
+        let songs: Vec<_> = row["songs"]
+            .as_array()
+            .ok_or("missing snapshot songs")?
+            .iter()
+            .filter_map(|song| mapping.resolve(song))
+            .collect();
         db.execute(
             "INSERT INTO queue_snapshot (id, name, created_at, source, song_count, songs_json)
              VALUES (?, ?, ?, ?, ?, ?)",
@@ -49,7 +88,7 @@ fn restore_queue_history(db: &Connection, payload: &Value) -> Result<Value, Stri
                 row["created_at"].as_f64(),
                 text_field(row, "source")?,
                 songs.len(),
-                row["songs"].to_string()
+                json!(songs).to_string()
             ],
         )
         .map_err(|error| error.to_string())?;
@@ -70,14 +109,19 @@ fn restore_stats(
     source: &Connection,
     additive: bool,
     hlc: i64,
+    mapping: ReferenceMapping<'_>,
 ) -> Result<(), String> {
     if !additive {
         db.execute_batch("DELETE FROM playevent; DELETE FROM playsession")
             .map_err(|error| error.to_string())?;
     }
-    copy_table(db, source, "playsession", "IGNORE", false)?;
+    copy_table(db, source, "playsession", "IGNORE", mapping)?;
     let rows = read_rows(source, "SELECT * FROM playevent", [])?;
     for mut row in rows {
+        let Some(filename) = mapping.resolve(&row["song_filename"]) else {
+            continue;
+        };
+        row["song_filename"] = filename.clone();
         if additive {
             let exists: bool = db.query_row(
                 "SELECT EXISTS(SELECT 1 FROM playevent WHERE session_id = ? AND song_filename = ? AND timestamp = ?)",
@@ -156,7 +200,13 @@ fn restore_data(
                     }
                     _ => "IGNORE",
                 };
-                copy_table(db, source, table, conflict, table == "playlist_song")?;
+                copy_table(
+                    db,
+                    source,
+                    table,
+                    conflict,
+                    ReferenceMapping::from_payload(payload),
+                )?;
             }
             if table == "playlist" {
                 db.execute("DELETE FROM youtube_playlist_link WHERE local_playlist_id NOT IN (SELECT id FROM playlist)", [])
@@ -172,15 +222,6 @@ fn restore_data(
         }
     }
 
-    if table_exists(source, "song_identity")? {
-        let now = payload["now"].as_f64().unwrap_or_default();
-        for row in read_rows(source, "SELECT filename, cid FROM song_identity", [])? {
-            db.execute(
-                "INSERT OR IGNORE INTO song_identity (filename, cid, status, seen_at) VALUES (?, ?, 1, ?)",
-                params![row["filename"].as_str(), row["cid"].as_str(), now],
-            ).map_err(|error| error.to_string())?;
-        }
-    }
     Ok(())
 }
 
@@ -214,17 +255,94 @@ fn copy_table(
     source: &Connection,
     table: &str,
     conflict: &str,
-    drop_id: bool,
+    mapping: ReferenceMapping<'_>,
 ) -> Result<(), String> {
     for mut row in read_rows(source, &format!("SELECT * FROM {table}"), [])? {
-        if drop_id {
+        if table == "playlist_song" {
             row.as_object_mut()
                 .ok_or("invalid backup row")?
                 .remove("id");
         }
+        let field = match table {
+            "favorite" | "suggestless" | "hidden" | "merged_song" => Some("filename"),
+            "playlist_song" => Some("song_filename"),
+            "merged_song_group" => Some("priority_filename"),
+            _ => None,
+        };
+        if let Some(field) = field.filter(|field| row.get(field).is_some()) {
+            if let Some(name) = mapping.resolve(&row[field]) {
+                row[field] = name.clone();
+            } else if table == "merged_song_group" {
+                row[field] = Value::Null;
+            } else {
+                continue;
+            }
+        }
         insert_row(db, table, conflict, &row)?;
     }
     Ok(())
+}
+
+#[derive(Clone, Copy)]
+struct ReferenceMapping<'a> {
+    mapping: Option<&'a Map<String, Value>>,
+    strict: bool,
+}
+
+impl<'a> ReferenceMapping<'a> {
+    fn from_payload(payload: &'a Value) -> Self {
+        Self {
+            mapping: payload["mapping"].as_object(),
+            strict: payload["require_identity"] == true,
+        }
+    }
+
+    fn resolve(self, name: &'a Value) -> Option<&'a Value> {
+        let Some(filename) = name.as_str() else {
+            return Some(name);
+        };
+        match self.mapping.and_then(|rows| rows.get(filename)) {
+            Some(target) => target.is_string().then_some(target),
+            None if self.strict && !crate::identity::stable_remote_name(filename) => None,
+            None => Some(name),
+        }
+    }
+}
+
+fn backup_track_metadata(payload: &Value) -> Result<Map<String, Value>, String> {
+    let mut tracks = Map::new();
+    if let Some(root) = payload["backup_root"].as_str() {
+        match File::open(Path::new(root).join("songs.json")) {
+            Ok(file) => {
+                let songs: Vec<Value> =
+                    serde_json::from_reader(BufReader::new(file)).unwrap_or_default();
+                for row in songs {
+                    if let Some(name) = row["filename"].as_str() {
+                        tracks.insert(name.to_owned(), row);
+                    }
+                }
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.to_string()),
+        }
+    }
+    if let Some(path) = payload["identity_path"].as_str() {
+        let source = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .map_err(|error| format!("open backup: {error}"))?;
+        if table_exists(&source, "song")? {
+            for row in read_rows(
+                &source,
+                "SELECT filename, title, artist, album, duration_ms FROM song",
+                [],
+            )? {
+                let filename = text_field(&row, "filename")?;
+                if crate::identity::TrackEvidence::from_row(filename, &row).is_some() {
+                    tracks.insert(filename.to_owned(), row);
+                }
+            }
+        }
+    }
+    Ok(tracks)
 }
 
 pub(super) fn insert_row(

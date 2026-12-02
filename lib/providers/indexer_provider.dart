@@ -4,7 +4,6 @@ import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../data/repositories/song_identity_repository.dart';
 import '../data/repositories/song_repository.dart';
 import '../models/song.dart';
 import '../providers/artist_album_art_provider.dart';
@@ -556,9 +555,8 @@ class IndexerNotifier extends Notifier<IndexerState> {
 
   Future<Set<String>> _identityFilenames() async {
     final db = await DatabaseService.instance.userDataDb;
-    return {
-      for (final r in await SongIdentityRepository.loadAll(db)) r.filename
-    };
+    final result = await db.coreCommand('identity', {'op': 'filenames'});
+    return (result['filenames'] as List).cast<String>().toSet();
   }
 
   Future<
@@ -624,6 +622,10 @@ class IndexerNotifier extends Notifier<IndexerState> {
       ),
     );
     if (report.changedUserData) {
+      ref.read(audioPlayerManagerProvider).refreshSongs(
+            songs,
+            filenameRemaps: report.moves,
+          );
       _invalidateLibrary();
       ref.read(userDataProvider.notifier).refresh();
     }

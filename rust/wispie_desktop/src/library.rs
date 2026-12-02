@@ -44,18 +44,11 @@ pub struct Catalog {
 
 impl Catalog {
     pub fn open(directory: &Path, settings: &Settings) -> Result<Self, String> {
-        let library = Library::open_local(directory)?;
-        let hidden: HashSet<_> = library
-            .filenames(LibraryList::Hidden)?
-            .into_iter()
-            .collect();
+        let mut library = Library::open_local(directory)?;
         let excluded = settings.excluded_folders();
         let is_excluded = |path: &Path| excluded.iter().any(|folder| path.starts_with(folder));
         let mut tracks = library.tracks()?;
-        tracks.retain(|track| {
-            !hidden.contains(&track.filename)
-                && !local_path(&track.path).is_some_and(|path| is_excluded(&path))
-        });
+        tracks.retain(|track| !local_path(&track.path).is_some_and(|path| is_excluded(&path)));
         let mut track_paths: HashSet<_> = tracks
             .iter()
             .filter_map(|track| local_path(&track.path))
@@ -76,8 +69,7 @@ impl Catalog {
             match result {
                 Ok(scanned) => {
                     tracks.extend(scanned.into_iter().filter(|track| {
-                        !hidden.contains(&track.filename)
-                            && local_path(&track.path).is_some_and(|path| track_paths.insert(path))
+                        local_path(&track.path).is_some_and(|path| track_paths.insert(path))
                     }));
                     for directory in directories {
                         folders.entry(directory).or_default();
@@ -86,6 +78,24 @@ impl Catalog {
                 Err(error) => folder.error = Some(error),
             }
         }
+        let complete = !roots.is_empty() && folders.values().all(|folder| folder.error.is_none());
+        let mut files = HashMap::new();
+        for track in &tracks {
+            if let Some(path) = local_path(&track.path).filter(|path| path.is_file()) {
+                files
+                    .entry(track.filename.clone())
+                    .or_insert_with(|| path.to_string_lossy().into_owned());
+            }
+        }
+        library.reconcile_song_identity(files.into_iter().collect(), complete)?;
+        let hidden: HashSet<_> = library
+            .filenames(LibraryList::Hidden)?
+            .into_iter()
+            .collect();
+        tracks.retain(|track| {
+            !hidden.contains(&track.filename)
+                && local_path(&track.path).is_none_or(|path| path.is_file())
+        });
         let mut catalog = Self::from_tracks(tracks, Some(directory));
         catalog.favorites = library
             .filenames(LibraryList::Favorites)?

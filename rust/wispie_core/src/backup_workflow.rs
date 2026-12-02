@@ -22,6 +22,7 @@ const TYPES: &[&str] = &[
 ];
 
 const DOCUMENTS: &[(&str, &str, &str)] = &[
+    ("identity", "song_identity.json", ""),
     ("songs", "songs.json", "userStats"),
     ("stats", "final_stats.json", "userStats"),
     ("merged", "merged_groups.json", "userStats"),
@@ -184,6 +185,14 @@ pub fn stage(
             transfer(path, &root.join(name), FileKind::Database)?;
         }
     }
+    if includes("userStats") || includes("userData") {
+        if let Some(path) = paths.get("data_db").filter(|path| path.is_file()) {
+            let identity = crate::db::export_backup_song_identity(path)?;
+            if !identity.is_empty() {
+                write_json(&root.join("song_identity.json"), &Value::Object(identity))?;
+            }
+        }
+    }
     for (key, filename, kind) in DOCUMENTS {
         if let Some(value) = documents
             .get(*key)
@@ -307,8 +316,8 @@ pub fn restore_plan(
 ) -> RestorePlan<'_> {
     use RestoreStep::*;
     let includes = |options: &[&str]| categories.iter().any(|key| options.contains(&key.as_str()));
-    let mut steps = Vec::new();
-    let mut documents = Vec::new();
+    let mut steps = vec![ReadDocuments];
+    let mut documents = vec!["identity"];
     if includes(&[
         "favorites",
         "suggestless",
@@ -340,7 +349,7 @@ pub fn restore_plan(
     ]) {
         documents.push("settings");
     }
-    steps.extend([ReadDocuments, ApplyDocuments]);
+    steps.push(ApplyDocuments);
     let artifacts: Vec<_> = categories
         .iter()
         .map(String::as_str)

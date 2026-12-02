@@ -9,6 +9,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'database_service.dart';
+import 'song_identity_service.dart';
 import 'sync/account_service.dart';
 import 'sync/api_client.dart'
     show SyncApiException, SyncApiClient, SyncServerInfo;
@@ -362,7 +363,17 @@ class SyncService extends ChangeNotifier {
       } catch (err) {
         debugPrint('SyncService: pre-run state flush failed: $err');
       }
+      try {
+        await SongIdentityService.instance.ensureIndexed();
+      } catch (err) {
+        debugPrint('SyncService: song identity preparation failed: $err');
+      }
       await op(e);
+      try {
+        await SongIdentityService.instance.reconcileLearnedNames();
+      } catch (err) {
+        debugPrint('SyncService: song identity reconciliation failed: $err');
+      }
       ok = true;
     } on SyncEpochChangedException {
       // Surfaced through [status]; not an error banner.

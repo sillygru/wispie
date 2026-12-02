@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:shared_preferences/shared_preferences.dart';
+
 import '../../data/rust/native_command.dart';
 import '../../data/rust/native_database.dart';
-
-import '../../data/repositories/song_identity_repository.dart';
+import '../song_identity_service.dart';
 import 'hlc.dart';
 
 /// User-facing sync categories (one toggle each).
@@ -280,7 +280,7 @@ class Changeset {
     });
     Hlc.instance.observe(reply['max_hlc'] as int);
     if ((reply['learned_identities'] as int) != 0) {
-      SongIdentityRepository.generation++;
+      SongIdentityService.instance.noteLearnedNames();
     }
     final total = reply['total'] as int;
     final done = reply['done'] as int;

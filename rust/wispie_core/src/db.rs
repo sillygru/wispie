@@ -34,8 +34,8 @@ use serde_json::{json, Map, Value};
 
 use crate::emitter::{Emit, Emitter};
 
-pub const STATS_VERSION: i64 = 7;
-pub const DATA_VERSION: i64 = 14;
+pub const STATS_VERSION: i64 = 8;
+pub const DATA_VERSION: i64 = 15;
 pub const LIBRARY_DATA_FILE: &str = "wispie_data.db";
 pub const LIBRARY_STATS_FILE: &str = "wispie_stats.db";
 
@@ -100,6 +100,9 @@ const STATS_INDEXES: &[&str] = &[
     "CREATE INDEX IF NOT EXISTS idx_playsession_dirty ON playsession(dirty)",
     "CREATE INDEX IF NOT EXISTS idx_stats_tombstone_dirty ON sync_tombstone(dirty)",
 ];
+
+const STATS_FILENAME_INDEX: &str =
+    "CREATE INDEX IF NOT EXISTS idx_playevent_song_filename ON playevent(song_filename)";
 
 // Separate from STATS_INDEXES: the 2 -> 3 step runs that list before the
 // `queue_id` column exists.
@@ -303,6 +306,7 @@ const DATA_LATE_COLUMNS: &[(&str, &str, &str)] = &[
     ("song", "created_epoch_sec", "REAL"),
     ("song", "song_date_epoch_sec", "REAL"),
     ("song", "genres", "TEXT"),
+    ("song_identity", "file_stamp", "TEXT"),
     ("remote_song", "in_library", "INTEGER NOT NULL DEFAULT 0"),
     ("remote_song", "album", "TEXT"),
     ("translated_lyrics", "source_hash", "TEXT"),
@@ -381,6 +385,7 @@ pub fn run(payload: &Value, emitter: &Emitter) -> Result<(), String> {
         "restore" => restore::run(payload)?,
         "maintenance" => maintenance::run(payload)?,
         "identity" => identity::run(payload)?,
+        "identity_reconcile" => identity::reconcile_command(payload)?,
         "sync_store" => sync_store::run(payload)?,
         "sync_apply" | "sync_build" | "sync_ack_payload" => sync_databases(action, payload)?,
         "query" => query(payload)?,
@@ -635,7 +640,12 @@ fn open_connection(
     let fresh = current == 0;
     if fresh {
         let statements = if stats {
-            [STATS_TABLES, STATS_INDEXES, &[STATS_QUEUE_INDEX]].concat()
+            [
+                STATS_TABLES,
+                STATS_INDEXES,
+                &[STATS_QUEUE_INDEX, STATS_FILENAME_INDEX],
+            ]
+            .concat()
         } else {
             [DATA_TABLES, DATA_INDEXES].concat()
         };
@@ -645,6 +655,7 @@ fn open_connection(
                 .map_err(|error| format!("create schema: {error}"))?;
         }
         if !stats {
+            add_column_if_missing(&transaction, "song_identity", "file_stamp", "TEXT")?;
             // The per-table dirty indexes are shared with the upgrade steps.
             create_sync_indexes(&transaction)?;
         }
@@ -666,6 +677,13 @@ fn open_connection(
         .map_err(|error| format!("commit schema upgrade: {error}"))?;
 
     Ok((connection, target, fresh))
+}
+
+pub(crate) fn export_backup_song_identity(
+    path: &Path,
+) -> Result<serde_json::Map<String, Value>, String> {
+    let (db, _, _) = open_connection(path, None, None, true, 0)?;
+    identity::export(&db)
 }
 
 pub(crate) fn count_backup_playevents(path: &Path) -> i64 {
@@ -870,6 +888,23 @@ impl Library {
             .map_err(|error| error.to_string())
     }
 
+    pub fn reconcile_song_identity(
+        &mut self,
+        files: Vec<(String, String)>,
+        complete: bool,
+    ) -> Result<(), String> {
+        let now = local_timestamp();
+        let mut present = std::collections::HashSet::new();
+        for chunk in files.chunks(64) {
+            let cached = identity::stamps(&self.data, chunk)?;
+            let scan = identity::inspect_files(chunk, &cached, false);
+            identity::save_scan(&mut self.data, &scan, now)?;
+            present.extend(scan.present);
+        }
+        identity::reconcile(&mut self.data, &mut self.stats, present, complete, now)?;
+        Ok(())
+    }
+
     pub fn build_sync_payloads(&mut self, request: &Value) -> Result<Value, String> {
         sync_store::build_payloads(&mut self.data, &mut self.stats, request)
     }
@@ -1001,6 +1036,11 @@ fn upgrade(connection: &Connection, stats: bool, from: i64, base_hlc: i64) -> Re
         if from < 7 {
             add_column_if_missing(connection, "playevent", "artist", "TEXT")?;
         }
+        if from < 8 {
+            connection
+                .execute_batch(STATS_FILENAME_INDEX)
+                .map_err(|error| error.to_string())?;
+        }
         return Ok(());
     }
 
@@ -1100,6 +1140,9 @@ fn upgrade(connection: &Connection, stats: bool, from: i64, base_hlc: i64) -> Re
     }
     if from < 14 {
         add_column_if_missing(connection, "song", "genres", "TEXT")?;
+    }
+    if from < 15 {
+        add_column_if_missing(connection, "song_identity", "file_stamp", "TEXT")?;
     }
     Ok(())
 }
@@ -1363,7 +1406,7 @@ fn reconcile(connection: &Connection, stats: bool) -> Result<(), String> {
     let (tables, indexes, synced, late) = if stats {
         (
             STATS_TABLES,
-            [STATS_INDEXES, &[STATS_QUEUE_INDEX]].concat(),
+            [STATS_INDEXES, &[STATS_QUEUE_INDEX, STATS_FILENAME_INDEX]].concat(),
             STATS_SYNCED,
             STATS_LATE_COLUMNS,
         )

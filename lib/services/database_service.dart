@@ -4,7 +4,6 @@ import 'package:path/path.dart';
 import 'package:uuid/uuid.dart';
 import 'package:flutter/foundation.dart';
 import '../data/rust/native_database.dart';
-import '../data/repositories/song_identity_repository.dart';
 import '../data/repositories/search_index_repository.dart';
 import '../domain/models/listening_insights.dart';
 import '../domain/models/youtube_playlist_link.dart';
@@ -437,7 +436,9 @@ class DatabaseService {
     }
   }
 
-  Future<void> importQueueHistory(List<Map<String, dynamic>> data) async {
+  Future<void> importQueueHistory(List<Map<String, dynamic>> data,
+      {required Map<String, String?> identityMapping,
+      required bool requireIdentity}) async {
     await _ensureInitialized();
     if (_userDataDatabase == null) return;
 
@@ -465,6 +466,8 @@ class DatabaseService {
     await _userDataDatabase!.coreCommand('restore', {
       'kind': 'queue_history',
       'snapshots': snapshots,
+      'mapping': identityMapping,
+      'require_identity': requireIdentity,
     });
   }
 
@@ -1098,14 +1101,23 @@ class DatabaseService {
       'hlc': _hlcNow(),
       'now': DateTime.now().millisecondsSinceEpoch / 1000,
     };
-    try {
-      final result = await data.renameLibraryFiles(stats, fields);
-      if (result['index_warning'] case final String warning) {
-        debugPrint('Search index rename failed: $warning');
-      }
-    } finally {
-      SongIdentityRepository.generation++;
+    final result = await data.renameLibraryFiles(stats, fields);
+    if (result['index_warning'] case final String warning) {
+      debugPrint('Search index rename failed: $warning');
     }
+  }
+
+  Future<Map<String, String>> reconcileSongIdentity(List<String> present,
+      {required bool complete}) async {
+    final data = await userDataDb;
+    final result = await data.reconcileSongIdentity(_statsDatabase!, {
+      'present': present,
+      'complete': complete,
+    });
+    return {
+      for (final move in (result['moves'] as List).cast<Map>())
+        move['from'] as String: move['to'] as String,
+    };
   }
 
   /// Preserves play history when a library file is deleted.
@@ -1116,7 +1128,6 @@ class DatabaseService {
     await _backfillPlayEventArtists(_statsDatabase!, data);
     await data
         .coreCommand('song_files', {'op': 'delete', 'filename': filename});
-    SongIdentityRepository.generation++;
   }
 
   /// Replaces all local suggestless with the given list
@@ -1713,10 +1724,41 @@ class DatabaseService {
     }
   }
 
+  Future<Map<String, String?>> prepareRestoreSongIdentity({
+    Map<String, dynamic>? identity,
+    String? dataDbPath,
+    required String backupRoot,
+    required Set<String> filenames,
+    required bool requireIdentity,
+  }) async {
+    final db = await userDataDb;
+    final result = await db.coreCommand('restore', {
+      'kind': 'prepare_identity',
+      'identity': identity,
+      'identity_path': dataDbPath,
+      'backup_root': backupRoot,
+      'filenames': filenames.toList(),
+      'require_identity': requireIdentity,
+    });
+    return (result['mapping'] as Map).cast<String, String?>();
+  }
+
+  Future<Map<String, String?>> resolveSongNames(Set<String> names) async {
+    if (names.isEmpty) return const {};
+    final db = await userDataDb;
+    final result = await db.coreCommand('identity', {
+      'op': 'resolve',
+      'filenames': names.toList(),
+    });
+    return (result['mapping'] as Map).cast<String, String?>();
+  }
+
   Future<void> importWithOptions({
     required String? statsDbPath,
     required String? dataDbPath,
     required ImportOptions options,
+    required Map<String, String?> identityMapping,
+    required bool requireIdentity,
   }) async {
     await _ensureInitialized();
     if (!options.hasDatabaseCategories) return;
@@ -1724,7 +1766,8 @@ class DatabaseService {
     final fields = <String, Object?>{
       'additive': options.additive,
       'hlc': _hlcNow(),
-      'now': DateTime.now().millisecondsSinceEpoch / 1000,
+      'mapping': identityMapping,
+      'require_identity': requireIdentity,
     };
     if (statsDbPath != null &&
         options.categories.contains(ImportDataCategory.playHistory)) {
@@ -1742,7 +1785,6 @@ class DatabaseService {
       'path': dataDbPath,
       'categories': [for (final category in options.categories) category.name],
     });
-    SongIdentityRepository.generation++;
   }
 
   // --- Artist & Album Art Cache Methods ---

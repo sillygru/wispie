@@ -8,6 +8,7 @@
 
 use crate::emitter::{Emit, Emitter};
 use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::collections::HashSet;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
@@ -33,42 +34,48 @@ impl Region {
 /// The content id of `path`, or none when it cannot be read or is empty.
 pub fn compute(path: &str) -> Option<String> {
     let mut file = File::open(path).ok()?;
+    compute_open(&mut file)
+}
+
+fn compute_open(file: &mut File) -> Option<String> {
     let size = file.metadata().ok()?.len();
     if size == 0 {
         return None;
     }
 
-    let audio_start = skip_id3v2(&mut file, size);
-    let magic = read_at(&mut file, audio_start, 12);
+    let audio_start = skip_id3v2(file, size);
+    let magic = read_at(file, audio_start, 12);
 
     if ascii(&magic, 0, "fLaC") {
-        if let Some(id) = flac(&mut file, size, audio_start) {
+        if let Some(id) = flac(file, size, audio_start) {
             return Some(id);
         }
     }
     if audio_start == 0 && ascii(&magic, 0, "OggS") {
-        return ogg(&mut file, size);
+        if let Some(id) = ogg(file, size) {
+            return Some(id);
+        }
     }
     if audio_start == 0 && ascii(&magic, 4, "ftyp") {
-        if let Some(region) = mp4(&mut file, size) {
-            return hash_region(&mut file, &region);
+        if let Some(region) = mp4(file, size) {
+            return hash_region(file, &region);
         }
     }
     if audio_start == 0 && ascii(&magic, 0, "RIFF") && ascii(&magic, 8, "WAVE") {
-        if let Some(region) = riff(&mut file, size, false, "data") {
-            return hash_region(&mut file, &region);
+        if let Some(region) = riff(file, size, false, "data") {
+            return hash_region(file, &region);
         }
     }
     if audio_start == 0 && ascii(&magic, 0, "FORM") && ascii(&magic, 8, "AIF") {
-        if let Some(region) = riff(&mut file, size, true, "SSND") {
-            return hash_region(&mut file, &region);
+        if let Some(region) = riff(file, size, true, "SSND") {
+            return hash_region(file, &region);
         }
     }
     if looks_like_mpeg_audio(&magic) || audio_start > 0 {
-        let end = strip_trailing_tags(&mut file, size, audio_start);
+        let end = strip_trailing_tags(file, size, audio_start);
         if end > audio_start {
             return hash_region(
-                &mut file,
+                file,
                 &Region {
                     kind: "m1",
                     start: audio_start,
@@ -78,7 +85,7 @@ pub fn compute(path: &str) -> Option<String> {
         }
     }
     hash_region(
-        &mut file,
+        file,
         &Region {
             kind: "r1",
             start: 0,
@@ -319,7 +326,7 @@ fn ogg(file: &mut File, size: u64) -> Option<String> {
 
     let mut hasher = Sha256::new();
     hasher.update(b"o1");
-    hasher.update(&final_granule.to_be_bytes());
+    hasher.update(final_granule.to_be_bytes());
     let span = size - audio_start;
     for index in 0..BLOCK_COUNT {
         // Dart's negative result is clamped to `audio_start`; saturating keeps
@@ -328,10 +335,10 @@ fn ogg(file: &mut File, size: u64) -> Option<String> {
         let Some((offset, body)) = next_ogg_page(file, from.max(audio_start), size) else {
             continue;
         };
-        hasher.update(&(offset - audio_start).to_be_bytes());
+        hasher.update((offset - audio_start).to_be_bytes());
         hasher.update(&body);
     }
-    let digest = hasher.finish();
+    let digest = hasher.finalize();
     Some(format!("o1:{}", hex(&digest[..16])))
 }
 
@@ -376,18 +383,24 @@ fn hash_region(file: &mut File, region: &Region) -> Option<String> {
     }
     let mut hasher = Sha256::new();
     hasher.update(region.kind.as_bytes());
-    hasher.update(&region.length().to_be_bytes());
+    hasher.update(region.length().to_be_bytes());
     if region.length() <= BLOCK_SIZE * BLOCK_COUNT {
         let data = read_at(file, region.start, region.length() as usize);
-        hasher.update(&data);
+        if data.len() as u64 != region.length() {
+            return None;
+        }
+        hasher.update(data);
     } else {
         for index in 0..BLOCK_COUNT {
             let at = region.start + (region.length() - BLOCK_SIZE) * index / (BLOCK_COUNT - 1);
             let block = read_at(file, at, BLOCK_SIZE as usize);
-            hasher.update(&block);
+            if block.len() != BLOCK_SIZE as usize {
+                return None;
+            }
+            hasher.update(block);
         }
     }
-    let digest = hasher.finish();
+    let digest = hasher.finalize();
     Some(format!("{}:{}", region.kind, hex(&digest[..16])))
 }
 
@@ -490,128 +503,38 @@ pub fn emit_probe(request: &Value, emitter: &Emitter) -> Result<(), String> {
 // ---------------------------------------------------------------------------
 
 /// Minimal SHA-256 so the core gains no dependency just to hash sampled blocks.
-struct Sha256 {
-    state: [u32; 8],
-    buffer: [u8; 64],
-    buffered: usize,
-    length: u64,
+/// The stamp is a device-local cache key. It never leaves this device as song identity.
+pub(crate) fn file_stamp(path: &str, metadata: &std::fs::Metadata) -> Option<String> {
+    let modified = metadata.modified().ok()?;
+    let mut stamp = format!("{path}\0{}\0{modified:?}", metadata.len());
+    #[cfg(unix)]
+    {
+        use std::fmt::Write;
+        use std::os::unix::fs::MetadataExt;
+        write!(
+            stamp,
+            "\0{}:{}:{}:{}",
+            metadata.dev(),
+            metadata.ino(),
+            metadata.ctime(),
+            metadata.ctime_nsec()
+        )
+        .ok()?;
+    }
+    #[cfg(not(unix))]
+    {
+        use std::fmt::Write;
+        write!(stamp, "\0{:?}", metadata.created().ok()).ok()?;
+    }
+    Some(stamp)
 }
 
-const K: [u32; 64] = [
-    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
-    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
-    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
-    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
-    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
-    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
-    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
-    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
-];
-
-impl Sha256 {
-    fn new() -> Self {
-        Self {
-            state: [
-                0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
-                0x5be0cd19,
-            ],
-            buffer: [0; 64],
-            buffered: 0,
-            length: 0,
-        }
+pub(crate) fn compute_stable(path: &str, stamp: Option<&str>) -> Option<String> {
+    let mut file = File::open(path).ok()?;
+    if file_stamp(path, &file.metadata().ok()?).as_deref() != stamp {
+        return None;
     }
-
-    fn update(&mut self, mut data: &[u8]) {
-        self.length += data.len() as u64;
-        if self.buffered > 0 {
-            let take = (64 - self.buffered).min(data.len());
-            self.buffer[self.buffered..self.buffered + take].copy_from_slice(&data[..take]);
-            self.buffered += take;
-            data = &data[take..];
-            if self.buffered == 64 {
-                let block = self.buffer;
-                self.compress(&block);
-                self.buffered = 0;
-            }
-        }
-        while data.len() >= 64 {
-            let mut block = [0u8; 64];
-            block.copy_from_slice(&data[..64]);
-            self.compress(&block);
-            data = &data[64..];
-        }
-        if !data.is_empty() {
-            self.buffer[..data.len()].copy_from_slice(data);
-            self.buffered = data.len();
-        }
-    }
-
-    fn finish(mut self) -> [u8; 32] {
-        let bits = self.length * 8;
-        self.update(&[0x80]);
-        while self.buffered != 56 {
-            self.update(&[0]);
-        }
-        // `update` counted the padding; the length field is the pre-padding size.
-        self.buffer[56..64].copy_from_slice(&bits.to_be_bytes());
-        let block = self.buffer;
-        self.buffered = 0;
-        self.compress(&block);
-
-        let mut out = [0u8; 32];
-        for (index, word) in self.state.iter().enumerate() {
-            out[index * 4..index * 4 + 4].copy_from_slice(&word.to_be_bytes());
-        }
-        out
-    }
-
-    fn compress(&mut self, block: &[u8; 64]) {
-        let mut w = [0u32; 64];
-        for index in 0..16 {
-            w[index] = u32::from_be_bytes([
-                block[index * 4],
-                block[index * 4 + 1],
-                block[index * 4 + 2],
-                block[index * 4 + 3],
-            ]);
-        }
-        for index in 16..64 {
-            let s0 = w[index - 15].rotate_right(7)
-                ^ w[index - 15].rotate_right(18)
-                ^ (w[index - 15] >> 3);
-            let s1 = w[index - 2].rotate_right(17)
-                ^ w[index - 2].rotate_right(19)
-                ^ (w[index - 2] >> 10);
-            w[index] = w[index - 16]
-                .wrapping_add(s0)
-                .wrapping_add(w[index - 7])
-                .wrapping_add(s1);
-        }
-
-        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h] = self.state;
-        for index in 0..64 {
-            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
-            let choice = (e & f) ^ (!e & g);
-            let temp1 = h
-                .wrapping_add(s1)
-                .wrapping_add(choice)
-                .wrapping_add(K[index])
-                .wrapping_add(w[index]);
-            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
-            let majority = (a & b) ^ (a & c) ^ (b & c);
-            let temp2 = s0.wrapping_add(majority);
-            h = g;
-            g = f;
-            f = e;
-            e = d.wrapping_add(temp1);
-            d = c;
-            c = b;
-            b = a;
-            a = temp1.wrapping_add(temp2);
-        }
-
-        for (slot, value) in self.state.iter_mut().zip([a, b, c, d, e, f, g, h]) {
-            *slot = slot.wrapping_add(value);
-        }
-    }
+    let cid = compute_open(&mut file)?;
+    let current = std::fs::metadata(path).ok()?;
+    (current.is_file() && file_stamp(path, &current).as_deref() == stamp).then_some(cid)
 }

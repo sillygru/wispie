@@ -1971,13 +1971,25 @@ class AudioPlayerManager extends WidgetsBindingObserver {
             savedState['last_effective_queue'] ?? origJson;
 
         final restoreWatch = Stopwatch()..start();
+        final parsedEffective = _parseQueueItems(effJson);
+        final parsedOriginal = _parseQueueItems(origJson);
+        final savedFilename = savedState['last_song_filename'] as String?;
+        final aliases = await DatabaseService.instance.resolveSongNames({
+          for (final item in [...parsedEffective, ...parsedOriginal])
+            if (item.song.isLocal && !_songMap.containsKey(item.song.filename))
+              item.song.filename,
+          if (savedFilename != null && !_songMap.containsKey(savedFilename))
+            savedFilename,
+        });
+        String resolveName(String name) => aliases[name] ?? name;
+
         QueueItem resolve(QueueItem entry) {
-          final song = _lookupSong(entry.song.filename);
+          final song = _lookupSong(resolveName(entry.song.filename));
           return song == null ? entry : entry.copyWith(song: song);
         }
 
-        final effItems = _parseQueueItems(effJson).map(resolve).toList();
-        final origItems = _parseQueueItems(origJson).map(resolve).toList();
+        final effItems = parsedEffective.map(resolve).toList();
+        final origItems = parsedOriginal.map(resolve).toList();
 
         // Both queues are the whole library on a cold start, so checking each
         // file inline would be hundreds of blocking stat calls on the UI
@@ -2012,7 +2024,8 @@ class AudioPlayerManager extends WidgetsBindingObserver {
             effItems,
             _effectiveQueue,
             currentId: savedState['last_queue_id'] as String?,
-            currentFilename: savedState['last_song_filename'] as String?,
+            currentFilename:
+                savedFilename == null ? null : resolveName(savedFilename),
           );
           final resumePosition = cursor.resume
               ? Duration(

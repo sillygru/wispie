@@ -540,8 +540,17 @@ class SongsNotifier extends AsyncNotifier<List<Song>> {
       _scheduleBackgroundScanUpdate(showIndicator: cached.isEmpty);
     } else {
       _scheduleCoverGapSweep(filtered);
+      unawaited(_ensureSongIdentity());
     }
     return filtered;
+  }
+
+  Future<void> _ensureSongIdentity() async {
+    try {
+      await SongIdentityService.instance.ensureIndexed();
+    } catch (error) {
+      debugPrint('Song identity preparation failed: $error');
+    }
   }
 
   Future<bool> _needsStartupScan(List<String> folders) async {
@@ -943,7 +952,11 @@ class SongsNotifier extends AsyncNotifier<List<Song>> {
       final identity =
           await SongIdentityService.instance.reconcileFromLibrary();
       if (identity.changedUserData) {
-        ref.read(userDataProvider.notifier).refresh();
+        ref.read(audioPlayerManagerProvider).refreshSongs(
+              latestEnriched,
+              filenameRemaps: identity.moves,
+            );
+        await ref.read(userDataProvider.notifier).refresh();
       }
 
       if (complete) {
@@ -1062,7 +1075,14 @@ class SongsNotifier extends AsyncNotifier<List<Song>> {
       final newState = await AsyncValue.guard<List<Song>>(() async {
         // Local-only refresh - just scan files
         final songs = await _performFullScan(force: force);
-        ref.read(audioPlayerManagerProvider).refreshSongs(songs);
+        final identity = await SongIdentityService.instance.reconcile(songs);
+        ref.read(audioPlayerManagerProvider).refreshSongs(
+              songs,
+              filenameRemaps: identity.moves,
+            );
+        if (identity.changedUserData) {
+          await ref.read(userDataProvider.notifier).refresh();
+        }
 
         final userData = ref.read(userDataProvider);
         return songs.where((s) => !userData.isHidden(s.filename)).toList();
