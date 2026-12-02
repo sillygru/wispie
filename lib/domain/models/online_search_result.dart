@@ -1,3 +1,5 @@
+import 'metadata_field.dart';
+
 class OnlineSearchResult {
   final String title;
   final String artist;
@@ -5,6 +7,7 @@ class OnlineSearchResult {
   final String? coverUrl;
   final String source; // 'deezer' or 'itunes'
   final Duration? duration;
+  final Map<MetadataField, String> extra;
 
   const OnlineSearchResult({
     required this.title,
@@ -13,6 +16,7 @@ class OnlineSearchResult {
     this.coverUrl,
     required this.source,
     this.duration,
+    this.extra = const {},
   });
 
   @override

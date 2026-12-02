@@ -3111,6 +3111,72 @@ abstract class AppLocalizations {
   /// **'Album'**
   String get metadataAlbumLabel;
 
+  /// Label for the album artist tag in the song metadata editor
+  ///
+  /// In en, this message translates to:
+  /// **'Album artist'**
+  String get metadataAlbumArtistLabel;
+
+  /// Label for the embedded music genre tag in the song metadata editor
+  ///
+  /// In en, this message translates to:
+  /// **'Genre'**
+  String get metadataGenreLabel;
+
+  /// Label for the song release date stored in the embedded date tag
+  ///
+  /// In en, this message translates to:
+  /// **'Release date'**
+  String get metadataReleaseDateLabel;
+
+  /// Label for the track's position and optional track count in the song metadata editor
+  ///
+  /// In en, this message translates to:
+  /// **'Track number'**
+  String get metadataTrackNumberLabel;
+
+  /// Label for the disc's position and optional disc count in the song metadata editor
+  ///
+  /// In en, this message translates to:
+  /// **'Disc number'**
+  String get metadataDiscNumberLabel;
+
+  /// Input hint showing the supported release date formats in the song metadata editor
+  ///
+  /// In en, this message translates to:
+  /// **'YYYY or YYYY-MM-DD'**
+  String get metadataReleaseDateHint;
+
+  /// Input hint for a track or disc number with an optional total following a slash
+  ///
+  /// In en, this message translates to:
+  /// **'For example, 2 or 2/12'**
+  String get metadataPositionHint;
+
+  /// Validation message when saving an invalid song release date
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a release year or a valid date in YYYY-MM-DD format.'**
+  String get metadataReleaseDateInvalid;
+
+  /// Validation message when saving an invalid track or disc position
+  ///
+  /// In en, this message translates to:
+  /// **'Enter track and disc numbers as a number or as a number and total, such as 2/12.'**
+  String get metadataPositionInvalid;
+
+  /// Message next to Retry when the song editor cannot read embedded additional metadata
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read the file\'s additional tags.'**
+  String get metadataExtraLoadError;
+
+  /// Line showing the localized name and value of an additional tag on an online metadata result
+  ///
+  /// In en, this message translates to:
+  /// **'{label}: {value}'**
+  String metadataMatchTag(String label, String value);
+
   /// Section header for additional content such as lyrics
   ///
   /// In en, this message translates to:

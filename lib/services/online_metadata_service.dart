@@ -8,6 +8,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/rust/native_command.dart';
+import '../domain/models/metadata_field.dart';
 import '../domain/models/online_search_result.dart';
 import '../domain/services/cover_optimizer.dart';
 import '../domain/services/embedded_cover_bytes.dart';
@@ -26,6 +27,9 @@ Map<String, Object?> _resultWire(OnlineSearchResult result) => {
       'cover_url': result.coverUrl,
       'source': result.source,
       'duration_ms': result.duration?.inMilliseconds,
+      'extra': {
+        for (final entry in result.extra.entries) entry.key.tag: entry.value
+      },
     };
 
 OnlineSearchResult _resultFromWire(Map<String, dynamic> row) {
@@ -37,6 +41,7 @@ OnlineSearchResult _resultFromWire(Map<String, dynamic> row) {
     coverUrl: row['cover_url'] as String?,
     source: row['source'] as String? ?? '',
     duration: millis == null ? null : Duration(milliseconds: millis),
+    extra: MetadataField.fromTags(row['extra'] as Map? ?? const {}),
   );
 }
 
@@ -126,6 +131,7 @@ class OnlineMetadataService {
     String? queryOverride,
     String? titleOverride,
     String? artistOverride,
+    bool includeExtendedMetadata = false,
   }) async {
     final rawArtist = cleanTag(artistOverride ?? song.artist) ?? '';
     final rawTitle = cleanTag(titleOverride ?? song.title) ??
@@ -137,36 +143,42 @@ class OnlineMetadataService {
 
     if (query.trim().isEmpty) return const [];
 
-    final unified = await _searchMusicUtilsMetadata(
-      query: query,
-      title: cleanTitle,
-      artist: rawArtist,
-    );
+    if (includeExtendedMetadata) {
+      final results = await Future.wait([
+        _searchMusicUtilsMetadata(query),
+        searchITunesTrack(query),
+      ]);
+      if (results.any((group) => group.isNotEmpty)) {
+        return _mergeTrackResults(results, includeReleases: true);
+      }
+      return searchDeezerTrack(query);
+    }
+
+    final unified = await _searchMusicUtilsMetadata(query);
     if (unified.isNotEmpty) return unified;
 
-    return _searchDirectForSong(query);
+    return _mergeTrackResults(await Future.wait([
+      searchITunesTrack(query),
+      searchDeezerTrack(query),
+    ]));
   }
 
-  Future<List<OnlineSearchResult>> _searchDirectForSong(String query) async {
-    final results = await Future.wait([
-      searchDeezerTrack(query),
-      searchITunesTrack(query),
-    ]);
-
+  List<OnlineSearchResult> _mergeTrackResults(
+    List<List<OnlineSearchResult>> groups, {
+    bool includeReleases = false,
+  }) {
     final reply = _core('merge_results', {
+      'include_releases': includeReleases,
       'groups': [
-        for (final group in [results[1], results[0]])
+        for (final group in groups)
           [for (final result in group) _resultWire(result)],
       ],
     });
     return _resultsFromWire(reply['results']);
   }
 
-  Future<List<OnlineSearchResult>> _searchMusicUtilsMetadata({
-    required String query,
-    required String title,
-    required String artist,
-  }) async {
+  Future<List<OnlineSearchResult>> _searchMusicUtilsMetadata(
+      String query) async {
     final decoded = await _musicUtils.getJson('/metadata/search', {
       'q': query,
       'limit': '20',

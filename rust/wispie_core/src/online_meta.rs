@@ -68,7 +68,8 @@ pub fn run(payload: &Value, emitter: &Emitter) -> Result<(), String> {
         "itunes_tracks" => json!({ "results": itunes_tracks(payload.get("json")) }),
         "itunes_image" => json!({ "url": itunes_image(payload.get("json")) }),
         "lastfm_image" => json!({ "url": lastfm_image(text(payload, "html")) }),
-        "merge_results" => json!({ "results": merge_results(payload.get("groups")) }),
+        "merge_results" => json!({ "results": merge_results(payload.get("groups"),
+            payload["include_releases"].as_bool().unwrap_or(false)) }),
         "candidates" => json!({ "candidates": candidates(payload.get("entries")) }),
         "cover_candidates" => json!({
             "candidates": cover_candidates(payload.get("json")),
@@ -188,6 +189,31 @@ fn song_cover_candidates(songs: Option<&Value>) -> Vec<Value> {
     candidates
 }
 
+fn release_date(item: &Value) -> Option<String> {
+    let date = item["releaseDate"].as_str().unwrap_or_default();
+    if let Some(prefix) = date.get(..10) {
+        if chrono::NaiveDate::parse_from_str(prefix, "%Y-%m-%d").is_ok() {
+            return Some(prefix.to_string());
+        }
+    }
+    let year = provider_number(&item["year"]).filter(|year| *year <= 9999);
+    year.map(|year| format!("{year:04}"))
+}
+
+fn provider_number(value: &Value) -> Option<u32> {
+    value
+        .as_u64()
+        .and_then(|value| u32::try_from(value).ok())
+        .filter(|value| *value > 0)
+}
+
+fn provider_position(item: &Value, number: &str, total: &str) -> Option<String> {
+    crate::meta::position(
+        provider_number(&item[number]),
+        provider_number(&item[total]),
+    )
+}
+
 fn music_utils_results(decoded: Option<&Value>) -> Vec<Value> {
     let mut results = Vec::new();
     for entry in decoded
@@ -213,6 +239,13 @@ fn music_utils_results(decoded: Option<&Value>) -> Vec<Value> {
             "artist": artist,
             "album": string_of(entry.get("albumName")),
             "cover_url": non_empty_string(entry.get("coverUrl")),
+            "extra": {
+                "genre": non_empty_string(entry.get("genre")),
+                "date": release_date(entry),
+                "album_artist": non_empty_string(entry.get("albumArtistName")),
+                "track": provider_position(entry, "trackNumber", "trackCount"),
+                "disc": provider_position(entry, "discNumber", "discCount"),
+            },
             "source": source,
             "duration_ms": seconds.filter(|value| *value > 0.0).map(|value| (value * 1000.0).round() as i64),
         }));
@@ -300,6 +333,13 @@ fn itunes_tracks(decoded: Option<&Value>) -> Vec<Value> {
             "cover_url": item.get("artworkUrl100").and_then(Value::as_str)
                 .filter(|value| !value.is_empty())
                 .map(upgrade_itunes_artwork),
+            "extra": {
+                "genre": non_empty_string(item.get("primaryGenreName")),
+                "date": release_date(item),
+                "album_artist": non_empty_string(item.get("collectionArtistName")),
+                "track": provider_position(item, "trackNumber", "trackCount"),
+                "disc": provider_position(item, "discNumber", "discCount"),
+            },
             "source": "itunes",
             "duration_ms": item.get("trackTimeMillis").and_then(Value::as_i64),
         }));
@@ -395,7 +435,7 @@ fn upgrade_lastfm_artwork(url: &str) -> String {
 
 /// Interleaves the provider lists and drops the same title by the same artist,
 /// so the first rows of every source stay near the top.
-fn merge_results(groups: Option<&Value>) -> Vec<Value> {
+fn merge_results(groups: Option<&Value>, include_releases: bool) -> Vec<Value> {
     let groups = groups
         .and_then(Value::as_array)
         .cloned()
@@ -412,11 +452,16 @@ fn merge_results(groups: Option<&Value>) -> Vec<Value> {
             let Some(row) = group.get(index) else {
                 continue;
             };
-            let key = format!(
-                "{}|{}",
+            let mut key = vec![
                 text(row, "title").to_lowercase(),
-                text(row, "artist").to_lowercase()
-            );
+                text(row, "artist").to_lowercase(),
+            ];
+            if include_releases {
+                key.push(text(row, "album").to_lowercase());
+                for field in ["album_artist", "genre", "date", "track", "disc"] {
+                    key.push(text(&row["extra"], field).to_lowercase());
+                }
+            }
             if seen.insert(key) {
                 merged.push(row.clone());
             }

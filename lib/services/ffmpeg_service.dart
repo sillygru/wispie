@@ -1,3 +1,4 @@
+import '../models/song.dart';
 import 'shared_http_client.dart';
 import 'wispie_cache.dart';
 import 'dart:convert';
@@ -370,7 +371,7 @@ class FFmpegService {
     }
   }
 
-  /// Updates text metadata (title/artist/album) without re-encoding audio and
+  /// Updates text metadata without re-encoding audio and
   /// without dropping existing tags, cover or lyrics.
   ///
   /// Uses `ffmpeg -c copy -map_metadata 0` so every tag not explicitly
@@ -385,11 +386,13 @@ class FFmpegService {
     String? title,
     String? artist,
     String? album,
+    Map<String, String> extra = const {},
   }) async {
     await _ensurePlatformSupported();
     final hasVideo = await hasVideoStream(inputPath);
     final ext = p.extension(inputPath).toLowerCase();
     final isMp3 = ext == '.mp3';
+    final isVideoFile = Song.videoExtensions.contains(ext);
 
     // Normalise: trim but keep empty to allow clearing. Null means "don't touch".
     String? normalize(String? value) {
@@ -406,8 +409,8 @@ class FFmpegService {
       '-i',
       inputPath,
       '-map',
-      '0:a?',
-      if (hasVideo) ...[
+      isVideoFile ? '0' : '0:a?',
+      if (hasVideo && !isVideoFile) ...[
         '-map',
         '0:v?',
         '-disposition:v:0',
@@ -432,6 +435,10 @@ class FFmpegService {
       if (nAlbum != null) ...[
         '-metadata',
         'album=$nAlbum',
+      ],
+      for (final entry in extra.entries) ...[
+        '-metadata',
+        '${entry.key}=${entry.value}',
       ],
       outputPath,
     ];
@@ -474,34 +481,36 @@ class FFmpegService {
     }
   }
 
+  Future<Map<String, dynamic>> readFormatTags(String path) async {
+    final result = await executeFFprobe([
+      '-v',
+      'quiet',
+      '-show_entries',
+      'format_tags',
+      '-print_format',
+      'json',
+      path,
+    ]);
+    if (!result.isSuccess) {
+      throw StateError('FFprobe could not read file tags.');
+    }
+    final output = result.output;
+    final start = output.indexOf('{');
+    final end = output.lastIndexOf('}');
+    if (start == -1 || end < start) {
+      throw const FormatException('Missing FFprobe output');
+    }
+    final decoded = jsonDecode(output.substring(start, end + 1)) as Map;
+    return (decoded['format']?['tags'] as Map<String, dynamic>?) ?? const {};
+  }
+
   /// Reads lyrics from audio file metadata using FFprobe.
   /// Returns the lyrics string if found, null otherwise.
   Future<String?> getLyrics(String filePath) async {
     try {
       if (!await File(filePath).exists()) return null;
 
-      final args = [
-        '-v',
-        'quiet',
-        '-show_entries',
-        'format_tags',
-        '-print_format',
-        'json',
-        filePath,
-      ];
-
-      final result = await executeFFprobe(args);
-      if (!result.isSuccess) return null;
-
-      // FFprobeKit may mix stderr with the captured JSON.
-      final output = result.output;
-      final start = output.indexOf('{');
-      final end = output.lastIndexOf('}');
-      if (start == -1 || end <= start) return null;
-      final json =
-          jsonDecode(output.substring(start, end + 1)) as Map<String, dynamic>;
-      final tags = json['format']?['tags'];
-      if (tags is! Map) return null;
+      final tags = await readFormatTags(filePath);
 
       String? coerceLyrics(dynamic value) {
         final text = value?.toString();
@@ -522,7 +531,7 @@ class FFmpegService {
       if (directLyrics != null) return directLyrics;
 
       for (final entry in tags.entries) {
-        final key = entry.key?.toString() ?? '';
+        final key = entry.key;
         final normalizedKey =
             key.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
         const lyricKeys = {

@@ -2263,6 +2263,54 @@
   "@metadataAlbumLabel": {
     "description": "Label for the album field"
   },
+  "metadataAlbumArtistLabel": "Album artist",
+  "@metadataAlbumArtistLabel": {
+    "description": "Label for the album artist tag in the song metadata editor"
+  },
+  "metadataGenreLabel": "Genre",
+  "@metadataGenreLabel": {
+    "description": "Label for the embedded music genre tag in the song metadata editor"
+  },
+  "metadataReleaseDateLabel": "Release date",
+  "@metadataReleaseDateLabel": {
+    "description": "Label for the song release date stored in the embedded date tag"
+  },
+  "metadataTrackNumberLabel": "Track number",
+  "@metadataTrackNumberLabel": {
+    "description": "Label for the track's position and optional track count in the song metadata editor"
+  },
+  "metadataDiscNumberLabel": "Disc number",
+  "@metadataDiscNumberLabel": {
+    "description": "Label for the disc's position and optional disc count in the song metadata editor"
+  },
+  "metadataReleaseDateHint": "YYYY or YYYY-MM-DD",
+  "@metadataReleaseDateHint": {
+    "description": "Input hint showing the supported release date formats in the song metadata editor"
+  },
+  "metadataPositionHint": "For example, 2 or 2/12",
+  "@metadataPositionHint": {
+    "description": "Input hint for a track or disc number with an optional total following a slash"
+  },
+  "metadataReleaseDateInvalid": "Enter a release year or a valid date in YYYY-MM-DD format.",
+  "@metadataReleaseDateInvalid": {
+    "description": "Validation message when saving an invalid song release date"
+  },
+  "metadataPositionInvalid": "Enter track and disc numbers as a number or as a number and total, such as 2/12.",
+  "@metadataPositionInvalid": {
+    "description": "Validation message when saving an invalid track or disc position"
+  },
+  "metadataExtraLoadError": "Couldn't read the file's additional tags.",
+  "@metadataExtraLoadError": {
+    "description": "Message next to Retry when the song editor cannot read embedded additional metadata"
+  },
+  "metadataMatchTag": "{label}: {value}",
+  "@metadataMatchTag": {
+    "description": "Line showing the localized name and value of an additional tag on an online metadata result",
+    "placeholders": {
+      "label": {"type": "String"},
+      "value": {"type": "String"}
+    }
+  },
   "metadataSectionExtra": "Additional Content",
   "@metadataSectionExtra": {
     "description": "Section header for additional content such as lyrics"

@@ -11,6 +11,7 @@ import 'package:audio_metadata_reader/audio_metadata_reader.dart' as amr;
 import 'database_service.dart';
 import 'scanner_service.dart';
 import '../data/rust/native_command.dart';
+import '../domain/models/metadata_field.dart';
 import '../models/song.dart';
 import 'storage_service.dart';
 import 'android_storage_service.dart';
@@ -105,24 +106,75 @@ class FileManagerService {
     }
   }
 
-  /// Updates all metadata for a song using FFmpeg with `-c copy` so no
-  /// existing tag, cover or lyrics is dropped and no re-encode occurs.
-  ///
-  /// Falls back to the native tag editor only on desktop
-  /// when `ffmpeg` is not available.
-  Future<void> updateSongMetadata(
-      Song song, String title, String artist, String album) async {
-    return _serializeTagWrite(
-        () => _updateTextMetadataSerialized(song.url, title, artist, album));
+  Future<Map<MetadataField, String>> readExtraMetadata(Song song) async {
+    if (!Song.videoExtensions.contains(p.extension(song.url).toLowerCase())) {
+      try {
+        final reply = await compute(
+          (request) => runCoreCommand('file_workflow', request),
+          {'op': 'read_extra_tags', 'path': song.url},
+        );
+        return MetadataField.fromTags(reply['tags'] as Map);
+      } on StateError {
+        // FFprobe also handles containers Lofty does not recognize.
+      }
+    }
+    final tags = await FFmpegService().readFormatTags(song.url);
+    final reply = runCoreCommand('file_workflow', {
+      'op': 'probe_extra_tags',
+      'path': song.url,
+      'tags': tags,
+    });
+    return MetadataField.fromTags(reply['tags'] as Map);
   }
 
-  Future<void> _updateTextMetadataSerialized(
-      String fileUrl, String title, String artist, String album) async {
+  /// Writes embedded text tags without re-encoding the audio.
+  Future<({List<String>? genres, double? songDate})> updateSongMetadata(
+    Song song,
+    String title,
+    String artist,
+    String album, {
+    Map<MetadataField, String> extra = const {},
+  }) async {
+    final extraTags = {
+      for (final entry in extra.entries) entry.key.tag: entry.value
+    };
+    final libraryValues = extra.isEmpty
+        ? const <String, dynamic>{}
+        : runCoreCommand('file_workflow', {
+            'op': 'edited_library_tags',
+            'path': song.url,
+            'tags': extraTags,
+          });
+    await _serializeTagWrite(
+      () => _updateTextMetadataSerialized(
+        song.url,
+        extra.isNotEmpty && title == song.title ? null : title,
+        extra.isNotEmpty && artist == song.artist ? null : artist,
+        extra.isNotEmpty && album == song.album ? null : album,
+        extraTags,
+      ),
+    );
+    return (
+      genres: (libraryValues['genres'] as List?)?.cast<String>(),
+      songDate: (libraryValues['song_date_epoch_sec'] as num?)?.toDouble(),
+    );
+  }
+
+  Future<void> _updateTextMetadataSerialized(String fileUrl, String? title,
+      String? artist, String? album, Map<String, String> extra) async {
     final lock = await _acquireExclusiveLock(fileUrl);
     try {
+      final extension = p.extension(fileUrl).toLowerCase();
+      if (extra.isNotEmpty &&
+          const {'.mp3', '.flac', '.m4a', '.ogg', '.opus'}
+              .contains(extension)) {
+        await _updateTextWithNativeTags(fileUrl,
+            title: title, artist: artist, album: album, extra: extra);
+        return;
+      }
       try {
         await _updateTextWithFFmpeg(fileUrl,
-            title: title, artist: artist, album: album);
+            title: title, artist: artist, album: album, extra: extra);
         debugPrint(
             'FileManager: text metadata updated via FFmpeg for $fileUrl');
       } catch (e) {
@@ -135,7 +187,7 @@ class FileManagerService {
           debugPrint(
               'FileManager: FFmpeg unavailable, using the native tag editor: $e');
           await _updateTextWithNativeTags(fileUrl,
-              title: title, artist: artist, album: album);
+              title: title, artist: artist, album: album, extra: extra);
           return;
         }
         rethrow;
@@ -146,9 +198,10 @@ class FileManagerService {
   }
 
   Future<void> _updateTextWithFFmpeg(String fileUrl,
-      {required String title,
-      required String artist,
-      required String album}) async {
+      {required String? title,
+      required String? artist,
+      required String? album,
+      required Map<String, String> extra}) async {
     final matchingFolder = await _getMatchingMusicFolder(fileUrl);
     final treeUri = matchingFolder?['treeUri'];
     final rootPath = matchingFolder?['path'];
@@ -165,11 +218,27 @@ class FileManagerService {
         title: title,
         artist: artist,
         album: album,
+        extra: extra,
       );
 
       final hasAudio = await ffmpeg.hasAudioStream(tempOut.path);
       if (!hasAudio) {
         throw Exception('Validation failed: output has no audio stream');
+      }
+
+      if (extra.isNotEmpty) {
+        final tags = await ffmpeg.readFormatTags(tempOut.path);
+        final actual = runCoreCommand('file_workflow', {
+          'op': 'probe_extra_tags',
+          'path': tempOut.path,
+          'tags': tags,
+        })['tags'] as Map;
+        for (final entry in extra.entries) {
+          if ((actual[entry.key] ?? '') != entry.value) {
+            throw StateError(
+                'The file format could not save the ${entry.key} tag.');
+          }
+        }
       }
 
       if (Platform.isAndroid &&
@@ -198,9 +267,10 @@ class FileManagerService {
   }
 
   Future<void> _updateTextWithNativeTags(String fileUrl,
-      {required String title,
-      required String artist,
-      required String album}) async {
+      {required String? title,
+      required String? artist,
+      required String? album,
+      required Map<String, String> extra}) async {
     final ext = p.extension(fileUrl).toLowerCase();
     if (Song.videoExtensions.contains(ext)) {
       throw Exception(
@@ -215,6 +285,7 @@ class FileManagerService {
         title: title,
         artist: artist,
         album: album,
+        extra: extra,
       );
 
       final hasAudio = await FFmpegService().hasAudioStream(tempFile.path);
@@ -794,12 +865,14 @@ class FileManagerService {
     String? title,
     String? artist,
     String? album,
+    Map<String, String> extra = const {},
     amr.Picture? picture,
     bool removePicture = false,
   }) async {
     if (title == null &&
         artist == null &&
         album == null &&
+        extra.isEmpty &&
         picture == null &&
         !removePicture) {
       return;
@@ -813,6 +886,7 @@ class FileManagerService {
         'title': title,
         'artist': artist,
         'album': album,
+        'extra': extra,
         'remove_picture': removePicture,
       },
     );

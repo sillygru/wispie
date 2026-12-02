@@ -1786,6 +1786,44 @@ class AppLocalizationsPt extends AppLocalizations {
   String get metadataAlbumLabel => 'Álbum';
 
   @override
+  String get metadataAlbumArtistLabel => 'Album artist';
+
+  @override
+  String get metadataGenreLabel => 'Genre';
+
+  @override
+  String get metadataReleaseDateLabel => 'Release date';
+
+  @override
+  String get metadataTrackNumberLabel => 'Track number';
+
+  @override
+  String get metadataDiscNumberLabel => 'Disc number';
+
+  @override
+  String get metadataReleaseDateHint => 'YYYY or YYYY-MM-DD';
+
+  @override
+  String get metadataPositionHint => 'For example, 2 or 2/12';
+
+  @override
+  String get metadataReleaseDateInvalid =>
+      'Enter a release year or a valid date in YYYY-MM-DD format.';
+
+  @override
+  String get metadataPositionInvalid =>
+      'Enter track and disc numbers as a number or as a number and total, such as 2/12.';
+
+  @override
+  String get metadataExtraLoadError =>
+      'Couldn\'t read the file\'s additional tags.';
+
+  @override
+  String metadataMatchTag(String label, String value) {
+    return '$label: $value';
+  }
+
+  @override
   String get metadataSectionExtra => 'Conteúdo adicional';
 
   @override

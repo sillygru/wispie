@@ -25,6 +25,7 @@ import '../services/library_logic.dart';
 import '../services/lrclib_service.dart';
 import '../services/lyrics_files_service.dart';
 import '../domain/models/lrclib_result.dart';
+import '../domain/models/metadata_field.dart';
 import '../domain/services/song_affinity.dart';
 import '../domain/services/song_replacement_rules.dart';
 import '../domain/services/taste_model.dart';
@@ -1756,18 +1757,27 @@ class SongsNotifier extends AsyncNotifier<List<Song>> {
   }
 
   Future<void> updateSongMetadata(
-      Song song, String title, String artist, String album) async {
+    Song song,
+    String title,
+    String artist,
+    String album, {
+    Map<MetadataField, String> extra = const {},
+  }) async {
     final notifier = ref.read(metadataSaveProvider.notifier);
     notifier.start();
     try {
-      await ref
+      final tags = await ref
           .read(fileManagerServiceProvider)
-          .updateSongMetadata(song, title, artist, album);
+          .updateSongMetadata(song, title, artist, album, extra: extra);
 
       final updated = song.copyWith(
         title: title,
         artist: artist,
         album: album,
+        genres: tags.genres,
+        songDateEpochSec: tags.songDate,
+        clearSongDate:
+            extra.containsKey(MetadataField.date) && tags.songDate == null,
         mtime: await _statMtime(song.url, song.mtime),
       );
       await _applyLocalSongUpdate(updated);

@@ -188,6 +188,7 @@ class Song extends Equatable {
     double? mtime,
     double? createdEpochSec,
     double? songDateEpochSec,
+    bool clearSongDate = false,
   }) {
     return Song(
       title: title ?? this.title,
@@ -205,7 +206,8 @@ class Song extends Equatable {
       duration: duration ?? this.duration,
       mtime: mtime ?? this.mtime,
       createdEpochSec: createdEpochSec ?? this.createdEpochSec,
-      songDateEpochSec: songDateEpochSec ?? this.songDateEpochSec,
+      songDateEpochSec:
+          clearSongDate ? null : (songDateEpochSec ?? this.songDateEpochSec),
     );
   }
 

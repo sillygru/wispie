@@ -208,6 +208,17 @@ pub(crate) fn run(payload: &Value, bytes: Option<&[u8]>) -> Result<Value, String
                 .map_err(|error| error.to_string())?;
             Ok(json!({ "cover": transfer_rename_caches(&entries, cover.as_ref()) }))
         }
+        Some("read_extra_tags") => Ok(json!({
+            "tags": crate::meta::read_extra_tags(target)?
+        })),
+        Some("probe_extra_tags") => Ok(json!({
+            "tags": crate::meta::ExtraTags::from_probe(&payload["tags"])
+        })),
+        Some("edited_library_tags") => {
+            let edit = serde_json::from_value::<crate::meta::ExtraTags>(payload["tags"].clone())
+                .map_err(|error| error.to_string())?;
+            Ok(edit.library_values())
+        }
         Some("edit_tags") => {
             let edit = serde_json::from_value::<TagEdit>(payload.clone())
                 .map_err(|error| error.to_string())?;

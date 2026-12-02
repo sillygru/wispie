@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:file_picker/file_picker.dart';
 import '../../domain/models/lrclib_result.dart';
+import '../../domain/models/metadata_field.dart';
 import '../../domain/models/online_search_result.dart';
 import '../../domain/services/song_replacement_rules.dart';
 import '../../l10n/app_localizations.dart';
@@ -36,6 +37,11 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
   late TextEditingController _artistController;
   late TextEditingController _albumController;
   late String _activeFilename;
+  final _extraControllers = {
+    for (final field in MetadataField.values) field: TextEditingController(),
+  };
+  Map<MetadataField, String>? _originalExtra;
+  bool _isLoadingExtra = true;
   bool _isSaving = false;
 
   @override
@@ -47,6 +53,7 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
     _titleController = TextEditingController(text: widget.song.title);
     _artistController = TextEditingController(text: widget.song.artist);
     _albumController = TextEditingController(text: widget.song.album);
+    _loadExtraMetadata(widget.song);
   }
 
   @override
@@ -55,8 +62,42 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
     _titleController.dispose();
     _artistController.dispose();
     _albumController.dispose();
+    for (final controller in _extraControllers.values) {
+      controller.dispose();
+    }
     super.dispose();
   }
+
+  Future<void> _loadExtraMetadata(Song song) async {
+    setState(() {
+      _isLoadingExtra = true;
+      _originalExtra = null;
+    });
+    try {
+      final tags =
+          await ref.read(fileManagerServiceProvider).readExtraMetadata(song);
+      if (!mounted) return;
+      setState(() {
+        _originalExtra = tags;
+        for (final entry in _extraControllers.entries) {
+          entry.value.text = tags[entry.key] ?? '';
+        }
+      });
+    } catch (error) {
+      debugPrint('Could not read additional metadata: $error');
+    } finally {
+      if (mounted) setState(() => _isLoadingExtra = false);
+    }
+  }
+
+  String _fieldLabel(AppLocalizations l10n, MetadataField field) =>
+      switch (field) {
+        MetadataField.albumArtist => l10n.metadataAlbumArtistLabel,
+        MetadataField.genre => l10n.metadataGenreLabel,
+        MetadataField.date => l10n.metadataReleaseDateLabel,
+        MetadataField.track => l10n.metadataTrackNumberLabel,
+        MetadataField.disc => l10n.metadataDiscNumberLabel,
+      };
 
   Future<void> _pickImage(Song currentSong) async {
     final l10n = AppLocalizations.of(context);
@@ -413,6 +454,8 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
         _albumController.text = replaced.album;
       });
 
+      await _loadExtraMetadata(replaced);
+      if (!mounted) return;
       appSnack(context, l10n.metadataReplaced(replaced.filename),
           tone: AppTone.success);
     } catch (e) {
@@ -483,6 +526,33 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
 
   Future<void> _save() async {
     final l10n = AppLocalizations.of(context);
+    final original = _originalExtra;
+    final extra = <MetadataField, String>{
+      if (original != null)
+        for (final entry in _extraControllers.entries)
+          if (entry.value.text.trim() != (original[entry.key] ?? '').trim())
+            entry.key: entry.value.text.trim(),
+    };
+
+    final date = extra[MetadataField.date];
+    if (date != null && date.isNotEmpty && !_validReleaseDate(date)) {
+      appSnack(context, l10n.metadataReleaseDateInvalid);
+      return;
+    }
+    for (final field in [MetadataField.track, MetadataField.disc]) {
+      final value = extra[field];
+      if (value == null || value.isEmpty) continue;
+      final parts = value.split('/');
+      final numbers = parts.map(int.tryParse).toList();
+      if (!RegExp(r'^\d+(/\d+)?$').hasMatch(value) ||
+          numbers.any((number) => number == null || number > 65535) ||
+          numbers.last == 0) {
+        appSnack(context, l10n.metadataPositionInvalid);
+        return;
+      }
+      extra[field] = numbers.join('/');
+    }
+
     setState(() => _isSaving = true);
 
     try {
@@ -511,10 +581,11 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
       // 2. Handle Metadata update
       if (newTitle != song.title ||
           newArtist != song.artist ||
-          newAlbum != song.album) {
-        await ref
-            .read(songsProvider.notifier)
-            .updateSongMetadata(song, newTitle, newArtist, newAlbum);
+          newAlbum != song.album ||
+          extra.isNotEmpty) {
+        await ref.read(songsProvider.notifier).updateSongMetadata(
+            song, newTitle, newArtist, newAlbum,
+            extra: extra);
       }
 
       if (mounted) {
@@ -529,6 +600,18 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  bool _validReleaseDate(String value) {
+    if (RegExp(r'^\d{4}$').hasMatch(value)) return value != '0000';
+    if (!RegExp(r'^\d{4}-\d{2}-\d{2}$').hasMatch(value) ||
+        value.startsWith('0000')) {
+      return false;
+    }
+    return DateTime.tryParse(value)
+            ?.toIso8601String()
+            .startsWith('${value}T') ??
+        false;
   }
 
   Future<void> _fetchCoverOnline(Song currentSong) async {
@@ -622,6 +705,7 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
         currentSong,
         titleOverride: _titleController.text,
         artistOverride: _artistController.text,
+        includeExtendedMetadata: true,
       );
 
       if (!mounted) return;
@@ -655,8 +739,13 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
                         )
                       : const AppIcon(AppIcons.musicNote),
                   title: Text(item.title),
-                  subtitle: Text(l10n.metadataResultDetail(
-                      item.artist, item.album, item.source)),
+                  subtitle: Text([
+                    l10n.metadataResultDetail(
+                        item.artist, item.album, item.source),
+                    for (final entry in item.extra.entries)
+                      l10n.metadataMatchTag(
+                          _fieldLabel(l10n, entry.key), entry.value),
+                  ].join('\n')),
                   onTap: () => Navigator.pop(dialogContext, item),
                 );
               },
@@ -671,12 +760,17 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
         ),
       );
 
-      if (chosen == null) return;
+      if (chosen == null || !mounted) return;
 
       setState(() {
         _titleController.text = chosen.title;
         _artistController.text = chosen.artist;
         _albumController.text = chosen.album;
+        if (_originalExtra != null) {
+          for (final entry in chosen.extra.entries) {
+            _extraControllers[entry.key]!.text = entry.value;
+          }
+        }
       });
 
       if (chosen.coverUrl != null && chosen.coverUrl!.isNotEmpty) {
@@ -725,7 +819,7 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
             )
           else
             TextButton(
-              onPressed: _save,
+              onPressed: _isLoadingExtra ? null : _save,
               child: Text(l10n.metadataSaveUpper,
                   style: const TextStyle(color: Colors.white)),
             ),
@@ -756,14 +850,17 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       FilledButton.icon(
-                        onPressed: () => _pickImage(currentSong),
+                        onPressed:
+                            _isSaving ? null : () => _pickImage(currentSong),
                         icon: const AppIcon(AppIcons.image),
                         label: Text(l10n.metadataChangeCover),
                         style: AppTokens.tonalButton,
                       ),
                       const SizedBox(height: 8),
                       FilledButton.icon(
-                        onPressed: () => _fetchCoverOnline(currentSong),
+                        onPressed: _isSaving
+                            ? null
+                            : () => _fetchCoverOnline(currentSong),
                         icon: const AppIcon(AppIcons.travelExplore),
                         label: Text(l10n.songListFetchCover),
                         style: AppTokens.tonalButton,
@@ -773,9 +870,10 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
                         children: [
                           Expanded(
                             child: FilledButton.icon(
-                              onPressed: currentSong.coverUrl == null
-                                  ? null
-                                  : () => _fixThumbnail(currentSong),
+                              onPressed:
+                                  _isSaving || currentSong.coverUrl == null
+                                      ? null
+                                      : () => _fixThumbnail(currentSong),
                               icon: const AppIcon(AppIcons.autoFix),
                               label: Text(l10n.metadataFixThumbnail),
                               style: AppTokens.tonalButton,
@@ -793,9 +891,10 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
                         children: [
                           Expanded(
                             child: FilledButton.icon(
-                              onPressed: currentSong.coverUrl == null
-                                  ? null
-                                  : () => _exportImage(currentSong),
+                              onPressed:
+                                  _isSaving || currentSong.coverUrl == null
+                                      ? null
+                                      : () => _exportImage(currentSong),
                               icon: const AppIcon(AppIcons.download),
                               label: Text(l10n.metadataExport),
                               style: AppTokens.tonalButton,
@@ -804,9 +903,10 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: FilledButton.icon(
-                              onPressed: currentSong.coverUrl == null
-                                  ? null
-                                  : () => _removeImage(currentSong),
+                              onPressed:
+                                  _isSaving || currentSong.coverUrl == null
+                                      ? null
+                                      : () => _removeImage(currentSong),
                               icon: const AppIcon(AppIcons.delete),
                               label: Text(l10n.queueActionRemove),
                               style: FilledButton.styleFrom(
@@ -858,36 +958,43 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
               children: [
                 _buildSectionTitle(l10n.metadataSectionSong),
                 TextButton.icon(
-                  onPressed: () => _fetchMetadataOnline(currentSong),
-                  icon: const AppIcon(AppIcons.travelExplore, size: 16),
+                  onPressed: _isSaving || _isLoadingExtra
+                      ? null
+                      : () => _fetchMetadataOnline(currentSong),
+                  icon: const AppIcon(AppIcons.travelExplore,
+                      size: AppTokens.iconSm),
                   label: Text(l10n.metadataFetchOnline),
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _titleController,
-              decoration: InputDecoration(
-                labelText: l10n.metadataTitleLabel,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _artistController,
-              decoration: InputDecoration(
-                labelText: l10n.metadataArtistLabel,
-                border: const OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _albumController,
-              decoration: InputDecoration(
-                labelText: l10n.metadataAlbumLabel,
-                border: const OutlineInputBorder(),
-              ),
-            ),
+            const SizedBox(height: AppTokens.s2),
+            _metadataField(_titleController, l10n.metadataTitleLabel),
+            _metadataField(_artistController, l10n.metadataArtistLabel),
+            _metadataField(_albumController, l10n.metadataAlbumLabel),
+            if (_isLoadingExtra)
+              const LinearProgressIndicator()
+            else if (_originalExtra == null)
+              ListTile(
+                title: Text(l10n.metadataExtraLoadError),
+                trailing: TextButton(
+                  onPressed:
+                      _isSaving ? null : () => _loadExtraMetadata(currentSong),
+                  child: Text(l10n.actionRetry),
+                ),
+              )
+            else
+              for (final field in MetadataField.values)
+                _metadataField(
+                  _extraControllers[field]!,
+                  _fieldLabel(l10n, field),
+                  hint: switch (field) {
+                    MetadataField.date => l10n.metadataReleaseDateHint,
+                    MetadataField.track ||
+                    MetadataField.disc =>
+                      l10n.metadataPositionHint,
+                    _ => null,
+                  },
+                ),
             const SizedBox(height: 32),
             _buildSectionTitle(l10n.metadataSectionExtra),
             const SizedBox(height: 8),
@@ -898,18 +1005,38 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
               trailing: const AppIcon(AppIcons.chevronRight),
               shape: RoundedRectangleBorder(
                 borderRadius: AppTokens.brSm,
-                side: BorderSide(color: AppTokens.fgTertiary),
               ),
               onTap: () {
                 Navigator.push(
                   context,
                   MaterialPageRoute(
-                    builder: (context) => LyricsEditorScreen(song: widget.song),
+                    builder: (context) => LyricsEditorScreen(song: currentSong),
                   ),
                 );
               },
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _metadataField(TextEditingController controller, String label,
+      {String? hint}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppTokens.s3),
+      child: TextField(
+        controller: controller,
+        enabled: !_isSaving,
+        decoration: InputDecoration(
+          labelText: label,
+          hintText: hint,
+          filled: true,
+          fillColor: AppTokens.surface(2),
+          border: UnderlineInputBorder(
+            borderRadius: AppTokens.brSm,
+            borderSide: BorderSide.none,
+          ),
         ),
       ),
     );
