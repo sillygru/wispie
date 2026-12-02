@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
 
 import '../../l10n/app_localizations.dart';
 import '../../models/song.dart';
@@ -11,6 +10,7 @@ import '../../services/library_logic.dart';
 import '../../services/youtube_service.dart';
 import '../../services/online_metadata_service.dart';
 import '../components/app_feedback.dart';
+import 'song_share.dart';
 import '../utils/youtube_error_message.dart';
 import '../routes/app_page_route.dart';
 import '../routes/online_navigation.dart';
@@ -126,13 +126,7 @@ Future<void> songActionPlayNext(
 }
 
 void songActionShare(BuildContext host, Song song) {
-  if (!song.isLocal) return;
-  SharePlus.instance.share(
-    ShareParams(
-      files: [XFile(song.url)],
-      text: AppLocalizations.of(host).songShareText(song.title, song.artist),
-    ),
-  );
+  unawaited(shareLocalSongs(host, [song]));
 }
 
 /// Adds to the most recently updated playlist directly, offering a "Change"

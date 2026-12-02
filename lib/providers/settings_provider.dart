@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../domain/services/audio_share.dart';
 import '../models/song.dart';
 import '../services/app_icon_service.dart';
 import '../models/quick_action_config.dart';
@@ -37,6 +38,7 @@ class SettingsState {
   final double fadeInDuration;
   final double delayDuration;
   final QuickActionConfig quickActionConfig;
+  final AudioShareMode audioShareMode;
   final int autoBackupFrequencyHours;
   final int autoBackupDeleteAfterDays;
   final bool preventDuplicateTracks;
@@ -95,6 +97,7 @@ class SettingsState {
     this.fadeInDuration = 0.0,
     this.delayDuration = 0.0,
     QuickActionConfig? quickActionConfig,
+    this.audioShareMode = AudioShareMode.ask,
     this.autoBackupFrequencyHours = 0,
     this.autoBackupDeleteAfterDays = 0,
     this.preventDuplicateTracks = true,
@@ -157,6 +160,7 @@ class SettingsState {
     double? fadeInDuration,
     double? delayDuration,
     QuickActionConfig? quickActionConfig,
+    AudioShareMode? audioShareMode,
     int? autoBackupFrequencyHours,
     int? autoBackupDeleteAfterDays,
     bool? preventDuplicateTracks,
@@ -221,6 +225,7 @@ class SettingsState {
       fadeInDuration: fadeInDuration ?? this.fadeInDuration,
       delayDuration: delayDuration ?? this.delayDuration,
       quickActionConfig: quickActionConfig ?? this.quickActionConfig,
+      audioShareMode: audioShareMode ?? this.audioShareMode,
       autoBackupFrequencyHours:
           autoBackupFrequencyHours ?? this.autoBackupFrequencyHours,
       autoBackupDeleteAfterDays:
@@ -302,6 +307,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
   static const _keyFadeInDuration = 'fade_in_duration';
   static const _keyDelayDuration = 'delay_duration';
   static const _keyQuickActionConfig = 'quick_action_config';
+  static const _keyAudioShareMode = 'audio_share_mode';
   static const _keyAutoBackupFrequencyHours = 'auto_backup_frequency_hours';
   static const _keyAutoBackupDeleteAfterDays = 'auto_backup_delete_after_days';
   static const _keyPreventDuplicateTracks = 'prevent_duplicate_tracks';
@@ -481,6 +487,10 @@ class SettingsNotifier extends Notifier<SettingsState> {
               0, SettingsState.maxBottomNavCornerRadius)
           : SettingsState.defaultBottomNavCornerRadius,
       appIconStyle: AppIconStyle.fromId(prefs.getString(_keyAppIconStyle)),
+      audioShareMode: AudioShareMode.values.firstWhere(
+        (mode) => mode.name == prefs.get(_keyAudioShareMode),
+        orElse: () => AudioShareMode.ask,
+      ),
       spinArtworkWhilePlaying:
           prefs.getBool(_keySpinArtworkWhilePlaying) ?? false,
     );
@@ -859,6 +869,12 @@ class SettingsNotifier extends Notifier<SettingsState> {
     state = state.copyWith(fullBleedDesignEnabled: enabled);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyFullBleedDesignEnabled, enabled);
+  }
+
+  Future<void> setAudioShareMode(AudioShareMode mode) async {
+    state = state.copyWith(audioShareMode: mode);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keyAudioShareMode, mode.name);
   }
 
   Future<void> setSpinArtworkWhilePlaying(bool enabled) async {

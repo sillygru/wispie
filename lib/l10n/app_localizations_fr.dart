@@ -509,6 +509,71 @@ class AppLocalizationsFr extends AppLocalizations {
       'Créer une playlist et y ajouter ce morceau';
 
   @override
+  String get audioShareLargeTitle => 'Whoa, that’s a big share!';
+
+  @override
+  String audioShareLargeSize(String size) {
+    return 'Original size $size';
+  }
+
+  @override
+  String get audioShareRemember => 'Always do this';
+
+  @override
+  String get audioShareOriginal => 'Share original';
+
+  @override
+  String get audioShareConvert => 'Convert to MP3 and share…';
+
+  @override
+  String get audioShareConverting => 'Converting to MP3…';
+
+  @override
+  String get audioShareReady => 'Ready to share';
+
+  @override
+  String audioShareSizeComparison(String original, String converted) {
+    return 'Original size $original\nNew size $converted';
+  }
+
+  @override
+  String get audioShareOriginalTitle => 'Share the original?';
+
+  @override
+  String get audioShareNoSavings =>
+      'An MP3 would be as large as the original or larger. You can still share the original.';
+
+  @override
+  String get audioShareConversionFailed =>
+      'The MP3 couldn’t be made. You can still share the original.';
+
+  @override
+  String get audioShareFailed => 'Couldn’t share the selected audio.';
+
+  @override
+  String get audioShareSettingsGroup => 'Sharing';
+
+  @override
+  String get audioShareSettingsTitle => 'Audio sharing';
+
+  @override
+  String get audioShareSettingsSubtitle =>
+      'Choose how to share local audio files';
+
+  @override
+  String get audioShareSettingsKeywords =>
+      'share,sharing,mp3,flac,convert,compress,original,file size';
+
+  @override
+  String get audioShareModeAsk => 'Ask for large or high-quality audio';
+
+  @override
+  String get audioShareModeOriginal => 'Always share original files';
+
+  @override
+  String get audioShareModeMp3 => 'Always convert to MP3 before sharing';
+
+  @override
   String get songMenuShare => 'Partager';
 
   @override

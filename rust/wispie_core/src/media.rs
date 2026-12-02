@@ -5,14 +5,15 @@
 //! instead, over the containers the library indexes.
 
 use std::fs::File;
+use std::path::Path;
 
 use serde_json::{json, Value};
-use symphonia::core::codecs::audio::AudioDecoderOptions;
+use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions};
 use symphonia::core::codecs::registry::CodecRegistry;
 use symphonia::core::common::Tier;
 use symphonia::core::errors::Error as SymphoniaError;
 use symphonia::core::formats::probe::Hint;
-use symphonia::core::formats::{FormatOptions, TrackType};
+use symphonia::core::formats::{FormatOptions, FormatReader, TrackType};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use symphonia_opus::OpusDecoder;
@@ -80,6 +81,43 @@ pub fn run_waveform(payload: &Value, emitter: &Emitter) -> Result<(), String> {
     Ok(())
 }
 
+pub(crate) fn probe_audio(path: &Path, file: File) -> Result<Box<dyn FormatReader>, String> {
+    let stream = MediaSourceStream::new(Box::new(file), Default::default());
+    let mut hint = Hint::new();
+    if let Some(extension) = path.extension().and_then(|value| value.to_str()) {
+        hint.with_extension(&extension.to_ascii_lowercase());
+    }
+    symphonia::default::get_probe()
+        .probe(
+            &hint,
+            stream,
+            FormatOptions::default(),
+            MetadataOptions::default(),
+        )
+        .map_err(|error| format!("probe media: {error}"))
+}
+
+pub(crate) fn audio_decoder(
+    format: &dyn FormatReader,
+) -> Result<(u32, Box<dyn AudioDecoder>), String> {
+    let track = format
+        .default_track(TrackType::Audio)
+        .ok_or_else(|| "no audio track".to_string())?;
+    let params = track
+        .codec_params
+        .as_ref()
+        .and_then(|params| params.audio())
+        .ok_or_else(|| "track carries no audio codec parameters".to_string())?;
+
+    let mut codecs = CodecRegistry::new();
+    symphonia::default::register_enabled_codecs(&mut codecs);
+    codecs.register_audio_decoder_at_tier::<OpusDecoder>(Tier::Fallback);
+    let decoder = codecs
+        .make_audio_decoder(params, &AudioDecoderOptions::default())
+        .map_err(|error| format!("unsupported codec: {error}"))?;
+    Ok((track.id, decoder))
+}
+
 /// Decodes `path` to mono s16 samples at `dst_rate`.
 ///
 /// Downsampling averages each output window rather than dropping samples: a
@@ -92,42 +130,8 @@ fn decode_to_mono(
     emitter: &Emitter,
 ) -> Result<Vec<i16>, String> {
     let file = File::open(path).map_err(|error| format!("open media: {error}"))?;
-    let stream = MediaSourceStream::new(Box::new(file), Default::default());
-
-    let mut hint = Hint::new();
-    if let Some(extension) = std::path::Path::new(path)
-        .extension()
-        .and_then(|value| value.to_str())
-    {
-        hint.with_extension(&extension.to_lowercase());
-    }
-
-    let mut format = symphonia::default::get_probe()
-        .probe(
-            &hint,
-            stream,
-            FormatOptions::default(),
-            MetadataOptions::default(),
-        )
-        .map_err(|error| format!("probe media: {error}"))?;
-
-    let track = format
-        .default_track(TrackType::Audio)
-        .ok_or_else(|| "no audio track".to_string())?;
-    let track_id = track.id;
-    let params = track
-        .codec_params
-        .as_ref()
-        .and_then(|params| params.audio())
-        .cloned()
-        .ok_or_else(|| "track carries no audio codec parameters".to_string())?;
-
-    let mut codecs = CodecRegistry::new();
-    symphonia::default::register_enabled_codecs(&mut codecs);
-    codecs.register_audio_decoder_at_tier::<OpusDecoder>(Tier::Fallback);
-    let mut decoder = codecs
-        .make_audio_decoder(&params, &AudioDecoderOptions::default())
-        .map_err(|error| format!("unsupported codec: {error}"))?;
+    let mut format = probe_audio(Path::new(path), file)?;
+    let (track_id, mut decoder) = audio_decoder(format.as_ref())?;
 
     let mut resampler = Resampler::new(dst_rate);
     let mut samples: Vec<i16> = Vec::new();

@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:share_plus/share_plus.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/quick_action_config.dart';
 import '../../models/song.dart';
@@ -15,6 +14,7 @@ import '../tokens/app_tokens.dart';
 import '../components/app_dialog.dart';
 import '../components/app_feedback.dart';
 import '../components/pressable.dart';
+import '../components/song_share.dart';
 import '../routes/app_page_route.dart';
 import '../components/app_icon.dart';
 import '../tokens/app_icons.dart';
@@ -251,15 +251,11 @@ class BulkSelectionBar extends ConsumerWidget {
       label: AppLocalizations.of(context).songMenuShare,
       onTap: fileOnly
           ? null
-          : () {
-              if (!context.mounted) return;
-              final xFiles = songs.map((s) => XFile(s.url)).toList();
-              final text = songs.length == 1
-                  ? AppLocalizations.of(context)
-                      .songShareText(songs[0].title, songs[0].artist)
-                  : AppLocalizations.of(context).bulkSongsCount(songs.length);
-              SharePlus.instance.share(ShareParams(files: xFiles, text: text));
-              ref.read(selectionProvider.notifier).exitSelectionMode();
+          : () async {
+              final selection = ref.read(selectionProvider.notifier);
+              if (await shareLocalSongs(context, songs) && context.mounted) {
+                selection.exitSelectionMode();
+              }
             },
     );
   }

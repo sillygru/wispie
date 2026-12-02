@@ -122,6 +122,49 @@ jobs:
     if: ${{ !cancelled() && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: refs/tags/${{ inputs.tag || github.ref_name }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Write draft notes with the commit list
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          published_tags=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
+            --jq '.[] | select(.draft == false) | .tag_name')
+          matches=()
+          while IFS= read -r tag; do
+            if [[ "$tag" == v*release && "$tag" != "$RELEASE_TAG" ]]; then
+              matches+=(--match "$tag")
+            fi
+          done <<< "$published_tags"
+
+          previous=''
+          if ((${#matches[@]})); then
+            previous=$(git describe --tags --abbrev=0 "${matches[@]}" HEAD 2>/dev/null || true)
+          fi
+          range=HEAD
+          if [[ -n "$previous" ]]; then
+            range="${previous}..HEAD"
+          fi
+          count=$(git rev-list --count "$range")
+          repo_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
+          {
+            printf '## What’s new\n\nAdd release highlights here before publishing.\n\n'
+            printf '## Full commit list\n\n'
+            if [[ -n "$previous" ]]; then
+              printf '[Compare %s to %s](%s/compare/%s...%s)\n\n' \
+                "$previous" "$RELEASE_TAG" "$repo_url" "$previous" "$RELEASE_TAG"
+            fi
+            printf '<details>\n<summary>Show commit list (%s)</summary>\n\n' "$count"
+            git log --format="- [%h](${repo_url}/commit/%H) %s" "$range"
+            printf '\n</details>\n'
+          } > "$RUNNER_TEMP/release-notes.md"
+
       # download-artifact treats an empty run-id as NaN once github-token is
       # set, so the two sources need separate steps.
       - name: Collect build artifacts (this run)
@@ -160,7 +203,7 @@ jobs:
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           name: ${{ github.event.inputs.tag || github.ref_name }}
-          body: "Draft auto-created from tag ${{ github.event.inputs.tag || github.ref_name }} — edit before publishing."
+          body_path: ${{ runner.temp }}/release-notes.md
           draft: true
           prerelease: false
           fail_on_unmatched_files: true

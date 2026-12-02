@@ -53,6 +53,7 @@ pub const UI: &[&str] = &[
     "bottom_nav_corner_style",
     "bottom_nav_corner_radius",
     "quick_action_config",
+    "audio_share_mode",
     "cover_sizing_mode",
     "beat_reactive_cover_enabled",
     "beat_reactive_particles_enabled",

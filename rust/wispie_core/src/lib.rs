@@ -34,6 +34,7 @@ pub mod lyrics_track;
 mod lyrics_view;
 mod match_plan;
 mod media;
+mod media_share;
 mod merge_finder;
 mod meta;
 mod model;
@@ -276,6 +277,7 @@ fn dispatch(
             sync::Reply::Json(value) => emitter.emit(Emit::Json(value)),
             sync::Reply::Bytes(out) => emitter.emit(Emit::Bytes(out)),
         }),
+        "audio_share" => media_share::run(payload, emitter),
         "media_decode" => media::run(&payload, emitter),
         "media_waveform" => media::run_waveform(&payload, emitter),
         "db" => db::run(&payload, emitter),

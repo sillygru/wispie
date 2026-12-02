@@ -12,6 +12,8 @@ import '../components/app_icon.dart';
 import '../motion/motion.dart';
 import '../tokens/app_tokens.dart';
 import '../../domain/services/settings_search_service.dart';
+import '../../domain/services/audio_share.dart';
+import '../components/app_dialog.dart';
 import 'settings_registry.dart';
 import '../routes/app_page_route.dart';
 import 'batch_replace_screen.dart';
@@ -523,6 +525,52 @@ class LibrarySettingsScreen extends ConsumerWidget {
         : l10n.settingsDurationMinutesSeconds(min, sec);
   }
 
+  String _shareModeLabel(AppLocalizations l10n, AudioShareMode mode) =>
+      switch (mode) {
+        AudioShareMode.ask => l10n.audioShareModeAsk,
+        AudioShareMode.original => l10n.audioShareModeOriginal,
+        AudioShareMode.mp3 => l10n.audioShareModeMp3,
+      };
+
+  Future<void> _chooseShareMode(
+    BuildContext context,
+    SettingsNotifier notifier,
+    AudioShareMode current,
+  ) async {
+    final l10n = context.l10n;
+    final chosen = await showDialog<AudioShareMode>(
+      context: context,
+      builder: (context) => AppDialog(
+        title: l10n.audioShareSettingsTitle,
+        scrollable: true,
+        content: RadioGroup<AudioShareMode>(
+          groupValue: current,
+          onChanged: (mode) => Navigator.pop(context, mode),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final mode in AudioShareMode.values)
+                RadioListTile(
+                  contentPadding: EdgeInsets.zero,
+                  value: mode,
+                  title: Text(_shareModeLabel(l10n, mode)),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          AppDialogAction(
+            label: l10n.actionCancel,
+            onPressed: () => Navigator.pop(context),
+          ),
+        ],
+      ),
+    );
+    if (context.mounted && chosen != null) {
+      await notifier.setAudioShareMode(chosen);
+    }
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
@@ -580,6 +628,19 @@ class LibrarySettingsScreen extends ConsumerWidget {
                   ),
                 ),
               ),
+          ],
+        ),
+        AppSettingsGroup(
+          label: l10n.audioShareSettingsGroup,
+          children: [
+            AppSettingsTile(
+              icon: AppIcons.share,
+              searchId: 'library.audio_share',
+              title: l10n.audioShareSettingsTitle,
+              subtitle: _shareModeLabel(l10n, settings.audioShareMode),
+              onTap: () =>
+                  _chooseShareMode(context, notifier, settings.audioShareMode),
+            ),
           ],
         ),
         AppSettingsGroup(

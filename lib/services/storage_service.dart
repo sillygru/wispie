@@ -672,6 +672,7 @@ class StorageService {
     'fade_in_duration',
     'delay_duration',
     'quick_action_config',
+    'audio_share_mode',
     'auto_backup_frequency_hours',
     'auto_backup_delete_after_days',
     'prevent_duplicate_tracks',

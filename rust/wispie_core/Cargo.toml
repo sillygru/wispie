@@ -28,6 +28,7 @@ image = { version = "0.25", default-features = false, features = [
 ] }
 libjpeg-turbo-rs = { version = "0.9", default-features = false, features = ["std"] }
 lofty = "0.25"
+mp3lame-encoder = "0.3"
 rayon = "1"
 regex = "1"
 roxmltree = "0.20"

@@ -969,6 +969,120 @@ abstract class AppLocalizations {
   /// **'Create a playlist and add this song'**
   String get songMenuAddToNewPlaylistHint;
 
+  /// Title of the dialog shown when sharing a large or high-quality audio file.
+  ///
+  /// In en, this message translates to:
+  /// **'Whoa, that’s a big share!'**
+  String get audioShareLargeTitle;
+
+  /// Shows the total original size of the audio files selected for sharing.
+  ///
+  /// In en, this message translates to:
+  /// **'Original size {size}'**
+  String audioShareLargeSize(String size);
+
+  /// Checkbox that saves the selected audio-sharing action as the default.
+  ///
+  /// In en, this message translates to:
+  /// **'Always do this'**
+  String get audioShareRemember;
+
+  /// Button that shares the untouched audio files.
+  ///
+  /// In en, this message translates to:
+  /// **'Share original'**
+  String get audioShareOriginal;
+
+  /// Button that starts MP3 conversion before reviewing the share.
+  ///
+  /// In en, this message translates to:
+  /// **'Convert to MP3 and share…'**
+  String get audioShareConvert;
+
+  /// Title of the progress dialog shown while encoding audio in memory.
+  ///
+  /// In en, this message translates to:
+  /// **'Converting to MP3…'**
+  String get audioShareConverting;
+
+  /// Title of the dialog showing the final size after MP3 conversion.
+  ///
+  /// In en, this message translates to:
+  /// **'Ready to share'**
+  String get audioShareReady;
+
+  /// Compares the total share size before and after MP3 conversion.
+  ///
+  /// In en, this message translates to:
+  /// **'Original size {original}\nNew size {converted}'**
+  String audioShareSizeComparison(String original, String converted);
+
+  /// Title of the fallback dialog when a smaller MP3 could not be made.
+  ///
+  /// In en, this message translates to:
+  /// **'Share the original?'**
+  String get audioShareOriginalTitle;
+
+  /// Explains why MP3 conversion was skipped when it would not reduce the share size.
+  ///
+  /// In en, this message translates to:
+  /// **'An MP3 would be as large as the original or larger. You can still share the original.'**
+  String get audioShareNoSavings;
+
+  /// Explains a local encoding failure and offers original file sharing.
+  ///
+  /// In en, this message translates to:
+  /// **'The MP3 couldn’t be made. You can still share the original.'**
+  String get audioShareConversionFailed;
+
+  /// Snackbar displayed when reading files or opening the system share sheet fails.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn’t share the selected audio.'**
+  String get audioShareFailed;
+
+  /// Section heading in Library settings for audio sharing preferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Sharing'**
+  String get audioShareSettingsGroup;
+
+  /// Title of the Library settings row that chooses the audio-sharing default.
+  ///
+  /// In en, this message translates to:
+  /// **'Audio sharing'**
+  String get audioShareSettingsTitle;
+
+  /// Settings search result description for audio-sharing options.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose how to share local audio files'**
+  String get audioShareSettingsSubtitle;
+
+  /// Comma-separated search terms that find the audio-sharing preference in Settings.
+  ///
+  /// In en, this message translates to:
+  /// **'share,sharing,mp3,flac,convert,compress,original,file size'**
+  String get audioShareSettingsKeywords;
+
+  /// Audio-sharing preference that prompts before sharing large or high-quality audio.
+  ///
+  /// In en, this message translates to:
+  /// **'Ask for large or high-quality audio'**
+  String get audioShareModeAsk;
+
+  /// Audio-sharing preference that opens the share sheet with the original files.
+  ///
+  /// In en, this message translates to:
+  /// **'Always share original files'**
+  String get audioShareModeOriginal;
+
+  /// Audio-sharing preference that prepares smaller MP3s and shows a size comparison.
+  ///
+  /// In en, this message translates to:
+  /// **'Always convert to MP3 before sharing'**
+  String get audioShareModeMp3;
+
   /// Share label shared by the song menu, bulk selection bar, and quick actions
   ///
   /// In en, this message translates to:

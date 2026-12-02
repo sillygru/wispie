@@ -603,6 +603,95 @@
   "@songMenuAddToNewPlaylistHint": {
     "description": "Hint for create and add action"
   },
+  "audioShareLargeTitle": "Whoa, that’s a big share!",
+  "@audioShareLargeTitle": {
+    "description": "Title of the dialog shown when sharing a large or high-quality audio file."
+  },
+  "audioShareLargeSize": "Original size {size}",
+  "@audioShareLargeSize": {
+    "description": "Shows the total original size of the audio files selected for sharing.",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "audioShareRemember": "Always do this",
+  "@audioShareRemember": {
+    "description": "Checkbox that saves the selected audio-sharing action as the default."
+  },
+  "audioShareOriginal": "Share original",
+  "@audioShareOriginal": {
+    "description": "Button that shares the untouched audio files."
+  },
+  "audioShareConvert": "Convert to MP3 and share…",
+  "@audioShareConvert": {
+    "description": "Button that starts MP3 conversion before reviewing the share."
+  },
+  "audioShareConverting": "Converting to MP3…",
+  "@audioShareConverting": {
+    "description": "Title of the progress dialog shown while encoding audio in memory."
+  },
+  "audioShareReady": "Ready to share",
+  "@audioShareReady": {
+    "description": "Title of the dialog showing the final size after MP3 conversion."
+  },
+  "audioShareSizeComparison": "Original size {original}\nNew size {converted}",
+  "@audioShareSizeComparison": {
+    "description": "Compares the total share size before and after MP3 conversion.",
+    "placeholders": {
+      "original": {
+        "type": "String"
+      },
+      "converted": {
+        "type": "String"
+      }
+    }
+  },
+  "audioShareOriginalTitle": "Share the original?",
+  "@audioShareOriginalTitle": {
+    "description": "Title of the fallback dialog when a smaller MP3 could not be made."
+  },
+  "audioShareNoSavings": "An MP3 would be as large as the original or larger. You can still share the original.",
+  "@audioShareNoSavings": {
+    "description": "Explains why MP3 conversion was skipped when it would not reduce the share size."
+  },
+  "audioShareConversionFailed": "The MP3 couldn’t be made. You can still share the original.",
+  "@audioShareConversionFailed": {
+    "description": "Explains a local encoding failure and offers original file sharing."
+  },
+  "audioShareFailed": "Couldn’t share the selected audio.",
+  "@audioShareFailed": {
+    "description": "Snackbar displayed when reading files or opening the system share sheet fails."
+  },
+  "audioShareSettingsGroup": "Sharing",
+  "@audioShareSettingsGroup": {
+    "description": "Section heading in Library settings for audio sharing preferences."
+  },
+  "audioShareSettingsTitle": "Audio sharing",
+  "@audioShareSettingsTitle": {
+    "description": "Title of the Library settings row that chooses the audio-sharing default."
+  },
+  "audioShareSettingsSubtitle": "Choose how to share local audio files",
+  "@audioShareSettingsSubtitle": {
+    "description": "Settings search result description for audio-sharing options."
+  },
+  "audioShareSettingsKeywords": "share,sharing,mp3,flac,convert,compress,original,file size",
+  "@audioShareSettingsKeywords": {
+    "description": "Comma-separated search terms that find the audio-sharing preference in Settings."
+  },
+  "audioShareModeAsk": "Ask for large or high-quality audio",
+  "@audioShareModeAsk": {
+    "description": "Audio-sharing preference that prompts before sharing large or high-quality audio."
+  },
+  "audioShareModeOriginal": "Always share original files",
+  "@audioShareModeOriginal": {
+    "description": "Audio-sharing preference that opens the share sheet with the original files."
+  },
+  "audioShareModeMp3": "Always convert to MP3 before sharing",
+  "@audioShareModeMp3": {
+    "description": "Audio-sharing preference that prepares smaller MP3s and shows a size comparison."
+  },
   "songMenuShare": "Share",
   "@songMenuShare": {
     "description": "Share label shared by the song menu, bulk selection bar, and quick actions"

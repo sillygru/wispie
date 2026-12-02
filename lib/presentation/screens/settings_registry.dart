@@ -140,6 +140,16 @@ List<SettingsDestination> buildSettingsRegistry(AppLocalizations l) {
 
     // ---------------------------------------------------------------- library
     SettingsDestination(
+      anchorId: 'library.audio_share',
+      icon: AppIcons.share,
+      title: l.audioShareSettingsTitle,
+      subtitle: l.audioShareSettingsSubtitle,
+      breadcrumb: l.settingsCrumbLibrary,
+      keywords: _kw(l.audioShareSettingsKeywords),
+      open: () =>
+          const LibrarySettingsScreen(highlightId: 'library.audio_share'),
+    ),
+    SettingsDestination(
       anchorId: 'library.folders',
       icon: AppIcons.folder,
       title: l.settingsSearchMusicFoldersTitle,

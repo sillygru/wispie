@@ -99,8 +99,15 @@ class WispieCore {
   static int run(
     Map<String, Object?> request, {
     required void Function(int kind, String payload) onEvent,
+    void Function(Uint8List bytes)? onBytes,
   }) =>
-      _run(request, Uint8List(0), binaryRequest: false, onEvent: onEvent);
+      _run(
+        request,
+        Uint8List(0),
+        binaryRequest: false,
+        onEvent: onEvent,
+        onBytes: onBytes,
+      );
 
   /// Runs a request with a binary payload that must not be JSON-expanded.
   static int runBytes(
