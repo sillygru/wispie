@@ -120,7 +120,30 @@ Future<void> _buildApple(String root, String platform) async {
 
   if (platform == 'ios') {
     const triple = 'aarch64-apple-ios';
-    await _cargo(root, ['build', '--release', '--target', triple]);
+    // mp3lame-encoder bundles C sources that cc-rs builds for the default
+    // deployment target, which is the SDK version otherwise. Those objects
+    // reference symbols newer than the 10.0 link target, so pin both ends to
+    // the app's own deployment target.
+    const deploymentTarget = '14.0';
+    final sdk = (await Process.run(
+      'xcrun',
+      ['--sdk', 'iphoneos', '--show-sdk-version'],
+    ))
+        .stdout
+        .toString()
+        .trim();
+    final rustflags = [
+      Platform.environment['RUSTFLAGS'] ?? '',
+      '-C link-arg=-Wl,-platform_version,-ios,$deploymentTarget,$sdk',
+    ].where((flag) => flag.isNotEmpty).join(' ');
+    await _cargo(
+      root,
+      ['build', '--release', '--target', triple],
+      environment: {
+        'IPHONEOS_DEPLOYMENT_TARGET': deploymentTarget,
+        'RUSTFLAGS': rustflags,
+      },
+    );
     final target = p.join(root, 'ios', 'Flutter', 'libwispie_core.a');
     await _lipo(
       root,

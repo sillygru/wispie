@@ -67,8 +67,8 @@ impl FuzzyIndex {
 
         let limit = if len <= 7 { 1 } else { MAX_EDITS };
         let mut rows = vec![DistanceRow::EMPTY; len + 1];
-        for i in 0..=limit {
-            rows[0].values[i] = i as u8;
+        for (i, value) in rows[0].values.iter_mut().enumerate().take(limit + 1) {
+            *value = i as u8;
         }
         let mut previous = &[][..];
         let mut at = 0;
