@@ -1239,6 +1239,12 @@ abstract class AppLocalizations {
   /// **'Removed {count} songs from favorites'**
   String bulkRemovedFromFavorites(int count);
 
+  /// Snackbar shown after hiding selected songs from the library in bulk
+  ///
+  /// In en, this message translates to:
+  /// **'Removed {count} songs from library'**
+  String bulkRemovedFromLibrary(int count);
+
   /// Snackbar shown after adding songs to favorites in bulk
   ///
   /// In en, this message translates to:
@@ -1286,6 +1292,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Delete Files'**
   String get bulkDeleteTitle;
+
+  /// Title of the dialog offering to remove selected songs from the library or delete their files
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Songs'**
+  String get bulkDeleteChoiceTitle;
+
+  /// Body of the dialog offering to remove selected songs from the library or delete their files
+  ///
+  /// In en, this message translates to:
+  /// **'What would you like to do with {count} selected songs? Removing keeps the files on your device.'**
+  String bulkDeleteChoiceMessage(int count);
 
   /// Body of confirm dialog for deleting songs in bulk
   ///

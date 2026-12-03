@@ -661,6 +661,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String bulkRemovedFromLibrary(int count) {
+    return 'Removed $count songs from library';
+  }
+
+  @override
   String bulkAddedToFavorites(int count) {
     return '$count morceaux ajoutés aux favoris';
   }
@@ -691,6 +696,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get bulkDeleteTitle => 'Supprimer les fichiers';
+
+  @override
+  String get bulkDeleteChoiceTitle => 'Delete Songs';
+
+  @override
+  String bulkDeleteChoiceMessage(int count) {
+    return 'What would you like to do with $count selected songs? Removing keeps the files on your device.';
+  }
 
   @override
   String bulkDeleteMessage(int count) {

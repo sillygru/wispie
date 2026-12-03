@@ -801,6 +801,15 @@
       }
     }
   },
+  "bulkRemovedFromLibrary": "Removed {count} songs from library",
+  "@bulkRemovedFromLibrary": {
+    "description": "Snackbar shown after hiding selected songs from the library in bulk",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "bulkAddedToFavorites": "Added {count} songs to favorites",
   "@bulkAddedToFavorites": {
     "description": "Snackbar shown after adding songs to favorites in bulk",
@@ -852,6 +861,19 @@
   "bulkDeleteTitle": "Delete Files",
   "@bulkDeleteTitle": {
     "description": "Title of confirm dialog for deleting songs in bulk"
+  },
+  "bulkDeleteChoiceTitle": "Delete Songs",
+  "@bulkDeleteChoiceTitle": {
+    "description": "Title of the dialog offering to remove selected songs from the library or delete their files"
+  },
+  "bulkDeleteChoiceMessage": "What would you like to do with {count} selected songs? Removing keeps the files on your device.",
+  "@bulkDeleteChoiceMessage": {
+    "description": "Body of the dialog offering to remove selected songs from the library or delete their files",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "bulkDeleteMessage": "Permanently delete {count} files from storage? This cannot be undone.",
   "@bulkDeleteMessage": {

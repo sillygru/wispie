@@ -310,17 +310,22 @@ class BulkSelectionBar extends ConsumerWidget {
           ? null
           : () async {
               final l10n = AppLocalizations.of(context);
-              final confirmed = await showAppConfirm(
-                context,
-                title: l10n.bulkDeleteTitle,
-                message: l10n.bulkDeleteMessage(songs.length),
-                confirmLabel: l10n.actionDeletePermanently,
-                isDanger: true,
-              );
-              if (confirmed == true) {
-                ref.read(songsProvider.notifier).bulkDeleteSongs(songs);
+              final choice = await _showBulkDeleteChoice(context, songs.length);
+              if (choice == null) return;
+
+              if (choice == _BulkDeleteChoice.removeFromLibrary) {
+                ref.read(userDataProvider.notifier).bulkHide(
+                      songs.map((s) => s.filename).toList(),
+                      true,
+                    );
                 ref.read(selectionProvider.notifier).exitSelectionMode();
+                if (!context.mounted) return;
+                appSnack(context, l10n.bulkRemovedFromLibrary(songs.length));
+                return;
               }
+
+              ref.read(songsProvider.notifier).bulkDeleteSongs(songs);
+              ref.read(selectionProvider.notifier).exitSelectionMode();
             },
     );
   }
@@ -482,6 +487,42 @@ class BulkSelectionBar extends ConsumerWidget {
       },
     );
   }
+}
+
+enum _BulkDeleteChoice { removeFromLibrary, deleteFiles }
+
+/// Offers the safe library removal next to the destructive file delete, so the
+/// delete action never silently destroys files the user only wanted gone.
+Future<_BulkDeleteChoice?> _showBulkDeleteChoice(
+  BuildContext context,
+  int count,
+) {
+  final l10n = AppLocalizations.of(context);
+  return showDialog<_BulkDeleteChoice>(
+    context: context,
+    builder: (dialogContext) => AppDialog(
+      title: l10n.bulkDeleteChoiceTitle,
+      message: l10n.bulkDeleteChoiceMessage(count),
+      actions: [
+        AppDialogAction(
+          label: l10n.actionCancel,
+          onPressed: () => Navigator.pop(dialogContext),
+        ),
+        AppDialogAction(
+          label: l10n.actionDeletePermanently,
+          isDanger: true,
+          onPressed: () =>
+              Navigator.pop(dialogContext, _BulkDeleteChoice.deleteFiles),
+        ),
+        AppDialogAction(
+          label: l10n.songMenuRemoveFromLibrary,
+          isPrimary: true,
+          onPressed: () =>
+              Navigator.pop(dialogContext, _BulkDeleteChoice.removeFromLibrary),
+        ),
+      ],
+    ),
+  );
 }
 
 class _ActionButton extends StatelessWidget {
