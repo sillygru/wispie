@@ -247,7 +247,9 @@ fn collect(
         let entries = WalkDir::new(path)
             .follow_links(false)
             .into_iter()
-            .filter_entry(|entry| !is_excluded(entry.path(), excluded_folders));
+            .filter_entry(|entry| {
+                !is_excluded(entry.path(), excluded_folders) && !formats::is_hidden(entry.path())
+            });
         for entry in entries {
             match entry {
                 Ok(entry) => {

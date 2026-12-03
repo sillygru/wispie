@@ -108,14 +108,17 @@ fn collect(root: &Path, out: &mut Vec<PathBuf>) -> std::io::Result<()> {
             let kind = entry.file_type()?;
             if kind.is_file() {
                 let path = entry.path();
-                if formats::is_supported_path(&path) {
+                if !formats::is_hidden(&path) && formats::is_supported_path(&path) {
                     out.push(path);
                     if out.len() >= LIST_CAP {
                         return Ok(());
                     }
                 }
             } else if kind.is_dir() {
-                subdirs.push(entry.path());
+                let path = entry.path();
+                if !formats::is_hidden(&path) {
+                    subdirs.push(path);
+                }
             }
         }
         pending.extend(subdirs);

@@ -352,7 +352,9 @@ fn build_basename_index(folders: &[PathBuf]) -> HashMap<String, String> {
             .into_iter()
             .filter_map(Result::ok)
             .filter(|entry| entry.file_type().is_file())
-            .filter(|entry| formats::is_supported_path(entry.path()));
+            .filter(|entry| {
+                !formats::is_hidden(entry.path()) && formats::is_supported_path(entry.path())
+            });
         for entry in walker {
             if let Some(name) = entry.path().file_name().and_then(|value| value.to_str()) {
                 index.insert(

@@ -55,7 +55,8 @@ class SongFolderReader {
 
       for (final child in children) {
         if (child is File) {
-          if (MediaFormats.isSupportedPath(child.path)) {
+          if (!p.basename(child.path).startsWith('.') &&
+              MediaFormats.isSupportedPath(child.path)) {
             files.add(child.path);
             if (files.length >= maxFiles) break;
           }

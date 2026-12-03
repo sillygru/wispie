@@ -21,6 +21,14 @@ pub fn extension(path: &Path) -> Option<String> {
     Some(format!(".{}", ext.to_ascii_lowercase()))
 }
 
+/// Dotfiles and dot-directories are never library content, at any depth.
+pub fn is_hidden(path: &Path) -> bool {
+    path.components().any(|component| {
+        let name = component.as_os_str().to_string_lossy();
+        name.starts_with('.') && name != "." && name != ".."
+    })
+}
+
 pub fn is_supported_path(path: &Path) -> bool {
     match extension(path) {
         Some(ext) => SUPPORTED.contains(&ext.as_str()),

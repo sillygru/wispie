@@ -346,21 +346,15 @@ fn walk_media(root: &Path, recursive: bool) -> Vec<String> {
                 continue;
             };
             if kind.is_file() {
-                if formats::is_supported_path(&path) {
+                if !formats::is_hidden(&path) && formats::is_supported_path(&path) {
                     files.push(path.to_string_lossy().to_string());
                     if files.len() >= MAX_FILES {
                         break;
                     }
                 }
-            } else if recursive && kind.is_dir() && depth < MAX_DEPTH {
-                let hidden = path
-                    .file_name()
-                    .and_then(|name| name.to_str())
-                    .map(|name| name.starts_with('.'))
-                    .unwrap_or(false);
-                if !hidden {
-                    pending.push((path, depth + 1));
-                }
+            } else if recursive && kind.is_dir() && depth < MAX_DEPTH && !formats::is_hidden(&path)
+            {
+                pending.push((path, depth + 1));
             }
         }
     }

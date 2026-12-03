@@ -4,6 +4,7 @@
 //! index and the lyrics sheet all agree on which file belongs to a song.
 
 use crate::emitter::{Emit, Emitter};
+use crate::formats;
 use regex::Regex;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -65,7 +66,7 @@ pub fn is_lyrics_path(path: &Path) -> bool {
 pub fn index_paths(paths: impl IntoIterator<Item = PathBuf>) -> LyricsIndex {
     let mut index = LyricsIndex::new();
     for path in paths {
-        if !is_lyrics_path(&path) {
+        if formats::is_hidden(&path) || !is_lyrics_path(&path) {
             continue;
         }
         let Some(stem) = path.file_stem().and_then(|stem| stem.to_str()) else {
@@ -107,7 +108,14 @@ pub fn index_roots(roots: &[String], excluded_folders: &[String]) -> LyricsIndex
         if !root.is_dir() {
             continue;
         }
-        for entry in WalkDir::new(root).follow_links(false) {
+        for entry in WalkDir::new(root)
+            .follow_links(false)
+            .into_iter()
+            .filter_entry(|entry| {
+                !crate::scan::is_excluded(entry.path(), excluded_folders)
+                    && !formats::is_hidden(entry.path())
+            })
+        {
             let Ok(entry) = entry else {
                 continue;
             };
