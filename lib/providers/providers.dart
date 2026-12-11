@@ -498,7 +498,13 @@ class SongsNotifier extends AsyncNotifier<List<Song>> {
   Completer<void>? _activeRefresh;
   Timer? _debounceTimer;
   Timer? _coverSweepTimer;
+  Timer? _coverFlushTimer;
+  Timer? _enrichFlushTimer;
+  final Map<String, Song> _pendingCoverUpdates = {};
+  final Map<String, Song> _pendingEnriched = {};
   int _scanRevision = 0;
+
+  static const Duration _coalesceDelay = Duration(milliseconds: 200);
 
   static const _scannedFoldersKey = 'last_scan_music_folders';
   static const String _startupMaintenancePendingKey =
@@ -509,6 +515,8 @@ class SongsNotifier extends AsyncNotifier<List<Song>> {
     ref.onDispose(() {
       _debounceTimer?.cancel();
       _coverSweepTimer?.cancel();
+      _coverFlushTimer?.cancel();
+      _enrichFlushTimer?.cancel();
     });
 
     // Watch only the hidden list, not the whole user-data state. userData
@@ -613,13 +621,22 @@ class SongsNotifier extends AsyncNotifier<List<Song>> {
   }
 
   void _updateSongCover(Song updated) {
+    _pendingCoverUpdates[updated.filename] = updated;
+    _coverFlushTimer ??= Timer(_coalesceDelay, _flushCoverUpdates);
+  }
+
+  void _flushCoverUpdates() {
+    _coverFlushTimer = null;
     final current = state.value;
-    if (current == null || current.isEmpty) return;
+    final pending = Map<String, Song>.of(_pendingCoverUpdates);
+    _pendingCoverUpdates.clear();
+    if (current == null || current.isEmpty || pending.isEmpty) return;
     bool updatedAny = false;
     final newList = current.map((s) {
-      if (s.filename == updated.filename &&
-          s.url == updated.url &&
-          s.mtime == updated.mtime &&
+      final updated = pending[s.filename];
+      if (updated != null &&
+          updated.url == s.url &&
+          updated.mtime == s.mtime &&
           s.coverUrl != updated.coverUrl) {
         updatedAny = true;
         return s.copyWith(coverUrl: updated.coverUrl);
@@ -630,6 +647,32 @@ class SongsNotifier extends AsyncNotifier<List<Song>> {
       state = AsyncValue.data(newList);
       ref.read(audioPlayerManagerProvider).refreshSongs(newList);
     }
+  }
+
+  void _queueEnrichedBatch(List<Song> batch) {
+    for (final song in batch) {
+      _pendingEnriched[song.filename] = song;
+    }
+    _enrichFlushTimer ??= Timer(_coalesceDelay, _flushEnriched);
+  }
+
+  void _flushEnriched() {
+    _enrichFlushTimer = null;
+    final current = state.value;
+    final enriched = Map<String, Song>.of(_pendingEnriched);
+    _pendingEnriched.clear();
+    if (current == null || current.isEmpty || enriched.isEmpty) return;
+    final updated = [
+      for (final song in current) enriched[song.filename] ?? song,
+    ];
+    ref.read(audioPlayerManagerProvider).refreshSongs(updated);
+    state = AsyncValue.data(updated);
+  }
+
+  void _clearPendingEnrichment() {
+    _enrichFlushTimer?.cancel();
+    _enrichFlushTimer = null;
+    _pendingEnriched.clear();
   }
 
   void _scheduleBackgroundScanUpdate({bool showIndicator = false}) {
@@ -828,17 +871,10 @@ class SongsNotifier extends AsyncNotifier<List<Song>> {
           latestEnriched = await ScannerService.enrichAllMetadata(
             fastSongs,
             onProgress: (progress) => showProgress(0.15 + progress * 0.70),
-            onBatchEnriched: (batch) {
-              final currentList = state.value ?? [];
-              if (currentList.isEmpty) return;
-              final enrichedMap = {for (final s in batch) s.filename: s};
-              final updated =
-                  currentList.map((s) => enrichedMap[s.filename] ?? s).toList();
-              ref.read(audioPlayerManagerProvider).refreshSongs(updated);
-              state = AsyncValue.data(updated);
-            },
+            onBatchEnriched: _queueEnrichedBatch,
           );
 
+          _clearPendingEnrichment();
           final filteredEnriched = latestEnriched
               .where((s) => !userData.isHidden(s.filename))
               .toList();
@@ -2144,7 +2180,7 @@ final songsProvider =
 /// rather than rebuilding its own map per widget.
 final songsByFilenameProvider = Provider<Map<String, Song>>((ref) {
   final songsAsync = ref.watch(songsProvider);
-  final remoteSongs = ref.watch(userDataProvider).remoteSongs;
+  final remoteSongs = ref.watch(userDataProvider.select((s) => s.remoteSongs));
   if (songsAsync is AsyncData<List<Song>>) {
     return {
       for (final song in songsAsync.value) song.filename: song,

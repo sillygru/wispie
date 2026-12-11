@@ -68,6 +68,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   void _focusField() {
+    if (!mounted) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
     _searchFocus.requestFocus();
     _searchController.selection = TextSelection(
       baseOffset: 0,
@@ -77,6 +79,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   @override
   void dispose() {
+    _searchFocus.unfocus();
     _searchController.dispose();
     _searchFocus.dispose();
     _debounceTimer?.cancel();

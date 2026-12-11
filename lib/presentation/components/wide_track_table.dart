@@ -136,13 +136,14 @@ class _WideTrackRowState extends ConsumerState<WideTrackRow> {
 
   @override
   Widget build(BuildContext context) {
-    final userData = ref.watch(userDataProvider);
     final audioManager = ref.watch(audioPlayerManagerProvider);
     final selectionState = ref.watch(selectionProvider);
     final accent = AppTokens.accentOf(context, ref);
     final song = widget.song;
 
-    final isFavorite = userData.isFavorite(song.filename);
+    final isFavorite = ref.watch(
+      userDataProvider.select((data) => data.isFavorite(song.filename)),
+    );
     final isSelected = selectionState.selectedFilenames.contains(song.filename);
 
     return ValueListenableBuilder<Song?>(

@@ -168,6 +168,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
         );
       }
     } else {
+      FocusManager.instance.primaryFocus?.unfocus();
       setState(() {
         _tabDirection = index > _selectedIndex ? 1 : -1;
         _selectedIndex = index;
@@ -412,11 +413,18 @@ class _MainScreenState extends ConsumerState<MainScreen>
                     // Only build if this screen has been selected before
                     return const SizedBox.shrink();
                   }
-                  return TabSwitchTransition(
+                  final screen = TabSwitchTransition(
                     active: index == _selectedIndex,
                     direction: _tabDirection,
                     child: tab.screen,
                   );
+                  return index == _selectedIndex
+                      ? screen
+                      : MediaQuery.removeViewInsets(
+                          context: context,
+                          removeBottom: true,
+                          child: screen,
+                        );
                 }).toList(),
               ),
             ),
@@ -561,6 +569,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
       void openSettings() => context.pushApp(const SettingsScreen());
       void openSleepTimer() => context.pushApp(const SleepTimerScreen());
       return Scaffold(
+        resizeToAvoidBottomInset: false,
         body: CallbackShortcuts(
           bindings: {
             const SingleActivator(LogicalKeyboardKey.keyK, control: true):
@@ -616,7 +625,9 @@ class _MainScreenState extends ConsumerState<MainScreen>
       );
     }
 
+    // Each tab's own Scaffold handles the IME; the shell must not.
     return Scaffold(
+      resizeToAvoidBottomInset: false,
       body: PopScope(
         canPop: !isSelectionMode,
         onPopInvokedWithResult: (didPop, result) {

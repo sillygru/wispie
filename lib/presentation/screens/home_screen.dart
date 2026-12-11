@@ -536,10 +536,12 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           onAction: () => ref.read(songsProvider.notifier).forceFullScan(),
         ),
         data: (songs) {
-          final userData = ref.watch(userDataProvider);
+          final hasStreamedRows = ref.watch(
+            userDataProvider.select((data) => data.remoteSongs.isNotEmpty),
+          );
           // A streamed-only listener has playlists and no files: the library
           // grid is legitimately empty, but that is not a setup problem.
-          if (songs.isEmpty && userData.remoteSongs.isEmpty) {
+          if (songs.isEmpty && !hasStreamedRows) {
             return AppEmptyState(
               icon: AppIcons.musicOff,
               title: context.l10n.homeNoSongsTitle,
@@ -558,7 +560,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
           final mixedPlaylists = ref.watch(mixedPlaylistsProvider);
           final queueHistory = ref.watch(queueHistoryProvider).value ?? [];
           final displayQueues = queueHistory.take(10).toList();
-          final userPlaylists = userData.playlists
+          final userPlaylists = ref
+              .watch(userDataProvider.select((data) => data.playlists))
               .where((playlist) => !playlist.isRecommendation)
               .toList();
           final quickPickColumns = WideLayout.gridColumns(context, base: 2);

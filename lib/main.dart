@@ -324,6 +324,7 @@ class _WispieAppState extends ConsumerState<WispieApp>
 
   @override
   void dispose() {
+    _cornersRefresh?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -364,9 +365,13 @@ class _WispieAppState extends ConsumerState<WispieApp>
     }
   }
 
+  Timer? _cornersRefresh;
+
   @override
   void didChangeMetrics() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    // Also fires on every IME frame; read the corners once it settles.
+    _cornersRefresh?.cancel();
+    _cornersRefresh = Timer(const Duration(milliseconds: 120), () {
       if (mounted) unawaited(_refreshDisplayCorners());
     });
   }
@@ -387,6 +392,7 @@ class _WispieAppState extends ConsumerState<WispieApp>
         () => unawaited(_onAppForeground()),
       );
     } else if (state == AppLifecycleState.paused) {
+      FocusManager.instance.primaryFocus?.unfocus();
       SyncService.instance.onBackground();
     }
   }

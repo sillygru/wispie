@@ -436,3 +436,81 @@ class LibraryLogic {
     return [for (final name in _view(request)['names'] as List) name as String];
   }
 }
+
+/// Memoizes the native library views a collection screen needs per build.
+class CollectionViewCache {
+  Object? _albumKey;
+  ({
+    bool multiAlbum,
+    Map<String, List<Song>> groups,
+    List<String> ordered
+  })? _album;
+  Object? _sortKey;
+  List<Song>? _sorted;
+
+  ({bool multiAlbum, Map<String, List<Song>> groups, List<String> ordered})
+      _albumFor(List<Song> songs, Map<String, int>? playCounts) {
+    final key = (songs, playCounts);
+    final cached = _album;
+    if (cached != null && _albumKey == key) return cached;
+    final multiAlbum = LibraryLogic.hasMultipleAlbums(songs);
+    final groups = multiAlbum
+        ? LibraryLogic.groupSongsByAlbum(songs)
+        : const <String, List<Song>>{};
+    final ordered = multiAlbum
+        ? LibraryLogic.sortAlbumsByTotalPlays(groups, playCounts: playCounts)
+        : const <String>[];
+    final value = (multiAlbum: multiAlbum, groups: groups, ordered: ordered);
+    _albumKey = key;
+    _album = value;
+    return value;
+  }
+
+  bool hasMultipleAlbums(List<Song> songs, {Map<String, int>? playCounts}) =>
+      _albumFor(songs, playCounts).multiAlbum;
+
+  Map<String, List<Song>> albumGroups(
+    List<Song> songs, {
+    Map<String, int>? playCounts,
+  }) =>
+      _albumFor(songs, playCounts).groups;
+
+  List<String> orderedAlbums(
+    List<Song> songs, {
+    Map<String, int>? playCounts,
+  }) =>
+      _albumFor(songs, playCounts).ordered;
+
+  List<Song> sortSongs(
+    List<Song> songs,
+    SongSortOrder order, {
+    UserDataState? userData,
+    ShuffleConfig? shuffleConfig,
+    Map<String, int>? playCounts,
+    Map<String, double>? lastPlayedTimestamps,
+  }) {
+    final key = (
+      songs,
+      order,
+      userData?.favorites,
+      userData?.suggestLess,
+      userData?.playlists,
+      shuffleConfig,
+      playCounts,
+      lastPlayedTimestamps,
+    );
+    final cached = _sorted;
+    if (cached != null && _sortKey == key) return cached;
+    final sorted = LibraryLogic.sortSongs(
+      songs,
+      order,
+      userData: userData,
+      shuffleConfig: shuffleConfig,
+      playCounts: playCounts,
+      lastPlayedTimestamps: lastPlayedTimestamps,
+    );
+    _sortKey = key;
+    _sorted = sorted;
+    return sorted;
+  }
+}

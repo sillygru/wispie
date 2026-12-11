@@ -125,6 +125,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   /// Collection shown in the wide tracks table: null is All, otherwise
   /// [_favoritesKey], [_onlineKey] or a playlist id.
   String? _collection;
+
+  _FolderContentCache? _folderContentCache;
   static const String _favoritesKey = '__favorites__';
   static const String _onlineKey = '__online__';
 
@@ -324,27 +326,59 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         ? musicRoot
         : p.join(musicRoot, widget.relativePath);
 
-    final content = LibraryLogic.getFolderContent(
-      allSongs: allSongs,
-      currentFullPath: currentFullPath,
-      sortOrder: sortOrder,
-      userData: userData,
-      shuffleConfig: shuffleConfig,
-      playCounts: playCounts,
-      lastPlayedTimestamps: lastPlayedTimestamps,
-      affinities: ref.watch(songAffinitiesProvider).asData?.value,
-      tasteSnapshot: ref.watch(tasteSnapshotProvider).asData?.value,
+    final songsByFilename = ref.watch(songsByFilenameProvider);
+    final playlists =
+        userData.playlists.where((p) => !p.isRecommendation).toList();
+    final affinities = ref.watch(songAffinitiesProvider).asData?.value;
+    final tasteSnapshot = ref.watch(tasteSnapshotProvider).asData?.value;
+    final contentKey = (
+      allSongs,
+      sortOrder,
+      shuffleConfig,
+      playCounts,
+      lastPlayedTimestamps,
+      affinities,
+      tasteSnapshot,
+      songsByFilename,
+      userData.favorites,
+      userData.suggestLess,
+      userData.playlists,
+      currentFullPath,
     );
+    _FolderContentCache cache;
+    final cached = _folderContentCache;
+    if (cached == null || cached.key != contentKey) {
+      cache = _FolderContentCache(
+        contentKey,
+        content: LibraryLogic.getFolderContent(
+          allSongs: allSongs,
+          currentFullPath: currentFullPath,
+          sortOrder: sortOrder,
+          userData: userData,
+          shuffleConfig: shuffleConfig,
+          playCounts: playCounts,
+          lastPlayedTimestamps: lastPlayedTimestamps,
+          affinities: affinities,
+          tasteSnapshot: tasteSnapshot,
+        ),
+        favorites: [
+          for (final filename in userData.favorites)
+            if (songsByFilename[filename] case final song?) song,
+        ],
+        onlineSongs: [
+          for (final filename in userData.remoteLibraryFilenames)
+            if (songsByFilename[filename] case final song?) song,
+        ],
+      );
+      _folderContentCache = cache;
+    } else {
+      cache = cached;
+    }
+    final content = cache.content;
 
     final sortedSubFolders = content.subFolders;
     final immediateSongs = content.immediateSongs;
     final isRoot = widget.relativePath == null;
-    final playlists =
-        userData.playlists.where((p) => !p.isRecommendation).toList();
-    final songsByFilename = {
-      for (final song in allSongs) song.filename: song,
-      ...userData.remoteSongs,
-    };
     final wideFolders = WideLayout.isWide(context);
 
     // Desktop-only inline filter. Narrow windows never show the field, so
@@ -374,23 +408,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           .toList();
     }
 
-    List<Song> favoritesSongs() => userData.favorites
-        .map((filename) => songsByFilename[filename])
-        .whereType<Song>()
-        .toList();
-
-    // Streamed tracks in the library (saved individually or hearted), resolved
-    // through the same filename map the rest of the library uses.
-    List<Song> savedOnlineSongs() => userData.remoteLibraryFilenames
-        .map((filename) => songsByFilename[filename])
-        .whereType<Song>()
-        .toList();
-    final onlineSongs = savedOnlineSongs();
+    final onlineSongs = cache.onlineSongs;
 
     final List<Song> tableSource = !inlineCollections || _collection == null
         ? immediateSongs
         : _collection == _favoritesKey
-            ? favoritesSongs()
+            ? cache.favorites
             : _collection == _onlineKey
                 ? onlineSongs
                 : songsOfPlaylist(_collection!);
@@ -417,7 +440,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       // 1. Favorites Folder (at root only)
       if (showFavorites) {
         if (cursor == 0) {
-          final favSongs = favoritesSongs();
+          final favSongs = cache.favorites;
 
           return _desktopRow(
             child: AppListRow(
@@ -849,56 +872,59 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                             ),
                     )
                   else
-                    SliverToBoxAdapter(
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppTokens.s4,
-                          0,
-                          AppTokens.s4,
-                          AppTokens.scrollBottomInset,
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (visibleSubFolders.isNotEmpty)
-                              SizedBox(
-                                width: 280,
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    for (var i = 0;
-                                        i < visibleSubFolders.length;
-                                        i++)
-                                      folderIndexBuilder(context, i),
-                                  ],
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppTokens.s4,
+                        0,
+                        AppTokens.s4,
+                        AppTokens.scrollBottomInset,
+                      ),
+                      sliver: SliverCrossAxisGroup(
+                        slivers: [
+                          if (visibleSubFolders.isNotEmpty)
+                            SliverConstrainedCrossAxis(
+                              maxExtent: 280,
+                              sliver: SliverPadding(
+                                padding:
+                                    const EdgeInsets.only(right: AppTokens.s5),
+                                sliver: SliverList(
+                                  delegate: SliverChildBuilderDelegate(
+                                    (context, index) =>
+                                        folderIndexBuilder(context, index),
+                                    childCount: visibleSubFolders.length,
+                                  ),
                                 ),
                               ),
-                            if (visibleSubFolders.isNotEmpty)
-                              const SizedBox(width: AppTokens.s5),
-                            Expanded(
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  const WideTrackTableHeader(
-                                    showAlbum: true,
-                                  ),
-                                  for (var i = 0; i < visibleSongs.length; i++)
-                                    WideTrackRow(
-                                      song: visibleSongs[i],
-                                      heroTagPrefix:
-                                          'library_${widget.relativePath ?? 'root'}',
-                                      showAlbum: true,
-                                      onTap: () => audioManager.playSong(
-                                        visibleSongs[i],
-                                        contextQueue: visibleSongs,
-                                      ),
-                                    ),
-                                ],
-                              ),
                             ),
-                          ],
-                        ),
+                          SliverCrossAxisExpanded(
+                            flex: 1,
+                            sliver: SliverMainAxisGroup(
+                              slivers: [
+                                const SliverToBoxAdapter(
+                                  child: WideTrackTableHeader(showAlbum: true),
+                                ),
+                                SliverList(
+                                  delegate: SliverChildBuilderDelegate(
+                                    (context, index) {
+                                      final song = visibleSongs[index];
+                                      return WideTrackRow(
+                                        song: song,
+                                        heroTagPrefix:
+                                            'library_${widget.relativePath ?? 'root'}',
+                                        showAlbum: true,
+                                        onTap: () => audioManager.playSong(
+                                          song,
+                                          contextQueue: visibleSongs,
+                                        ),
+                                      );
+                                    },
+                                    childCount: visibleSongs.length,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                 ] else ...[
@@ -1274,6 +1300,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       child: grid,
     );
   }
+}
+
+class _FolderContentCache {
+  final Object key;
+  final LibraryFolderContent content;
+  final List<Song> favorites;
+  final List<Song> onlineSongs;
+
+  const _FolderContentCache(
+    this.key, {
+    required this.content,
+    required this.favorites,
+    required this.onlineSongs,
+  });
 }
 
 /// Desktop pointer wash for library rows: the token-blessed hovered surface

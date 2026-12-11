@@ -44,17 +44,22 @@ class SongListItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final song =
-        ref.watch(songsByFilenameProvider)[this.song.filename] ?? this.song;
-    final userData = ref.watch(userDataProvider);
+    final song = ref.watch(
+      songsByFilenameProvider
+          .select((byFilename) => byFilename[this.song.filename] ?? this.song),
+    );
     final settings = ref.watch(settingsProvider);
     final audioManager = ref.watch(audioPlayerManagerProvider);
     final selectionState = ref.watch(selectionProvider);
     final accent = AppTokens.accentOf(context, ref);
 
+    final isSuggestLess = ref.watch(
+      userDataProvider.select((data) => data.isSuggestLess(song.filename)),
+    );
+    final isFavorite = ref.watch(
+      userDataProvider.select((data) => data.isFavorite(song.filename)),
+    );
     final isSelected = selectionState.selectedFilenames.contains(song.filename);
-    final isSuggestLess = userData.isSuggestLess(song.filename);
-    final isFavorite = userData.isFavorite(song.filename);
 
     // Unique per list so the same song in two lists does not collide.
     final heroTag = heroTagPrefix != null

@@ -803,8 +803,9 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     // Watch for updates to the song
-    final currentSong =
-        ref.watch(songsByFilenameProvider)[_activeFilename] ?? widget.song;
+    final currentSong = ref.watch(songsByFilenameProvider.select(
+      (byFilename) => byFilename[_activeFilename] ?? widget.song,
+    ));
 
     return AmbientScaffold(
       appBar: AppBar(

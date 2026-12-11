@@ -66,6 +66,7 @@ class SongListScreen extends ConsumerStatefulWidget {
 
 class _SongListScreenState extends ConsumerState<SongListScreen> {
   late bool _inferredLooksLikeArtist;
+  final CollectionViewCache _view = CollectionViewCache();
 
   /// Selected album filter in the grouped artist view; null means "All songs".
   String? _selectedAlbum;
@@ -188,7 +189,7 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
     final bool multiAlbumArtist = playlistId == null &&
         looksLikeArtist &&
         !isAlbum &&
-        LibraryLogic.hasMultipleAlbums(songs);
+        _view.hasMultipleAlbums(songs, playCounts: playCounts);
 
     // Grouped artist lists default to most-played; the SortMenu on this
     // screen then refines that local default instead of the global setting.
@@ -205,7 +206,7 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
                 : SongSortOrder.playCount))
         : sortOrder;
 
-    final sortedSongs = LibraryLogic.sortSongs(
+    final sortedSongs = _view.sortSongs(
       songs,
       effectiveSortOrder,
       userData: userData,
@@ -296,14 +297,12 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
     // album disappears (e.g. metadata edit) instead of showing an empty list.
     final bool showAlbumGroups = effectiveIsArtist &&
         playlistId == null &&
-        LibraryLogic.hasMultipleAlbums(songs);
-    final Map<String, List<Song>> albumGroups =
-        showAlbumGroups ? LibraryLogic.groupSongsByAlbum(songs) : const {};
+        _view.hasMultipleAlbums(songs, playCounts: playCounts);
+    final Map<String, List<Song>> albumGroups = showAlbumGroups
+        ? _view.albumGroups(songs, playCounts: playCounts)
+        : const {};
     final List<String> orderedAlbums = showAlbumGroups
-        ? LibraryLogic.sortAlbumsByTotalPlays(
-            albumGroups,
-            playCounts: playCounts,
-          )
+        ? _view.orderedAlbums(songs, playCounts: playCounts)
         : const [];
     final String? selectedAlbum = showAlbumGroups &&
             _selectedAlbum != null &&

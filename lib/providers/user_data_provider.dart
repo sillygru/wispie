@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
@@ -120,14 +122,16 @@ class UserDataState {
   /// Gets the merge group ID for a song
   String? getMergedGroupId(String filename) => _filenameToGroupId[filename];
 
-  /// Gets all songs in the same merge group as the given song
+  /// Gets all songs in the same merge group as the given song.
   List<String> getMergedSiblings(String filename) {
-    for (final group in mergedGroups.values) {
-      if (group.contains(filename)) {
-        return group.where((f) => f != filename).toList();
-      }
-    }
-    return [];
+    final groupId = getMergedGroupId(filename);
+    if (groupId == null) return const [];
+    final group = mergedGroups[groupId];
+    if (group == null) return const [];
+    return [
+      for (final sibling in group)
+        if (sibling != filename) sibling
+    ];
   }
 
   /// Gets the priority filename for a merge group
@@ -205,6 +209,9 @@ class UserDataNotifier extends Notifier<UserDataState> {
 
   @override
   UserDataState build() {
+    ref.onDispose(() {
+      _libraryChangeTimer?.cancel();
+    });
     if (!_initialized) {
       _initialized = true;
       Future.microtask(() async {
@@ -224,25 +231,42 @@ class UserDataNotifier extends Notifier<UserDataState> {
         (song) => song.title.trim().isNotEmpty && song.title != song.remoteId,
       );
 
+  Timer? _libraryChangeTimer;
+  List<Song>? _pendingLibraryPool;
+  bool _recommendationRunActive = false;
+
   void onLibraryChanged(List<Song> library) {
+    if (library.isEmpty && _streamedPool.isEmpty) return;
+    _pendingLibraryPool = library;
+    _libraryChangeTimer?.cancel();
+    _libraryChangeTimer = Timer(const Duration(milliseconds: 1500),
+        () => _runLibraryChanged(_pendingLibraryPool));
+  }
+
+  Future<void> _runLibraryChanged(List<Song>? library) async {
+    if (library == null || _recommendationRunActive) return;
     // Streamed tracks belong to the same pool the mixes are drawn from, and a
     // listener with no local files still has a history worth mixing.
     final pool = [...library, ..._streamedPool];
     if (pool.isEmpty) return;
-    final poolFilenames = pool.map((song) => song.filename).toSet();
-    DatabaseService.instance.validateRecommendationPlaylists().then((dbValid) {
-      if (!dbValid) {
-        updateRecommendationPlaylists(force: true, allSongs: pool);
-        return;
-      }
+    _recommendationRunActive = true;
+    try {
+      final poolFilenames = {for (final song in pool) song.filename};
+      final dbValid =
+          await DatabaseService.instance.validateRecommendationPlaylists();
+      if (!ref.mounted) return;
       final anyResolve = state.playlists.any((p) {
         if (!p.isRecommendation || p.songs.isEmpty) return false;
         return p.songs.any((ps) => poolFilenames.contains(ps.songFilename));
       });
-      if (!anyResolve) {
-        updateRecommendationPlaylists(force: true, allSongs: pool);
+      if (!dbValid || !anyResolve) {
+        await updateRecommendationPlaylists(force: true, allSongs: pool);
       }
-    });
+    } catch (e) {
+      debugPrint('Recommendation playlist refresh failed: $e');
+    } finally {
+      _recommendationRunActive = false;
+    }
   }
 
   Future<void> _initLocal() async {

@@ -34,6 +34,7 @@ class SelectSongsScreen extends ConsumerStatefulWidget {
 }
 
 class _SelectSongsScreenState extends ConsumerState<SelectSongsScreen> {
+  final CollectionViewCache _view = CollectionViewCache();
   final Set<String> _selectedFilenames = {};
   String? _priorityFilename;
   String _searchQuery = '';
@@ -53,7 +54,7 @@ class _SelectSongsScreenState extends ConsumerState<SelectSongsScreen> {
     final lastPlayedAsync = ref.watch(lastPlayedTimestampsProvider);
     final lastPlayedTimestamps = lastPlayedAsync.asData?.value ?? const {};
 
-    final sortedSongs = LibraryLogic.sortSongs(
+    final sortedSongs = _view.sortSongs(
       widget.songs,
       sortOrder,
       userData: userData,

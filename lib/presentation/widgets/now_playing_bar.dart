@@ -109,7 +109,10 @@ class _NowPlayingBarState extends ConsumerState<NowPlayingBar>
           _lastSongId = metadata.id;
         }
 
-        final song = ref.watch(songsByFilenameProvider)[metadata.id];
+        final song = ref.watch(
+          songsByFilenameProvider
+              .select((byFilename) => byFilename[metadata.id]),
+        );
 
         return Padding(
           padding: widget.padding,
@@ -210,7 +213,10 @@ class _NowPlayingContent extends ConsumerWidget {
       child: FavoriteHeartButton(
         filename: metadata.id,
         title: metadata.title,
-        song: ref.watch(songsByFilenameProvider)[metadata.id],
+        song: ref.watch(
+          songsByFilenameProvider
+              .select((byFilename) => byFilename[metadata.id]),
+        ),
         accent: accent,
         inactiveColor: AppTokens.fgTertiary,
         iconSize: 20,

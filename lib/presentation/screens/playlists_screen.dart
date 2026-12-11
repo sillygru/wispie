@@ -96,10 +96,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
         data: (songs) {
           var playlists =
               userData.playlists.where((p) => !p.isRecommendation).toList();
-          final songsByFilename = {
-            for (final song in songs) song.filename: song,
-            ...userData.remoteSongs,
-          };
+          final songsByFilename = ref.watch(songsByFilenameProvider);
 
           if (_searchQuery.isNotEmpty) {
             playlists = playlists

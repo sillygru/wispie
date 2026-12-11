@@ -104,6 +104,7 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
   Color? _detailAccent;
   bool _detailNeutral = false;
   String _paletteKey = '';
+  final CollectionViewCache _view = CollectionViewCache();
   late final BrowsePaletteNotifier _browsePalette;
 
   @override
@@ -193,7 +194,7 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
     final bool multiAlbumArtist = widget.playlistId == null &&
         (widget.isArtist || looksLikeArtist) &&
         !widget.isAlbum &&
-        LibraryLogic.hasMultipleAlbums(widget.songs);
+        _view.hasMultipleAlbums(widget.songs, playCounts: playCounts);
 
     // Album views and the grouped artist view keep their own sort so changing
     // it never re-sorts the rest of the library. Selecting an album inside an
@@ -208,7 +209,7 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
                 : SongSortOrder.playCount))
         : sortOrder;
 
-    final List<Song> sortedSongs = LibraryLogic.sortSongs(
+    final List<Song> sortedSongs = _view.sortSongs(
       widget.songs,
       effectiveSortOrder,
       userData: userData,
@@ -276,15 +277,12 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
 
     final bool showAlbumGroups = effectiveIsArtist &&
         widget.playlistId == null &&
-        LibraryLogic.hasMultipleAlbums(widget.songs);
+        _view.hasMultipleAlbums(widget.songs, playCounts: playCounts);
     final Map<String, List<Song>> albumGroups = showAlbumGroups
-        ? LibraryLogic.groupSongsByAlbum(widget.songs)
+        ? _view.albumGroups(widget.songs, playCounts: playCounts)
         : const {};
     final List<String> orderedAlbums = showAlbumGroups
-        ? LibraryLogic.sortAlbumsByTotalPlays(
-            albumGroups,
-            playCounts: playCounts,
-          )
+        ? _view.orderedAlbums(widget.songs, playCounts: playCounts)
         : const [];
     final String? selectedAlbum = showAlbumGroups &&
             _selectedAlbum != null &&
