@@ -603,16 +603,48 @@
   "@songMenuAddToNewPlaylistHint": {
     "description": "Hint for create and add action"
   },
-  "audioShareLargeTitle": "Whoa, that’s a big share!",
+  "audioShareLargeTitle": "Send a smaller copy?",
   "@audioShareLargeTitle": {
     "description": "Title of the dialog shown when sharing a large or high-quality audio file."
   },
-  "audioShareLargeSize": "Original size {size}",
-  "@audioShareLargeSize": {
-    "description": "Shows the total original size of the audio files selected for sharing.",
+  "audioShareLargeBody": "{count, plural, =1{This file is {size}.} other{These files add up to {size}.}} Large files can be slow to send, and some apps refuse them.",
+  "@audioShareLargeBody": {
+    "description": "Explains in the share dialog why a smaller MP3 copy is offered; count is the number of songs and size is their combined size.",
     "placeholders": {
+      "count": {
+        "type": "int"
+      },
       "size": {
         "type": "String"
+      }
+    }
+  },
+  "audioShareConvertOption": "Convert to MP3",
+  "@audioShareConvertOption": {
+    "description": "Title of the share-dialog option that sends a smaller MP3 copy."
+  },
+  "audioShareConvertOptionHint": "Much smaller, ready in a moment",
+  "@audioShareConvertOptionHint": {
+    "description": "Subtitle of the convert-to-MP3 option in the share dialog."
+  },
+  "audioShareOriginalOption": "Keep original",
+  "@audioShareOriginalOption": {
+    "description": "Title of the share-dialog option that sends the file untouched."
+  },
+  "audioShareOriginalOptionHint": "Full quality, larger file",
+  "@audioShareOriginalOptionHint": {
+    "description": "Subtitle of the keep-original option in the share dialog."
+  },
+  "audioSharePreparing": "Getting started…",
+  "@audioSharePreparing": {
+    "description": "Shown under the indeterminate progress bar before MP3 conversion reports its first progress."
+  },
+  "audioShareProgress": "{percent}%",
+  "@audioShareProgress": {
+    "description": "Percentage label under the MP3 conversion progress bar.",
+    "placeholders": {
+      "percent": {
+        "type": "int"
       }
     }
   },
@@ -628,7 +660,7 @@
   "@audioShareConvert": {
     "description": "Button that starts MP3 conversion before reviewing the share."
   },
-  "audioShareConverting": "Converting to MP3…",
+  "audioShareConverting": "Converting to MP3",
   "@audioShareConverting": {
     "description": "Title of the progress dialog shown while encoding audio in memory."
   },
@@ -5748,6 +5780,10 @@
   "lyricsTranslateError": "Could not translate lyrics",
   "@lyricsTranslateError": {
     "description": "Snackbar shown when translation fails"
+  },
+  "lyricsTranslateOffline": "Couldn't reach the translation service. Check your connection.",
+  "@lyricsTranslateOffline": {
+    "description": "Snackbar shown when the user asks to translate lyrics while offline or the translation service is unreachable"
   },
   "lyricsTranslationFailed": "Translation failed: {error}",
   "@lyricsTranslationFailed": {

@@ -41,9 +41,14 @@ class LyricsLine extends StatelessWidget {
   /// Sidebar sizing: smaller type and tighter rows.
   final bool compact;
 
-  double get _fontSize => compact
-      ? PlayerTokens.lyricsFontSizeCompact
-      : PlayerTokens.lyricsFontSize;
+  /// Overrides the default type size, for panes that scale it to their width.
+  final double? fontSize;
+
+  double get _fontSize =>
+      fontSize ??
+      (compact
+          ? PlayerTokens.lyricsFontSizeCompact
+          : PlayerTokens.lyricsFontSize);
 
   const LyricsLine({
     super.key,
@@ -60,7 +65,15 @@ class LyricsLine extends StatelessWidget {
     this.onTap,
     this.distance = 0,
     this.compact = false,
+    this.fontSize,
   });
+
+  /// Type size for a full lyrics pane of [width].
+  static double fontSizeForWidth(double width) =>
+      (width * PlayerTokens.lyricsFontWidthRatio).clamp(
+        PlayerTokens.lyricsFontSize,
+        PlayerTokens.lyricsFontSizeMax,
+      );
 
   static LyricsVoiceAlignment detectAlignment(String text) {
     final trimmed = text.trim();
@@ -146,7 +159,7 @@ class LyricsLine extends StatelessWidget {
             curve: PlayerTokens.cLyricsLine,
             padding: EdgeInsets.symmetric(
               horizontal: compact ? PlayerTokens.s2 : PlayerTokens.s4,
-              vertical: compact ? PlayerTokens.s1 : PlayerTokens.s3,
+              vertical: compact ? PlayerTokens.s1 : PlayerTokens.s4,
             ),
             child: InkWell(
               onTap: hasTime ? onTap : null,
@@ -343,6 +356,7 @@ class LyricsLine extends StatelessWidget {
       builder: (context, focus, _) {
         final position = playbackPosition;
         final spans = <InlineSpan>[];
+        final sustainUntil = _sustainRuns(words);
 
         for (var index = 0; index < words.length; index++) {
           final word = words[index];
@@ -362,6 +376,7 @@ class LyricsLine extends StatelessWidget {
                 focus: focus,
                 wordSuffix: wordSuffix,
                 textStyle: style,
+                sustainUntil: sustainUntil[index],
               ),
             ),
           );
@@ -374,6 +389,33 @@ class LyricsLine extends StatelessWidget {
       },
     );
   }
+
+  /// For each held word, when its run of consecutive held words ends; null for
+  /// words that get the plain wipe.
+  ///
+  /// A word is held only if it is long both absolutely and against the line's
+  /// own pace. Back-to-back held words share one release, so the swell carries
+  /// across them instead of settling and restarting on every word.
+  static List<Duration?> _sustainRuns(List<RichLyricWord> words) {
+    final result = List<Duration?>.filled(words.length, null);
+    if (words.isEmpty) return result;
+    final sorted = [for (final w in words) w.duration.inMicroseconds]..sort();
+    final median = sorted[sorted.length ~/ 2];
+    final minUs = math.max(
+      PlayerTokens.dLyricsSustainThreshold.inMicroseconds,
+      (median * PlayerTokens.lyricsSustainRelativeRatio).round(),
+    );
+    bool held(RichLyricWord w) =>
+        w.duration.inMicroseconds >= minUs &&
+        w.text.trim().characters.length > 1;
+
+    for (var i = words.length - 1; i >= 0; i--) {
+      if (!held(words[i])) continue;
+      final next = i + 1 < words.length ? result[i + 1] : null;
+      result[i] = next ?? words[i].end;
+    }
+    return result;
+  }
 }
 
 class _LyricWordWidget extends StatelessWidget {
@@ -385,6 +427,9 @@ class _LyricWordWidget extends StatelessWidget {
   final String wordSuffix;
   final TextStyle textStyle;
 
+  /// End of this word's held run; null when it is not a held word.
+  final Duration? sustainUntil;
+
   const _LyricWordWidget({
     required this.word,
     required this.position,
@@ -393,6 +438,7 @@ class _LyricWordWidget extends StatelessWidget {
     required this.focus,
     required this.wordSuffix,
     required this.textStyle,
+    this.sustainUntil,
   });
 
   @override
@@ -425,9 +471,9 @@ class _LyricWordWidget extends StatelessWidget {
     );
     if (focus <= 0.0 || progress <= 0.0) return base;
 
-    if (word.duration >= PlayerTokens.dLyricsSustainThreshold &&
-        word.text.trim().characters.length > 1) {
-      return _buildSustained(progress, fontSize);
+    final holdUntil = sustainUntil;
+    if (holdUntil != null) {
+      return _buildSustained(progress, fontSize, holdUntil);
     }
 
     Widget lit = Text(
@@ -502,12 +548,16 @@ class _LyricWordWidget extends StatelessWidget {
   /// Apple-style held word: letters light one after another, each swelling,
   /// rising and blooming as the note carries, then the whole word settles
   /// back together once the note is released.
-  Widget _buildSustained(double progress, double fontSize) {
+  Widget _buildSustained(
+    double progress,
+    double fontSize,
+    Duration holdUntil,
+  ) {
     final chars = word.text.characters.toList();
     final n = chars.length;
     const spread = PlayerTokens.lyricsSustainSpread;
 
-    final sinceEndUs = (position - word.end).inMicroseconds;
+    final sinceEndUs = (position - holdUntil).inMicroseconds;
     final releaseT = sinceEndUs <= 0
         ? 0.0
         : (sinceEndUs / PlayerTokens.dLyricsSustainRelease.inMicroseconds)

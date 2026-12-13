@@ -512,11 +512,37 @@ class AppLocalizationsDe extends AppLocalizations {
       'Playlist erstellen und diesen Song hinzufügen';
 
   @override
-  String get audioShareLargeTitle => 'Whoa, that’s a big share!';
+  String get audioShareLargeTitle => 'Send a smaller copy?';
 
   @override
-  String audioShareLargeSize(String size) {
-    return 'Original size $size';
+  String audioShareLargeBody(int count, String size) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'These files add up to $size.',
+      one: 'This file is $size.',
+    );
+    return '$_temp0 Large files can be slow to send, and some apps refuse them.';
+  }
+
+  @override
+  String get audioShareConvertOption => 'Convert to MP3';
+
+  @override
+  String get audioShareConvertOptionHint => 'Much smaller, ready in a moment';
+
+  @override
+  String get audioShareOriginalOption => 'Keep original';
+
+  @override
+  String get audioShareOriginalOptionHint => 'Full quality, larger file';
+
+  @override
+  String get audioSharePreparing => 'Getting started…';
+
+  @override
+  String audioShareProgress(int percent) {
+    return '$percent%';
   }
 
   @override
@@ -529,7 +555,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get audioShareConvert => 'Convert to MP3 and share…';
 
   @override
-  String get audioShareConverting => 'Converting to MP3…';
+  String get audioShareConverting => 'Converting to MP3';
 
   @override
   String get audioShareReady => 'Ready to share';
@@ -4508,6 +4534,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get lyricsTranslateError => 'Liedtext konnte nicht übersetzt werden';
+
+  @override
+  String get lyricsTranslateOffline =>
+      'Couldn\'t reach the translation service. Check your connection.';
 
   @override
   String lyricsTranslationFailed(Object error) {

@@ -10,8 +10,11 @@ import '../../domain/services/audio_share.dart';
 import '../../l10n/l10n.dart';
 import '../../models/song.dart';
 import '../../providers/settings_provider.dart';
+import '../tokens/app_icons.dart';
+import '../tokens/app_tokens.dart';
 import 'app_dialog.dart';
 import 'app_feedback.dart';
+import 'app_icon.dart';
 
 bool _sharing = false;
 
@@ -44,7 +47,7 @@ Future<bool> shareLocalSongs(BuildContext host, List<Song> songs) async {
         final size = files.fold<int>(0, (total, file) => total + file.size);
         var choice = (mode: AudioShareMode.mp3, remember: false);
         if (mode == AudioShareMode.ask) {
-          final selection = await _askHowToShare(host, size);
+          final selection = await _askHowToShare(host, size, files.length);
           if (!host.mounted || selection == null) return false;
           choice = selection;
         }
@@ -103,53 +106,119 @@ Future<bool> shareLocalSongs(BuildContext host, List<Song> songs) async {
 Future<({AudioShareMode mode, bool remember})?> _askHowToShare(
   BuildContext host,
   int originalSize,
+  int count,
 ) {
   final l10n = host.l10n;
   var remember = false;
   return showDialog<({AudioShareMode mode, bool remember})>(
     context: host,
     builder: (context) => StatefulBuilder(
-      builder: (context, setState) => AppDialog(
-        title: l10n.audioShareLargeTitle,
-        scrollable: true,
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(l10n.audioShareLargeSize(_formatSize(context, originalSize))),
-            CheckboxListTile(
-              contentPadding: EdgeInsets.zero,
-              title: Text(l10n.audioShareRemember),
-              value: remember,
-              onChanged: (value) => setState(() => remember = value ?? false),
-              controlAffinity: ListTileControlAffinity.leading,
+      builder: (context, setState) {
+        void choose(AudioShareMode mode) =>
+            Navigator.pop(context, (mode: mode, remember: remember));
+        return AppDialog(
+          title: l10n.audioShareLargeTitle,
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                l10n.audioShareLargeBody(
+                  count,
+                  _formatSize(context, originalSize),
+                ),
+                style: AppTokens.rowSubtitle(context),
+              ),
+              const SizedBox(height: AppTokens.s4),
+              _ShareOption(
+                icon: AppIcons.share,
+                title: l10n.audioShareConvertOption,
+                subtitle: l10n.audioShareConvertOptionHint,
+                primary: true,
+                onTap: () => choose(AudioShareMode.mp3),
+              ),
+              const SizedBox(height: AppTokens.s2),
+              _ShareOption(
+                icon: AppIcons.musicNote,
+                title: l10n.audioShareOriginalOption,
+                subtitle: l10n.audioShareOriginalOptionHint,
+                onTap: () => choose(AudioShareMode.original),
+              ),
+              const SizedBox(height: AppTokens.s3),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: Text(l10n.audioShareRemember),
+                value: remember,
+                onChanged: (value) => setState(() => remember = value),
+              ),
+            ],
+          ),
+          actions: [
+            AppDialogAction(
+              label: l10n.actionCancel,
+              onPressed: () => Navigator.pop(context),
             ),
           ],
-        ),
-        actions: [
-          AppDialogAction(
-            label: l10n.actionCancel,
-            onPressed: () => Navigator.pop(context),
-          ),
-          AppDialogAction(
-            label: l10n.audioShareOriginal,
-            onPressed: () => Navigator.pop(
-              context,
-              (mode: AudioShareMode.original, remember: remember),
-            ),
-          ),
-          AppDialogAction(
-            label: l10n.audioShareConvert,
-            isPrimary: true,
-            onPressed: () => Navigator.pop(
-              context,
-              (mode: AudioShareMode.mp3, remember: remember),
-            ),
-          ),
-        ],
-      ),
+        );
+      },
     ),
   );
+}
+
+class _ShareOption extends StatelessWidget {
+  final AppIconData icon;
+  final String title;
+  final String subtitle;
+  final bool primary;
+  final VoidCallback onTap;
+
+  const _ShareOption({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.primary = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return Material(
+      color: primary
+          ? accent.withValues(alpha: AppTokens.accentWashAlpha * 2)
+          : AppTokens.surface(1),
+      borderRadius: AppTokens.brMd,
+      child: InkWell(
+        borderRadius: AppTokens.brMd,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(AppTokens.s4),
+          child: Row(
+            children: [
+              AppIcon(
+                icon,
+                size: 24,
+                color: primary ? accent : AppTokens.fgSecondary,
+              ),
+              const SizedBox(width: AppTokens.s4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: AppTokens.rowTitle(context)),
+                    const SizedBox(height: AppTokens.s1),
+                    Text(subtitle, style: AppTokens.rowSubtitle(context)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 Future<Map<int, Uint8List>?> _confirmConversion(
@@ -158,7 +227,11 @@ Future<Map<int, Uint8List>?> _confirmConversion(
   int originalSize,
 ) {
   final l10n = host.l10n;
-  final conversion = convertAudioShare(files);
+  final progress = ValueNotifier<double?>(null);
+  final conversion = convertAudioShare(
+    files,
+    onProgress: (value) => progress.value = value,
+  );
   return showDialog<Map<int, Uint8List>>(
     context: host,
     barrierDismissible: false,
@@ -170,7 +243,32 @@ Future<Map<int, Uint8List>?> _confirmConversion(
             canPop: false,
             child: AppDialog(
               title: l10n.audioShareConverting,
-              content: const LinearProgressIndicator(),
+              content: ValueListenableBuilder<double?>(
+                valueListenable: progress,
+                builder: (context, value, _) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: AppTokens.brPill,
+                      child: LinearProgressIndicator(
+                        value: value,
+                        minHeight: AppTokens.s2,
+                        backgroundColor: AppTokens.surface(2),
+                      ),
+                    ),
+                    const SizedBox(height: AppTokens.s3),
+                    Text(
+                      value == null
+                          ? l10n.audioSharePreparing
+                          : l10n.audioShareProgress(
+                              (value * 100).floor().clamp(0, 100),
+                            ),
+                      style: AppTokens.rowSubtitle(context),
+                    ),
+                  ],
+                ),
+              ),
             ),
           );
         }

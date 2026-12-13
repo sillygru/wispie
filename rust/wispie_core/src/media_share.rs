@@ -61,7 +61,7 @@ pub(crate) fn run(payload: Value, emitter: &Emitter) -> Result<(), String> {
             path,
             encoded_bytes,
         } => {
-            emitter.emit(Emit::Bytes(encode_mp3(&path, encoded_bytes)?));
+            emitter.emit(Emit::Bytes(encode_mp3(&path, encoded_bytes, emitter)?));
         }
     }
     Ok(())
@@ -111,7 +111,7 @@ fn source_size(metadata: std::io::Result<fs::Metadata>) -> Result<u64, String> {
     Ok(metadata.len())
 }
 
-fn encode_mp3(path: &Path, encoded_bytes: u64) -> Result<Vec<u8>, String> {
+fn encode_mp3(path: &Path, encoded_bytes: u64, emitter: &Emitter) -> Result<Vec<u8>, String> {
     let input = File::open(path).map_err(|error| format!("open share source: {error}"))?;
     let original_size = source_size(input.metadata())?;
     let byte_budget = SHARE_BUFFER_BYTES.saturating_sub(encoded_bytes);
@@ -121,6 +121,8 @@ fn encode_mp3(path: &Path, encoded_bytes: u64) -> Result<Vec<u8>, String> {
     let mut encoder = None;
     let mut pcm = Vec::<i16>::new();
     let mut output = Vec::new();
+    let mut read = 0u64;
+    let mut reported = 0u64;
 
     loop {
         let packet = match format.next_packet() {
@@ -130,6 +132,15 @@ fn encode_mp3(path: &Path, encoded_bytes: u64) -> Result<Vec<u8>, String> {
             }
             Err(error) => return Err(format!("read audio packet: {error}")),
         };
+        read += packet.data.len() as u64;
+        let percent = read.saturating_mul(100) / original_size.max(1);
+        if percent > reported {
+            reported = percent;
+            emitter.emit(Emit::Progress {
+                done: percent.min(100),
+                total: 100,
+            });
+        }
         if packet.track_id != track_id {
             continue;
         }

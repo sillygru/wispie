@@ -88,7 +88,11 @@ class PlayerTokens {
   static const double lyricsWordGlowBlur = 14;
 
   /// Words held at least this long get the per-letter sustain treatment.
-  static const Duration dLyricsSustainThreshold = Duration(milliseconds: 900);
+  static const Duration dLyricsSustainThreshold = Duration(milliseconds: 1000);
+
+  /// A held word must also outlast the line's median word by this factor, so a
+  /// slow song does not swell every word.
+  static const double lyricsSustainRelativeRatio = 1.8;
   static const Duration dLyricsSustainRelease = Duration(milliseconds: 650);
   static const double lyricsSustainScale = 0.07;
   static const double lyricsSustainLiftEm = 0.09;
@@ -212,6 +216,11 @@ class PlayerTokens {
   static const double rowHeight = 68;
   static const double artSize = 48;
   static const double lyricsFontSize = 32;
+
+  /// Wide panes grow the type toward [lyricsFontSizeMax] so fewer, larger
+  /// lines fill the view.
+  static const double lyricsFontSizeMax = 46;
+  static const double lyricsFontWidthRatio = 0.088;
   static const double lyricsFontSizeCompact = 20;
   static const double lyricsTranslationScale = 0.68;
   static const double lyricsActiveScale = 1.0;

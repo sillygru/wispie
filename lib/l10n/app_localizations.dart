@@ -972,14 +972,50 @@ abstract class AppLocalizations {
   /// Title of the dialog shown when sharing a large or high-quality audio file.
   ///
   /// In en, this message translates to:
-  /// **'Whoa, that’s a big share!'**
+  /// **'Send a smaller copy?'**
   String get audioShareLargeTitle;
 
-  /// Shows the total original size of the audio files selected for sharing.
+  /// Explains in the share dialog why a smaller MP3 copy is offered; count is the number of songs and size is their combined size.
   ///
   /// In en, this message translates to:
-  /// **'Original size {size}'**
-  String audioShareLargeSize(String size);
+  /// **'{count, plural, =1{This file is {size}.} other{These files add up to {size}.}} Large files can be slow to send, and some apps refuse them.'**
+  String audioShareLargeBody(int count, String size);
+
+  /// Title of the share-dialog option that sends a smaller MP3 copy.
+  ///
+  /// In en, this message translates to:
+  /// **'Convert to MP3'**
+  String get audioShareConvertOption;
+
+  /// Subtitle of the convert-to-MP3 option in the share dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Much smaller, ready in a moment'**
+  String get audioShareConvertOptionHint;
+
+  /// Title of the share-dialog option that sends the file untouched.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep original'**
+  String get audioShareOriginalOption;
+
+  /// Subtitle of the keep-original option in the share dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Full quality, larger file'**
+  String get audioShareOriginalOptionHint;
+
+  /// Shown under the indeterminate progress bar before MP3 conversion reports its first progress.
+  ///
+  /// In en, this message translates to:
+  /// **'Getting started…'**
+  String get audioSharePreparing;
+
+  /// Percentage label under the MP3 conversion progress bar.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}%'**
+  String audioShareProgress(int percent);
 
   /// Checkbox that saves the selected audio-sharing action as the default.
   ///
@@ -1002,7 +1038,7 @@ abstract class AppLocalizations {
   /// Title of the progress dialog shown while encoding audio in memory.
   ///
   /// In en, this message translates to:
-  /// **'Converting to MP3…'**
+  /// **'Converting to MP3'**
   String get audioShareConverting;
 
   /// Title of the dialog showing the final size after MP3 conversion.
@@ -7563,6 +7599,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Could not translate lyrics'**
   String get lyricsTranslateError;
+
+  /// Snackbar shown when the user asks to translate lyrics while offline or the translation service is unreachable
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t reach the translation service. Check your connection.'**
+  String get lyricsTranslateOffline;
 
   /// Snackbar shown with error details when translation fails
   ///

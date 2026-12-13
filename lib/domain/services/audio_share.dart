@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:isolate';
 import 'dart:typed_data';
 
@@ -37,9 +38,20 @@ Future<List<AudioShareFile>> planAudioShare(
   });
 }
 
-Future<Map<int, Uint8List>> convertAudioShare(List<AudioShareFile> files) {
+/// [onProgress] receives overall completion in 0..1 across every file.
+Future<Map<int, Uint8List>> convertAudioShare(
+  List<AudioShareFile> files, {
+  void Function(double progress)? onProgress,
+}) {
+  final updates = ReceivePort();
+  final sink = updates.sendPort;
+  if (onProgress != null) {
+    updates.listen((value) => onProgress(value as double));
+  }
+  final total = files.where((file) => file.convert).length;
   return MediaDecodeGate.run(
     () => Isolate.run(() {
+      var finished = 0;
       final result = <int, Uint8List>{};
       var encodedBytes = 0;
       for (var i = 0; i < files.length; i++) {
@@ -54,7 +66,12 @@ Future<Map<int, Uint8List>> convertAudioShare(List<AudioShareFile> files) {
             'encodedBytes': encodedBytes,
           },
           onEvent: (kind, payload) {
-            if (kind == WispieCore.eventError) error = payload;
+            if (kind == WispieCore.eventError) {
+              error = payload;
+            } else if (kind == WispieCore.eventProgress) {
+              final fraction = (jsonDecode(payload)['done'] as num) / 100;
+              sink.send((finished + fraction) / total);
+            }
           },
           onBytes: (value) => bytes = value,
         );
@@ -62,12 +79,16 @@ Future<Map<int, Uint8List>> convertAudioShare(List<AudioShareFile> files) {
         if (code != 0 || output == null) {
           throw StateError('MP3 encoding failed: ${error ?? 'code $code'}');
         }
-        if (output.isEmpty || output.length >= files[i].size) continue;
+        if (output.isEmpty || output.length >= files[i].size) {
+          finished++;
+          continue;
+        }
         result[i] = output;
         encodedBytes += output.length;
+        finished++;
       }
       return result;
     }),
     priority: MediaDecodePriority.high,
-  );
+  ).whenComplete(updates.close);
 }
