@@ -607,14 +607,18 @@ class _MainScreenState extends ConsumerState<MainScreen>
       );
     }
 
-    // Whatever the open player hides is neither painted nor ticking.
+    // Whatever the open player hides is neither painted nor ticking. Filled
+    // rather than flowed: a hidden Offstage is zero-sized, and as the stack's
+    // only unpositioned child it would collapse the player panel with it.
     Widget hiddenUnderPlayer(Widget child) {
-      return ValueListenableBuilder<bool>(
-        valueListenable: PlayerPanel.coversScreen,
-        child: child,
-        builder: (context, covered, child) => Offstage(
-          offstage: covered,
-          child: TickerMode(enabled: !covered, child: child!),
+      return Positioned.fill(
+        child: ValueListenableBuilder<bool>(
+          valueListenable: PlayerPanel.coversScreen,
+          child: child,
+          builder: (context, covered, child) => Offstage(
+            offstage: covered,
+            child: TickerMode(enabled: !covered, child: child!),
+          ),
         ),
       );
     }
