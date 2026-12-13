@@ -19,6 +19,7 @@ import '../../providers/providers.dart';
 import '../../providers/open_files_provider.dart';
 import '../../providers/selection_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../services/gesture_exclusion_service.dart';
 import '../../services/sleep_timer_service.dart';
 import '../../services/telemetry_service.dart';
 import '../widgets/bulk_selection_bar.dart';
@@ -137,6 +138,11 @@ class _MainScreenState extends ConsumerState<MainScreen>
 
   bool _isDraggingDrawer = false;
 
+  /// Left-edge band handed back from the system back gesture, from the last
+  /// build; null where nothing should be excluded.
+  Rect? _edgeExclusion;
+  double _devicePixelRatio = 1;
+
   /// When the app went to the background, so a quick switch skips the rescan.
   DateTime? _backgroundedAt;
 
@@ -237,6 +243,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
     // unbound and is given its first real width in didChangeDependencies.
     _drawerGeometry = DrawerGeometry(_drawerController, restWidth: 0);
     _scrollControllers = List.generate(4, (_) => ScrollController());
+    PlayerPanel.openState.addListener(_applyGestureExclusion);
     WidgetsBinding.instance.addObserver(this);
     // Report app launch telemetry
     unawaited(TelemetryService.instance.reportLaunch());
@@ -286,8 +293,18 @@ class _MainScreenState extends ConsumerState<MainScreen>
     }
   }
 
+  /// The open player owns its own edges, and back must still work there.
+  void _applyGestureExclusion() {
+    GestureExclusionService.setLeftEdge(
+      PlayerPanel.isOpen ? null : _edgeExclusion,
+      _devicePixelRatio,
+    );
+  }
+
   @override
   void dispose() {
+    PlayerPanel.openState.removeListener(_applyGestureExclusion);
+    GestureExclusionService.setLeftEdge(null, _devicePixelRatio);
     _drawerGeometry.dispose();
     _drawerController.dispose();
     for (final c in _scrollControllers) {
@@ -396,6 +413,29 @@ class _MainScreenState extends ConsumerState<MainScreen>
       WideLayout.drawerWidth(mediaQuery.size.width),
     );
 
+    // Gesture navigation reserves the left edge for back, which would swallow
+    // the drawer swipe or play the predictive-back preview instead.
+    final double systemEdge = mediaQuery.systemGestureInsets.left;
+    final bool claimEdge = !isWide &&
+        !_drawerTargetOpen &&
+        systemEdge > 0 &&
+        (ModalRoute.of(context)?.isCurrent ?? true);
+    final double bandHeight = mediaQuery.size.height
+        .clamp(0.0, GestureExclusionService.maxEdgeHeight)
+        .toDouble();
+    _edgeExclusion = claimEdge
+        ? Rect.fromLTWH(
+            0,
+            (mediaQuery.size.height - bandHeight) / 2,
+            systemEdge,
+            bandHeight,
+          )
+        : null;
+    _devicePixelRatio = mediaQuery.devicePixelRatio;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _applyGestureExclusion();
+    });
+
     Widget buildContentStack() {
       return Stack(
         children: [
@@ -471,7 +511,10 @@ class _MainScreenState extends ConsumerState<MainScreen>
         child: MotionDragArea(
           axis: Axis.horizontal,
           dragStartBehavior: DragStartBehavior.down,
-          edgePriorityWidth: _drawerTargetOpen ? 0 : WideLayout.drawerEdgeWidth,
+          // Measured past the system gesture strip, so a swipe that starts
+          // just inside it still beats a horizontal carousel.
+          edgePriorityWidth:
+              _drawerTargetOpen ? 0 : WideLayout.drawerEdgeWidth + systemEdge,
           onStart: _onHorizontalDragStart,
           onUpdate: _onHorizontalDragUpdate,
           onEnd: _onHorizontalDragEnd,
@@ -641,10 +684,12 @@ class _MainScreenState extends ConsumerState<MainScreen>
     return Scaffold(
       resizeToAvoidBottomInset: false,
       body: PopScope(
-        canPop: !isSelectionMode,
+        canPop: !isSelectionMode && !_drawerTargetOpen,
         onPopInvokedWithResult: (didPop, result) {
           if (didPop) return;
-          if (isSelectionMode) {
+          if (_drawerTargetOpen) {
+            unawaited(_closeDrawer());
+          } else if (isSelectionMode) {
             ref.read(selectionProvider.notifier).exitSelectionMode();
           }
         },

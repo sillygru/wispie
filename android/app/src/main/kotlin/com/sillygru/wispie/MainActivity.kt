@@ -187,6 +187,10 @@ class MainActivity : AudioServiceActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "restartApp" -> handleRestartApp(result)
+                    "setGestureExclusion" -> {
+                        setGestureExclusion(call.arguments as? List<*>)
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
@@ -446,6 +450,17 @@ class MainActivity : AudioServiceActivity() {
     private fun isSupportedOpenFileName(name: String): Boolean {
         val ext = name.substringAfterLast('.', "").lowercase()
         return ext in openFileAudioExtensions
+    }
+
+    /** Rects in window pixels as [left, top, right, bottom], or null to clear. */
+    private fun setGestureExclusion(rects: List<*>?) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        val parsed = rects.orEmpty().mapNotNull { raw ->
+            val values = (raw as? List<*>)?.map { (it as? Number)?.toInt() ?: return@mapNotNull null }
+            if (values == null || values.size != 4) null
+            else android.graphics.Rect(values[0], values[1], values[2], values[3])
+        }
+        window.decorView.systemGestureExclusionRects = parsed
     }
 
     private fun handleRestartApp(result: MethodChannel.Result) {
