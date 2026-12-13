@@ -1,3 +1,4 @@
+mod lyrics_stage;
 mod player_panel;
 mod settings_page;
 mod song_menu;
@@ -8,9 +9,10 @@ use std::{ops::Range, path::Path, sync::Arc, time::Duration};
 use wispie_core::{LibraryList, SearchFilter};
 
 use super::{
-    Desktop, FocusSearch, OpenFolder, OpenSettings, Page, PanelTab, Refresh, TogglePlayback, labels,
+    CloseLyrics, Desktop, FocusSearch, OpenFolder, OpenSettings, Page, Refresh, TogglePlayback,
+    labels,
 };
-use crate::{icons::Glyph, library::title};
+use crate::{icons::Glyph, library::title, theme::Palette};
 use gpui::{
     AnyElement, Context, Focusable, FontWeight, IntoElement, ObjectFit, RenderImage, SharedString,
     Window, div, img, prelude::*, px, rgb, uniform_list,
@@ -24,38 +26,31 @@ use gpui_component::{
     tooltip::Tooltip,
 };
 
-pub(crate) mod color {
-    pub const CANVAS: u32 = 0x141519;
-    pub const SIDEBAR: u32 = 0x1b1d22;
-    pub const SURFACE: u32 = 0x252730;
-    pub const HOVER: u32 = 0x2d303a;
-    pub const SELECTED: u32 = 0x3c3036;
-    pub const TEXT: u32 = 0xf6f3ee;
-    pub const MUTED: u32 = 0xb5b7c3;
-    pub const DIM: u32 = 0x6f7280;
-    pub const APRICOT: u32 = 0xffb092;
-    pub const INK: u32 = 0x2f1e28;
-    pub const WARM_SURFACE: u32 = 0x382a34;
-}
+pub(crate) use crate::theme::color;
 
-const ROW_HEIGHT: f32 = 52.0;
-const HEADER_HEIGHT: f32 = 32.0;
-const TITLE_SIZE: f32 = 32.0;
-const BRAND_SIZE: f32 = 23.0;
-const THUMB_SIZE: f32 = 36.0;
+const ROW_HEIGHT: f32 = 56.0;
+const HEADER_HEIGHT: f32 = 36.0;
+const TITLE_SIZE: f32 = 34.0;
+const BRAND_SIZE: f32 = 17.0;
+const THUMB_SIZE: f32 = 40.0;
 const PLAYER_BREAKPOINT: f32 = 1024.0;
 const ALBUM_MIN_WIDTH: f32 = 640.0;
 const ARTIST_MIN_WIDTH: f32 = 450.0;
-const SEARCH_WIDTH: f32 = 272.0;
-const SIDEBAR_WIDTH: f32 = 216.0;
-const PLAYER_WIDTH: f32 = 316.0;
+const SEARCH_WIDTH: f32 = 280.0;
+const SIDEBAR_WIDTH: f32 = 232.0;
+const PLAYER_WIDTH: f32 = 328.0;
 const TIME_WIDTH: f32 = 48.0;
 const FAVORITE_WIDTH: f32 = 32.0;
 const FOLDER_INDENT: f32 = 12.0;
 const FOLDER_MAX_INDENT: f32 = 36.0;
 const DISCLOSURE_WIDTH: f32 = 24.0;
 const ICON_SIZE: f32 = 18.0;
-const NAV_WIDTH: f32 = SIDEBAR_WIDTH - 32.0;
+const NAV_ICON_SIZE: f32 = 17.0;
+const NAV_HEIGHT: f32 = 34.0;
+const NAV_WIDTH: f32 = SIDEBAR_WIDTH - 24.0;
+const PILL_HEIGHT: f32 = 34.0;
+// Clears the macOS traffic lights, which sit over the content in a transparent title bar.
+pub(crate) const TITLEBAR_HEIGHT: f32 = if cfg!(target_os = "macos") { 38.0 } else { 0.0 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Columns {
@@ -75,8 +70,20 @@ pub fn render(
     cx: &mut Context<Desktop>,
 ) -> impl IntoElement {
     app.artwork.prepare(window, cx);
+    let accent = match app.playback.current() {
+        Some(track) => app.artwork.accent(track, window, cx),
+        None => Some(None),
+    };
+    if let Some(accent) = accent {
+        app.theme
+            .target(accent.map_or(Palette::BASE, |(rgb, _)| Palette::from_accent(rgb)));
+    }
+    if app.theme.apply(cx) {
+        window.request_animation_frame();
+    }
     let width = window.viewport_size().width;
-    let player_visible = panel_visible(app, window);
+    let panel_shown = panel_visible(app, window);
+    let player_visible = panel_shown && !app.lyrics_open;
     let center = width
         - px(SIDEBAR_WIDTH)
         - if player_visible {
@@ -93,7 +100,7 @@ pub fn render(
     };
     let (cover, thumb) = match app.playback.current() {
         Some(track) => (
-            (player_visible && app.panel_tab == PanelTab::Queue)
+            (player_visible || app.lyrics_open)
                 .then(|| app.artwork.get(track, true, window, cx))
                 .flatten(),
             app.artwork.get(track, false, window, cx),
@@ -117,8 +124,13 @@ pub fn render(
         )
         .on_action(cx.listener(|app, _: &OpenFolder, _, cx| app.open_folder(cx)))
         .on_action(cx.listener(|app, _: &Refresh, _, cx| app.refresh(cx)))
+        .on_action(cx.listener(|app, _: &CloseLyrics, window, cx| {
+            if app.lyrics_open {
+                app.toggle_lyrics(window, cx);
+            }
+        }))
         .size_full()
-        .bg(rgb(color::CANVAS))
+        .bg(rgb(color::canvas()))
         .text_color(rgb(color::TEXT))
         .text_size(px(14.0))
         .flex()
@@ -129,14 +141,18 @@ pub fn render(
                 .flex_1()
                 .min_h_0()
                 .child(sidebar(app, cx))
-                .when(app.page == Page::Settings, |layout| {
-                    layout.child(settings_page::render(app, cx))
-                })
-                .when(app.page != Page::Settings, |layout| {
-                    layout.child(catalog(app, columns, cx))
+                .map(|layout| {
+                    if app.lyrics_open {
+                        let wide = width - px(SIDEBAR_WIDTH) >= px(lyrics_stage::WIDE);
+                        layout.child(lyrics_stage::render(app, cover.clone(), wide))
+                    } else if app.page == Page::Settings {
+                        layout.child(settings_page::render(app, cx))
+                    } else {
+                        layout.child(catalog(app, columns, cx))
+                    }
                 })
                 .when(player_visible, |layout| {
-                    layout.child(player_panel::render(app, cover, thumb.clone(), cx))
+                    layout.child(player_panel::render(app, cover.clone(), cx))
                 }),
         )
         .when_some(
@@ -149,14 +165,14 @@ pub fn render(
                     div()
                         .px_5()
                         .py_2()
-                        .bg(rgb(color::SELECTED))
-                        .text_color(rgb(color::APRICOT))
+                        .bg(rgb(color::selected()))
+                        .text_color(rgb(color::accent()))
                         .truncate()
                         .child(error),
                 )
             },
         )
-        .child(transport::render(app, thumb, player_visible, cx))
+        .child(transport::render(app, thumb, panel_shown, cx))
         .children(Root::render_dialog_layer(window, cx))
 }
 
@@ -166,25 +182,32 @@ fn sidebar(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
         .flex_none()
         .flex()
         .flex_col()
-        .bg(rgb(color::SIDEBAR))
-        .p_4()
-        .gap_4()
+        .bg(rgb(color::sidebar()))
+        .px_3()
+        .pt(px(TITLEBAR_HEIGHT))
+        .pb_3()
+        .gap_3()
         .child(
             div()
-                .h_12()
+                .h_10()
                 .px_2()
                 .flex()
                 .items_center()
-                .gap_3()
+                .gap_2p5()
                 .child(
                     div()
-                        .size_8()
-                        .rounded_lg()
+                        .size_6()
+                        .rounded_md()
                         .flex()
                         .items_center()
                         .justify_center()
-                        .bg(rgb(color::APRICOT))
-                        .child(glyph(Glyph::Album).text_color(rgb(color::INK))),
+                        .bg(rgb(color::accent()))
+                        .child(
+                            Glyph::Music
+                                .icon()
+                                .size(px(14.0))
+                                .text_color(rgb(color::ink())),
+                        ),
                 )
                 .child(
                     div()
@@ -206,12 +229,13 @@ fn sidebar(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                 .flex()
                 .items_center()
                 .gap_1()
+                .pt_2()
                 .child(
                     nav_row(
                         "settings",
                         Glyph::Settings,
                         labels::SETTINGS,
-                        NAV_WIDTH - 72.0,
+                        NAV_WIDTH - 64.0,
                         app.page == Page::Settings,
                     )
                     .on_click(
@@ -237,7 +261,7 @@ fn sidebar_navigation(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement 
         .size_full()
         .flex()
         .flex_col()
-        .gap_1()
+        .gap_0p5()
         .track_scroll(&app.sidebar_scroll)
         .overflow_y_scroll()
         .child(nav(app, Page::Library, labels::ALL_TRACKS, cx))
@@ -246,7 +270,7 @@ fn sidebar_navigation(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement 
             list.child(nav(app, Page::Folder, labels::FOLDER, cx))
         })
         .when(!app.saved.folder_roots.is_empty(), |list| {
-            list.child(section_label(labels::MUSIC_FOLDERS).px_2().pt_5().pb_1())
+            list.child(section_label(labels::MUSIC_FOLDERS).px_2p5().pt_6().pb_2())
         })
         .children(
             app.saved
@@ -255,7 +279,7 @@ fn sidebar_navigation(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement 
                 .map(|path| folder_branch(app, path, 0.0, cx)),
         )
         .when(!app.saved.playlists.is_empty(), |list| {
-            list.child(section_label(labels::PLAYLISTS).px_2().pt_5().pb_1())
+            list.child(section_label(labels::PLAYLISTS).px_2p5().pt_6().pb_2())
         })
         .children(
             app.saved
@@ -356,24 +380,30 @@ fn nav_row(
         .compact()
         .selected(selected)
         .w(px(width))
+        .h(px(NAV_HEIGHT))
+        .px_2p5()
         .justify_start()
         .overflow_hidden()
         .tooltip(name.to_owned())
+        .text_color(rgb(if selected { color::TEXT } else { color::MUTED }))
         .when(selected, |row| {
-            row.bg(rgb(color::SELECTED))
-                .text_color(rgb(color::APRICOT))
+            row.bg(rgb(color::raised()))
                 .font_weight(FontWeight::SEMIBOLD)
         })
-        .rounded_lg()
+        .rounded_md()
         .child(
             div()
                 .flex()
                 .items_center()
-                .gap_2()
-                .child(glyph(icon))
+                .gap_2p5()
+                .child(
+                    icon.icon()
+                        .size(px(NAV_ICON_SIZE))
+                        .when(selected, |icon| icon.text_color(rgb(color::accent()))),
+                )
                 .child(
                     div()
-                        .w(px(width - 16.0 - ICON_SIZE - 8.0))
+                        .w(px(width - 20.0 - NAV_ICON_SIZE - 10.0))
                         .line_clamp(1)
                         .text_ellipsis()
                         .text_sm()
@@ -446,51 +476,37 @@ fn catalog(app: &Desktop, columns: Columns, cx: &Context<Desktop>) -> impl IntoE
         .flex_1()
         .min_w_0()
         .min_h_0()
-        .px_6()
-        .py_5()
+        .bg(rgb(color::canvas()))
+        .px_8()
+        .pt(px(TITLEBAR_HEIGHT.max(20.0)))
+        .pb_2()
         .child(
             div()
                 .flex()
-                .items_center()
+                .items_end()
                 .justify_between()
-                .gap_4()
+                .gap_6()
+                .pt_2()
                 .pb_5()
                 .when(columns == Columns::Compact, |header| {
-                    header.flex_col().items_start().justify_start().gap_3()
+                    header.flex_col().items_start().justify_start().gap_4()
                 })
                 .child(
                     div()
                         .flex_1()
                         .min_w_0()
                         .max_w_full()
+                        .flex()
+                        .flex_col()
+                        .gap_1()
+                        .child(page_title(title))
                         .child(
                             div()
-                                .flex()
-                                .flex_wrap()
-                                .items_center()
-                                .gap_3()
-                                .child(page_title(title))
-                                .when(!app.visible.is_empty(), |row| {
-                                    row.child(
-                                        Button::new("shuffle-visible")
-                                            .primary()
-                                            .label(labels::SHUFFLE)
-                                            .tooltip(labels::SMART_SHUFFLE)
-                                            .disabled(app.shuffle.starting.is_some())
-                                            .on_click(cx.listener(|app, _, window, cx| {
-                                                app.shuffle_visible(window, cx);
-                                            })),
-                                    )
-                                }),
-                        )
-                        .when(!app.visible.is_empty(), |header| {
-                            header.child(
-                                div()
-                                    .text_sm()
-                                    .text_color(rgb(color::MUTED))
-                                    .child(track_count(app.visible.len())),
-                            )
-                        }),
+                                .text_sm()
+                                .text_color(rgb(color::MUTED))
+                                .when(app.visible.is_empty(), |count| count.invisible())
+                                .child(track_count(app.visible.len())),
+                        ),
                 )
                 .child(
                     div()
@@ -501,20 +517,61 @@ fn catalog(app: &Desktop, columns: Columns, cx: &Context<Desktop>) -> impl IntoE
                             gpui::relative(0.52)
                         })
                         .flex_none()
-                        .rounded_xl()
-                        .px_1()
-                        .py_0p5()
-                        .bg(rgb(color::SURFACE))
+                        .h_9()
+                        .flex()
+                        .items_center()
+                        .rounded_full()
+                        .px_2()
+                        .bg(rgb(color::surface()))
                         .child(
                             Input::new(&app.search)
                                 .appearance(false)
-                                .prefix(glyph(Glyph::Search).text_color(rgb(color::MUTED))),
+                                .prefix(glyph(Glyph::Search).text_color(rgb(color::DIM))),
                         ),
                 ),
         )
-        .child(search_filters(app, cx))
+        .child(
+            div()
+                .flex()
+                .flex_wrap()
+                .items_center()
+                .gap_2()
+                .pb_4()
+                .when(!app.visible.is_empty(), |row| {
+                    row.child(
+                        pill("shuffle-visible")
+                            .bg(rgb(color::accent()))
+                            .text_color(rgb(color::ink()))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .pl_3p5()
+                            .child(
+                                Glyph::Shuffle
+                                    .icon()
+                                    .size(px(16.0))
+                                    .text_color(rgb(color::ink())),
+                            )
+                            .child(labels::SHUFFLE)
+                            .tooltip(|window, cx| {
+                                Tooltip::new(labels::SMART_SHUFFLE).build(window, cx)
+                            })
+                            .map(|shuffle| {
+                                if app.shuffle.starting.is_some() {
+                                    shuffle.opacity(0.5)
+                                } else {
+                                    shuffle.cursor_pointer().on_click(cx.listener(
+                                        |app, _, window, cx| app.shuffle_visible(window, cx),
+                                    ))
+                                }
+                            }),
+                    )
+                })
+                .when(!app.visible.is_empty(), |row| {
+                    row.child(div().w_2().flex_none())
+                })
+                .child(search_filters(app, cx)),
+        )
         .when_some(error, |layout, error| {
-            layout.child(div().pb_3().text_color(rgb(color::APRICOT)).child(error))
+            layout.child(div().pb_3().text_color(rgb(color::accent())).child(error))
         })
         .when(app.visible.is_empty(), |layout| {
             layout.child(
@@ -537,18 +594,19 @@ fn catalog(app: &Desktop, columns: Columns, cx: &Context<Desktop>) -> impl IntoE
                             .ml(px(THUMB_SIZE))
                             .pl_3()
                             .truncate()
-                            .child(labels::TRACK),
-                        (columns != Columns::Compact).then_some(labels::ARTIST),
-                        (columns == Columns::Full).then_some(labels::ALBUM),
-                        labels::TIME,
+                            .child(labels::TRACK.to_uppercase()),
+                        (columns != Columns::Compact).then(|| labels::ARTIST.to_uppercase()),
+                        (columns == Columns::Full).then(|| labels::ALBUM.to_uppercase()),
+                        &labels::TIME.to_uppercase(),
                     )
                     .when(app.page != Page::Folder, |row| {
                         row.child(div().w(px(FAVORITE_WIDTH)).flex_none())
                     })
                     .h(px(HEADER_HEIGHT))
-                    .text_size(px(12.0))
+                    .mb_1()
+                    .text_size(px(11.0))
                     .font_weight(FontWeight::SEMIBOLD)
-                    .text_color(rgb(color::MUTED)),
+                    .text_color(rgb(color::DIM)),
                 )
                 .child(
                     div()
@@ -574,7 +632,7 @@ fn catalog(app: &Desktop, columns: Columns, cx: &Context<Desktop>) -> impl IntoE
 }
 
 fn search_filters(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
-    div().flex().flex_wrap().gap_2().pb_3().children(
+    div().flex().flex_wrap().gap_2().children(
         [
             ("search-all", labels::SEARCH_ALL, SearchFilter::All),
             ("search-songs", labels::SEARCH_SONGS, SearchFilter::Songs),
@@ -588,17 +646,42 @@ fn search_filters(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
         ]
         .into_iter()
         .map(|(id, label, filter)| {
-            Button::new(id)
-                .small()
-                .ghost()
-                .label(label)
-                .selected(app.search_filter == filter)
+            let selected = app.search_filter == filter;
+            pill(id)
+                .child(label)
+                .font_weight(FontWeight::MEDIUM)
+                .cursor_pointer()
+                .map(|chip| {
+                    if selected {
+                        chip.bg(rgb(color::TEXT)).text_color(rgb(color::canvas()))
+                    } else {
+                        chip.bg(rgb(color::surface()))
+                            .text_color(rgb(color::MUTED))
+                            .hover(|chip| {
+                                chip.bg(rgb(color::raised())).text_color(rgb(color::TEXT))
+                            })
+                    }
+                })
                 .on_click(cx.listener(move |app, _, _, cx| {
                     app.search_filter = filter;
                     app.search_visible(cx);
                 }))
         }),
     )
+}
+
+// Shuffle and the filters share one shape so the row reads as a single control strip.
+fn pill(id: &'static str) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id(id)
+        .flex_none()
+        .h(px(PILL_HEIGHT))
+        .px_4()
+        .flex()
+        .items_center()
+        .gap_2()
+        .rounded_full()
+        .text_sm()
 }
 
 fn page_title(title: &str) -> gpui::Div {
@@ -620,8 +703,8 @@ fn track_count(count: usize) -> String {
 
 fn track_columns(
     title: impl IntoElement,
-    artist: Option<&str>,
-    album: Option<&str>,
+    artist: Option<impl Into<SharedString>>,
+    album: Option<impl Into<SharedString>>,
     time: &str,
 ) -> gpui::Div {
     div()
@@ -639,8 +722,7 @@ fn track_columns(
                     .min_w_0()
                     .line_clamp(1)
                     .text_ellipsis()
-                    .text_color(rgb(color::MUTED))
-                    .child(artist.to_owned()),
+                    .child(artist.into()),
             )
         })
         .when_some(album, |row, album| {
@@ -651,8 +733,7 @@ fn track_columns(
                     .min_w_0()
                     .line_clamp(1)
                     .text_ellipsis()
-                    .text_color(rgb(color::MUTED))
-                    .child(album.to_owned()),
+                    .child(album.into()),
             )
         })
         .child(
@@ -660,7 +741,6 @@ fn track_columns(
                 .w(px(TIME_WIDTH))
                 .flex_none()
                 .text_right()
-                .text_color(rgb(color::MUTED))
                 .child(time.to_owned()),
         )
 }
@@ -723,7 +803,11 @@ fn track_row(
                         } else {
                             FontWeight::MEDIUM
                         })
-                        .when(playing, |title| title.text_color(rgb(color::APRICOT)))
+                        .text_color(rgb(if playing {
+                            color::accent()
+                        } else {
+                            color::TEXT
+                        }))
                         .child(title(track).to_owned()),
                 )
                 .when(
@@ -734,21 +818,23 @@ fn track_row(
                                 .line_clamp(1)
                                 .text_ellipsis()
                                 .text_xs()
-                                .text_color(rgb(color::MUTED))
                                 .child(track.artist.clone()),
                         )
                     },
                 ),
         )
         .when(lyric_tooltip.is_some(), |title| {
-            title.child(glyph(Glyph::Lyrics).text_color(rgb(color::APRICOT)))
+            title.child(glyph(Glyph::Lyrics).text_color(rgb(color::accent())))
         });
     let row = track_columns(
         track_title,
-        (columns != Columns::Compact).then_some(track.artist.as_str()),
-        (columns == Columns::Full).then_some(track.album.as_str()),
+        (columns != Columns::Compact).then(|| track.artist.clone()),
+        (columns == Columns::Full).then(|| track.album.clone()),
         &time,
     )
+    .text_sm()
+    .text_color(rgb(color::MUTED))
+    .group("track-row")
     .when(app.page != Page::Folder, |row| {
         row.child(
             div()
@@ -756,12 +842,16 @@ fn track_row(
                 .flex_none()
                 .flex()
                 .justify_end()
+                .when(!favorite, |cell| {
+                    cell.opacity(0.0)
+                        .group_hover("track-row", |cell| cell.opacity(1.0))
+                })
                 .child(
                     Button::new("favorite")
                         .ghost()
                         .compact()
                         .icon(if favorite {
-                            glyph(Glyph::FavoriteFilled).text_color(rgb(color::APRICOT))
+                            glyph(Glyph::FavoriteFilled).text_color(rgb(color::accent()))
                         } else {
                             glyph(Glyph::Favorite).text_color(rgb(color::MUTED))
                         })
@@ -793,9 +883,9 @@ fn track_row(
                 .build(window, cx)
         })
     })
-    .when(playing, |row| row.bg(rgb(color::SELECTED)))
+    .when(playing, |row| row.bg(rgb(color::selected())))
     .cursor_pointer()
-    .hover(|row| row.bg(rgb(color::HOVER)))
+    .hover(|row| row.bg(rgb(color::hover())))
     .on_click(cx.listener(move |app, _, window, cx| app.play_visible(index, window, cx)));
     div()
         .id(("song-menu", track_index))
@@ -814,24 +904,31 @@ fn track_row(
 }
 
 fn artwork(cover: Option<Arc<RenderImage>>, edge: f32, placeholder: Glyph) -> gpui::Div {
+    // Images ignore their parent's clip, so the corner goes on both.
+    let radius = px((edge * 0.08).clamp(5.0, 12.0));
     div()
         .size(px(edge))
         .flex_none()
-        .rounded_lg()
+        .rounded(radius)
         .overflow_hidden()
-        .bg(rgb(color::INK))
+        .bg(rgb(color::raised()))
         .flex()
         .items_center()
         .justify_center()
         .map(|art| {
             if let Some(cover) = cover {
-                art.child(img(cover).size_full().object_fit(ObjectFit::Cover))
+                art.child(
+                    img(cover)
+                        .size_full()
+                        .rounded(radius)
+                        .object_fit(ObjectFit::Cover),
+                )
             } else {
                 art.child(
                     placeholder
                         .icon()
                         .size(px(edge * 0.42))
-                        .text_color(rgb(color::APRICOT)),
+                        .text_color(rgb(color::DIM)),
                 )
             }
         })
@@ -839,10 +936,10 @@ fn artwork(cover: Option<Arc<RenderImage>>, edge: f32, placeholder: Glyph) -> gp
 
 fn section_label(text: &'static str) -> gpui::Div {
     div()
-        .text_xs()
+        .text_size(px(11.0))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(rgb(color::MUTED))
-        .child(text)
+        .text_color(rgb(color::DIM))
+        .child(text.to_uppercase())
 }
 
 pub(crate) fn panel_empty(icon: Glyph, message: &'static str) -> gpui::Div {
@@ -858,7 +955,16 @@ pub(crate) fn panel_empty(icon: Glyph, message: &'static str) -> gpui::Div {
         .text_sm()
         .text_center()
         .text_color(rgb(color::MUTED))
-        .child(glyph(icon).text_color(rgb(color::APRICOT)))
+        .child(
+            div()
+                .size_12()
+                .rounded_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(rgb(color::surface()))
+                .child(glyph(icon).text_color(rgb(color::accent()))),
+        )
         .child(message)
 }
 

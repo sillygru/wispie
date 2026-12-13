@@ -1,6 +1,6 @@
 //! Cover decoding, reduction, blur and deterministic colour clustering.
 
-use image::{DynamicImage, ImageDecoder, ImageReader, Rgb, RgbImage};
+use image::{DynamicImage, ImageDecoder, ImageReader, Rgb, RgbImage, RgbaImage};
 use serde_json::json;
 use std::io::Cursor;
 use std::path::Path;
@@ -29,10 +29,7 @@ fn run_bytes(bytes: &[u8]) -> Result<serde_json::Value, String> {
         let (width, height) = thumbnail_size(source.width(), source.height());
         resize_nearest(&source, width, height)
     };
-    let blurred = blur(&resized, 2);
-    let pixels: Vec<[u8; 3]> = blurred.pixels().map(|p| p.0).collect();
-    let mut clusters = kmeans(&pixels, 5, 20);
-    clusters.sort_by_key(|cluster| std::cmp::Reverse(cluster.1));
+    let clusters = clusters(&resized);
     let total: usize = clusters.iter().map(|cluster| cluster.1).sum();
     let selected = select_accent(&clusters, total);
     let mut mixed = [0u64; 3];
@@ -57,6 +54,29 @@ fn run_bytes(bytes: &[u8]) -> Result<serde_json::Value, String> {
         "isNeutral": selected.1,
         "mixedColor": {"r": mixed[0], "g": mixed[1], "b": mixed[2]},
     }))
+}
+
+/// The accent the Flutter player derives from a cover, for clients that already hold its pixels.
+/// Returns the colour and whether the cover was too neutral to carry one.
+pub fn cover_accent(cover: &RgbaImage) -> ([u8; 3], bool) {
+    let (width, height) = thumbnail_size(cover.width().max(1), cover.height().max(1));
+    let rgb = RgbImage::from_fn(width, height, |x, y| {
+        let sx = sample_coordinate(x, cover.width(), width);
+        let sy = sample_coordinate(y, cover.height(), height);
+        let [r, g, b, _] = cover.get_pixel(sx, sy).0;
+        Rgb([r, g, b])
+    });
+    let clusters = clusters(&rgb);
+    let total = clusters.iter().map(|cluster| cluster.1).sum();
+    select_accent(&clusters, total)
+}
+
+fn clusters(resized: &RgbImage) -> Vec<([u8; 3], usize)> {
+    let blurred = blur(resized, 2);
+    let pixels: Vec<[u8; 3]> = blurred.pixels().map(|p| p.0).collect();
+    let mut clusters = kmeans(&pixels, 5, 20);
+    clusters.sort_by_key(|cluster| std::cmp::Reverse(cluster.1));
+    clusters
 }
 
 fn select_accent(clusters: &[([u8; 3], usize)], total: usize) -> ([u8; 3], bool) {

@@ -54,11 +54,17 @@ pub fn load_cover_thumbnail(
     let cache = cache.map(|path| path.join(CACHE_DIRECTORY));
     let cache = cache.as_deref();
     let from_file = |path: &Path| thumbnail_from_file(path, cache, edge);
-    if let Some(image) = stored.and_then(from_file) {
+    let track = track.filter(|path| !formats::is_video_path(path));
+    // A folder scan records the folder's cover for every track beside it; the file's own picture
+    // is more specific. Covers kept elsewhere (the extracted-cover cache) still win.
+    let folder_art = stored
+        .zip(track)
+        .is_some_and(|(stored, track)| stored.parent() == track.parent());
+    if let Some(image) = stored.filter(|_| !folder_art).and_then(from_file) {
         return Some(image);
     }
 
-    let track = track.filter(|path| !formats::is_video_path(path))?;
+    let track = track?;
     let mut recover_from_audio = true;
     let embedded = cached_thumbnail(track, cache, edge, || {
         let picture = match meta::read_cover_picture(track) {

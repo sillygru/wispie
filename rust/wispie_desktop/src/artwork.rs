@@ -1,7 +1,7 @@
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
 
 use gpui::{App, Asset, RenderImage, Window};
-use wispie_core::{LibraryTrack, load_cover_thumbnail};
+use wispie_core::{LibraryTrack, cover_accent, load_cover_thumbnail};
 
 use crate::{library::local_path, settings::APP_ID};
 
@@ -11,10 +11,39 @@ const SMALL_LIMIT: usize = 256;
 const LARGE_LIMIT: usize = 8;
 const LOAD_LIMIT: usize = 6;
 
+// Keyed by track and cover together: a folder cover is shared by every track beside it.
 #[derive(Clone, PartialEq, Eq, Hash)]
-enum Source {
-    Cover(String, u32),
-    Track(String, u32),
+struct Source {
+    track: String,
+    cover: Option<String>,
+    edge: u32,
+}
+
+impl Source {
+    fn new(track: &LibraryTrack, edge: u32) -> Self {
+        let cover = track
+            .cover
+            .as_ref()
+            .filter(|path| !path.is_empty() && (!path.contains("://") || path.starts_with("file:")))
+            .cloned();
+        Self {
+            track: track.path.clone(),
+            cover,
+            edge,
+        }
+    }
+
+    fn load(&self) -> Option<image::RgbaImage> {
+        let track = local_path(&self.track);
+        let stored = self.cover.as_deref().and_then(local_path);
+        let cache = cache_directory();
+        load_cover_thumbnail(
+            track.as_deref(),
+            stored.as_deref(),
+            cache.as_deref(),
+            self.edge,
+        )
+    }
 }
 
 struct Thumbnail;
@@ -29,17 +58,29 @@ impl Asset for Thumbnail {
     )]
     fn load(source: Source, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
         async move {
-            let (track, stored, edge) = match source {
-                Source::Cover(path, edge) => (None, local_path(&path), edge),
-                Source::Track(path, edge) => (local_path(&path), None, edge),
-            };
-            let cache = cache_directory();
-            let mut pixels =
-                load_cover_thumbnail(track.as_deref(), stored.as_deref(), cache.as_deref(), edge)?;
+            let mut pixels = source.load()?;
             for pixel in pixels.pixels_mut() {
                 pixel.0.swap(0, 2);
             }
             Some(Arc::new(RenderImage::new([image::Frame::new(pixels)])))
+        }
+    }
+}
+
+struct Accent;
+
+impl Asset for Accent {
+    type Source = Source;
+    type Output = Option<([u8; 3], bool)>;
+
+    #[allow(
+        clippy::manual_async_fn,
+        reason = "The future must not capture the GPUI app"
+    )]
+    fn load(source: Source, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
+        async move {
+            let pixels = source.load()?;
+            Some(cover_accent(&pixels))
         }
     }
 }
@@ -94,16 +135,17 @@ impl Artwork {
         cx: &mut App,
     ) -> Option<Arc<RenderImage>> {
         let edge = if large { LARGE_EDGE } else { SMALL_EDGE };
-        if let Some(path) = track
-            .cover
-            .as_ref()
-            .filter(|path| !path.is_empty() && (!path.contains("://") || path.starts_with("file:")))
-            && let Some(image) =
-                self.request(Source::Cover(path.clone(), edge), edge, window, cx)?
-        {
-            return Some(image);
-        }
-        self.request(Source::Track(track.path.clone(), edge), edge, window, cx)?
+        self.request(Source::new(track, edge), edge, window, cx)?
+    }
+
+    /// The cover's accent colour and whether it was neutral; `None` until it is known.
+    pub fn accent(
+        &self,
+        track: &LibraryTrack,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<Option<([u8; 3], bool)>> {
+        window.use_asset::<Accent>(&Source::new(track, SMALL_EDGE), cx)
     }
 
     fn request(
@@ -126,9 +168,10 @@ impl Artwork {
         } else {
             SMALL_LIMIT
         };
-        let bucket = self.entries.iter().filter(|(source, _)| match source {
-            Source::Cover(_, size) | Source::Track(_, size) => *size == edge,
-        });
+        let bucket = self
+            .entries
+            .iter()
+            .filter(|(source, _)| source.edge == edge);
         if bucket.clone().count() >= limit
             && let Some((old_source, _)) = bucket
                 .filter(|(_, entry)| !entry.pending)

@@ -1,20 +1,17 @@
 use gpui::{Context, FontWeight, IntoElement, MouseButton, RenderImage, div, prelude::*, px, rgb};
-use gpui_component::{
-    Disableable, Sizable,
-    button::{Button, ButtonVariants},
-    slider::Slider,
-    tooltip::Tooltip,
-};
+use gpui_component::{Disableable, Sizable, button::Button, slider::Slider, tooltip::Tooltip};
 use std::sync::Arc;
 
 use super::{Desktop, Glyph, artwork, color, glyph, icon_button, labels, time_label};
 use crate::library::title;
 
-const TRANSPORT_THUMB: f32 = 42.0;
-const PLAY_SIZE: f32 = 40.0;
+const TRANSPORT_THUMB: f32 = 52.0;
+const TRANSPORT_HEIGHT: f32 = 84.0;
+const PLAY_SIZE: f32 = 38.0;
+const SKIP_SIZE: f32 = 34.0;
 const TIME_WIDTH: f32 = 44.0;
-const SEEK_MAX_WIDTH: f32 = 560.0;
-const VOLUME_WIDTH: f32 = 120.0;
+const SEEK_MAX_WIDTH: f32 = 600.0;
+const VOLUME_WIDTH: f32 = 112.0;
 
 pub fn render(
     app: &Desktop,
@@ -25,12 +22,12 @@ pub fn render(
     let current = app.playback.current();
     div()
         .flex_none()
+        .h(px(TRANSPORT_HEIGHT))
         .flex()
         .items_center()
-        .gap_4()
-        .px_5()
-        .py_2p5()
-        .bg(rgb(color::SURFACE))
+        .gap_6()
+        .px_4()
+        .bg(rgb(color::sidebar()))
         .child(
             div()
                 .flex_1()
@@ -52,6 +49,7 @@ pub fn render(
                                 .text_ellipsis()
                                 .text_sm()
                                 .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgb(color::TEXT))
                                 .child(current.map_or(labels::NOTHING_PLAYING, title).to_owned()),
                         )
                         .when_some(current, |label, track| {
@@ -74,7 +72,7 @@ pub fn render(
                 .flex()
                 .flex_col()
                 .items_center()
-                .gap_1()
+                .gap_0p5()
                 .child(playback_controls(app, cx))
                 .child(timeline(app, cx)),
         )
@@ -86,13 +84,27 @@ pub fn render(
                 .items_center()
                 .justify_end()
                 .gap_2()
+                .child(
+                    icon_button("lyrics", Glyph::Lyrics, labels::LYRICS)
+                        .mr_2()
+                        .when(app.lyrics_open, |button| {
+                            button
+                                .bg(rgb(color::raised()))
+                                .text_color(rgb(color::accent()))
+                        })
+                        .on_click(cx.listener(|app, _, window, cx| app.toggle_lyrics(window, cx))),
+                )
                 .child(mute_button(app, cx))
                 .child(
                     div()
                         .id("volume")
                         .w(px(VOLUME_WIDTH))
                         .tooltip(|window, cx| Tooltip::new(labels::VOLUME).build(window, cx))
-                        .child(Slider::new(&app.volume).bg(rgb(color::APRICOT))),
+                        .child(
+                            Slider::new(&app.volume)
+                                .bg(rgb(color::TEXT))
+                                .text_color(rgb(color::TEXT)),
+                        ),
                 )
                 .child(
                     icon_button(
@@ -104,10 +116,11 @@ pub fn render(
                             labels::SHOW_PLAYER_PANEL
                         },
                     )
+                    .ml_2()
                     .when(panel_visible, |button| {
                         button
-                            .bg(rgb(color::SELECTED))
-                            .text_color(rgb(color::APRICOT))
+                            .bg(rgb(color::raised()))
+                            .text_color(rgb(color::accent()))
                     })
                     .on_click(cx.listener(|app, _, window, cx| app.toggle_panel(window, cx))),
                 ),
@@ -120,17 +133,20 @@ fn playback_controls(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
     div()
         .flex()
         .items_center()
-        .gap_3()
+        .gap_4()
         .child(
             icon_button("previous", Glyph::Previous, labels::PREVIOUS)
+                .with_size(px(SKIP_SIZE))
+                .rounded_full()
                 .disabled(!playback.current.is_some_and(|index| index > 0))
                 .on_click(cx.listener(|app, _, window, cx| app.previous(window, cx))),
         )
         .child(
             Button::new("play-pause")
-                .primary()
                 .with_size(px(PLAY_SIZE))
                 .rounded_full()
+                .bg(rgb(color::TEXT))
+                .text_color(rgb(color::canvas()))
                 .icon(glyph(if playing { Glyph::Pause } else { Glyph::Play }))
                 .tooltip(if playing { labels::PAUSE } else { labels::PLAY })
                 .disabled(playback.current().is_none() && app.visible.is_empty())
@@ -138,6 +154,8 @@ fn playback_controls(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
         )
         .child(
             icon_button("next", Glyph::Next, labels::NEXT)
+                .with_size(px(SKIP_SIZE))
+                .rounded_full()
                 .disabled(
                     !playback
                         .current
@@ -156,8 +174,8 @@ fn timeline(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
         .flex()
         .items_center()
         .gap_2()
-        .text_xs()
-        .text_color(rgb(color::MUTED))
+        .text_size(px(11.0))
+        .text_color(rgb(color::DIM))
         .child(
             div()
                 .w(px(TIME_WIDTH))
@@ -188,7 +206,7 @@ fn timeline(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
                 )
                 .child(
                     Slider::new(&app.seek)
-                        .bg(rgb(color::APRICOT))
+                        .bg(rgb(color::accent()))
                         .text_color(rgb(color::TEXT))
                         .disabled(!app.can_seek()),
                 ),

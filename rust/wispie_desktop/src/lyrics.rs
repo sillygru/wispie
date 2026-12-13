@@ -8,10 +8,7 @@ use gpui::{
     Context, EventEmitter, FontWeight, HighlightStyle, ListAlignment, ListOffset, ListState,
     Render, Rgba, SharedString, StyledText, Task, Window, div, list, prelude::*, px, rgb,
 };
-use gpui_component::{
-    button::{Button, ButtonVariants},
-    scroll::ScrollableElement,
-};
+use gpui_component::button::{Button, ButtonVariants};
 use wispie_core::lyrics_track::{LyricLine, TrackLyrics, read_sidecar};
 
 use crate::{icons::Glyph, labels, library::local_path, view};
@@ -20,13 +17,27 @@ const FOLLOW_PAUSE: Duration = Duration::from_secs(4);
 const ACTIVE_LINE_ANCHOR: f32 = 0.30;
 const SCROLL_RATE: f32 = 12.0;
 const SCROLL_EPSILON: f32 = 0.5;
-const LINE_FADE: Duration = Duration::from_millis(170);
+const LINE_FADE: Duration = Duration::from_millis(260);
 const MAX_CLOCK_DRIFT_US: i64 = 32_000;
 const CLOCK_SETTLE_US: f32 = 150_000.0;
 const CLOCK_JUMP_US: i64 = 180_000;
 const SWEEP_SOFTNESS: f32 = 0.28;
 const TRAIL_US: i64 = 240_000;
 const DEFAULT_WORD_US: i64 = 420_000;
+const LYRIC_SIZE: f32 = 36.0;
+const PLAIN_LYRIC_SIZE: f32 = 24.0;
+const BREAK_SIZE: f32 = 22.0;
+const LINE_GAP: f32 = 14.0;
+const PLAIN_LINE_GAP: f32 = 6.0;
+const UNSUNG_ALPHA: f32 = 0.38;
+const UPCOMING_ALPHA: f32 = 0.42;
+const SUNG_ALPHA: f32 = 0.26;
+const DISTANCE_FALLOFF: f32 = 0.07;
+const FAR_ALPHA: f32 = 0.12;
+const PLAIN_ALPHA: f32 = 0.88;
+const EDGE_FADE: f32 = 96.0;
+const LIST_TAIL: f32 = 420.0;
+const BREAK_MARK: &str = "\u{2022} \u{2022} \u{2022}";
 
 struct LyricFrame {
     at: Instant,
@@ -272,8 +283,29 @@ fn lerp_rgba(from: Rgba, to: Rgba, t: f32) -> Rgba {
         r: from.r + (to.r - from.r) * t,
         g: from.g + (to.g - from.g) * t,
         b: from.b + (to.b - from.b) * t,
-        a: 1.0,
+        a: from.a + (to.a - from.a) * t,
     }
+}
+
+fn text_alpha(alpha: f32) -> Rgba {
+    Rgba {
+        a: alpha,
+        ..rgb(view::color::TEXT)
+    }
+}
+
+// Lines fade with distance from the sung one; lines already sung sit lower than those ahead.
+fn resting_alpha(index: usize, active: Option<usize>) -> f32 {
+    let Some(active) = active else {
+        return UPCOMING_ALPHA;
+    };
+    let distance = index.abs_diff(active).saturating_sub(1) as f32;
+    let base = if index < active {
+        SUNG_ALPHA
+    } else {
+        UPCOMING_ALPHA
+    };
+    (base - distance * DISTANCE_FALLOFF).max(FAR_ALPHA)
 }
 
 fn smoothstep(t: f32) -> f32 {
@@ -304,9 +336,8 @@ fn build_word_highlights(
     let mut ranges: Vec<(Range<usize>, HighlightStyle)> = Vec::new();
     let len = line.text.len();
     let c_text = lerp_rgba(inactive, rgb(view::color::TEXT), emphasis);
-    let c_apricot = lerp_rgba(inactive, rgb(view::color::APRICOT), emphasis);
-    let muted = lerp_rgba(rgb(view::color::MUTED), rgb(view::color::TEXT), 0.20);
-    let c_muted = lerp_rgba(inactive, muted, emphasis);
+    let c_apricot = lerp_rgba(inactive, rgb(view::color::accent()), emphasis);
+    let c_muted = lerp_rgba(inactive, text_alpha(UNSUNG_ALPHA), emphasis);
 
     for (idx, word) in line.words.iter().enumerate() {
         let start = word
@@ -353,6 +384,23 @@ fn build_word_highlights(
     ranges
 }
 
+// Lines dissolve into the panel at both edges instead of being cut by them.
+fn edge_fade(top: bool) -> gpui::Div {
+    let solid = rgb(view::color::stage());
+    let clear = Rgba { a: 0.0, ..solid };
+    div()
+        .absolute()
+        .left_0()
+        .right_0()
+        .h(px(EDGE_FADE))
+        .map(|fade| if top { fade.top_0() } else { fade.bottom_0() })
+        .bg(gpui::linear_gradient(
+            if top { 180.0 } else { 0.0 },
+            gpui::linear_color_stop(solid, 0.0),
+            gpui::linear_color_stop(clear, 1.0),
+        ))
+}
+
 impl Render for LyricsPane {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let lyrics = match &self.lyrics {
@@ -396,12 +444,10 @@ impl Render for LyricsPane {
             .child(
                 list(self.list.clone(), move |index, _, _| {
                     let line = &lyrics.lines[index];
-                    let inactive = if !timed {
-                        rgb(view::color::TEXT)
-                    } else if active.is_some_and(|current| index < current) {
-                        rgb(view::color::DIM)
+                    let inactive = if timed {
+                        text_alpha(resting_alpha(index, active))
                     } else {
-                        rgb(view::color::MUTED)
+                        text_alpha(PLAIN_ALPHA)
                     };
                     let emphasis = if active == Some(index) {
                         mix
@@ -410,38 +456,46 @@ impl Render for LyricsPane {
                     } else {
                         0.0
                     };
-                    let mut text = StyledText::new(line_text[index].clone());
-                    if emphasis > 0.0 && !line.words.is_empty() {
-                        text = text.with_highlights(build_word_highlights(
-                            line,
-                            position_us,
-                            inactive,
-                            emphasis,
-                        ));
-                    }
+                    let instrumental = line.text.trim().is_empty();
+                    let text = if instrumental {
+                        StyledText::new(BREAK_MARK)
+                    } else {
+                        let text = StyledText::new(line_text[index].clone());
+                        if emphasis > 0.0 && !line.words.is_empty() {
+                            text.with_highlights(build_word_highlights(
+                                line,
+                                position_us,
+                                inactive,
+                                emphasis,
+                            ))
+                        } else {
+                            text
+                        }
+                    };
 
                     let start_us = line.start_us;
                     let entity = entity.clone();
+                    let last = index + 1 == lyrics.lines.len();
 
                     div()
                         .id(index)
                         .w_full()
                         .min_w_0()
-                        .px_3()
-                        .py_2()
-                        .my_0p5()
-                        .rounded_xl()
-                        .text_base()
-                        .line_height(gpui::relative(1.42))
+                        .py(px(if timed { LINE_GAP } else { PLAIN_LINE_GAP }))
+                        .when(index == 0, |row| row.pt(px(EDGE_FADE)))
+                        .when(last, |row| row.pb(px(LIST_TAIL)))
+                        .text_size(px(if timed { LYRIC_SIZE } else { PLAIN_LYRIC_SIZE }))
+                        .line_height(gpui::relative(1.18))
                         .font_weight(if timed {
-                            FontWeight::SEMIBOLD
+                            FontWeight::BOLD
                         } else {
-                            FontWeight::NORMAL
+                            FontWeight::MEDIUM
                         })
+                        .when(instrumental, |row| row.text_size(px(BREAK_SIZE)))
                         .text_color(lerp_rgba(inactive, rgb(view::color::TEXT), emphasis))
                         .when_some(start_us, |row, start| {
                             row.cursor_pointer()
-                                .hover(|row| row.bg(rgb(view::color::HOVER)))
+                                .hover(|row| row.text_color(text_alpha(0.9)))
                                 .on_click(move |_, _, cx| {
                                     entity.update(cx, |pane, cx| {
                                         pane.manual_scroll_until = None;
@@ -454,27 +508,38 @@ impl Render for LyricsPane {
                         .child(text)
                         .into_any_element()
                 })
-                .size_full()
-                .pr_2(),
+                .size_full(),
             )
-            .vertical_scrollbar(&self.list)
+            .child(edge_fade(true))
+            .child(edge_fade(false))
             .when(manual_paused, |pane| {
                 pane.child(
-                    div().absolute().bottom_3().right_4().child(
-                        Button::new("follow-lyrics")
-                            .primary()
-                            .compact()
-                            .rounded_full()
-                            .bg(rgb(view::color::APRICOT))
-                            .text_color(rgb(view::color::INK))
-                            .label(labels::FOLLOW_LYRICS)
-                            .on_click(cx.listener(|pane, _, _, cx| {
-                                pane.manual_scroll_until = None;
-                                pane.snap_follow = true;
-                                pane.follow_active(Duration::ZERO);
-                                cx.notify();
-                            })),
-                    ),
+                    div()
+                        .absolute()
+                        .bottom_4()
+                        .w_full()
+                        .flex()
+                        .justify_center()
+                        .child(
+                            // Occluding keeps the click from also landing on the line underneath.
+                            div().occlude().child(
+                                Button::new("follow-lyrics")
+                                    .primary()
+                                    .rounded_full()
+                                    .px_5()
+                                    .shadow_lg()
+                                    .bg(rgb(view::color::accent()))
+                                    .text_color(rgb(view::color::ink()))
+                                    .label(labels::FOLLOW_LYRICS)
+                                    .on_click(cx.listener(|pane, _, _, cx| {
+                                        cx.stop_propagation();
+                                        pane.manual_scroll_until = None;
+                                        pane.snap_follow = true;
+                                        pane.follow_active(Duration::ZERO);
+                                        cx.notify();
+                                    })),
+                            ),
+                        ),
                 )
             })
             .into_any_element()

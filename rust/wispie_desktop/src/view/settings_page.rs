@@ -1,4 +1,4 @@
-use gpui::{Context, FontWeight, IntoElement, SharedString, canvas, div, prelude::*, rgb};
+use gpui::{Context, FontWeight, IntoElement, SharedString, canvas, div, prelude::*, px, rgb};
 use gpui_component::{
     Disableable,
     button::{Button, ButtonVariants},
@@ -7,8 +7,10 @@ use gpui_component::{
     switch::Switch,
 };
 
-use super::{Desktop, Glyph, color, glyph, icon_button, labels, page_title};
+use super::{Desktop, Glyph, TITLEBAR_HEIGHT, color, glyph, icon_button, labels, page_title};
 use crate::shuffle::DISCOVERY_DIVISIONS;
+
+const SETTINGS_MAX_WIDTH: f32 = 760.0;
 
 pub fn render(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
     let busy = app.loading_library || app.loading_folder;
@@ -23,14 +25,16 @@ pub fn render(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                 .size_full()
                 .overflow_y_scroll()
                 .track_scroll(&app.settings_scroll)
-                .px_6()
-                .py_5()
+                .px_8()
+                .pt(px(TITLEBAR_HEIGHT.max(20.0) + 8.0))
+                .pb_6()
+                .max_w(px(SETTINGS_MAX_WIDTH))
                 .flex()
                 .flex_col()
                 .gap_5()
                 .child(page_title(labels::SETTINGS))
                 .when_some(app.library_error.clone(), |pane, error| {
-                    pane.child(div().text_color(rgb(color::APRICOT)).child(error))
+                    pane.child(div().text_color(rgb(color::accent())).child(error))
                 })
                 .child(shuffle_settings(app, cx))
                 .child(
@@ -63,9 +67,9 @@ pub fn render(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                                 .gap_3()
                                 .px_3()
                                 .py_2()
-                                .bg(rgb(color::SIDEBAR))
+                                .bg(rgb(color::surface()))
                                 .rounded_lg()
-                                .child(glyph(Glyph::Folder).text_color(rgb(color::APRICOT)))
+                                .child(glyph(Glyph::Folder).text_color(rgb(color::accent())))
                                 .child(
                                     div()
                                         .flex_1()
@@ -88,7 +92,7 @@ pub fn render(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                                                 div()
                                                     .truncate()
                                                     .text_xs()
-                                                    .text_color(rgb(color::APRICOT))
+                                                    .text_color(rgb(color::accent()))
                                                     .child(issue.clone()),
                                             )
                                         }),
@@ -187,8 +191,8 @@ fn discovery_slider(app: &Desktop) -> gpui::Div {
                 .flex()
                 .child(
                     Slider::new(&app.shuffle.discovery)
-                        .bg(rgb(color::APRICOT))
-                        .text_color(rgb(color::APRICOT)),
+                        .bg(rgb(color::accent()))
+                        .text_color(rgb(color::accent())),
                 )
                 .child(
                     canvas(
@@ -236,7 +240,7 @@ fn card(title: &'static str) -> gpui::Div {
         .flex_col()
         .gap_4()
         .rounded_xl()
-        .bg(rgb(color::SURFACE))
-        .p_4()
-        .child(div().font_weight(FontWeight::BOLD).child(title))
+        .bg(rgb(color::sidebar()))
+        .p_5()
+        .child(div().text_lg().font_weight(FontWeight::BOLD).child(title))
 }

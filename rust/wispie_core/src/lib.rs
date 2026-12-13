@@ -77,6 +77,7 @@ pub use db::{
     Library, LibraryList, LibraryPlaylist, LibraryPlaylistSong, LibraryTrack, SmartShuffleSettings,
     SyncApplyResult, LIBRARY_DATA_FILE, LIBRARY_STATS_FILE,
 };
+pub use palette::cover_accent;
 pub use recommendations::{
     Recommendation, RecommendationListen, RecommendationRefresh, RecommendationTrack,
 };

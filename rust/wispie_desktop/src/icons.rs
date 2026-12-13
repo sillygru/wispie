@@ -60,4 +60,5 @@ icons! {
     ArrowDown => "icons/arrow-down.svg",
     ArrowRight => "icons/arrow-right.svg",
     Remove => "icons/remove.svg",
+    Shuffle => "icons/shuffle.svg",
 }

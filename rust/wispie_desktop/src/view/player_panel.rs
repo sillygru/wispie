@@ -3,150 +3,89 @@ use std::{ops::Range, sync::Arc, time::Duration};
 use gpui::{
     Context, FontWeight, IntoElement, RenderImage, Window, div, prelude::*, px, rgb, uniform_list,
 };
-use gpui_component::{
-    Selectable,
-    button::{Button, ButtonVariants},
-    scroll::ScrollableElement,
-};
+use gpui_component::scroll::ScrollableElement;
 
-use super::{Desktop, Glyph, PLAYER_WIDTH, PanelTab, artwork, color, glyph, labels, panel_empty};
+use super::{Desktop, Glyph, PLAYER_WIDTH, TITLEBAR_HEIGHT, artwork, color, labels, panel_empty};
 use crate::library::title;
 
-const COVER_SIZE: f32 = 172.0;
-const QUEUE_THUMB: f32 = 36.0;
-const QUEUE_ROW_HEIGHT: f32 = 52.0;
+const CONTENT_WIDTH: f32 = PLAYER_WIDTH - 40.0;
+const QUEUE_THUMB: f32 = 40.0;
+const QUEUE_ROW_HEIGHT: f32 = 56.0;
 
 pub fn render(
     app: &Desktop,
     cover: Option<Arc<RenderImage>>,
-    thumb: Option<Arc<RenderImage>>,
     cx: &Context<Desktop>,
 ) -> impl IntoElement {
-    let queue = app.panel_tab == PanelTab::Queue;
     div()
         .w(px(PLAYER_WIDTH))
         .flex_none()
         .flex()
         .flex_col()
         .min_h_0()
-        .p_4()
-        .gap_3()
-        .bg(rgb(color::SIDEBAR))
-        .child(
-            div()
-                .flex()
-                .gap_1()
-                .p_1()
-                .rounded_xl()
-                .bg(rgb(color::CANVAS))
-                .child(tab(app, PanelTab::Queue, Glyph::Queue, labels::QUEUE, cx))
-                .child(tab(
-                    app,
-                    PanelTab::Lyrics,
-                    Glyph::Lyrics,
-                    labels::LYRICS,
-                    cx,
-                )),
-        )
-        .child(track_card(app, queue, cover, thumb))
+        .px_5()
+        .pt(px(TITLEBAR_HEIGHT.max(16.0)))
+        .pb_3()
+        .gap_4()
+        .bg(rgb(color::sidebar()))
+        .child(heading(labels::NOW_PLAYING))
+        .child(track_card(app, cover))
+        .child(heading(labels::QUEUE).pt_2())
         .child(
             div()
                 .flex_1()
                 .min_h_0()
                 .relative()
-                .when(queue, |panel| panel.child(queue_list(app, cx)))
-                .when(!queue, |panel| panel.child(app.lyrics.clone())),
+                .child(queue_list(app, cx)),
         )
 }
 
-fn tab(
-    app: &Desktop,
-    tab: PanelTab,
-    icon: Glyph,
-    label: &'static str,
-    cx: &Context<Desktop>,
-) -> Button {
-    let selected = app.panel_tab == tab;
-    Button::new(label)
-        .ghost()
-        .flex_1()
-        .compact()
-        .selected(selected)
-        .icon(glyph(icon))
-        .label(label)
-        .when(selected, |button| {
-            button.bg(rgb(color::APRICOT)).text_color(rgb(color::INK))
-        })
-        .on_click(cx.listener(move |app, _, _, cx| app.select_panel(tab, cx)))
-}
-
-fn track_card(
-    app: &Desktop,
-    expanded: bool,
-    cover: Option<Arc<RenderImage>>,
-    thumb: Option<Arc<RenderImage>>,
-) -> gpui::Div {
-    let track = app.playback.current();
-    let metadata = div()
-        .min_w_0()
-        .flex()
-        .flex_col()
-        .gap_1()
-        .when(expanded, |metadata| metadata.text_center())
-        .child(
-            div()
-                .font_weight(FontWeight::BOLD)
-                .when(expanded, |title| title.text_lg())
-                .when(!expanded, |title| title.text_sm().truncate())
-                .child(track.map_or(labels::NOTHING_PLAYING, title).to_owned()),
-        )
-        .when_some(track, |metadata, track| {
-            metadata.child(
-                div()
-                    .text_xs()
-                    .text_color(rgb(color::MUTED))
-                    .when(!expanded, |artist| artist.truncate())
-                    .child(track.artist.clone()),
-            )
-        });
-
-    if !expanded {
-        return div()
-            .flex()
-            .items_center()
-            .gap_3()
-            .px_3()
-            .py_2()
-            .rounded_xl()
-            .bg(rgb(color::WARM_SURFACE))
-            .child(artwork(thumb, QUEUE_THUMB, Glyph::Album))
-            .child(metadata.flex_1());
-    }
+fn heading(label: &'static str) -> gpui::Div {
     div()
-        .w_full()
+        .mb_neg_1()
+        .text_size(px(11.0))
+        .font_weight(FontWeight::SEMIBOLD)
+        .text_color(rgb(color::DIM))
+        .child(label.to_uppercase())
+}
+
+// Text gets fixed widths: in this column it would otherwise be measured at almost none.
+fn track_card(app: &Desktop, cover: Option<Arc<RenderImage>>) -> gpui::Div {
+    let track = app.playback.current();
+    div()
+        .w(px(CONTENT_WIDTH))
         .flex_none()
         .flex()
         .flex_col()
-        .gap_3()
-        .p_4()
-        .rounded_2xl()
-        .bg(rgb(color::WARM_SURFACE))
+        .gap_4()
+        .child(artwork(cover, CONTENT_WIDTH, Glyph::Album))
         .child(
             div()
-                .text_xs()
-                .text_center()
-                .font_weight(FontWeight::BOLD)
-                .text_color(rgb(color::APRICOT))
-                .child(labels::NOW_PLAYING),
+                .w(px(CONTENT_WIDTH))
+                .flex()
+                .flex_col()
+                .gap_1()
+                .child(
+                    div()
+                        .w(px(CONTENT_WIDTH))
+                        .line_clamp(2)
+                        .text_ellipsis()
+                        .text_lg()
+                        .line_height(gpui::relative(1.25))
+                        .font_weight(FontWeight::BOLD)
+                        .child(track.map_or(labels::NOTHING_PLAYING, title).to_owned()),
+                )
+                .when_some(track, |text, track| {
+                    text.child(
+                        div()
+                            .w(px(CONTENT_WIDTH))
+                            .truncate()
+                            .text_sm()
+                            .text_color(rgb(color::MUTED))
+                            .child(track.artist.clone()),
+                    )
+                }),
         )
-        .child(
-            div().flex().justify_center().child(
-                artwork(cover, COVER_SIZE, Glyph::Album)
-                    .rounded_2xl()
-                    .shadow_lg(),
-            ),
-        )
-        .child(metadata)
 }
 
 fn queue_list(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
@@ -185,15 +124,15 @@ fn queue_row(
     Some(
         div()
             .id(index)
+            .w_full()
             .h(px(QUEUE_ROW_HEIGHT))
             .rounded_lg()
             .flex()
             .items_center()
             .gap_3()
-            .pl_2()
-            .pr_3()
+            .px_2()
             .cursor_pointer()
-            .hover(|row| row.bg(rgb(color::HOVER)))
+            .hover(|row| row.bg(rgb(color::surface())))
             .child(artwork(cover, QUEUE_THUMB, Glyph::Music))
             .child(
                 div()
@@ -208,6 +147,7 @@ fn queue_row(
                             .text_ellipsis()
                             .text_sm()
                             .font_weight(FontWeight::MEDIUM)
+                            .text_color(rgb(color::TEXT))
                             .child(title(track).to_owned()),
                     )
                     .child(

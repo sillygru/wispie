@@ -7,6 +7,7 @@ mod settings;
 mod shuffle;
 mod song_actions;
 mod stats;
+mod theme;
 mod view;
 
 mod labels {
@@ -23,8 +24,8 @@ use std::{
 use gpui::{
     App, AppContext, Application, Bounds, Context, Entity, FocusHandle, KeyBinding, Menu, MenuItem,
     PathPromptOptions, Render, ScrollHandle, ScrollStrategy, Subscription, Task, TitlebarOptions,
-    UniformListScrollHandle, Window, WindowBounds, WindowOptions, actions, prelude::*, px, rgb,
-    size,
+    UniformListScrollHandle, Window, WindowBounds, WindowOptions, actions, point, prelude::*, px,
+    rgb, size,
 };
 use gpui_component::{
     Root, Theme, ThemeMode,
@@ -55,6 +56,7 @@ actions!(
         OpenFolder,
         OpenSettings,
         Refresh,
+        CloseLyrics,
         Quit
     ]
 );
@@ -68,12 +70,6 @@ enum Page {
     Playlist(String),
     MusicFolder(PathBuf),
     Folder,
-}
-
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum PanelTab {
-    Queue,
-    Lyrics,
 }
 
 enum FolderChange {
@@ -204,9 +200,10 @@ struct Desktop {
     playback: Playback,
     shuffle: Shuffle,
     artwork: Artwork,
+    theme: theme::Theme,
     lyrics: Entity<LyricsPane>,
     lyrics_frame_pending: bool,
-    panel_tab: PanelTab,
+    lyrics_open: bool,
     panel_override: Option<bool>,
     queue_scroll: UniformListScrollHandle,
     settings_scroll: ScrollHandle,
@@ -348,9 +345,10 @@ impl Desktop {
             playback,
             shuffle,
             artwork: Artwork::default(),
+            theme: theme::Theme::default(),
             lyrics,
             lyrics_frame_pending: false,
-            panel_tab: PanelTab::Queue,
+            lyrics_open: false,
             panel_override: None,
             queue_scroll: UniformListScrollHandle::new(),
             settings_scroll: ScrollHandle::new(),
@@ -640,6 +638,7 @@ impl Desktop {
             self.expanded_folders.insert(path.clone());
         }
         self.page = page;
+        self.lyrics_open = false;
         self.search
             .update(cx, |search, cx| search.set_value("", window, cx));
         self.update_visible(cx);
@@ -723,7 +722,7 @@ impl Desktop {
         if self.playback.start(index, "manual", position) {
             self.queue_scroll.scroll_to_item(0, ScrollStrategy::Top);
             self.checkpoint(cx);
-            if self.panel_tab == PanelTab::Lyrics {
+            if self.lyrics_open {
                 self.sync_lyrics(true, cx);
             }
         }
@@ -790,12 +789,8 @@ impl Desktop {
         })
     }
 
-    fn lyrics_visible(&self, window: &Window) -> bool {
-        self.panel_tab == PanelTab::Lyrics && view::panel_visible(self, window)
-    }
-
     fn queue_lyrics_frame(&mut self, window: &Window, cx: &Context<Self>) {
-        if self.lyrics_frame_pending || !self.lyrics_visible(window) {
+        if self.lyrics_frame_pending || !self.lyrics_open {
             return;
         }
         self.lyrics_frame_pending = true;
@@ -803,17 +798,18 @@ impl Desktop {
         window.on_next_frame(move |window, cx| {
             let _ = desktop.update(cx, |app, cx| {
                 app.lyrics_frame_pending = false;
-                if app.lyrics_visible(window) && app.sync_lyrics(false, cx) {
+                if app.lyrics_open && app.sync_lyrics(false, cx) {
                     app.queue_lyrics_frame(window, cx);
                 }
             });
         });
     }
 
-    fn select_panel(&mut self, tab: PanelTab, cx: &mut Context<Self>) {
-        self.panel_tab = tab;
-        if tab == PanelTab::Lyrics {
+    fn toggle_lyrics(&mut self, window: &Window, cx: &mut Context<Self>) {
+        self.lyrics_open = !self.lyrics_open;
+        if self.lyrics_open {
             self.sync_lyrics(true, cx);
+            self.queue_lyrics_frame(window, cx);
         }
         cx.notify();
     }
@@ -821,9 +817,6 @@ impl Desktop {
     fn toggle_panel(&mut self, window: &Window, cx: &mut Context<Self>) {
         let visible = !view::panel_visible(self, window);
         self.panel_override = Some(visible);
-        if visible && self.panel_tab == PanelTab::Lyrics {
-            self.sync_lyrics(true, cx);
-        }
         cx.notify();
     }
 
@@ -931,7 +924,7 @@ impl Desktop {
             self.checkpoint(cx);
         }
         self.sync_seek(window, cx);
-        if self.panel_tab == PanelTab::Lyrics {
+        if self.lyrics_open {
             self.sync_lyrics(true, cx);
         }
         cx.notify();
@@ -979,12 +972,10 @@ fn main() {
             gpui_component::init(cx);
             Theme::change(ThemeMode::Dark, None, cx);
             let colors = &mut Theme::global_mut(cx).colors;
-            colors.primary = rgb(view::color::APRICOT).into();
-            colors.primary_foreground = rgb(view::color::INK).into();
-            colors.primary_hover = rgb(view::color::APRICOT).into();
-            colors.primary_active = rgb(view::color::APRICOT).into();
-            colors.accent = rgb(view::color::SELECTED).into();
             colors.accent_foreground = rgb(view::color::TEXT).into();
+            colors.popover_foreground = rgb(view::color::TEXT).into();
+            colors.muted_foreground = rgb(view::color::MUTED).into();
+            colors.slider_thumb = rgb(view::color::TEXT).into();
 
             cx.on_action(|_: &Quit, cx| cx.quit());
             cx.set_menus(vec![Menu {
@@ -999,6 +990,7 @@ fn main() {
             }]);
             cx.bind_keys([
                 KeyBinding::new("space", TogglePlayback, Some("WispiePlayer && !Input")),
+                KeyBinding::new("escape", CloseLyrics, Some("WispiePlayer && !Input")),
                 KeyBinding::new("secondary-f", FocusSearch, None),
                 KeyBinding::new("secondary-o", OpenFolder, None),
                 KeyBinding::new("secondary-r", Refresh, None),
@@ -1024,7 +1016,9 @@ fn main() {
                     app_id: Some(settings::APP_ID.into()),
                     titlebar: Some(TitlebarOptions {
                         title: Some(labels::APP_NAME.into()),
-                        ..Default::default()
+                        appears_transparent: cfg!(target_os = "macos"),
+                        traffic_light_position: cfg!(target_os = "macos")
+                            .then(|| point(px(16.0), px(14.0))),
                     }),
                     window_bounds: Some(bounds),
                     window_min_size: Some(minimum),

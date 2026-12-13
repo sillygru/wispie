@@ -160,7 +160,7 @@ fn playlist_dialog(
         let filename = filename.clone();
         dialog
             .title(labels::CREATE_PLAYLIST)
-            .bg(rgb(color::SURFACE))
+            .bg(rgb(color::surface()))
             .border_0()
             .confirm()
             .button_props(
@@ -168,7 +168,11 @@ fn playlist_dialog(
                     .ok_text(labels::CREATE_PLAYLIST)
                     .cancel_text(labels::CANCEL),
             )
-            .child(Input::new(&input).appearance(false).bg(rgb(color::CANVAS)))
+            .child(
+                Input::new(&input)
+                    .appearance(false)
+                    .bg(rgb(color::canvas())),
+            )
             .on_ok(move |_, _, cx| {
                 let value = input.read(cx).value();
                 let name = value.trim();
@@ -213,7 +217,7 @@ fn removal_item(
                 let path = path.clone();
                 dialog
                     .title(label)
-                    .bg(rgb(color::SURFACE))
+                    .bg(rgb(color::surface()))
                     .border_0()
                     .confirm()
                     .button_props(
