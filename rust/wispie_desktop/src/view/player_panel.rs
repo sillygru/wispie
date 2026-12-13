@@ -5,12 +5,17 @@ use gpui::{
 };
 use gpui_component::scroll::ScrollableElement;
 
-use super::{Desktop, Glyph, PLAYER_WIDTH, TITLEBAR_HEIGHT, artwork, color, labels, panel_empty};
-use crate::library::title;
+use super::{
+    Desktop, Glyph, PLAYER_WIDTH, TITLEBAR_HEIGHT, artwork, color, icon_button, labels,
+    panel_empty, pill,
+};
+use crate::{PanelTab, library::title};
 
 const CONTENT_WIDTH: f32 = PLAYER_WIDTH - 40.0;
 const QUEUE_THUMB: f32 = 40.0;
 const QUEUE_ROW_HEIGHT: f32 = 56.0;
+const COMPACT_COVER: f32 = 56.0;
+const COMPACT_TEXT_WIDTH: f32 = CONTENT_WIDTH - COMPACT_COVER - 12.0;
 
 pub fn render(
     app: &Desktop,
@@ -29,14 +34,104 @@ pub fn render(
         .gap_4()
         .bg(rgb(color::sidebar()))
         .child(heading(labels::NOW_PLAYING))
-        .child(track_card(app, cover))
-        .child(heading(labels::QUEUE).pt_2())
+        .map(|panel| match app.panel_tab {
+            // Lyrics need the height, so the cover shrinks to a row while they show.
+            PanelTab::Lyrics => panel.child(compact_card(app, cover)),
+            PanelTab::Queue => panel.child(track_card(app, cover)),
+        })
+        .child(tabs(app, cx))
         .child(
             div()
                 .flex_1()
                 .min_h_0()
                 .relative()
-                .child(queue_list(app, cx)),
+                .map(|body| match app.panel_tab {
+                    PanelTab::Lyrics => body.child(app.lyrics.clone()),
+                    PanelTab::Queue => body.child(queue_list(app, cx)),
+                }),
+        )
+}
+
+fn tabs(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
+    div()
+        .w(px(CONTENT_WIDTH))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap_2()
+        .children(
+            [
+                ("panel-lyrics", labels::LYRICS, PanelTab::Lyrics),
+                ("panel-queue", labels::QUEUE, PanelTab::Queue),
+            ]
+            .into_iter()
+            .map(|(id, label, tab)| {
+                let selected = app.panel_tab == tab;
+                pill(id)
+                    .h_8()
+                    .child(label)
+                    .font_weight(FontWeight::MEDIUM)
+                    .cursor_pointer()
+                    .map(|chip| {
+                        if selected {
+                            chip.bg(rgb(color::TEXT)).text_color(rgb(color::canvas()))
+                        } else {
+                            chip.bg(rgb(color::surface()))
+                                .text_color(rgb(color::MUTED))
+                                .hover(|chip| {
+                                    chip.bg(rgb(color::raised())).text_color(rgb(color::TEXT))
+                                })
+                        }
+                    })
+                    .on_click(
+                        cx.listener(move |app, _, window, cx| app.set_panel_tab(tab, window, cx)),
+                    )
+            }),
+        )
+        .child(div().flex_1())
+        .child(
+            icon_button(
+                "panel-full-lyrics",
+                Glyph::Lyrics,
+                labels::FULL_SCREEN_LYRICS,
+            )
+            .on_click(cx.listener(|app, _, window, cx| app.toggle_lyrics(window, cx))),
+        )
+}
+
+fn compact_card(app: &Desktop, cover: Option<Arc<RenderImage>>) -> gpui::Div {
+    let track = app.playback.current();
+    div()
+        .w(px(CONTENT_WIDTH))
+        .flex_none()
+        .flex()
+        .items_center()
+        .gap_3()
+        .child(artwork(cover, COMPACT_COVER, Glyph::Album))
+        .child(
+            div()
+                .w(px(COMPACT_TEXT_WIDTH))
+                .flex()
+                .flex_col()
+                .gap_0p5()
+                .child(
+                    div()
+                        .w(px(COMPACT_TEXT_WIDTH))
+                        .truncate()
+                        .text_base()
+                        .font_weight(FontWeight::BOLD)
+                        .child(track.map_or(labels::NOTHING_PLAYING, title).to_owned()),
+                )
+                .when_some(track, |text, track| {
+                    text.child(
+                        div()
+                            .w(px(COMPACT_TEXT_WIDTH))
+                            .truncate()
+                            .text_sm()
+                            .text_color(rgb(color::MUTED))
+                            .child(track.artist.clone()),
+                    )
+                }),
         )
 }
 

@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
-use gpui::{FontWeight, IntoElement, RenderImage, Rgba, div, prelude::*, px, rgb};
+use gpui::{Context, FontWeight, IntoElement, RenderImage, Rgba, div, prelude::*, px, rgb};
 
-use super::{Desktop, Glyph, TITLEBAR_HEIGHT, artwork, color};
+use super::{Desktop, Glyph, TITLEBAR_HEIGHT, artwork, color, icon_button, labels};
 use crate::library::title;
 
 /// Stage width from which the cover column fits beside the lyrics.
@@ -18,12 +18,18 @@ fn white(alpha: f32) -> Rgba {
     }
 }
 
-pub fn render(app: &Desktop, cover: Option<Arc<RenderImage>>, wide: bool) -> impl IntoElement {
+pub fn render(
+    app: &Desktop,
+    cover: Option<Arc<RenderImage>>,
+    wide: bool,
+    cx: &Context<Desktop>,
+) -> impl IntoElement {
     let track = app.playback.current();
     div()
         .flex_1()
         .min_w_0()
         .h_full()
+        .relative()
         .flex()
         .bg(rgb(color::stage()))
         .when(wide, |stage| {
@@ -90,6 +96,20 @@ pub fn render(app: &Desktop, cover: Option<Arc<RenderImage>>, wide: bool) -> imp
                         .max_w(px(LYRICS_MAX_WIDTH))
                         .relative()
                         .child(app.lyrics.clone()),
+                ),
+        )
+        .child(
+            div()
+                .absolute()
+                .top(px(TITLEBAR_HEIGHT.max(12.0) - 4.0))
+                .right_4()
+                .child(
+                    icon_button(
+                        "close-lyrics",
+                        Glyph::ArrowDown,
+                        labels::CLOSE_FULL_SCREEN_LYRICS,
+                    )
+                    .on_click(cx.listener(|app, _, window, cx| app.toggle_lyrics(window, cx))),
                 ),
         )
 }

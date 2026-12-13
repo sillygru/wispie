@@ -233,6 +233,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String get desktopFollowLyrics => 'Seguir';
 
   @override
+  String get desktopFullScreenLyrics => 'Full-screen lyrics';
+
+  @override
+  String get desktopCloseFullScreenLyrics => 'Close full-screen lyrics';
+
+  @override
+  String get desktopSimulateWordLyrics => 'Simulate word sync';
+
+  @override
+  String get desktopSimulateWordLyricsDescription =>
+      'Highlight line-synced lyrics word by word using estimated timing.';
+
+  @override
   String get settingsLanguageTitle => 'Idioma';
 
   @override

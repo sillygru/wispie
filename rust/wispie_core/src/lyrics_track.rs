@@ -6,6 +6,8 @@ use roxmltree::{Document, Node};
 use crate::{
     lyrics_files::{index_directories, is_ttml, lookup, timestamp_seconds, ttml_to_lrc},
     lyrics_view::resolve_timing,
+    model::ProsodyLine,
+    prosody::estimate_line,
 };
 
 #[derive(Default)]
@@ -76,59 +78,86 @@ impl TrackLyrics {
         }
     }
 
+    /// Estimates word timing for line-synced lyrics with the same prosody model as
+    /// the mobile Simulate Word Sync setting.
     pub fn with_fallback_words(mut self) -> Self {
-        let starts: Vec<Option<i64>> = self.lines.iter().map(|line| line.start_us).collect();
-        for (i, line) in self.lines.iter_mut().enumerate() {
-            if !line.words.is_empty() {
-                continue;
-            }
-            let Some(start) = line.start_us else {
+        let ends: Vec<Option<i64>> = (0..self.lines.len())
+            .map(|index| self.line_end(index))
+            .collect();
+        let song_cps = song_cadence(&self.lines, &ends);
+        for (line, end) in self.lines.iter_mut().zip(ends) {
+            let (Some(start), Some(end)) = (line.start_us, end) else {
                 continue;
             };
-            let next_start = starts
-                .get(i + 1)
-                .and_then(|s| *s)
-                .unwrap_or_else(|| start.saturating_add(5_000_000));
-            let duration = next_start.saturating_sub(start).clamp(600_000, 10_000_000);
-            line.words = split_words_evenly(&line.text, start, duration);
+            if !line.words.is_empty() || line.text.trim().is_empty() {
+                continue;
+            }
+            // A short line sung before a long instrumental gap should not crawl across it.
+            let chars = line.text.chars().filter(|ch| !ch.is_whitespace()).count() as f64;
+            let paced = (chars / song_cps * PACE_SLACK * 1_000_000.0) as i64 + PACE_TAIL_US;
+            let end = end.min(start.saturating_add(paced.max(MIN_LINE_US)));
+            let estimated = estimate_line(&ProsodyLine {
+                text: line.text.clone(),
+                start_us: start,
+                end_us: end,
+                song_cps,
+            });
+            let mut cursor = 0;
+            for word in estimated {
+                let Some(offset) = line.text[cursor..].find(&word.text) else {
+                    break;
+                };
+                let range = cursor + offset..cursor + offset + word.text.len();
+                cursor = range.end;
+                line.words.push(TimedWord {
+                    text_range: range,
+                    start_us: word.start_us,
+                    end_us: Some(word.end_us.max(word.start_us + 1)),
+                });
+            }
         }
         self
     }
+
+    fn line_end(&self, index: usize) -> Option<i64> {
+        let start = self.lines[index].start_us?;
+        let next = self.lines[index + 1..]
+            .iter()
+            .find_map(|line| line.start_us.filter(|&next| next > start));
+        Some(
+            next.unwrap_or(start + FINAL_LINE_US)
+                .max(start + MIN_LINE_US),
+        )
+    }
 }
 
-fn split_words_evenly(text: &str, start_us: i64, duration_us: i64) -> Vec<TimedWord> {
-    let mut ranges = Vec::new();
-    let mut word_start = None;
-    for (idx, ch) in text.char_indices() {
-        if ch.is_whitespace() {
-            if let Some(start) = word_start.take() {
-                ranges.push(start..idx);
-            }
-        } else if word_start.is_none() {
-            word_start = Some(idx);
-        }
+const FINAL_LINE_US: i64 = 4_000_000;
+const MIN_LINE_US: i64 = 1_000_000;
+const PACE_SLACK: f64 = 1.6;
+const PACE_TAIL_US: i64 = 600_000;
+const DEFAULT_CPS: f64 = 13.5;
+
+// Mirrors the mobile cadence: the 75th percentile of characters per second over timed lines.
+fn song_cadence(lines: &[LyricLine], ends: &[Option<i64>]) -> f64 {
+    let mut rates: Vec<f64> = lines
+        .iter()
+        .zip(ends)
+        .filter_map(|(line, end)| {
+            let seconds = (end.as_ref()? - line.start_us?) as f64 / 1_000_000.0;
+            let chars = line
+                .text
+                .split_whitespace()
+                .map(|token| token.encode_utf16().count())
+                .sum::<usize>();
+            (seconds >= 0.1 && chars > 0).then(|| chars as f64 / seconds)
+        })
+        .collect();
+    if rates.is_empty() {
+        return DEFAULT_CPS;
     }
-    if let Some(start) = word_start {
-        ranges.push(start..text.len());
-    }
-    let total_chars: usize = ranges.iter().map(|r| text[r.clone()].chars().count()).sum();
-    if total_chars == 0 {
-        return Vec::new();
-    }
-    let mut words = Vec::with_capacity(ranges.len());
-    let mut elapsed_chars = 0usize;
-    for range in ranges {
-        let chars = text[range.clone()].chars().count();
-        let w_start = start_us + (duration_us * elapsed_chars as i64) / total_chars as i64;
-        elapsed_chars += chars;
-        let w_end = start_us + (duration_us * elapsed_chars as i64) / total_chars as i64;
-        words.push(TimedWord {
-            text_range: range,
-            start_us: w_start,
-            end_us: Some(w_end.max(w_start + 1)),
-        });
-    }
-    words
+    rates.sort_by(f64::total_cmp);
+    let index = ((rates.len() - 1) as f64 * 0.75).round() as usize;
+    rates[index.min(rates.len() - 1)].clamp(6.0, 22.0)
 }
 
 /// Prefer real word timing when both sidecar formats are present.

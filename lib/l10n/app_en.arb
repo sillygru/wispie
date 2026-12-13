@@ -291,6 +291,22 @@
   "@desktopFollowLyrics": {
     "description": "Toggle label for following the current playback position in lyrics."
   },
+  "desktopFullScreenLyrics": "Full-screen lyrics",
+  "@desktopFullScreenLyrics": {
+    "description": "Tooltip on the desktop buttons that open the full-window lyrics view."
+  },
+  "desktopCloseFullScreenLyrics": "Close full-screen lyrics",
+  "@desktopCloseFullScreenLyrics": {
+    "description": "Tooltip on the desktop button that leaves the full-window lyrics view and returns to the library."
+  },
+  "desktopSimulateWordLyrics": "Simulate word sync",
+  "@desktopSimulateWordLyrics": {
+    "description": "Desktop settings switch that estimates word-by-word timing for lyrics that are only timed by line."
+  },
+  "desktopSimulateWordLyricsDescription": "Highlight line-synced lyrics word by word using estimated timing.",
+  "@desktopSimulateWordLyricsDescription": {
+    "description": "Explanation under the desktop Simulate word sync switch in settings."
+  },
   "settingsLanguageTitle": "Language",
   "@settingsLanguageTitle": {
     "description": "Language label shared by the language picker row/sheet and the settings group header"

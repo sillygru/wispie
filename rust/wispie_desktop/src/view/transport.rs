@@ -85,7 +85,7 @@ pub fn render(
                 .justify_end()
                 .gap_2()
                 .child(
-                    icon_button("lyrics", Glyph::Lyrics, labels::LYRICS)
+                    icon_button("lyrics", Glyph::Lyrics, labels::FULL_SCREEN_LYRICS)
                         .mr_2()
                         .when(app.lyrics_open, |button| {
                             button

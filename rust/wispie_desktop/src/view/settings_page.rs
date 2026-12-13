@@ -37,6 +37,7 @@ pub fn render(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                     pane.child(div().text_color(rgb(color::accent())).child(error))
                 })
                 .child(shuffle_settings(app, cx))
+                .child(lyrics_settings(app, cx))
                 .child(
                     card(labels::MUSIC_FOLDERS)
                         .when(app.saved.folder_roots.is_empty(), |card| {
@@ -176,6 +177,18 @@ fn shuffle_settings(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
                 })),
             labels::SHUFFLE_SPACING_DESCRIPTION,
         ))
+}
+
+fn lyrics_settings(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
+    card(labels::LYRICS).child(shuffle_switch(
+        Switch::new("simulate-word-lyrics")
+            .label(labels::SIMULATE_WORD_LYRICS)
+            .checked(app.simulate_word_lyrics)
+            .on_click(cx.listener(|app, checked: &bool, window, cx| {
+                app.set_simulate_word_lyrics(*checked, window, cx);
+            })),
+        labels::SIMULATE_WORD_LYRICS_DESCRIPTION,
+    ))
 }
 
 fn discovery_slider(app: &Desktop) -> gpui::Div {

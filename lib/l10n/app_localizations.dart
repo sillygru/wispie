@@ -519,6 +519,30 @@ abstract class AppLocalizations {
   /// **'Follow'**
   String get desktopFollowLyrics;
 
+  /// Tooltip on the desktop buttons that open the full-window lyrics view.
+  ///
+  /// In en, this message translates to:
+  /// **'Full-screen lyrics'**
+  String get desktopFullScreenLyrics;
+
+  /// Tooltip on the desktop button that leaves the full-window lyrics view and returns to the library.
+  ///
+  /// In en, this message translates to:
+  /// **'Close full-screen lyrics'**
+  String get desktopCloseFullScreenLyrics;
+
+  /// Desktop settings switch that estimates word-by-word timing for lyrics that are only timed by line.
+  ///
+  /// In en, this message translates to:
+  /// **'Simulate word sync'**
+  String get desktopSimulateWordLyrics;
+
+  /// Explanation under the desktop Simulate word sync switch in settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight line-synced lyrics word by word using estimated timing.'**
+  String get desktopSimulateWordLyricsDescription;
+
   /// Language label shared by the language picker row/sheet and the settings group header
   ///
   /// In en, this message translates to:

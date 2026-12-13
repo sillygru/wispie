@@ -14,30 +14,84 @@ use wispie_core::lyrics_track::{LyricLine, TrackLyrics, read_sidecar};
 use crate::{icons::Glyph, labels, library::local_path, view};
 
 const FOLLOW_PAUSE: Duration = Duration::from_secs(4);
-const ACTIVE_LINE_ANCHOR: f32 = 0.30;
-const SCROLL_RATE: f32 = 12.0;
 const SCROLL_EPSILON: f32 = 0.5;
-const LINE_FADE: Duration = Duration::from_millis(260);
+const LINE_FADE: Duration = Duration::from_millis(420);
 const MAX_CLOCK_DRIFT_US: i64 = 32_000;
 const CLOCK_SETTLE_US: f32 = 150_000.0;
 const CLOCK_JUMP_US: i64 = 180_000;
-const SWEEP_SOFTNESS: f32 = 0.28;
-const TRAIL_US: i64 = 240_000;
+const SWEEP_SOFTNESS: f32 = 0.32;
+const TRAIL_US: i64 = 320_000;
 const DEFAULT_WORD_US: i64 = 420_000;
-const LYRIC_SIZE: f32 = 36.0;
-const PLAIN_LYRIC_SIZE: f32 = 24.0;
-const BREAK_SIZE: f32 = 22.0;
-const LINE_GAP: f32 = 14.0;
-const PLAIN_LINE_GAP: f32 = 6.0;
 const UNSUNG_ALPHA: f32 = 0.38;
 const UPCOMING_ALPHA: f32 = 0.42;
 const SUNG_ALPHA: f32 = 0.26;
 const DISTANCE_FALLOFF: f32 = 0.07;
 const FAR_ALPHA: f32 = 0.12;
 const PLAIN_ALPHA: f32 = 0.88;
-const EDGE_FADE: f32 = 96.0;
-const LIST_TAIL: f32 = 420.0;
-const BREAK_MARK: &str = "\u{2022} \u{2022} \u{2022}";
+const OVERDRAW: f32 = 480.0;
+const BREAK_DOTS: usize = 3;
+const BREAK_DOT: &str = "\u{25CF}";
+const BREAK_PULSE_HZ: f32 = 0.9;
+const BREAK_PULSE_DEPTH: f32 = 0.18;
+const BREAK_IDLE_ALPHA: f32 = 0.22;
+const BREAK_EXIT: f32 = 0.88;
+// Lines follow the scroll in a cascade, each a little after the one above it.
+const STAGGER: f32 = 0.05;
+const STAGGER_LINES: isize = 7;
+const SPRING_OMEGA: f32 = 12.0;
+const SPRING_DAMPING: f32 = 0.74;
+const SPRING_SETTLE: f32 = 0.9;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum LyricsLayout {
+    Panel,
+    Stage,
+}
+
+struct Metrics {
+    size: f32,
+    plain_size: f32,
+    break_size: f32,
+    gap: f32,
+    plain_gap: f32,
+    edge_fade: f32,
+    tail: f32,
+    anchor: f32,
+}
+
+impl LyricsLayout {
+    fn metrics(self) -> Metrics {
+        match self {
+            Self::Panel => Metrics {
+                size: 21.0,
+                plain_size: 15.0,
+                break_size: 13.0,
+                gap: 7.0,
+                plain_gap: 4.0,
+                edge_fade: 36.0,
+                tail: 240.0,
+                anchor: 0.24,
+            },
+            Self::Stage => Metrics {
+                size: 38.0,
+                plain_size: 24.0,
+                break_size: 20.0,
+                gap: 14.0,
+                plain_gap: 6.0,
+                edge_fade: 96.0,
+                tail: 420.0,
+                anchor: 0.30,
+            },
+        }
+    }
+
+    fn backdrop(self) -> u32 {
+        match self {
+            Self::Panel => view::color::sidebar(),
+            Self::Stage => view::color::stage(),
+        }
+    }
+}
 
 struct LyricFrame {
     at: Instant,
@@ -79,6 +133,36 @@ struct LineFade {
     started_at: Instant,
 }
 
+/// One scroll step, drawn as lines catching up with their new place one after another.
+struct Wave {
+    shift: f32,
+    anchor: usize,
+    started_at: Instant,
+}
+
+impl Wave {
+    fn offset(&self, index: usize, now: Instant) -> f32 {
+        let lag = (index as isize - self.anchor as isize + 1).clamp(0, STAGGER_LINES) as f32;
+        let t = now.saturating_duration_since(self.started_at).as_secs_f32() - lag * STAGGER;
+        self.shift * (1.0 - spring(t))
+    }
+
+    fn settled(&self, now: Instant) -> bool {
+        now.saturating_duration_since(self.started_at).as_secs_f32()
+            > STAGGER * STAGGER_LINES as f32 + SPRING_SETTLE
+    }
+}
+
+// Underdamped, so a line overshoots its place by a hair before settling.
+fn spring(t: f32) -> f32 {
+    if t <= 0.0 {
+        return 0.0;
+    }
+    let damped = SPRING_OMEGA * (1.0 - SPRING_DAMPING * SPRING_DAMPING).sqrt();
+    let decay = (-SPRING_DAMPING * SPRING_OMEGA * t).exp();
+    1.0 - decay * ((damped * t).cos() + SPRING_DAMPING * SPRING_OMEGA / damped * (damped * t).sin())
+}
+
 #[derive(Clone, Copy)]
 pub struct SeekLyric(pub Duration);
 
@@ -88,29 +172,41 @@ pub struct LyricsPane {
     line_text: Arc<[SharedString]>,
     active: Option<usize>,
     fade: Option<LineFade>,
+    waves: Vec<Wave>,
     list: ListState,
     _load: Option<Task<()>>,
     frame: Option<LyricFrame>,
     snap_follow: bool,
+    glide_next: bool,
     manual_scroll_until: Option<Instant>,
+    layout: LyricsLayout,
+    simulate_words: bool,
 }
 
 impl EventEmitter<SeekLyric> for LyricsPane {}
 
 impl LyricsPane {
-    pub fn new() -> Self {
+    pub fn new(simulate_words: bool) -> Self {
         Self {
             source: None,
             lyrics: None,
             line_text: Arc::default(),
             active: None,
             fade: None,
-            list: ListState::new(0, ListAlignment::Top, px(120.0)).measure_all(),
+            waves: Vec::new(),
+            list: Self::list_state(0),
             _load: None,
             frame: None,
             snap_follow: true,
+            glide_next: false,
             manual_scroll_until: None,
+            layout: LyricsLayout::Panel,
+            simulate_words,
         }
+    }
+
+    fn list_state(count: usize) -> ListState {
+        ListState::new(count, ListAlignment::Top, px(OVERDRAW)).measure_all()
     }
 
     pub fn invalidate(&mut self, cx: &mut Context<Self>) {
@@ -119,12 +215,37 @@ impl LyricsPane {
         self.line_text = Arc::default();
         self.active = None;
         self.fade = None;
+        self.waves.clear();
         self.frame = None;
         self.snap_follow = true;
+        self.glide_next = false;
         self._load = None;
         self.manual_scroll_until = None;
         self.list.reset(0);
         cx.notify();
+    }
+
+    /// The same pane is drawn in the sidebar or the full-screen view, one at a time.
+    pub fn set_layout(&mut self, layout: LyricsLayout, cx: &mut Context<Self>) {
+        if self.layout == layout {
+            return;
+        }
+        self.layout = layout;
+        // Line heights change with the type size, so every row is measured again.
+        let count = self.lyrics.as_ref().map_or(0, |lyrics| lyrics.lines.len());
+        self.list = Self::list_state(count);
+        self.waves.clear();
+        self.fade = None;
+        self.snap_follow = true;
+        self.manual_scroll_until = None;
+        cx.notify();
+    }
+
+    pub fn set_simulate_words(&mut self, enabled: bool, cx: &mut Context<Self>) {
+        if self.simulate_words != enabled {
+            self.simulate_words = enabled;
+            self.invalidate(cx);
+        }
     }
 
     pub fn sync(
@@ -139,10 +260,15 @@ impl LyricsPane {
             self.invalidate(cx);
             self.source = source.map(str::to_owned);
             if let Some(source) = source.map(str::to_owned) {
+                let simulate = self.simulate_words;
                 let read = cx.background_spawn(async move {
-                    local_path(&source)
-                        .map_or_else(TrackLyrics::default, |path| read_sidecar(&path))
-                        .with_fallback_words()
+                    let lyrics = local_path(&source)
+                        .map_or_else(TrackLyrics::default, |path| read_sidecar(&path));
+                    if simulate {
+                        lyrics.with_fallback_words()
+                    } else {
+                        lyrics
+                    }
                 });
                 self._load = Some(cx.spawn(async move |entity, cx| {
                     let lyrics = read.await;
@@ -179,8 +305,10 @@ impl LyricsPane {
             .map(|cursor| cursor.line);
         let line_changed = active != self.active;
         let fading = self.fade.is_some();
-        if jump {
+        let glide = std::mem::take(&mut self.glide_next);
+        if jump && !glide {
             self.fade = None;
+            self.waves.clear();
             self.snap_follow = true;
         } else if line_changed && !self.snap_follow {
             self.fade = Some(LineFade {
@@ -194,6 +322,7 @@ impl LyricsPane {
         {
             self.fade = None;
         }
+        self.waves.retain(|wave| !wave.settled(now));
         let position_changed = self
             .frame
             .as_ref()
@@ -202,8 +331,15 @@ impl LyricsPane {
         self.active = active;
 
         let resumed = !self.is_manual_paused() && self.manual_scroll_until.take().is_some();
-        let scrolled = self.follow_active(elapsed);
-        if scrolled || resumed || line_changed || fading || (active.is_some() && position_changed) {
+        let scrolled = self.follow_active(now);
+        let waving = !self.waves.is_empty();
+        if scrolled
+            || resumed
+            || line_changed
+            || fading
+            || waving
+            || (active.is_some() && position_changed)
+        {
             cx.notify();
         }
         let timed = self.lyrics.as_ref().is_some_and(|lyrics| {
@@ -214,6 +350,7 @@ impl LyricsPane {
         });
         (playing && timed)
             || scrolled
+            || waving
             || self.fade.is_some()
             || (self.source.is_some() && self.lyrics.is_none())
     }
@@ -223,7 +360,7 @@ impl LyricsPane {
             .is_some_and(|until| Instant::now() < until)
     }
 
-    fn follow_active(&mut self, elapsed: Duration) -> bool {
+    fn follow_active(&mut self, now: Instant) -> bool {
         if self.is_manual_paused() {
             return false;
         }
@@ -256,34 +393,38 @@ impl LyricsPane {
             self.list.scroll_to(saved);
             top
         };
-        let target =
-            (line_top - viewport.size.height * ACTIVE_LINE_ANCHOR).clamp(px(0.0), max_offset);
+        let anchor = self.layout.metrics().anchor;
+        let target = (line_top - viewport.size.height * anchor).clamp(px(0.0), max_offset);
         let delta = target - offset;
         let snap = std::mem::take(&mut self.snap_follow);
         if delta.abs() <= px(SCROLL_EPSILON) {
             return false;
         }
-        let seconds = elapsed.as_secs_f32().min(0.05);
-        let step = if snap || delta.abs() <= px(1.0) {
-            delta
+        self.list.scroll_by(delta);
+        // A jump further than a screen reads better as a cut than as lines flying past.
+        if !snap && delta.abs() < viewport.size.height {
+            self.waves.push(Wave {
+                shift: f32::from(delta),
+                anchor: line,
+                started_at: now,
+            });
         } else {
-            delta * (1.0 - (-seconds * SCROLL_RATE).exp())
-        };
-        if step == px(0.0) {
-            return false;
+            self.waves.clear();
         }
-        self.list.scroll_by(step);
         true
     }
 }
 
+fn lerp(from: f32, to: f32, t: f32) -> f32 {
+    from + (to - from) * t.clamp(0.0, 1.0)
+}
+
 fn lerp_rgba(from: Rgba, to: Rgba, t: f32) -> Rgba {
-    let t = t.clamp(0.0, 1.0);
     Rgba {
-        r: from.r + (to.r - from.r) * t,
-        g: from.g + (to.g - from.g) * t,
-        b: from.b + (to.b - from.b) * t,
-        a: from.a + (to.a - from.a) * t,
+        r: lerp(from.r, to.r, t),
+        g: lerp(from.g, to.g, t),
+        b: lerp(from.b, to.b, t),
+        a: lerp(from.a, to.a, t),
     }
 }
 
@@ -311,6 +452,10 @@ fn resting_alpha(index: usize, active: Option<usize>) -> f32 {
 fn smoothstep(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
     t * t * (3.0 - 2.0 * t)
+}
+
+fn ease_out_cubic(t: f32) -> f32 {
+    1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(3)
 }
 
 fn push_highlight(
@@ -364,7 +509,8 @@ fn build_word_highlights(
             let progress = position_us.min(word_end).saturating_sub(word.start_us) as f32
                 / word_end.saturating_sub(word.start_us) as f32;
             let trail = position_us.saturating_sub(word_end).max(0) as f32 / TRAIL_US as f32;
-            let sweep = progress * (1.0 + SWEEP_SOFTNESS) + trail * SWEEP_SOFTNESS;
+            // The front of the wipe runs ahead in accent, then cools to the sung colour.
+            let sweep = progress * (1.0 + SWEEP_SOFTNESS) + trail * (1.0 + SWEEP_SOFTNESS);
             let slice = &line.text[start..end];
             let char_count = slice.chars().count() as f32;
             for (index, (offset, ch)) in slice.char_indices().enumerate() {
@@ -373,7 +519,7 @@ fn build_word_highlights(
                 let color = if distance < 1.0 {
                     lerp_rgba(c_muted, c_apricot, smoothstep(distance))
                 } else {
-                    lerp_rgba(c_apricot, c_text, smoothstep(distance - 1.0))
+                    lerp_rgba(c_apricot, c_text, smoothstep((distance - 1.0) * 0.5))
                 };
                 let start = start + offset;
                 push_highlight(&mut ranges, start..start + ch.len_utf8(), color);
@@ -384,15 +530,50 @@ fn build_word_highlights(
     ranges
 }
 
+fn break_text() -> SharedString {
+    [BREAK_DOT; BREAK_DOTS].join("  ").into()
+}
+
+// Dots fill one after another across the instrumental gap and breathe while waiting.
+fn break_highlights(
+    progress: f32,
+    seconds: f32,
+    inactive: Rgba,
+) -> Vec<(Range<usize>, HighlightStyle)> {
+    let pulse = 1.0
+        - BREAK_PULSE_DEPTH
+            * (0.5 + 0.5 * (seconds * BREAK_PULSE_HZ * std::f32::consts::TAU).sin());
+    let exit = 1.0 - smoothstep((progress - BREAK_EXIT) / (1.0 - BREAK_EXIT));
+    let lit = rgb(view::color::TEXT);
+    let mut ranges = Vec::with_capacity(BREAK_DOTS);
+    let mut start = 0;
+    for dot in 0..BREAK_DOTS {
+        let fill = smoothstep(progress * BREAK_DOTS as f32 - dot as f32);
+        let color = lerp_rgba(text_alpha(BREAK_IDLE_ALPHA), lit, fill);
+        let color = Rgba {
+            a: color.a * pulse,
+            ..color
+        };
+        let end = start + BREAK_DOT.len();
+        push_highlight(
+            &mut ranges,
+            start..end,
+            lerp_rgba(color, inactive, 1.0 - exit),
+        );
+        start = end + 2;
+    }
+    ranges
+}
+
 // Lines dissolve into the panel at both edges instead of being cut by them.
-fn edge_fade(top: bool) -> gpui::Div {
-    let solid = rgb(view::color::stage());
+fn edge_fade(top: bool, layout: LyricsLayout) -> gpui::Div {
+    let solid = rgb(layout.backdrop());
     let clear = Rgba { a: 0.0, ..solid };
     div()
         .absolute()
         .left_0()
         .right_0()
-        .h(px(EDGE_FADE))
+        .h(px(layout.metrics().edge_fade))
         .map(|fade| if top { fade.top_0() } else { fade.bottom_0() })
         .bg(gpui::linear_gradient(
             if top { 180.0 } else { 0.0 },
@@ -417,12 +598,25 @@ impl Render for LyricsPane {
                     .into_any_element();
             }
         };
+        let layout = self.layout;
+        let metrics = layout.metrics();
         let active = self.active;
         let position_us = self.frame.as_ref().map_or(0, |frame| frame.position_us);
         let outgoing = self.fade.as_ref().and_then(|fade| fade.outgoing);
         let mix = self.fade.as_ref().map_or(1.0, |fade| {
-            smoothstep(fade.started_at.elapsed().as_secs_f32() / LINE_FADE.as_secs_f32())
+            ease_out_cubic(fade.started_at.elapsed().as_secs_f32() / LINE_FADE.as_secs_f32())
         });
+        let previous = if self.fade.is_some() {
+            outgoing
+        } else {
+            active
+        };
+        let now = Instant::now();
+        let waves: Arc<[(f32, usize, Instant)]> = self
+            .waves
+            .iter()
+            .map(|wave| (wave.shift, wave.anchor, wave.started_at))
+            .collect();
         let line_text = self.line_text.clone();
         let timed = lyrics
             .lines
@@ -430,6 +624,7 @@ impl Render for LyricsPane {
             .is_some_and(|line| line.start_us.is_some());
         let manual_paused = timed && self.is_manual_paused();
         let entity = cx.entity().clone();
+        let dots = break_text();
 
         div()
             .id("lyrics-pane")
@@ -438,6 +633,7 @@ impl Render for LyricsPane {
             .when(timed, |pane| {
                 pane.on_scroll_wheel(cx.listener(|this, _, _, cx| {
                     this.manual_scroll_until = Some(Instant::now() + FOLLOW_PAUSE);
+                    this.waves.clear();
                     cx.notify();
                 }))
             })
@@ -445,7 +641,12 @@ impl Render for LyricsPane {
                 list(self.list.clone(), move |index, _, _| {
                     let line = &lyrics.lines[index];
                     let inactive = if timed {
-                        text_alpha(resting_alpha(index, active))
+                        // The neighbours re-grade with the same ease as the lines trading focus.
+                        text_alpha(lerp(
+                            resting_alpha(index, previous),
+                            resting_alpha(index, active),
+                            mix,
+                        ))
                     } else {
                         text_alpha(PLAIN_ALPHA)
                     };
@@ -458,7 +659,20 @@ impl Render for LyricsPane {
                     };
                     let instrumental = line.text.trim().is_empty();
                     let text = if instrumental {
-                        StyledText::new(BREAK_MARK)
+                        let text = StyledText::new(dots.clone());
+                        match (active == Some(index), line.start_us) {
+                            (true, Some(start)) => {
+                                let end = lyrics.lines[index + 1..]
+                                    .iter()
+                                    .find_map(|line| line.start_us)
+                                    .filter(|&end| end > start)
+                                    .unwrap_or(start + 4_000_000);
+                                let progress = (position_us - start) as f32 / (end - start) as f32;
+                                let seconds = (position_us - start) as f32 / 1_000_000.0;
+                                text.with_highlights(break_highlights(progress, seconds, inactive))
+                            }
+                            _ => text,
+                        }
                     } else {
                         let text = StyledText::new(line_text[index].clone());
                         if emphasis > 0.0 && !line.words.is_empty() {
@@ -472,6 +686,17 @@ impl Render for LyricsPane {
                             text
                         }
                     };
+                    let shift: f32 = waves
+                        .iter()
+                        .map(|&(shift, anchor, started_at)| {
+                            Wave {
+                                shift,
+                                anchor,
+                                started_at,
+                            }
+                            .offset(index, now)
+                        })
+                        .sum();
 
                     let start_us = line.start_us;
                     let entity = entity.clone();
@@ -481,17 +706,28 @@ impl Render for LyricsPane {
                         .id(index)
                         .w_full()
                         .min_w_0()
-                        .py(px(if timed { LINE_GAP } else { PLAIN_LINE_GAP }))
-                        .when(index == 0, |row| row.pt(px(EDGE_FADE)))
-                        .when(last, |row| row.pb(px(LIST_TAIL)))
-                        .text_size(px(if timed { LYRIC_SIZE } else { PLAIN_LYRIC_SIZE }))
+                        .py(px(if timed {
+                            metrics.gap
+                        } else {
+                            metrics.plain_gap
+                        }))
+                        .when(index == 0, |row| row.pt(px(metrics.edge_fade)))
+                        .when(last, |row| row.pb(px(metrics.tail)))
+                        .text_size(px(if timed {
+                            metrics.size
+                        } else {
+                            metrics.plain_size
+                        }))
                         .line_height(gpui::relative(1.18))
                         .font_weight(if timed {
                             FontWeight::BOLD
                         } else {
                             FontWeight::MEDIUM
                         })
-                        .when(instrumental, |row| row.text_size(px(BREAK_SIZE)))
+                        .when(instrumental, |row| {
+                            row.text_size(px(metrics.break_size))
+                                .line_height(gpui::relative(1.6))
+                        })
                         .text_color(lerp_rgba(inactive, rgb(view::color::TEXT), emphasis))
                         .when_some(start_us, |row, start| {
                             row.cursor_pointer()
@@ -499,19 +735,21 @@ impl Render for LyricsPane {
                                 .on_click(move |_, _, cx| {
                                     entity.update(cx, |pane, cx| {
                                         pane.manual_scroll_until = None;
+                                        pane.glide_next = true;
                                         cx.emit(SeekLyric(Duration::from_micros(
                                             start.max(0) as u64
                                         )));
                                     });
                                 })
                         })
-                        .child(text)
+                        // The offset sits on an inner box so the list still measures the row in place.
+                        .child(div().relative().top(px(shift)).child(text))
                         .into_any_element()
                 })
                 .size_full(),
             )
-            .child(edge_fade(true))
-            .child(edge_fade(false))
+            .child(edge_fade(true, layout))
+            .child(edge_fade(false, layout))
             .when(manual_paused, |pane| {
                 pane.child(
                     div()
@@ -534,8 +772,7 @@ impl Render for LyricsPane {
                                     .on_click(cx.listener(|pane, _, _, cx| {
                                         cx.stop_propagation();
                                         pane.manual_scroll_until = None;
-                                        pane.snap_follow = true;
-                                        pane.follow_active(Duration::ZERO);
+                                        pane.follow_active(Instant::now());
                                         cx.notify();
                                     })),
                             ),

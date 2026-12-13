@@ -42,7 +42,7 @@ use crate::{
     artwork::Artwork,
     audio::Audio,
     library::{Catalog, MusicFolder, local_path},
-    lyrics::{LyricsPane, SeekLyric},
+    lyrics::{LyricsLayout, LyricsPane, SeekLyric},
     settings::Settings,
     shuffle::Shuffle,
     stats::Stats,
@@ -70,6 +70,14 @@ enum Page {
     Playlist(String),
     MusicFolder(PathBuf),
     Folder,
+}
+
+/// What fills the lower half of the now-playing sidebar.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+enum PanelTab {
+    #[default]
+    Lyrics,
+    Queue,
 }
 
 enum FolderChange {
@@ -204,6 +212,8 @@ struct Desktop {
     lyrics: Entity<LyricsPane>,
     lyrics_frame_pending: bool,
     lyrics_open: bool,
+    panel_tab: PanelTab,
+    simulate_word_lyrics: bool,
     panel_override: Option<bool>,
     queue_scroll: UniformListScrollHandle,
     settings_scroll: ScrollHandle,
@@ -241,7 +251,8 @@ impl Desktop {
                 .default_value(playback.audio.volume)
         });
 
-        let lyrics = cx.new(|_| LyricsPane::new());
+        let simulate_word_lyrics = settings.simulate_word_lyrics();
+        let lyrics = cx.new(|_| LyricsPane::new(simulate_word_lyrics));
         let shuffle = Shuffle::new(settings.smart_shuffle(), cx);
         let subscriptions = [
             cx.subscribe(&search, |this, _, event, cx| {
@@ -349,6 +360,8 @@ impl Desktop {
             lyrics,
             lyrics_frame_pending: false,
             lyrics_open: false,
+            panel_tab: PanelTab::default(),
+            simulate_word_lyrics,
             panel_override: None,
             queue_scroll: UniformListScrollHandle::new(),
             settings_scroll: ScrollHandle::new(),
@@ -638,7 +651,10 @@ impl Desktop {
             self.expanded_folders.insert(path.clone());
         }
         self.page = page;
-        self.lyrics_open = false;
+        if self.lyrics_open {
+            self.lyrics_open = false;
+            self.show_lyrics(window, cx);
+        }
         self.search
             .update(cx, |search, cx| search.set_value("", window, cx));
         self.update_visible(cx);
@@ -722,7 +738,7 @@ impl Desktop {
         if self.playback.start(index, "manual", position) {
             self.queue_scroll.scroll_to_item(0, ScrollStrategy::Top);
             self.checkpoint(cx);
-            if self.lyrics_open {
+            if self.lyrics_visible(window) {
                 self.sync_lyrics(true, cx);
             }
         }
@@ -789,8 +805,14 @@ impl Desktop {
         })
     }
 
+    /// Lyrics are drawn either full screen or in the sidebar's lyrics tab.
+    fn lyrics_visible(&self, window: &Window) -> bool {
+        self.lyrics_open
+            || (self.panel_tab == PanelTab::Lyrics && view::panel_visible(self, window))
+    }
+
     fn queue_lyrics_frame(&mut self, window: &Window, cx: &Context<Self>) {
-        if self.lyrics_frame_pending || !self.lyrics_open {
+        if self.lyrics_frame_pending || !self.lyrics_visible(window) {
             return;
         }
         self.lyrics_frame_pending = true;
@@ -798,7 +820,7 @@ impl Desktop {
         window.on_next_frame(move |window, cx| {
             let _ = desktop.update(cx, |app, cx| {
                 app.lyrics_frame_pending = false;
-                if app.lyrics_open && app.sync_lyrics(false, cx) {
+                if app.lyrics_visible(window) && app.sync_lyrics(false, cx) {
                     app.queue_lyrics_frame(window, cx);
                 }
             });
@@ -807,17 +829,44 @@ impl Desktop {
 
     fn toggle_lyrics(&mut self, window: &Window, cx: &mut Context<Self>) {
         self.lyrics_open = !self.lyrics_open;
-        if self.lyrics_open {
+        self.show_lyrics(window, cx);
+    }
+
+    fn set_panel_tab(&mut self, tab: PanelTab, window: &Window, cx: &mut Context<Self>) {
+        self.panel_tab = tab;
+        self.show_lyrics(window, cx);
+    }
+
+    fn toggle_panel(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let visible = !view::panel_visible(self, window);
+        self.panel_override = Some(visible);
+        self.show_lyrics(window, cx);
+    }
+
+    // Moves the one lyrics pane to wherever it is now drawn and starts it from the playhead.
+    fn show_lyrics(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let layout = if self.lyrics_open {
+            LyricsLayout::Stage
+        } else {
+            LyricsLayout::Panel
+        };
+        self.lyrics
+            .update(cx, |lyrics, cx| lyrics.set_layout(layout, cx));
+        if self.lyrics_visible(window) {
             self.sync_lyrics(true, cx);
             self.queue_lyrics_frame(window, cx);
         }
         cx.notify();
     }
 
-    fn toggle_panel(&mut self, window: &Window, cx: &mut Context<Self>) {
-        let visible = !view::panel_visible(self, window);
-        self.panel_override = Some(visible);
-        cx.notify();
+    fn set_simulate_word_lyrics(&mut self, enabled: bool, window: &Window, cx: &mut Context<Self>) {
+        self.simulate_word_lyrics = enabled;
+        self.settings_error = Settings::save_simulate_word_lyrics(enabled)
+            .err()
+            .map(|error| format!("{} {error}", labels::SETTINGS_ERROR));
+        self.lyrics
+            .update(cx, |lyrics, cx| lyrics.set_simulate_words(enabled, cx));
+        self.show_lyrics(window, cx);
     }
 
     fn tick(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -924,7 +973,7 @@ impl Desktop {
             self.checkpoint(cx);
         }
         self.sync_seek(window, cx);
-        if self.lyrics_open {
+        if self.lyrics_visible(window) {
             self.sync_lyrics(true, cx);
         }
         cx.notify();

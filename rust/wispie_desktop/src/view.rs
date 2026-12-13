@@ -135,17 +135,16 @@ pub fn render(
         .text_size(px(14.0))
         .flex()
         .flex_col()
-        .child(
-            div()
-                .flex()
-                .flex_1()
-                .min_h_0()
+        .child(div().flex().flex_1().min_h_0().map(|layout| {
+            // Full-screen lyrics replace the whole window above the transport.
+            if app.lyrics_open {
+                let wide = width >= px(lyrics_stage::WIDE);
+                return layout.child(lyrics_stage::render(app, cover.clone(), wide, cx));
+            }
+            layout
                 .child(sidebar(app, cx))
                 .map(|layout| {
-                    if app.lyrics_open {
-                        let wide = width - px(SIDEBAR_WIDTH) >= px(lyrics_stage::WIDE);
-                        layout.child(lyrics_stage::render(app, cover.clone(), wide))
-                    } else if app.page == Page::Settings {
+                    if app.page == Page::Settings {
                         layout.child(settings_page::render(app, cx))
                     } else {
                         layout.child(catalog(app, columns, cx))
@@ -153,8 +152,8 @@ pub fn render(
                 })
                 .when(player_visible, |layout| {
                     layout.child(player_panel::render(app, cover.clone(), cx))
-                }),
-        )
+                })
+        }))
         .when_some(
             app.playback
                 .error

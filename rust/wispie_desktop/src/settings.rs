@@ -16,6 +16,7 @@ const WINDOW_MAXIMIZED: &str = "flutter.desktop_window_maximized_v1";
 const VOLUME: &str = "flutter.desktop_volume";
 const DEVICE_ID: &str = "flutter.sync_device_id";
 const SMART_SHUFFLE: &str = "flutter.desktop_smart_shuffle";
+const SIMULATE_WORD_LYRICS: &str = "flutter.desktop_simulate_word_lyrics";
 
 #[cfg(target_os = "macos")]
 const KEYS: &[&str] = &[
@@ -28,6 +29,7 @@ const KEYS: &[&str] = &[
     VOLUME,
     DEVICE_ID,
     SMART_SHUFFLE,
+    SIMULATE_WORD_LYRICS,
 ];
 
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
@@ -75,6 +77,17 @@ impl Settings {
     pub fn save_smart_shuffle(settings: SmartShuffleSettings) -> Result<(), String> {
         let value = serde_json::to_string(&settings).map_err(|error| error.to_string())?;
         Self::update(|_| Map::from_iter([(SMART_SHUFFLE.to_owned(), json!(value))]))
+    }
+
+    pub fn simulate_word_lyrics(&self) -> bool {
+        self.0
+            .get(SIMULATE_WORD_LYRICS)
+            .and_then(Value::as_bool)
+            .unwrap_or(false)
+    }
+
+    pub fn save_simulate_word_lyrics(enabled: bool) -> Result<(), String> {
+        Self::update(|_| Map::from_iter([(SIMULATE_WORD_LYRICS.to_owned(), json!(enabled))]))
     }
 
     pub fn ensure_device_id(&self) -> Result<String, String> {
