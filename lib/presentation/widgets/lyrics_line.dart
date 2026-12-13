@@ -494,24 +494,18 @@ class _LyricWordWidget extends StatelessWidget {
       // from fully off the word to fully past it, so a long word shows a real
       // wipe instead of a whole-word fade. Only the word being sung pays for
       // the mask.
-      final double feather = fontSize * PlayerTokens.lyricsWipeFeatherEm;
-      lit = ShaderMask(
-        blendMode: BlendMode.dstIn,
-        shaderCallback: (bounds) {
-          final double tail = progress * (bounds.width + feather) - feather;
-          return ui.Gradient.linear(
-            Offset(bounds.left + tail, 0),
-            Offset(bounds.left + tail + feather, 0),
-            const [
-              Color(0xFFFFFFFF),
-              Color(0xD6FFFFFF),
-              Color(0x80FFFFFF),
-              Color(0x29FFFFFF),
-              Color(0x00FFFFFF),
-            ],
-            const [0.0, 0.25, 0.5, 0.75, 1.0],
-          );
-        },
+      lit = _wipe(
+        progress: progress,
+        feather: fontSize * PlayerTokens.lyricsWipeFeatherEm,
+        pad: PlayerTokens.lyricsWordGlowBlur * PlayerTokens.lyricsGlowMaskPad,
+        colors: const [
+          Color(0xFFFFFFFF),
+          Color(0xD6FFFFFF),
+          Color(0x80FFFFFF),
+          Color(0x29FFFFFF),
+          Color(0x00FFFFFF),
+        ],
+        stops: const [0.0, 0.25, 0.5, 0.75, 1.0],
         child: lit,
       );
     }
@@ -537,13 +531,53 @@ class _LyricWordWidget extends StatelessWidget {
       // A finished wipe on a fully focused line covers the resting glyphs
       // exactly, so the dim copy underneath stops earning its second text draw
       // per word on every frame.
-      child:
-          _litCoversBase(focus, progress) ? lit : Stack(children: [base, lit]),
+      child: _litCoversBase(focus, progress) ? lit : _layered(base, lit),
     );
   }
 
   static bool _litCoversBase(double focus, double progress) =>
       focus >= 0.999 && progress >= 1.0;
+
+  /// Lit ink over resting ink. Unclipped, so glow and lifted glyphs are not cut
+  /// off at the word's box.
+  static Widget _layered(Widget base, Widget lit) =>
+      Stack(clipBehavior: Clip.none, children: [base, lit]);
+
+  /// A left-to-right wipe over [child], for use inside [_layered].
+  ///
+  /// A ShaderMask leaves everything outside its own box unmasked, so glow and
+  /// lifted glyphs past the word's edges lit up ahead of the wipe and ended in
+  /// a hard seam. The mask is grown by [pad] on every side to cover them.
+  static Widget _wipe({
+    required double progress,
+    required double feather,
+    required double pad,
+    required List<Color> colors,
+    required List<double> stops,
+    required Widget child,
+  }) {
+    return Positioned(
+      left: -pad,
+      top: -pad,
+      right: -pad,
+      bottom: -pad,
+      child: ShaderMask(
+        blendMode: BlendMode.dstIn,
+        shaderCallback: (bounds) {
+          final width = bounds.width - pad * 2;
+          final tail =
+              bounds.left + pad + progress * (width + feather) - feather;
+          return ui.Gradient.linear(
+            Offset(tail, 0),
+            Offset(tail + feather, 0),
+            colors,
+            stops,
+          );
+        },
+        child: Padding(padding: EdgeInsets.all(pad), child: child),
+      ),
+    );
+  }
 
   /// Apple-style held word: letters light one after another, each swelling,
   /// rising and blooming as the note carries, then the whole word settles
@@ -581,7 +615,11 @@ class _LyricWordWidget extends StatelessWidget {
       return t * t * t * (t * (t * 6 - 15) + 10) * envelope;
     }
 
-    Widget row(Color color, {required bool glow}) {
+    // [glow] draws only the halo, in transparent ink, so the lit letters can
+    // sit on top of all of it instead of each halo hazing its neighbour. The
+    // blur radius is fixed and only its alpha follows the swell: a radius that
+    // changes every frame shimmers and cannot reuse its blur.
+    Widget row(Color color, {bool glow = false}) {
       final children = <Widget>[];
       for (var i = 0; i < n; i++) {
         final swell = swellAt(i);
@@ -597,23 +635,32 @@ class _LyricWordWidget extends StatelessWidget {
             child: Text(
               chars[i],
               style: textStyle.copyWith(
-                color: color,
-                shadows: !glow || swell <= 0.01
+                color: glow ? Colors.transparent : color,
+                // Empty, not null: null inherits the line's own shadow and the
+                // halo row would draw that glow a second time.
+                shadows: !glow
                     ? null
-                    : [
-                        Shadow(
-                          color: glowInk.withValues(alpha: 0.7 * swell),
-                          blurRadius:
-                              PlayerTokens.lyricsSustainGlowBlur * swell,
-                        ),
-                      ],
+                    : swell <= 0.01
+                        ? const <Shadow>[]
+                        : [
+                            Shadow(
+                              color: glowInk.withValues(alpha: 0.7 * swell),
+                              blurRadius: PlayerTokens.lyricsSustainGlowBlur,
+                            ),
+                          ],
               ),
             ),
           ),
         );
       }
       if (wordSuffix.isNotEmpty) {
-        children.add(Text(wordSuffix, style: textStyle.copyWith(color: color)));
+        children.add(Text(
+          wordSuffix,
+          style: textStyle.copyWith(
+            color: glow ? Colors.transparent : color,
+            shadows: glow ? const <Shadow>[] : null,
+          ),
+        ));
       }
       return Row(
         mainAxisSize: MainAxisSize.min,
@@ -623,35 +670,37 @@ class _LyricWordWidget extends StatelessWidget {
       );
     }
 
-    if (_litCoversBase(focus, progress)) return row(litInk, glow: true);
+    // The halo is skipped outright once the swell has settled.
+    final lit = envelope <= 0.01
+        ? row(litInk)
+        : _layered(row(litInk, glow: true), row(litInk));
+    if (_litCoversBase(focus, progress)) return lit;
 
-    final base = row(dim, glow: false);
-    if (progress >= 1.0) {
-      return Stack(children: [base, row(litInk, glow: true)]);
-    }
+    final base = row(dim);
+    if (progress >= 1.0) return _layered(base, lit);
 
     // Wider than the normal wipe so the lit front reads as light spilling
     // across the held note rather than a hard edge stepping between letters.
-    final feather = fontSize * PlayerTokens.lyricsWipeFeatherEm * 2.4;
-    final lit = ShaderMask(
-      blendMode: BlendMode.dstIn,
-      shaderCallback: (bounds) {
-        final tail = progress * (bounds.width + feather) - feather;
-        return ui.Gradient.linear(
-          Offset(bounds.left + tail, 0),
-          Offset(bounds.left + tail + feather, 0),
-          const [
-            Color(0xFFFFFFFF),
-            Color(0xC0FFFFFF),
-            Color(0x70FFFFFF),
-            Color(0x24FFFFFF),
-            Color(0x00FFFFFF),
-          ],
-          const [0.0, 0.3, 0.55, 0.8, 1.0],
-        );
-      },
-      child: row(litInk, glow: true),
+    return _layered(
+      base,
+      _wipe(
+        progress: progress,
+        feather: fontSize * PlayerTokens.lyricsWipeFeatherEm * 2.4,
+        pad: PlayerTokens.lyricsSustainGlowBlur *
+                PlayerTokens.lyricsGlowMaskPad +
+            fontSize *
+                PlayerTokens.lyricsSustainLiftEm *
+                (1 + PlayerTokens.lyricsSustainScale),
+        colors: const [
+          Color(0xFFFFFFFF),
+          Color(0xC0FFFFFF),
+          Color(0x70FFFFFF),
+          Color(0x24FFFFFF),
+          Color(0x00FFFFFF),
+        ],
+        stops: const [0.0, 0.3, 0.55, 0.8, 1.0],
+        child: lit,
+      ),
     );
-    return Stack(children: [base, lit]);
   }
 }

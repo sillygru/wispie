@@ -2316,7 +2316,32 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         tag: tag,
       );
     }
-    return AudioSource.uri(audioUri!, tag: tag);
+    return _progressiveSource(audioUri!, tag);
+  }
+
+  /// Without precise timing AVFoundation estimates VBR seek offsets and then
+  /// reports the requested position, so lyrics, the waveform and everything
+  /// else that follows the playhead drift from what is audible after a seek.
+  /// Android's MP3 extractor has the same estimate; an index fixes it, and
+  /// only costs a read-ahead on local files.
+  static UriAudioSource _progressiveSource(Uri uri, MediaItem tag) {
+    final path = uri.path.toLowerCase();
+    if (path.endsWith('.m3u8') || path.endsWith('.mpd')) {
+      return AudioSource.uri(uri, tag: tag);
+    }
+    final remote = uri.scheme == 'http' || uri.scheme == 'https';
+    return ProgressiveAudioSource(
+      uri,
+      tag: tag,
+      options: ProgressiveAudioSourceOptions(
+        darwinAssetOptions:
+            const DarwinAssetOptions(preferPreciseDurationAndTiming: true),
+        androidExtractorOptions: AndroidExtractorOptions(
+          mp3Flags:
+              remote ? 0 : AndroidExtractorOptions.flagMp3EnableIndexSeeking,
+        ),
+      ),
+    );
   }
 
   Future<({String audioPath, String? videoPath})> _resolvePlayableMediaPaths(

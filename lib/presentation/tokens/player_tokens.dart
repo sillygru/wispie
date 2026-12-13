@@ -98,6 +98,10 @@ class PlayerTokens {
   static const double lyricsSustainLiftEm = 0.09;
   static const double lyricsSustainGlowBlur = 22;
 
+  /// Wipe masks extend this many blur radii past the word, which covers all
+  /// of a glow's visible falloff.
+  static const double lyricsGlowMaskPad = 1.5;
+
   /// Letters lit at once across a sustained word; higher is a softer front.
   static const double lyricsSustainSpread = 2.2;
   static const double lyricsHighlightLeadRatio = 0.1;
