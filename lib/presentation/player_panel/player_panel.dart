@@ -37,6 +37,12 @@ abstract final class PlayerPanel {
   /// controller, the back button and the host.
   static final ValueNotifier<bool> openState = ValueNotifier<bool>(false);
 
+  /// True while the panel rests fully open over the whole shell. The shell then
+  /// stops painting and ticking: the panel is an overlay rather than a route,
+  /// so nothing else skips the screens it hides, and Impeller would redraw them
+  /// under every player frame.
+  static final ValueNotifier<bool> coversScreen = ValueNotifier<bool>(false);
+
   static PlayerPanelController? get controller => _controller;
 
   static bool get isOpen => openState.value;
@@ -98,6 +104,10 @@ abstract final class PlayerPanel {
       _controller = null;
       progress.value = 0;
       openState.value = false;
+      // Called from dispose, when the tree is locked against rebuilds.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_host == null) coversScreen.value = false;
+      });
     }
   }
 }
@@ -321,7 +331,16 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
       ..onSettled = _onSettled
       ..prefersInstant = () => MotionPolicy.read(context).reduceMotion;
     _panel.progress.addListener(_onTick);
+    _panel.progress.addListener(_syncCoversScreen);
     _panel.progress.addStatusListener(_onAnimationStatus);
+    PlayerPanel.openState.addListener(_syncCoversScreen);
+  }
+
+  /// Any grab, close or step off the seat uncovers the shell before the frame
+  /// that would show it.
+  void _syncCoversScreen() {
+    PlayerPanel.coversScreen.value =
+        PlayerPanel.isOpen && _panel.value >= 1 && !_panel.isMoving;
   }
 
   /// A settle keeps the player's own tickers off, and the tick that lands still
@@ -329,6 +348,7 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
   void _onAnimationStatus(AnimationStatus status) {
     if (status == AnimationStatus.completed ||
         status == AnimationStatus.dismissed) {
+      _syncCoversScreen();
       if (mounted) setState(() {});
     }
   }
@@ -361,6 +381,7 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
   }
 
   void _onGrabbed() {
+    _syncCoversScreen();
     _openRequest++;
     _endGrace();
     _startFlight();
@@ -380,7 +401,9 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
   @override
   void dispose() {
     _panel.progress.removeListener(_onTick);
+    _panel.progress.removeListener(_syncCoversScreen);
     _panel.progress.removeStatusListener(_onAnimationStatus);
+    PlayerPanel.openState.removeListener(_syncCoversScreen);
     if (_flying) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (!(PlayerPanel._host?._flying ?? false)) _endFlight();

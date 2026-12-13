@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show PaintingContextCallback;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
@@ -605,50 +607,58 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
                       ),
                     ),
                     Expanded(
-                      child: NotificationListener<ScrollNotification>(
-                        onNotification: _onPagerNotification,
-                        child: PageView(
-                          controller: _pageController,
-                          // Tracks mode hands horizontal swipes to the cover's
-                          // track switcher and navigates panes by the pill only.
-                          physics: swipePanes
-                              ? const ClampingScrollPhysics()
-                              : const NeverScrollableScrollPhysics(),
-                          children: [
-                            _FrozenWhileMoving(
-                              paused: _paneMoving,
-                              child: LyricsPane(
-                                song: song,
-                                accent: accent,
-                                paneVisible: _lyricsVisible,
-                              ),
-                            ),
-                            _FrozenWhileMoving(
-                              paused: _paneMoving,
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.translucent,
-                                dragStartBehavior: DragStartBehavior.down,
-                                onVerticalDragStart: _onDismissDragStart,
-                                onVerticalDragUpdate: _onDismissDragUpdate,
-                                onVerticalDragEnd: _onDismissDragEnd,
-                                onVerticalDragCancel: _onDismissDragCancel,
-                                child: NowPlayingPane(
+                      // A panel's switch to 120Hz takes a few frames, so it is
+                      // requested on touch rather than once the page moves.
+                      child: Listener(
+                        onPointerDown: (_) =>
+                            DisplayRefreshService.instance.boost120(),
+                        child: NotificationListener<ScrollNotification>(
+                          onNotification: _onPagerNotification,
+                          child: PageView(
+                            controller: _pageController,
+                            // Tracks mode hands horizontal swipes to the cover's
+                            // track switcher and navigates panes by the pill only.
+                            physics: swipePanes
+                                ? const ClampingScrollPhysics()
+                                : const NeverScrollableScrollPhysics(),
+                            children: [
+                              _FrozenWhileMoving(
+                                paused: _paneMoving,
+                                snapshot: true,
+                                child: LyricsPane(
                                   song: song,
                                   accent: accent,
-                                  motion: _motion,
-                                  coverKey: _coverKey,
-                                  paneVisible: _nowPlayingVisible,
+                                  paneVisible: _lyricsVisible,
                                 ),
                               ),
-                            ),
-                            _FrozenWhileMoving(
-                              paused: _paneMoving,
-                              child: QueuePane(
-                                accent: accent,
-                                initialShowHistory: widget.queueShowsHistory,
+                              _FrozenWhileMoving(
+                                paused: _paneMoving,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.translucent,
+                                  dragStartBehavior: DragStartBehavior.down,
+                                  onVerticalDragStart: _onDismissDragStart,
+                                  onVerticalDragUpdate: _onDismissDragUpdate,
+                                  onVerticalDragEnd: _onDismissDragEnd,
+                                  onVerticalDragCancel: _onDismissDragCancel,
+                                  child: NowPlayingPane(
+                                    song: song,
+                                    accent: accent,
+                                    motion: _motion,
+                                    coverKey: _coverKey,
+                                    paneVisible: _nowPlayingVisible,
+                                  ),
+                                ),
                               ),
-                            ),
-                          ],
+                              _FrozenWhileMoving(
+                                paused: _paneMoving,
+                                snapshot: true,
+                                child: QueuePane(
+                                  accent: accent,
+                                  initialShowHistory: widget.queueShowsHistory,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -896,21 +906,110 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
 }
 
 /// Pauses the tickers inside [child] while the pager moves it.
-class _FrozenWhileMoving extends StatelessWidget {
-  const _FrozenWhileMoving({required this.paused, required this.child});
+///
+/// With [snapshot], the paused pane is also drawn from one texture for the
+/// length of the swipe. Impeller keeps no raster cache, so otherwise every
+/// frame replays the pane's edge-fade layer, word masks and glow blurs just to
+/// slide content that cannot change while its tickers are off.
+class _FrozenWhileMoving extends StatefulWidget {
+  const _FrozenWhileMoving({
+    required this.paused,
+    required this.child,
+    this.snapshot = false,
+  });
 
   final ValueListenable<bool> paused;
   final Widget child;
+  final bool snapshot;
+
+  @override
+  State<_FrozenWhileMoving> createState() => _FrozenWhileMovingState();
+}
+
+class _FrozenWhileMovingState extends State<_FrozenWhileMoving> {
+  final SnapshotController _snapshot = SnapshotController();
+  final _PixelSnappedSnapshotPainter _painter = _PixelSnappedSnapshotPainter();
+
+  @override
+  void initState() {
+    super.initState();
+    widget.paused.addListener(_syncSnapshot);
+    _syncSnapshot();
+  }
+
+  @override
+  void didUpdateWidget(_FrozenWhileMoving oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.paused != widget.paused) {
+      oldWidget.paused.removeListener(_syncSnapshot);
+      widget.paused.addListener(_syncSnapshot);
+    }
+    _syncSnapshot();
+  }
+
+  @override
+  void dispose() {
+    widget.paused.removeListener(_syncSnapshot);
+    _snapshot.dispose();
+    _painter.dispose();
+    super.dispose();
+  }
+
+  void _syncSnapshot() {
+    _snapshot.allowSnapshotting = widget.snapshot && widget.paused.value;
+  }
 
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
-      valueListenable: paused,
-      child: child,
-      builder: (context, paused, child) =>
-          TickerMode(enabled: !paused, child: child!),
+      valueListenable: widget.paused,
+      child: widget.child,
+      builder: (context, paused, child) => SnapshotWidget(
+        controller: _snapshot,
+        // A platform view cannot be captured; such a pane just draws live.
+        mode: SnapshotMode.permissive,
+        autoresize: true,
+        painter: _painter,
+        child: TickerMode(enabled: !paused, child: child!),
+      ),
     );
   }
+}
+
+/// Draws the pane texture with nearest sampling. The texture is 1:1 with
+/// device pixels, so this keeps text exactly as crisp as the live pane at
+/// fractional swipe offsets, where bilinear sampling would soften it.
+class _PixelSnappedSnapshotPainter extends SnapshotPainter {
+  @override
+  void paint(
+    PaintingContext context,
+    Offset offset,
+    Size size,
+    PaintingContextCallback painter,
+  ) {
+    painter(context, offset);
+  }
+
+  @override
+  void paintSnapshot(
+    PaintingContext context,
+    Offset offset,
+    Size size,
+    ui.Image image,
+    Size sourceSize,
+    double pixelRatio,
+  ) {
+    context.canvas.drawImageRect(
+      image,
+      Offset.zero & sourceSize,
+      offset & size,
+      Paint()..filterQuality = FilterQuality.none,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _PixelSnappedSnapshotPainter oldPainter) =>
+      false;
 }
 
 /// Cover-derived backdrop shared by all three panes. The accent scrim is driven

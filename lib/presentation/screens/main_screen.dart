@@ -564,6 +564,18 @@ class _MainScreenState extends ConsumerState<MainScreen>
       );
     }
 
+    // Whatever the open player hides is neither painted nor ticking.
+    Widget hiddenUnderPlayer(Widget child) {
+      return ValueListenableBuilder<bool>(
+        valueListenable: PlayerPanel.coversScreen,
+        child: child,
+        builder: (context, covered, child) => Offstage(
+          offstage: covered,
+          child: TickerMode(enabled: !covered, child: child!),
+        ),
+      );
+    }
+
     if (isWide && !isSelectionMode) {
       void openSearch() => context.pushApp(const SearchScreen());
       void openSettings() => context.pushApp(const SettingsScreen());
@@ -587,7 +599,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
             },
             child: Stack(
               children: [
-                Row(
+                hiddenUnderPlayer(Row(
                   children: [
                     _WideNavRail(
                       selectedIndex: _selectedIndex,
@@ -614,7 +626,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
                     if (mediaQuery.size.width >= _sidePanelBreakpoint)
                       _AnimatedSidePanel(open: sidePanelOpen),
                   ],
-                ),
+                )),
                 // The player is mounted here, not pushed: opening it is the
                 // same motion a drag makes.
                 const PlayerPanelHost(),
@@ -638,7 +650,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
         },
         child: Stack(
           children: [
-            buildShellBody(),
+            hiddenUnderPlayer(buildShellBody()),
             // The player is mounted here, not pushed: opening it is the same
             // motion a drag makes, so back is its own PopScope, not a route.
             const PlayerPanelHost(),
