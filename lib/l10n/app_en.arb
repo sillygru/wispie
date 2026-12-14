@@ -192,6 +192,14 @@
   "@desktopAddToQueue": {
     "description": "Desktop song menu action that appends a track to the playback queue."
   },
+  "desktopMoveToTop": "Move to top",
+  "@desktopMoveToTop": {
+    "description": "Desktop Up next panel action, as a row hover button tooltip and context menu item, that moves an upcoming track to play right after the current one."
+  },
+  "desktopRemoveFromQueue": "Remove from queue",
+  "@desktopRemoveFromQueue": {
+    "description": "Desktop Up next panel action, as a row hover button tooltip and context menu item, that removes an upcoming track from the queue."
+  },
   "desktopAddToPlaylist": "Add to playlist",
   "@desktopAddToPlaylist": {
     "description": "Desktop song submenu that lists playlists available for the selected track."

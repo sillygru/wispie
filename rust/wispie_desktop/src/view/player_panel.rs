@@ -1,9 +1,13 @@
 use std::{ops::Range, sync::Arc, time::Duration};
 
 use gpui::{
-    Context, FontWeight, IntoElement, RenderImage, Window, div, prelude::*, px, rgb, uniform_list,
+    AppContext, Context, FontWeight, IntoElement, Render, RenderImage, SharedString, Window, div,
+    prelude::*, px, rgb, uniform_list,
 };
-use gpui_component::scroll::ScrollableElement;
+use gpui_component::{
+    menu::{ContextMenuExt, PopupMenuItem},
+    scroll::ScrollableElement,
+};
 
 use super::{
     Desktop, Glyph, PLAYER_WIDTH, TITLEBAR_HEIGHT, artwork, color, icon_button, labels,
@@ -14,6 +18,7 @@ use crate::{PanelTab, library::title};
 const CONTENT_WIDTH: f32 = PLAYER_WIDTH - 40.0;
 const QUEUE_THUMB: f32 = 40.0;
 const QUEUE_ROW_HEIGHT: f32 = 56.0;
+const QUEUE_ROW: &str = "queue-row";
 const COMPACT_COVER: f32 = 56.0;
 const COMPACT_TEXT_WIDTH: f32 = CONTENT_WIDTH - COMPACT_COVER - 12.0;
 
@@ -216,9 +221,15 @@ fn queue_row(
 ) -> Option<impl IntoElement + use<>> {
     let track = app.playback.queue.get(index)?;
     let cover = app.artwork.get(track, false, window, cx);
+    let drag = QueueDrag {
+        index,
+        title: title(track).to_owned().into(),
+    };
+    let menu_app = cx.entity().downgrade();
     Some(
         div()
             .id(index)
+            .group(QUEUE_ROW)
             .w_full()
             .h(px(QUEUE_ROW_HEIGHT))
             .rounded_lg()
@@ -228,6 +239,11 @@ fn queue_row(
             .px_2()
             .cursor_pointer()
             .hover(|row| row.bg(rgb(color::surface())))
+            .drag_over::<QueueDrag>(|row, _, _, _| row.bg(rgb(color::raised())))
+            .on_drag(drag, |drag, _, _, cx| cx.new(|_| drag.clone()))
+            .on_drop(cx.listener(move |app, drag: &QueueDrag, _, cx| {
+                app.move_queue_track(drag.index, index, cx)
+            }))
             .child(artwork(cover, QUEUE_THUMB, Glyph::Music))
             .child(
                 div()
@@ -254,8 +270,71 @@ fn queue_row(
                             .child(track.artist.clone()),
                     ),
             )
-            .on_click(cx.listener(move |app, _, window, cx| {
-                app.play_at(index, Duration::ZERO, window, cx)
-            })),
+            .child(
+                div()
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .invisible()
+                    .group_hover(QUEUE_ROW, |actions| actions.visible())
+                    .child(
+                        icon_button("queue-top", Glyph::ArrowUp, labels::MOVE_TO_TOP).on_click(
+                            cx.listener(move |app, _, _, cx| {
+                                // The row underneath plays on click, and would play whatever moved into this slot.
+                                cx.stop_propagation();
+                                app.move_queue_track_to_top(index, cx)
+                            }),
+                        ),
+                    )
+                    .child(
+                        icon_button("queue-remove", Glyph::Remove, labels::REMOVE_FROM_QUEUE)
+                            .on_click(cx.listener(move |app, _, _, cx| {
+                                cx.stop_propagation();
+                                app.remove_queue_track(index, cx)
+                            })),
+                    ),
+            )
+            .on_click(
+                cx.listener(move |app, _, window, cx| {
+                    app.play_at(index, Duration::ZERO, window, cx)
+                }),
+            )
+            .context_menu(move |menu, _, _| {
+                let top = menu_app.clone();
+                let remove = menu_app.clone();
+                menu.item(
+                    PopupMenuItem::new(labels::MOVE_TO_TOP).on_click(move |_, _, cx| {
+                        let _ = top.update(cx, |app, cx| app.move_queue_track_to_top(index, cx));
+                    }),
+                )
+                .item(
+                    PopupMenuItem::new(labels::REMOVE_FROM_QUEUE).on_click(move |_, _, cx| {
+                        let _ = remove.update(cx, |app, cx| app.remove_queue_track(index, cx));
+                    }),
+                )
+            }),
     )
+}
+
+/// The row being dragged, drawn under the pointer while it moves.
+#[derive(Clone)]
+struct QueueDrag {
+    index: usize,
+    title: SharedString,
+}
+
+impl Render for QueueDrag {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .max_w(px(CONTENT_WIDTH))
+            .px_3()
+            .py_2()
+            .rounded_lg()
+            .bg(rgb(color::raised()))
+            .text_sm()
+            .font_weight(FontWeight::MEDIUM)
+            .text_color(rgb(color::TEXT))
+            .truncate()
+            .child(self.title.clone())
+    }
 }

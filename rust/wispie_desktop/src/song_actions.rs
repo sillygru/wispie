@@ -6,7 +6,10 @@ use std::{
 use gpui::{AppContext, Context, ScrollStrategy, Window};
 use wispie_core::{
     Library, LibraryList, LibraryTrack,
-    playback_session::{RestoredQueue, queue_local_track},
+    playback_session::{
+        RestoredQueue, move_local_track, move_local_track_to_top, queue_local_track,
+        remove_local_track,
+    },
 };
 
 use crate::{Desktop, labels, library::local_path};
@@ -42,6 +45,34 @@ impl Desktop {
             self.checkpoint(cx);
             cx.notify();
         }
+    }
+
+    pub fn move_queue_track(&mut self, from: usize, to: usize, cx: &mut Context<Self>) {
+        // Dropping onto a lower row lands the track below it, onto a higher row above it.
+        let to = if from < to { to + 1 } else { to };
+        let queue = move_local_track(&self.playback.queue, self.playback.current, from, to);
+        self.edit_upcoming(queue, cx);
+    }
+
+    pub fn move_queue_track_to_top(&mut self, index: usize, cx: &mut Context<Self>) {
+        let queue = move_local_track_to_top(&self.playback.queue, self.playback.current, index);
+        self.edit_upcoming(queue, cx);
+    }
+
+    pub fn remove_queue_track(&mut self, index: usize, cx: &mut Context<Self>) {
+        let queue = remove_local_track(&self.playback.queue, self.playback.current, index);
+        self.edit_upcoming(queue, cx);
+    }
+
+    fn edit_upcoming(&mut self, queue: Option<Vec<LibraryTrack>>, cx: &mut Context<Self>) {
+        let Some(queue) = queue else {
+            return;
+        };
+        self.shuffle.starting = None;
+        self.shuffle.reordering = None;
+        self.playback.queue = queue.into();
+        self.checkpoint(cx);
+        cx.notify();
     }
 
     pub fn update_song_list(

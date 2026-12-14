@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 
 use crate::{
     file_workflow::atomic_write,
-    queue_ops::{plan_play_next, restore_cursor},
+    queue_ops::{plan_move_upcoming_to_top, plan_play_next, plan_reorder, restore_cursor},
     LibraryTrack,
 };
 
@@ -184,6 +184,66 @@ pub fn queue_local_track(
     };
     queue.insert(plan["to"].as_u64().unwrap_or_default() as usize, track);
     queue
+}
+
+/// Moves an upcoming track from `from` to sit at `to` (the index before removal).
+/// Only rows after the current track move, so the current index stays valid.
+pub fn move_local_track(
+    queue: &[LibraryTrack],
+    current: Option<usize>,
+    from: usize,
+    to: usize,
+) -> Option<Vec<LibraryTrack>> {
+    let start = current.map_or(0, |index| index + 1);
+    if from < start || to < start {
+        return None;
+    }
+    let plan = plan_reorder(&json!({"length": queue.len(), "oldIndex": from, "newIndex": to}));
+    reorder(queue, &plan)
+}
+
+/// Moves an upcoming track to the front of the tracks after the current one.
+pub fn move_local_track_to_top(
+    queue: &[LibraryTrack],
+    current: Option<usize>,
+    index: usize,
+) -> Option<Vec<LibraryTrack>> {
+    let Some(current) = current else {
+        return move_local_track(queue, None, index, 0);
+    };
+    let ids: Vec<_> = (0..queue.len()).map(|index| index.to_string()).collect();
+    let plan = plan_move_upcoming_to_top(&json!({
+        "queueIds": ids,
+        "currentIndex": current,
+        "queueId": index.to_string(),
+    }));
+    reorder(queue, &plan)
+}
+
+/// Removes an upcoming track; the playing track and history stay put.
+pub fn remove_local_track(
+    queue: &[LibraryTrack],
+    current: Option<usize>,
+    index: usize,
+) -> Option<Vec<LibraryTrack>> {
+    if index >= queue.len() || current.is_some_and(|current| index <= current) {
+        return None;
+    }
+    let mut queue = queue.to_vec();
+    queue.remove(index);
+    Some(queue)
+}
+
+fn reorder(queue: &[LibraryTrack], plan: &Value) -> Option<Vec<LibraryTrack>> {
+    if plan["valid"] != true {
+        return None;
+    }
+    let from = plan["from"].as_u64()? as usize;
+    let to = plan["to"].as_u64()? as usize;
+    let mut queue = queue.to_vec();
+    let track = queue.remove(from);
+    queue.insert(to.min(queue.len()), track);
+    Some(queue)
 }
 
 pub fn save_local_queue(

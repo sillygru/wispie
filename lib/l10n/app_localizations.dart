@@ -387,6 +387,18 @@ abstract class AppLocalizations {
   /// **'Add to queue'**
   String get desktopAddToQueue;
 
+  /// Desktop Up next panel action, as a row hover button tooltip and context menu item, that moves an upcoming track to play right after the current one.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to top'**
+  String get desktopMoveToTop;
+
+  /// Desktop Up next panel action, as a row hover button tooltip and context menu item, that removes an upcoming track from the queue.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from queue'**
+  String get desktopRemoveFromQueue;
+
   /// Desktop song submenu that lists playlists available for the selected track.
   ///
   /// In en, this message translates to:

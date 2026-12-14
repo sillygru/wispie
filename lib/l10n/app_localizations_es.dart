@@ -156,6 +156,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get desktopAddToQueue => 'Add to queue';
 
   @override
+  String get desktopMoveToTop => 'Move to top';
+
+  @override
+  String get desktopRemoveFromQueue => 'Remove from queue';
+
+  @override
   String get desktopAddToPlaylist => 'Add to playlist';
 
   @override
