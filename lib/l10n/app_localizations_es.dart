@@ -687,6 +687,92 @@ class AppLocalizationsEs extends AppLocalizations {
   String get songMenuDeleteHint => 'Eliminar el archivo del dispositivo';
 
   @override
+  String songAddedToQueue(String title) {
+    return '$title added to the queue';
+  }
+
+  @override
+  String get songMenuCoverPlay => 'Play now';
+
+  @override
+  String get songMenuCoverPause => 'Pause';
+
+  @override
+  String get songMenuCoverResume => 'Resume';
+
+  @override
+  String get songMenuTasteMatch => 'Taste match';
+
+  @override
+  String songMenuPercent(int value) {
+    return '$value%';
+  }
+
+  @override
+  String get songMenuStatPlays => 'Plays';
+
+  @override
+  String get songMenuStatCompletion => 'Heard';
+
+  @override
+  String get songMenuStatSkips => 'Skipped';
+
+  @override
+  String get songMenuStatLastPlayed => 'Last played';
+
+  @override
+  String get songMenuNever => 'Never';
+
+  @override
+  String get songMenuToday => 'Today';
+
+  @override
+  String songMenuDaysAgo(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days ago',
+      one: 'Yesterday',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String songMenuRank(int rank) {
+    return '#$rank most played in your library';
+  }
+
+  @override
+  String get songMenuFactFormat => 'Format';
+
+  @override
+  String get songMenuFactAdded => 'Added';
+
+  @override
+  String get songMenuFactGenre => 'Genre';
+
+  @override
+  String get songMenuFactFolder => 'Folder';
+
+  @override
+  String get songMenuFactLyrics => 'Lyrics';
+
+  @override
+  String get songMenuFactYes => 'Available';
+
+  @override
+  String get songMenuFactNo => 'None';
+
+  @override
+  String get songMenuAddToQueue => 'Add to Queue';
+
+  @override
+  String get songMenuInfo => 'Song Info';
+
+  @override
+  String get songMenuMore => 'More';
+
+  @override
   String get bulkSelected => 'seleccionados';
 
   @override

@@ -24,6 +24,7 @@ import '../../components/player_segmented_pill.dart';
 import '../../components/player_track_row.dart';
 import '../../components/progressive_edge_fade.dart';
 import '../../components/queue_cover_mosaic.dart';
+import '../../components/song_cover_anchor.dart';
 import '../../components/swipe_action_row.dart';
 import '../../motion/motion.dart';
 import '../../tokens/app_tokens.dart';
@@ -595,10 +596,15 @@ class _UpNextListState extends ConsumerState<_UpNextList>
     }
   }
 
-  void _showSongOptions(Song song) {
+  /// [rowContext] sits under the row's [SongCoverScope], so the menu flies
+  /// that row's cover.
+  void _showSongOptions(BuildContext rowContext, Song song) {
     MotionHaptics.medium();
-    showSongOptionsMenu(context, ref, song.filename, song.title, song: song);
+    showSongOptionsMenu(rowContext, ref, song.filename, song.title, song: song);
   }
+
+  static Widget _coverScoped(WidgetBuilder builder) =>
+      SongCoverScope(child: Builder(builder: builder));
 
   Future<void> _undo(AudioPlayerManager audioManager) async {
     final pending = _pendingRemoval;
@@ -716,21 +722,23 @@ class _UpNextListState extends ConsumerState<_UpNextList>
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: PlayerTokens.s3,
                                     ),
-                                    child: PlayerTrackRow(
-                                      song: listen.song,
-                                      accent: widget.accent,
-                                      isPlayed: true,
-                                      // One row per listen, so the time is what
-                                      // separates a repeated track from a
-                                      // duplicate row.
-                                      trailing: Text(
-                                        _listenTime(context, listen.playedAt),
-                                        style: PlayerTokens.meta(context),
+                                    child: _coverScoped(
+                                      (rowContext) => PlayerTrackRow(
+                                        song: listen.song,
+                                        accent: widget.accent,
+                                        isPlayed: true,
+                                        // One row per listen, so the time is what
+                                        // separates a repeated track from a
+                                        // duplicate row.
+                                        trailing: Text(
+                                          _listenTime(context, listen.playedAt),
+                                          style: PlayerTokens.meta(context),
+                                        ),
+                                        onTap: () => _jumpToPlayed(
+                                            audioManager, listen.song),
+                                        onLongPress: () => _showSongOptions(
+                                            rowContext, listen.song),
                                       ),
-                                      onTap: () => _jumpToPlayed(
-                                          audioManager, listen.song),
-                                      onLongPress: () =>
-                                          _showSongOptions(listen.song),
                                     ),
                                   );
                                 },
@@ -754,21 +762,23 @@ class _UpNextListState extends ConsumerState<_UpNextList>
                                         horizontal: PlayerTokens.s3,
                                         vertical: PlayerTokens.s1,
                                       ),
-                                      child: PlayerTrackRow(
-                                        song: current.song,
-                                        accent: widget.accent,
-                                        isCurrent: true,
-                                        onLongPress: () =>
-                                            _showSongOptions(current.song),
-                                        showAnimatedWave: animatedWave &&
-                                            playing &&
-                                            visualizerMode !=
-                                                VisualizerMode.off,
-                                        visualizerMode: visualizerMode,
-                                        onIndicatorTap: () {
-                                          MotionHaptics.selection();
-                                          audioManager.togglePlayPause();
-                                        },
+                                      child: _coverScoped(
+                                        (rowContext) => PlayerTrackRow(
+                                          song: current.song,
+                                          accent: widget.accent,
+                                          isCurrent: true,
+                                          onLongPress: () => _showSongOptions(
+                                              rowContext, current.song),
+                                          showAnimatedWave: animatedWave &&
+                                              playing &&
+                                              visualizerMode !=
+                                                  VisualizerMode.off,
+                                          visualizerMode: visualizerMode,
+                                          onIndicatorTap: () {
+                                            MotionHaptics.selection();
+                                            audioManager.togglePlayPause();
+                                          },
+                                        ),
                                       ),
                                     );
                                   },
@@ -869,24 +879,28 @@ class _UpNextListState extends ConsumerState<_UpNextList>
         id: removalId,
         child: MotionPop(
           trigger: popTrigger,
-          child: _WideUpcomingRow(
-            accent: widget.accent,
-            item: item,
-            index: index,
-            onTap: () => _jumpTo(audioManager, item),
-            onMoveToTop: () => _moveToTopNow(audioManager, item),
-            onRemove: () {
-              AnimatedRemoval.run(
-                removalId,
-                () => _remove(audioManager, item, hideFirst: false),
-                exit: MotionPolicy.read(context).duration(MotionTokens.slow),
-              );
-            },
-            onOpenMenu: (position) => _showWideRowMenu(
-              context,
-              position,
-              audioManager,
-              item,
+          child: SongCoverScope(
+            child: _WideUpcomingRow(
+              accent: widget.accent,
+              item: item,
+              index: index,
+              onTap: () => _jumpTo(audioManager, item),
+              onMoveToTop: () => _moveToTopNow(audioManager, item),
+              onRemove: () {
+                AnimatedRemoval.run(
+                  removalId,
+                  () => _remove(audioManager, item, hideFirst: false),
+                  exit: MotionPolicy.read(context).duration(MotionTokens.slow),
+                );
+              },
+              onShowOptions: (rowContext) =>
+                  _showSongOptions(rowContext, item.song),
+              onOpenMenu: (rowContext, position) => _showWideRowMenu(
+                rowContext,
+                position,
+                audioManager,
+                item,
+              ),
             ),
           ),
         ),
@@ -915,16 +929,18 @@ class _UpNextListState extends ConsumerState<_UpNextList>
       padding: const EdgeInsets.symmetric(horizontal: PlayerTokens.s3),
       child: MotionPop(
         trigger: popTrigger,
-        child: PlayerTrackRow(
-          song: item.song,
-          accent: widget.accent,
-          onTap: () => _jumpTo(audioManager, item),
-          onLongPress: () => _showSongOptions(item.song),
-          trailing: ReorderableDragStartListener(
-            index: index,
-            child: Icon(
-              Icons.drag_handle_rounded,
-              color: Colors.white.withValues(alpha: PlayerTokens.aTertiary),
+        child: _coverScoped(
+          (rowContext) => PlayerTrackRow(
+            song: item.song,
+            accent: widget.accent,
+            onTap: () => _jumpTo(audioManager, item),
+            onLongPress: () => _showSongOptions(rowContext, item.song),
+            trailing: ReorderableDragStartListener(
+              index: index,
+              child: Icon(
+                Icons.drag_handle_rounded,
+                color: Colors.white.withValues(alpha: PlayerTokens.aTertiary),
+              ),
             ),
           ),
         ),
@@ -1091,8 +1107,9 @@ class _PendingRemoval {
 }
 
 /// Wide-window queue row: the entire row is the drag handle (left-mouse drag
-/// anywhere reorders), right-click / long-press / overflow button open the
-/// same cursor-anchored menu. No Dismissible — swipe is a touch gesture.
+/// anywhere reorders), right-click opens a cursor-anchored queue menu and a
+/// long press opens the song options. No Dismissible — swipe is a touch
+/// gesture.
 ///
 /// The reorderable list requires a key on every child; the parent puts the
 /// `upnext_<queueId>` key on the [RemovableEntry] that wraps this row.
@@ -1103,7 +1120,9 @@ class _WideUpcomingRow extends StatefulWidget {
   final VoidCallback onTap;
   final VoidCallback onMoveToTop;
   final VoidCallback onRemove;
-  final void Function(Offset globalPosition) onOpenMenu;
+  final void Function(BuildContext rowContext) onShowOptions;
+  final void Function(BuildContext rowContext, Offset globalPosition)
+      onOpenMenu;
 
   const _WideUpcomingRow({
     required this.accent,
@@ -1112,6 +1131,7 @@ class _WideUpcomingRow extends StatefulWidget {
     required this.onTap,
     required this.onMoveToTop,
     required this.onRemove,
+    required this.onShowOptions,
     required this.onOpenMenu,
   });
 
@@ -1151,9 +1171,8 @@ class _WideUpcomingRowState extends State<_WideUpcomingRow> {
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onSecondaryTapDown: (details) =>
-                widget.onOpenMenu(details.globalPosition),
-            onLongPressStart: (details) =>
-                widget.onOpenMenu(details.globalPosition),
+                widget.onOpenMenu(context, details.globalPosition),
+            onLongPress: () => widget.onShowOptions(context),
             child: AnimatedContainer(
               duration: PlayerTokens.dFast,
               curve: PlayerTokens.cStandard,
@@ -1189,23 +1208,6 @@ class _WideUpcomingRowState extends State<_WideUpcomingRow> {
                         onPressed: widget.onRemove,
                       ),
                     ],
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      onTapDown: (details) =>
-                          widget.onOpenMenu(details.globalPosition),
-                      child: MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: const SizedBox(
-                          width: 48,
-                          height: 48,
-                          child: Icon(
-                            Icons.more_vert_rounded,
-                            size: 20,
-                            color: Colors.white54,
-                          ),
-                        ),
-                      ),
-                    ),
                     // Touch drag path: a full 48px target, up from the bare
                     // ~24px icon the narrow row uses. Confined to the handle
                     // so touch scrolls starting anywhere else still scroll.

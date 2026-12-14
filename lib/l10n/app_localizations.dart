@@ -1281,6 +1281,150 @@ abstract class AppLocalizations {
   /// **'Delete the file from the device'**
   String get songMenuDeleteHint;
 
+  /// Snackbar after adding one song to the end of the play queue
+  ///
+  /// In en, this message translates to:
+  /// **'{title} added to the queue'**
+  String songAddedToQueue(String title);
+
+  /// Accessibility label for the play button on the cover in the song options popup header
+  ///
+  /// In en, this message translates to:
+  /// **'Play now'**
+  String get songMenuCoverPlay;
+
+  /// Accessibility label for the cover button in the song options popup header while this song is playing
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get songMenuCoverPause;
+
+  /// Accessibility label for the cover button in the song options popup header while this song is the current one but paused
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get songMenuCoverResume;
+
+  /// Label of the meter in the song options popup's Insights tab showing how strongly the song matches the listener's taste
+  ///
+  /// In en, this message translates to:
+  /// **'Taste match'**
+  String get songMenuTasteMatch;
+
+  /// A whole-number percentage in the song options popup's Insights tab
+  ///
+  /// In en, this message translates to:
+  /// **'{value}%'**
+  String songMenuPercent(int value);
+
+  /// Stat tile label in the song options popup's Insights tab: how many times the song was played
+  ///
+  /// In en, this message translates to:
+  /// **'Plays'**
+  String get songMenuStatPlays;
+
+  /// Stat tile label in the song options popup's Insights tab: average share of the song listened to before moving on
+  ///
+  /// In en, this message translates to:
+  /// **'Heard'**
+  String get songMenuStatCompletion;
+
+  /// Stat tile label in the song options popup's Insights tab: share of plays abandoned early
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped'**
+  String get songMenuStatSkips;
+
+  /// Stat tile label in the song options popup's Insights tab: when the song was last played
+  ///
+  /// In en, this message translates to:
+  /// **'Last played'**
+  String get songMenuStatLastPlayed;
+
+  /// Last played value in the song options popup when the song has never been played
+  ///
+  /// In en, this message translates to:
+  /// **'Never'**
+  String get songMenuNever;
+
+  /// Last played value in the song options popup when the song was played today
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get songMenuToday;
+
+  /// Last played value in the song options popup, counted in days
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{Yesterday} other{{count} days ago}}'**
+  String songMenuDaysAgo(int count);
+
+  /// Line in the song options popup's Insights tab ranking the song by play count among all library songs
+  ///
+  /// In en, this message translates to:
+  /// **'#{rank} most played in your library'**
+  String songMenuRank(int rank);
+
+  /// File detail label in the song options popup's Insights tab: the file extension, such as FLAC
+  ///
+  /// In en, this message translates to:
+  /// **'Format'**
+  String get songMenuFactFormat;
+
+  /// File detail label in the song options popup's Insights tab: when the file was added to the library
+  ///
+  /// In en, this message translates to:
+  /// **'Added'**
+  String get songMenuFactAdded;
+
+  /// File detail label in the song options popup's Insights tab: the song's genre tags
+  ///
+  /// In en, this message translates to:
+  /// **'Genre'**
+  String get songMenuFactGenre;
+
+  /// File detail label in the song options popup's Insights tab: the folder the file sits in
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get songMenuFactFolder;
+
+  /// File detail label in the song options popup's Insights tab: whether the song has lyrics
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics'**
+  String get songMenuFactLyrics;
+
+  /// Value for the Lyrics detail in the song options popup when the song has lyrics
+  ///
+  /// In en, this message translates to:
+  /// **'Available'**
+  String get songMenuFactYes;
+
+  /// Value for the Lyrics detail in the song options popup when the song has no lyrics
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get songMenuFactNo;
+
+  /// Button in the song options popup that appends the song to the end of the play queue
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Queue'**
+  String get songMenuAddToQueue;
+
+  /// Button and page title in the song options popup that shows play stats and file details for the song
+  ///
+  /// In en, this message translates to:
+  /// **'Song Info'**
+  String get songMenuInfo;
+
+  /// Button and page title in the song options popup that opens less common actions such as editing metadata, moving the file, and deleting it
+  ///
+  /// In en, this message translates to:
+  /// **'More'**
+  String get songMenuMore;
+
   /// Suffix appended to selected count in bulk selection bar
   ///
   /// In en, this message translates to:

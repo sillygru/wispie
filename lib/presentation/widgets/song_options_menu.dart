@@ -1,16 +1,33 @@
+import 'dart:async';
+import 'dart:math' as math;
+import 'dart:ui' show lerpDouble;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:just_audio/just_audio.dart';
+import 'package:path/path.dart' as p;
 
 import '../../l10n/app_localizations.dart';
+import '../../models/playlist.dart';
 import '../../models/song.dart';
 import '../../providers/providers.dart';
-import '../components/song_actions.dart';
-import '../motion/motion.dart';
-import '../tokens/app_tokens.dart';
+import '../../providers/settings_provider.dart';
+import '../../services/color_extraction_service.dart';
 import '../components/app_icon.dart';
-import '../components/app_list_row.dart';
+import '../components/press_highlight.dart';
+import '../components/pressable.dart';
+import '../components/song_actions.dart';
+import '../components/song_cover_anchor.dart';
+import '../motion/motion.dart';
 import '../tokens/app_icons.dart';
+import '../tokens/app_tokens.dart';
+import 'album_art_image.dart';
+import 'audio_visualizer.dart';
+import 'duration_display.dart';
 
+/// Opens the song options popup. When [context] sits inside a
+/// [SongCoverScope], the row's cover flies into the popup header and back.
 void showSongOptionsMenu(
   BuildContext context,
   WidgetRef ref,
@@ -19,52 +36,115 @@ void showSongOptionsMenu(
   Song? song,
   String? playlistId,
 }) {
-  showGeneralDialog<void>(
-    context: context,
-    barrierDismissible: true,
-    barrierLabel: AppLocalizations.of(context).songMenuTitle,
-    barrierColor: Colors.black.withValues(alpha: 0.35),
-    transitionDuration: MotionTokens.exit,
-    pageBuilder: (dialogContext, _, __) {
-      return SafeArea(
-        child: Center(
-          child: _SongOptionsPopup(
-            parentContext: context,
-            songFilename: songFilename,
-            songTitle: songTitle,
-            song: song,
-            playlistId: playlistId,
-          ),
+  final reduceMotion = MotionPolicy.isReduced(context);
+  final link = reduceMotion ? null : SongCoverScope.maybeOf(context);
+  MotionHaptics.light();
+  unawaited(
+    Navigator.of(context, rootNavigator: true).push(
+      _SongMenuRoute(
+        label: AppLocalizations.of(context).songMenuTitle,
+        reduceMotion: reduceMotion,
+        builder: (animation) => _SongMenu(
+          animation: animation,
+          link: link,
+          reduceMotion: reduceMotion,
+          parentContext: context,
+          songFilename: songFilename,
+          songTitle: songTitle,
+          song: song,
+          playlistId: playlistId,
         ),
-      );
-    },
-    transitionBuilder: (context, animation, secondaryAnimation, child) {
-      final curved = CurvedAnimation(
-        parent: animation,
-        curve: Curves.easeOutCubic,
-        reverseCurve: Curves.easeInCubic,
-      );
-      return FadeTransition(
-        opacity: curved,
-        child: ScaleTransition(
-          scale: Tween<double>(begin: 0.94, end: 1).animate(curved),
-          child: child,
-        ),
-      );
-    },
+      ),
+    ),
   );
 }
 
-enum _SongMenuView {
-  root,
-  playback,
-  library,
-  personalize,
-  danger,
+/// A popup route whose close is quicker than its open. The popup animates
+/// itself: the cover and the card move on different curves.
+class _SongMenuRoute extends PopupRoute<void> {
+  _SongMenuRoute({
+    required this.label,
+    required this.reduceMotion,
+    required this.builder,
+  });
+
+  final String label;
+  final bool reduceMotion;
+  final Widget Function(Animation<double> animation) builder;
+
+  @override
+  Color get barrierColor =>
+      Colors.black.withValues(alpha: AppTokens.popupScrimAlpha);
+
+  @override
+  bool get barrierDismissible => true;
+
+  @override
+  String get barrierLabel => label;
+
+  @override
+  Duration get transitionDuration =>
+      reduceMotion ? MotionTokens.fast : MotionTokens.slow;
+
+  @override
+  Duration get reverseTransitionDuration =>
+      reduceMotion ? MotionTokens.fast : MotionTokens.medium;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) =>
+      builder(animation);
 }
 
-class _SongOptionsPopup extends ConsumerStatefulWidget {
-  const _SongOptionsPopup({
+/// Samples a spring settling from 0 to 1, stretched over the route's
+/// duration, so the open lands like a released object instead of on a bezier.
+class _SpringCurve extends Curve {
+  _SpringCurve(SpringDescription spring)
+      : _sim = SpringSimulation(
+          spring,
+          0,
+          1,
+          0,
+          tolerance: const Tolerance(distance: 0.001, velocity: 0.01),
+        ) {
+    var t = 0.0;
+    while (!_sim.isDone(t) && t < 3) {
+      t += 1 / 240;
+    }
+    _settle = t;
+  }
+
+  final SpringSimulation _sim;
+  late final double _settle;
+
+  @override
+  double transformInternal(double t) => _sim.x(t * _settle);
+}
+
+final Curve _openCurve = _SpringCurve(
+  SpringDescription.withDampingRatio(mass: 1, stiffness: 300, ratio: 0.82),
+);
+
+const double _cardWidth = 340;
+const double _cardMaxHeight = 640;
+const double _coverSize = 64;
+const double _playSize = 44;
+const double _buttonHeight = 52;
+const double _rowHeight = 48;
+const double _factLabelWidth = 88;
+const int _coverCacheWidth = 320;
+const int _rowCacheWidth = 140;
+
+enum _Page { root, playlists, info, more }
+
+class _SongMenu extends ConsumerStatefulWidget {
+  const _SongMenu({
+    required this.animation,
+    required this.link,
+    required this.reduceMotion,
     required this.parentContext,
     required this.songFilename,
     required this.songTitle,
@@ -72,6 +152,9 @@ class _SongOptionsPopup extends ConsumerStatefulWidget {
     required this.playlistId,
   });
 
+  final Animation<double> animation;
+  final SongCoverLink? link;
+  final bool reduceMotion;
   final BuildContext parentContext;
   final String songFilename;
   final String songTitle;
@@ -79,578 +162,1563 @@ class _SongOptionsPopup extends ConsumerStatefulWidget {
   final String? playlistId;
 
   @override
-  ConsumerState<_SongOptionsPopup> createState() => _SongOptionsPopupState();
+  ConsumerState<_SongMenu> createState() => _SongMenuState();
 }
 
-class _SongOptionsPopupState extends ConsumerState<_SongOptionsPopup>
-    with TickerProviderStateMixin {
-  _SongMenuView _view = _SongMenuView.root;
-  int _direction = 1;
+class _SongMenuState extends ConsumerState<_SongMenu> {
+  final GlobalKey _stackKey = GlobalKey();
+  final GlobalKey _cardKey = GlobalKey();
+  final GlobalKey _contentKey = GlobalKey();
+  final GlobalKey _slotKey = GlobalKey();
+  final ScrollController _scroll = ScrollController();
+  final _CardAnchor _anchor = _CardAnchor();
 
-  int _viewIndex(_SongMenuView view) {
-    switch (view) {
-      case _SongMenuView.root:
-        return 0;
-      case _SongMenuView.playback:
-        return 1;
-      case _SongMenuView.library:
-        return 2;
-      case _SongMenuView.personalize:
-        return 3;
-      case _SongMenuView.danger:
-        return 4;
+  /// Where the cover flies from, and the header slot it lands in, both in
+  /// stage coordinates at the card's resting scale.
+  Rect? _from;
+  Rect? _slot;
+  Offset _cardOrigin = Offset.zero;
+  bool _measured = false;
+  Color? _coverAccent;
+  _Page _page = _Page.root;
+
+  /// Playlist order, fixed when first seen so a row does not jump away from
+  /// the finger that just toggled it.
+  List<String>? _playlistOrder;
+
+  BuildContext get _parent => widget.parentContext;
+  String get _filename => widget.songFilename;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.animation.addStatusListener(_onStatus);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _measure();
+      if (_from != null) widget.link?.setHidden(true);
+    });
+    unawaited(_loadAccent());
+  }
+
+  @override
+  void dispose() {
+    widget.animation.removeStatusListener(_onStatus);
+    widget.link?.setHidden(false);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadAccent() async {
+    final cover =
+        (ref.read(songsByFilenameProvider)[_filename] ?? widget.song)?.coverUrl;
+    final palette = await ColorExtractionService.extractPaletteForCover(cover);
+    if (!mounted || palette == null || palette.isNeutral) return;
+    setState(() => _coverAccent = palette.accent);
+  }
+
+  void _onStatus(AnimationStatus status) {
+    if (!mounted) return;
+    if (status == AnimationStatus.reverse) {
+      // The list may have scrolled, or a page changed the card's height.
+      _measure();
+      if (_from != null) widget.link?.setHidden(true);
+    } else if (status == AnimationStatus.dismissed) {
+      widget.link?.setHidden(false);
     }
   }
 
-  AppLocalizations get l10n => AppLocalizations.of(context);
-
-  void _goTo(_SongMenuView next) {
-    if (!mounted) return;
-    final currentIndex = _viewIndex(_view);
-    final nextIndex = _viewIndex(next);
+  void _measure() {
+    final stack = _stackKey.currentContext?.findRenderObject();
+    final card = _cardKey.currentContext?.findRenderObject();
+    final content = _contentKey.currentContext?.findRenderObject();
+    final slot = _slotKey.currentContext?.findRenderObject();
+    if (stack is! RenderBox ||
+        card is! RenderBox ||
+        content is! RenderBox ||
+        slot is! RenderBox ||
+        !slot.hasSize) {
+      return;
+    }
+    // The card box sits outside its scale transform and the content inside
+    // it, so neither offset carries the half-finished scale of this frame.
+    final slotInCard = slot.localToGlobal(Offset.zero, ancestor: content);
+    final cardInStack = card.localToGlobal(Offset.zero, ancestor: stack);
+    final sourceGlobal = widget.link?.rect;
     setState(() {
-      _direction = nextIndex >= currentIndex ? 1 : -1;
-      _view = next;
+      _measured = true;
+      _slot = (cardInStack + slotInCard) & slot.size;
+      // The card grows out of the cover, not out of its own centre.
+      _cardOrigin = slotInCard +
+          slot.size.center(Offset.zero) -
+          content.size.center(Offset.zero);
+      _from = sourceGlobal == null
+          ? null
+          : stack.globalToLocal(sourceGlobal.topLeft) & sourceGlobal.size;
     });
   }
 
-  void _closePopup() {
-    if (mounted) {
-      Navigator.of(context).pop();
-    }
+  void _close() {
+    if (mounted) Navigator.of(context).pop();
   }
 
-  void _toggleFavorite(bool isFavorite) {
-    _closePopup();
-    songActionToggleFavorite(
-      widget.parentContext,
-      ref,
-      widget.songFilename,
-      widget.songTitle,
-      song: widget.song,
+  /// Closes first, then runs [action] against the page the popup came from.
+  void _run(FutureOr<void> Function() action) {
+    _close();
+    unawaited(Future.sync(action));
+  }
+
+  void _go(_Page page) {
+    MotionHaptics.selection();
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(() => _page = page);
+  }
+
+  // ------------------------------------------------------------------ build
+
+  @override
+  Widget build(BuildContext context) {
+    final song =
+        ref.watch(songsByFilenameProvider.select((m) => m[_filename])) ??
+            widget.song;
+    final appAccent = AppTokens.accentOf(context, ref);
+
+    return TweenAnimationBuilder<Color?>(
+      tween: ColorTween(end: _coverAccent ?? appAccent),
+      duration: MotionTokens.slow,
+      curve: MotionTokens.standardCurve,
+      builder: (context, accent, _) => AnimatedBuilder(
+        animation: widget.animation,
+        builder: (context, _) =>
+            _buildStage(context, accent: accent ?? appAccent, song: song),
+      ),
     );
   }
 
-  void _toggleSuggestLess(bool isSuggestLess) {
-    _closePopup();
-    songActionToggleSuggestLess(
-      widget.parentContext,
-      ref,
-      widget.songFilename,
-      widget.songTitle,
+  /// Progress of the shared motion: a spring on the way in, a symmetric ease
+  /// on the way out so the cover accelerates off the card and settles into
+  /// its row.
+  double get _progress {
+    final raw = widget.animation.value;
+    if (widget.reduceMotion) return raw;
+    return widget.animation.status == AnimationStatus.reverse
+        ? MotionTokens.inOutCurve.transform(raw)
+        : _openCurve.transform(raw);
+  }
+
+  Widget _buildStage(
+    BuildContext context, {
+    required Color accent,
+    required Song? song,
+  }) {
+    final animation = widget.animation;
+    final forward = animation.status != AnimationStatus.reverse;
+    final raw = animation.value;
+    final p = _progress;
+    final flying = _from != null &&
+        _slot != null &&
+        animation.status != AnimationStatus.completed;
+    // Hidden until measured, so the header never flashes before the flight.
+    final slotVisible = !flying && (widget.link == null || _measured);
+
+    final opacity = forward
+        ? const Interval(0, 0.3, curve: Curves.easeOut).transform(raw)
+        : const Interval(0.4, 1, curve: Curves.easeIn).transform(raw);
+    final scale = widget.reduceMotion ? 1.0 : lerpDouble(0.9, 1, p)!;
+
+    return Stack(
+      key: _stackKey,
+      children: [
+        Positioned.fill(
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(AppTokens.s4),
+              child: CustomSingleChildLayout(
+                delegate: _CardLayout(_anchor),
+                child: KeyedSubtree(
+                  key: _cardKey,
+                  child: Transform.scale(
+                    scale: scale,
+                    origin: _cardOrigin,
+                    child: Opacity(
+                      key: _contentKey,
+                      opacity: opacity,
+                      child: _buildCard(
+                        context,
+                        accent: accent,
+                        song: song,
+                        slotVisible: slotVisible,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if (flying) _buildFlight(song, p, scale),
+      ],
     );
   }
 
-  Future<void> _handlePlayNext() async {
-    final song = widget.song;
-    if (song == null) return;
-
-    _closePopup();
-    songActionPlayNext(widget.parentContext, ref, song);
+  Widget _buildFlight(Song? song, double p, double cardScale) {
+    final slot = _slot!;
+    // The slot scales with the card around its own centre, so the cover
+    // chases where the slot is this frame and meets it exactly at rest.
+    final target = Rect.fromCenter(
+      center: slot.center,
+      width: slot.width * cardScale,
+      height: slot.height * cardScale,
+    );
+    final along = p.clamp(0.0, 1.0);
+    final rect = MaterialRectArcTween(begin: _from, end: target).lerp(along);
+    // Lifted off the row mid-flight: slightly larger and casting a shadow,
+    // flat again at both ends where it meets a surface.
+    final lift = math.sin(math.pi * along);
+    final radius = lerpDouble(widget.link!.radius, AppTokens.rSm, along)!;
+    final shape = BorderRadius.circular(radius);
+    return Positioned.fromRect(
+      rect: rect,
+      child: IgnorePointer(
+        child: Transform.scale(
+          scale: 1 + 0.06 * lift,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: shape,
+              boxShadow: BoxShadow.lerpList(
+                null,
+                AppTokens.shadowFloating,
+                lift,
+              ),
+            ),
+            child: ClipRRect(
+              borderRadius: shape,
+              child: _CoverArt(song: song, size: rect.width),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
-  Future<void> _handleMoveToFolder() async {
-    final song = widget.song;
-    if (song == null) return;
+  Widget _buildCard(
+    BuildContext context, {
+    required Color accent,
+    required Song? song,
+    required bool slotVisible,
+  }) {
+    final canvas = Theme.of(context).scaffoldBackgroundColor;
+    // Opaque on purpose: a translucent card smears the list behind it.
+    final fill = Color.alphaBlend(
+      accent.withValues(alpha: AppTokens.popupTintAlpha),
+      Color.alphaBlend(
+        Colors.black.withValues(alpha: AppTokens.popupScrimAlpha),
+        canvas,
+      ),
+    );
+    final wash = accent.withValues(alpha: AppTokens.popupTileAlpha);
+    void back() => _go(_Page.root);
 
-    _closePopup();
-    await songActionMoveToFolder(widget.parentContext, ref, song);
+    final page = switch (_page) {
+      _Page.root => _rootPage(context, song, accent, wash),
+      _Page.playlists => _playlistsPage(context, song, accent),
+      _Page.info => _InfoPage(
+          song: song,
+          filename: _filename,
+          accent: accent,
+          onBack: back,
+        ),
+      _Page.more => _morePage(context, song),
+    };
+    final pageDuration =
+        widget.reduceMotion ? MotionTokens.fast : MotionTokens.medium;
+
+    return Material(
+      type: MaterialType.transparency,
+      child: Container(
+        decoration: BoxDecoration(
+          color: fill,
+          borderRadius: AppTokens.brLg,
+          boxShadow: AppTokens.shadowFloating,
+        ),
+        clipBehavior: Clip.antiAlias,
+        padding: const EdgeInsets.all(AppTokens.s2),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _Header(
+              slotKey: _slotKey,
+              slotVisible: slotVisible,
+              song: song,
+              title: song?.title ?? widget.songTitle,
+              accent: accent,
+              wash: wash,
+              parentContext: _parent,
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                controller: _scroll,
+                child: AnimatedSize(
+                  duration: pageDuration,
+                  curve: MotionTokens.emphasized,
+                  alignment: Alignment.topCenter,
+                  child: AnimatedSwitcher(
+                    duration: pageDuration,
+                    // The leaving page is laid out but sized out of the
+                    // stack, so the card resizes toward the arriving page at
+                    // once instead of after the old one has gone.
+                    layoutBuilder: (current, previous) => Stack(
+                      clipBehavior: Clip.none,
+                      alignment: Alignment.topCenter,
+                      children: [
+                        for (final child in previous)
+                          Positioned(top: 0, left: 0, right: 0, child: child),
+                        if (current != null) current,
+                      ],
+                    ),
+                    transitionBuilder: (child, animation) => _MenuMotion(
+                      open: widget.animation,
+                      page: animation,
+                      reduceMotion: widget.reduceMotion,
+                      child: _PageTransition(
+                        animation: animation,
+                        // Root sits to the left of every sub-page.
+                        side: child.key == const ValueKey(_Page.root) ? -1 : 1,
+                        reduceMotion: widget.reduceMotion,
+                        child: child,
+                      ),
+                    ),
+                    child: KeyedSubtree(key: ValueKey(_page), child: page),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
-  void _handleAddToPlaylist() {
-    _closePopup();
-    songActionAddToPlaylist(widget.parentContext, ref, widget.songFilename,
-        song: widget.song);
-  }
+  // ------------------------------------------------------------------- root
 
-  void _handleAddToNewPlaylist() {
-    _closePopup();
-    songActionAddToNewPlaylist(widget.parentContext, ref, widget.songFilename,
-        song: widget.song);
-  }
+  Widget _stagger(int index, Widget child) =>
+      _Cascade(index: index, child: child);
 
-  void _handleShare() {
-    final song = widget.song;
-    if (song == null) return;
-
-    _closePopup();
-    songActionShare(widget.parentContext, song);
-  }
-
-  void _handleRemoveFromCurrentPlaylist() {
+  Widget _rootPage(
+    BuildContext context,
+    Song? song,
+    Color accent,
+    Color wash,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    final userData = ref.watch(userDataProvider);
+    final isFavorite = userData.isFavorite(_filename);
+    final memberships = userData.playlists
+        .where((p) => !p.isRecommendation && _contains(p))
+        .length;
     final playlistId = widget.playlistId;
-    if (playlistId == null) return;
+    var i = 0;
 
-    _closePopup();
-    songActionRemoveFromPlaylist(
-      widget.parentContext,
-      ref,
-      playlistId,
-      widget.songFilename,
-      widget.songTitle,
-    );
-  }
-
-  void _handleEditMetadata() {
-    final song = widget.song;
-    if (song == null) return;
-
-    _closePopup();
-    songActionEditMetadata(widget.parentContext, song);
-  }
-
-  void _handleManagePlaylists() {
-    _closePopup();
-    songActionManagePlaylists(
-      widget.parentContext,
-      ref,
-      widget.songFilename,
-      song: widget.song,
-    );
-  }
-
-  Future<void> _handleHideFromLibrary() async {
-    final song = widget.song;
-    if (song == null) return;
-
-    _closePopup();
-    await songActionHide(widget.parentContext, ref, song);
-  }
-
-  Future<void> _handleDeleteSong() async {
-    final song = widget.song;
-    if (song == null || !widget.parentContext.mounted) return;
-
-    _closePopup();
-    await songActionDelete(widget.parentContext, ref, song);
-  }
-
-  /// A leaf action inside one of the submenus.
-  ///
-  /// This menu used to hand-roll its rows — its own [ListTile], its own icon
-  /// plate at its own size, its own type. It now goes through [AppListRow] like
-  /// every other list in the app, so the leading-slot geometry and the type
-  /// ramp stay in one place.
-  Widget _submenuEntry({
-    required AppIconData icon,
-    required String label,
-    required String subtitle,
-    required VoidCallback onTap,
-    Color? iconColor,
-  }) {
-    return AppListRow(
-      dense: true,
-      leading: AppRowIcon(icon: icon, color: iconColor, size: 40),
-      title: label,
-      subtitle: subtitle,
-      onTap: onTap,
-    );
-  }
-
-  /// One of the four top-level groups.
-  ///
-  /// The card behind it stays a neutral fill. Washing the whole card in the
-  /// accent turned every group into a coloured slab and left the destructive
-  /// one indistinguishable at a glance — now only its glyph is red, which is
-  /// the one thing that needs to catch the eye.
-  Widget _sectionCard({
-    required AppIconData icon,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-    Color? accent,
-  }) {
-    // Flat fill rather than an [AppSurface]: these cards already sit inside the
-    // floating menu, and a raised shadow on each one would stack against the
-    // menu's own.
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppTokens.surface(1),
-        borderRadius: AppTokens.brMd,
+    final rows = <Widget>[
+      _MenuRow(
+        icon: AppIcons.favorite,
+        label:
+            isFavorite ? l10n.songMenuRemoveFavorite : l10n.songMenuAddFavorite,
+        iconColor: isFavorite ? AppTokens.danger : accent,
+        emphasized: isFavorite,
+        // Stays open: the heart turning red is the confirmation.
+        onTap: () {
+          MotionHaptics.medium();
+          songActionToggleFavorite(
+            _parent,
+            ref,
+            _filename,
+            widget.songTitle,
+            song: song,
+            showFeedback: false,
+          );
+        },
       ),
-      child: AppListRow(
-        leading: AppRowIcon(icon: icon, color: accent),
-        title: title,
-        subtitle: subtitle,
-        onTap: onTap,
-        trailing: const AppIcon(
-          AppIcons.chevronRight,
-          size: AppTokens.iconSm,
-          color: AppTokens.fgTertiary,
-        ),
+      _MenuRow(
+        icon: AppIcons.playlistAdd,
+        label: l10n.songMenuAddToPlaylist,
+        iconColor: accent,
+        trailing: _Trailing(count: memberships, accent: accent),
+        onTap: () => _go(_Page.playlists),
       ),
-    );
-  }
-
-  Widget _buildRootView({
-    required bool isFavorite,
-    required bool isSuggestLess,
-  }) {
-    final hasSongActions = widget.song != null;
-    // A remote song outside a playlist has nothing in the danger submenu.
-    final hasDangerActions =
-        widget.song?.isLocal == true || widget.playlistId != null;
-
-    return Column(
-      key: const ValueKey(_SongMenuView.root),
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if (hasSongActions)
-          _sectionCard(
-            icon: AppIcons.play,
-            title: l10n.settingsPagePlaybackTitle,
-            subtitle: l10n.songMenuPlaybackHint,
-            onTap: () => _goTo(_SongMenuView.playback),
-          ),
-        if (hasSongActions) const SizedBox(height: AppTokens.s2),
-        if (hasSongActions)
-          _sectionCard(
-            icon: AppIcons.folder,
-            title: l10n.libraryTitle,
-            subtitle: l10n.songMenuLibraryHint,
-            onTap: () => _goTo(_SongMenuView.library),
-          ),
-        if (hasSongActions) const SizedBox(height: AppTokens.s2),
-        _sectionCard(
-          icon: AppIcons.favorite,
-          title: l10n.songMenuPersonalize,
-          subtitle: l10n.songMenuPersonalizeHint,
-          onTap: () => _goTo(_SongMenuView.personalize),
-          // Red only while the song *is* favourited — otherwise the glyph takes
-          // the cover accent like the rest.
-          accent: isFavorite ? AppTokens.danger : null,
+      if (song != null && song.isRemote)
+        _MenuRow(
+          icon: AppIcons.libraryAdd,
+          label: userData.isInRemoteLibrary(_filename)
+              ? l10n.onlineLibraryRemove
+              : l10n.onlineLibraryAdd,
+          iconColor: accent,
+          onTap: () => songActionToggleRemoteLibrary(_parent, ref, song),
         ),
-        if (hasDangerActions) const SizedBox(height: AppTokens.s2),
-        if (hasDangerActions)
-          _sectionCard(
-            icon: AppIcons.delete,
-            title: l10n.songMenuDanger,
-            subtitle: l10n.songMenuDangerHint,
-            onTap: () => _goTo(_SongMenuView.danger),
-            accent: AppTokens.danger,
-          ),
-      ],
-    );
-  }
-
-  Widget _buildPlaybackView() {
-    return Column(
-      key: const ValueKey(_SongMenuView.playback),
-      children: [
-        _submenuEntry(
-          icon: AppIcons.queue,
-          label: l10n.songMenuPlayNext,
-          subtitle: l10n.songMenuPlayNextHint,
-          onTap: _handlePlayNext,
+      if (song != null && song.artist.trim().isNotEmpty)
+        _MenuRow(
+          icon: AppIcons.person,
+          label: l10n.quickActionsGoToArtist,
+          iconColor: accent,
+          onTap: () => _run(() => songActionGoToArtist(_parent, ref, song)),
         ),
-        _submenuEntry(
-          icon: AppIcons.playlistAdd,
-          label: l10n.songMenuAddToPlaylist,
-          subtitle: l10n.songMenuAddToPlaylistHint,
-          onTap: _handleAddToPlaylist,
+      if (song != null && song.album.trim().isNotEmpty)
+        _MenuRow(
+          icon: AppIcons.album,
+          label: l10n.quickActionsGoToAlbum,
+          iconColor: accent,
+          onTap: () => _run(() => songActionGoToAlbum(_parent, ref, song)),
         ),
-        _submenuEntry(
-          icon: AppIcons.playlistAdd,
-          label: l10n.songMenuAddToNewPlaylist,
-          subtitle: l10n.songMenuAddToNewPlaylistHint,
-          onTap: _handleAddToNewPlaylist,
+      if (song != null && song.isLocal)
+        _MenuRow(
+          icon: AppIcons.share,
+          label: l10n.songMenuShare,
+          iconColor: accent,
+          onTap: () => _run(() => songActionShare(_parent, song)),
         ),
-        if (widget.song?.isLocal == true)
-          _submenuEntry(
-            icon: AppIcons.share,
-            label: l10n.songMenuShare,
-            subtitle: l10n.songMenuShareHint,
-            onTap: _handleShare,
-          ),
-      ],
-    );
-  }
-
-  Widget _buildLibraryView() {
-    final isLocalSong = widget.song?.isLocal ?? false;
-    final remoteSong = (widget.song?.isRemote ?? false) ? widget.song : null;
-    // Watched unconditionally: the watch must not depend on which song this is.
-    final isInRemoteLibrary = ref.watch(
-      userDataProvider.select(
-        (state) => state.isInRemoteLibrary(widget.songFilename),
-      ),
-    );
-    return Column(
-      key: const ValueKey(_SongMenuView.library),
-      children: [
-        if (remoteSong != null)
-          _submenuEntry(
-            icon: AppIcons.collectionsBookmark,
-            iconColor:
-                isInRemoteLibrary ? AppTokens.accentOf(context, ref) : null,
-            label: isInRemoteLibrary
-                ? l10n.onlineLibraryRemove
-                : l10n.onlineLibraryAdd,
-            subtitle: l10n.songMenuLibrarySaveHint,
-            onTap: () {
-              _closePopup();
-              songActionToggleRemoteLibrary(
-                widget.parentContext,
+      if (playlistId != null)
+        _MenuRow(
+          icon: AppIcons.playlistRemove,
+          label: l10n.songMenuRemoveFromPlaylist,
+          iconColor: AppTokens.danger,
+          labelColor: AppTokens.danger,
+          onTap: () => _run(() => songActionRemoveFromPlaylist(
+                _parent,
                 ref,
-                remoteSong,
-              );
-            },
-          ),
-        if (isLocalSong) ...[
-          _submenuEntry(
-            icon: AppIcons.imageSearch,
-            label: l10n.songMenuFetchCover,
-            subtitle: l10n.songMenuFetchCoverHint,
-            onTap: () async {
-              final song = widget.song;
-              if (song == null) return;
-              _closePopup();
-              await songActionFetchMissingCover(
-                  widget.parentContext, ref, song);
-            },
-          ),
-          _submenuEntry(
-            icon: AppIcons.folderMove,
-            label: l10n.songMenuMoveToFolder,
-            subtitle: l10n.songMenuMoveToFolderHint,
-            onTap: _handleMoveToFolder,
-          ),
-        ],
-        _submenuEntry(
-          icon: AppIcons.playlistAdd,
-          label: l10n.songMenuManagePlaylists,
-          subtitle: l10n.songMenuManagePlaylistsHint,
-          onTap: _handleManagePlaylists,
+                playlistId,
+                _filename,
+                widget.songTitle,
+              )),
         ),
-        if (isLocalSong)
-          _submenuEntry(
-            icon: AppIcons.edit,
-            label: l10n.songMenuEditMetadata,
-            subtitle: l10n.songMenuEditMetadataHint,
-            onTap: _handleEditMetadata,
+    ];
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (song != null)
+          _stagger(
+            i++,
+            Padding(
+              padding: const EdgeInsets.only(top: AppTokens.s2),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _BlockButton(
+                      icon: AppIcons.queuePlayNext,
+                      label: l10n.songMenuPlayNext,
+                      color: accent,
+                      foreground: AppTokens.onAccent(accent),
+                      onTap: () =>
+                          _run(() => songActionPlayNext(_parent, ref, song)),
+                    ),
+                  ),
+                  const SizedBox(width: AppTokens.s2),
+                  Expanded(
+                    child: _BlockButton(
+                      icon: AppIcons.queue,
+                      label: l10n.songMenuAddToQueue,
+                      color: wash,
+                      foreground: AppTokens.fgPrimary,
+                      onTap: () =>
+                          _run(() => songActionAddToQueue(_parent, ref, song)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        const SizedBox(height: AppTokens.s1),
+        for (final row in rows) _stagger(i++, row),
+        const SizedBox(height: AppTokens.s1),
+        _stagger(
+          i++,
+          Row(
+            children: [
+              Expanded(
+                child: _BlockButton(
+                  icon: AppIcons.info,
+                  label: l10n.songMenuInfo,
+                  color: AppTokens.surface(1),
+                  foreground: AppTokens.fgSecondary,
+                  compact: true,
+                  onTap: () => _go(_Page.info),
+                ),
+              ),
+              const SizedBox(width: AppTokens.s2),
+              Expanded(
+                child: _BlockButton(
+                  icon: AppIcons.more,
+                  label: l10n.songMenuMore,
+                  color: AppTokens.surface(1),
+                  foreground: AppTokens.fgSecondary,
+                  compact: true,
+                  onTap: () => _go(_Page.more),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  bool _contains(Playlist playlist) =>
+      playlist.songs.any((entry) => entry.songFilename == _filename);
+
+  // -------------------------------------------------------------- playlists
+
+  Widget _playlistsPage(BuildContext context, Song? song, Color accent) {
+    final l10n = AppLocalizations.of(context);
+    final editable = ref
+        .watch(userDataProvider)
+        .playlists
+        .where((p) => !p.isRecommendation)
+        .toList();
+    final order = _playlistOrder ??= [
+      for (final p in [...editable]..sort((a, b) {
+          final byMembership = (_contains(b) ? 1 : 0) - (_contains(a) ? 1 : 0);
+          return byMembership != 0
+              ? byMembership
+              : b.updatedAt.compareTo(a.updatedAt);
+        }))
+        p.id,
+    ];
+    final byId = {for (final p in editable) p.id: p};
+    final ordered = [
+      for (final id in order)
+        if (byId[id] != null) byId[id]!,
+      for (final p in editable)
+        if (!order.contains(p.id)) p,
+    ];
+
+    void toggle(Playlist playlist) {
+      MotionHaptics.selection();
+      final notifier = ref.read(userDataProvider.notifier);
+      if (_contains(playlist)) {
+        unawaited(notifier.removeSongFromPlaylist(playlist.id, _filename));
+      } else {
+        unawaited(
+          notifier.addSongToPlaylist(playlist.id, _filename, remoteSong: song),
+        );
+      }
+    }
+
+    return _SubPage(
+      title: l10n.songMenuAddToPlaylist,
+      onBack: () => _go(_Page.root),
+      children: [
+        _MenuRow(
+          icon: AppIcons.add,
+          label: l10n.songMenuAddToNewPlaylist,
+          iconColor: accent,
+          labelColor: accent,
+          onTap: () => _run(() => songActionAddToNewPlaylist(
+                _parent,
+                ref,
+                _filename,
+                song: song,
+              )),
+        ),
+        for (final playlist in ordered)
+          _MenuRow(
+            icon: AppIcons.playlist,
+            label: playlist.name,
+            selected: _contains(playlist),
+            trailing: _Check(checked: _contains(playlist), accent: accent),
+            onTap: () => toggle(playlist),
           ),
       ],
     );
   }
 
-  Widget _buildPersonalizeView({
-    required bool isFavorite,
-    required bool isSuggestLess,
-  }) {
-    return Column(
-      key: const ValueKey(_SongMenuView.personalize),
+  // ------------------------------------------------------------------- more
+
+  Widget _morePage(BuildContext context, Song? song) {
+    final l10n = AppLocalizations.of(context);
+    final isSuggestLess = ref.watch(
+      userDataProvider.select((d) => d.isSuggestLess(_filename)),
+    );
+    final local = song != null && song.isLocal ? song : null;
+
+    return _SubPage(
+      title: l10n.songMenuMore,
+      onBack: () => _go(_Page.root),
       children: [
-        _submenuEntry(
-          icon: isFavorite ? AppIcons.favorite : AppIcons.favorite,
-          iconColor: isFavorite ? AppTokens.danger : null,
-          label: isFavorite
-              ? l10n.songMenuRemoveFavorite
-              : l10n.songMenuAddFavorite,
-          subtitle: l10n.songMenuFavoritesHint,
-          onTap: () => _toggleFavorite(isFavorite),
-        ),
-        _submenuEntry(
+        _MenuRow(
           icon: AppIcons.heartBroken,
-          iconColor: isSuggestLess ? AppTokens.fgTertiary : null,
           label: isSuggestLess
               ? l10n.songMenuSuggestMore
               : l10n.songMenuSuggestLess,
-          subtitle: l10n.songMenuSuggestHint,
-          onTap: () => _toggleSuggestLess(isSuggestLess),
+          onTap: () => _run(() => songActionToggleSuggestLess(
+                _parent,
+                ref,
+                _filename,
+                widget.songTitle,
+              )),
         ),
-      ],
-    );
-  }
-
-  Widget _buildDangerView() {
-    return Column(
-      key: const ValueKey(_SongMenuView.danger),
-      children: [
-        if (widget.playlistId != null)
-          _submenuEntry(
-            icon: AppIcons.playlistRemove,
-            iconColor: AppTokens.danger,
-            label: l10n.songMenuRemoveFromPlaylist,
-            subtitle: l10n.songMenuRemoveFromPlaylistHint,
-            onTap: _handleRemoveFromCurrentPlaylist,
+        if (local != null) ...[
+          _MenuRow(
+            icon: AppIcons.edit,
+            label: l10n.songMenuEditMetadata,
+            onTap: () => _run(() => songActionEditMetadata(_parent, local)),
           ),
-        if (widget.song?.isLocal == true) ...[
-          _submenuEntry(
+          _MenuRow(
+            icon: AppIcons.imageSearch,
+            label: l10n.songMenuFetchCover,
+            onTap: () =>
+                _run(() => songActionFetchMissingCover(_parent, ref, local)),
+          ),
+          _MenuRow(
+            icon: AppIcons.folderMove,
+            label: l10n.songMenuMoveToFolder,
+            onTap: () =>
+                _run(() => songActionMoveToFolder(_parent, ref, local)),
+          ),
+          const SizedBox(height: AppTokens.s2),
+          _MenuRow(
             icon: AppIcons.visibilityOff,
-            iconColor: AppTokens.fgTertiary,
             label: l10n.songMenuRemoveFromLibrary,
-            subtitle: l10n.songMenuRemoveFromLibraryHint,
-            onTap: _handleHideFromLibrary,
-          ),
-          _submenuEntry(
-            icon: AppIcons.delete,
             iconColor: AppTokens.danger,
+            labelColor: AppTokens.danger,
+            onTap: () => _run(() => songActionHide(_parent, ref, local)),
+          ),
+          _MenuRow(
+            icon: AppIcons.delete,
             label: l10n.actionDeletePermanently,
-            subtitle: l10n.songMenuDeleteHint,
-            onTap: _handleDeleteSong,
+            iconColor: AppTokens.danger,
+            labelColor: AppTokens.danger,
+            onTap: () => _run(() async {
+              if (!_parent.mounted) return;
+              await songActionDelete(_parent, ref, local);
+            }),
           ),
         ],
       ],
     );
   }
+}
 
-  Widget _buildAnimatedMenuContent({
-    required bool isFavorite,
-    required bool isSuggestLess,
-  }) {
-    Widget child;
-    switch (_view) {
-      case _SongMenuView.root:
-        child = _buildRootView(
-          isFavorite: isFavorite,
-          isSuggestLess: isSuggestLess,
+// ------------------------------------------------------------------- motion
+
+/// Holds the card's top once it is first laid out, so a taller or shorter
+/// page grows and shrinks the card below the header instead of moving it.
+class _CardAnchor {
+  double? top;
+}
+
+class _CardLayout extends SingleChildLayoutDelegate {
+  _CardLayout(this.anchor);
+
+  final _CardAnchor anchor;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      BoxConstraints(
+        maxWidth: math.min(constraints.maxWidth, _cardWidth),
+        maxHeight: math.min(constraints.maxHeight, _cardMaxHeight),
+      );
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    final top = anchor.top ??= (size.height - childSize.height) / 2;
+    // Only pushed up when a page would run off the bottom.
+    final y = math.max(0.0, math.min(top, size.height - childSize.height));
+    return Offset((size.width - childSize.width) / 2, y);
+  }
+
+  @override
+  bool shouldRelayout(_CardLayout oldDelegate) => oldDelegate.anchor != anchor;
+}
+
+/// The animations a row inside a page answers to: the popup opening, and
+/// its page arriving.
+class _MenuMotion extends InheritedWidget {
+  const _MenuMotion({
+    required this.open,
+    required this.page,
+    required this.reduceMotion,
+    required super.child,
+  });
+
+  final Animation<double> open;
+  final Animation<double> page;
+  final bool reduceMotion;
+
+  static _MenuMotion? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_MenuMotion>();
+
+  @override
+  bool updateShouldNotify(_MenuMotion oldWidget) =>
+      open != oldWidget.open ||
+      page != oldWidget.page ||
+      reduceMotion != oldWidget.reduceMotion;
+}
+
+/// Shared-axis move between pages. The leaving page slides toward its side
+/// and is gone within the first third, so the two never read on top of each
+/// other; the arriving page slides in and its rows fade in after it.
+class _PageTransition extends StatelessWidget {
+  const _PageTransition({
+    required this.animation,
+    required this.side,
+    required this.reduceMotion,
+    required this.child,
+  });
+
+  final Animation<double> animation;
+  final double side;
+  final bool reduceMotion;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, child) {
+        final v = animation.value;
+        final leaving = animation.status == AnimationStatus.reverse ||
+            animation.status == AnimationStatus.dismissed;
+        if (reduceMotion) {
+          return Opacity(opacity: leaving ? 0 : v, child: child);
+        }
+        final double dx;
+        final double opacity;
+        if (leaving) {
+          final out = 1 - v;
+          dx = side * AppTokens.s6 * MotionTokens.standardCurve.transform(out);
+          opacity = 1 - const Interval(0, 0.35).transform(out);
+        } else {
+          dx = side *
+              AppTokens.s6 *
+              (1 - MotionTokens.emphasizedDecel.transform(v));
+          opacity = 1;
+        }
+        return IgnorePointer(
+          ignoring: leaving,
+          child: Opacity(
+            opacity: opacity,
+            child: Transform.translate(offset: Offset(dx, 0), child: child),
+          ),
         );
-        break;
-      case _SongMenuView.playback:
-        child = _buildPlaybackView();
-        break;
-      case _SongMenuView.library:
-        child = _buildLibraryView();
-        break;
-      case _SongMenuView.personalize:
-        child = _buildPersonalizeView(
-          isFavorite: isFavorite,
-          isSuggestLess: isSuggestLess,
-        );
-        break;
-      case _SongMenuView.danger:
-        child = _buildDangerView();
-        break;
-    }
-
-    final offset = _direction >= 0 ? 0.14 : -0.14;
-
-    return AnimatedSize(
-      duration: MotionTokens.base,
-      curve: MotionTokens.inOutCurve,
-      alignment: Alignment.topCenter,
-      clipBehavior: Clip.none,
-      child: AnimatedSwitcher(
-        duration: MotionTokens.base,
-        switchInCurve: MotionTokens.enterCurve,
-        switchOutCurve: MotionTokens.exitCurve,
-        layoutBuilder: (currentChild, previousChildren) {
-          return Stack(
-            alignment: Alignment.topCenter,
-            children: [
-              ...previousChildren,
-              if (currentChild != null) currentChild,
-            ],
-          );
-        },
-        transitionBuilder: (child, animation) {
-          return FadeTransition(
-            opacity: animation,
-            child: SlideTransition(
-              position: Tween<Offset>(
-                begin: Offset(offset, 0),
-                end: Offset.zero,
-              ).animate(animation),
-              child: child,
-            ),
-          );
-        },
-        child: child,
-      ),
+      },
     );
+  }
+}
+
+/// One row of a page, settling in after the rows above it, both when the
+/// popup opens and when its page arrives.
+class _Cascade extends StatelessWidget {
+  const _Cascade({required this.index, required this.child});
+
+  final int index;
+  final Widget child;
+
+  static double _step(Animation<double> a, double start) {
+    if (a.status == AnimationStatus.reverse) return 1;
+    return Interval(
+      start,
+      math.min(start + 0.45, 1),
+      curve: MotionTokens.standardCurve,
+    ).transform(a.value);
   }
 
   @override
   Widget build(BuildContext context) {
-    final userData = ref.watch(userDataProvider);
-    final isFavorite = userData.isFavorite(widget.songFilename);
-    final isSuggestLess = userData.isSuggestLess(widget.songFilename);
+    final motion = _MenuMotion.maybeOf(context);
+    if (motion == null || motion.reduceMotion) return child;
+    return AnimatedBuilder(
+      animation: Listenable.merge([motion.open, motion.page]),
+      child: child,
+      builder: (context, child) {
+        final v = math.min(
+          _step(motion.open, math.min(0.12 + index * 0.035, 0.5)),
+          _step(motion.page, math.min(0.25 + index * 0.04, 0.55)),
+        );
+        return Opacity(
+          opacity: v,
+          child: Transform.translate(
+            offset: Offset(0, (1 - v) * AppTokens.s3),
+            child: child,
+          ),
+        );
+      },
+    );
+  }
+}
 
-    final theme = Theme.of(context);
-    final canGoBack = _view != _SongMenuView.root;
+// ---------------------------------------------------------------- structure
 
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 380, maxHeight: 560),
-      child: Material(
-        color: Color.alphaBlend(
-          AppTokens.surface(2),
-          theme.scaffoldBackgroundColor,
-        ),
-        // The options popup is the top-most floating plane — lift it off the
-        // dimmed page, but no harder than the dialog theme lifts its own, or it
-        // reads as a heavier design language than the rest of the app.
-        elevation: 8,
-        shadowColor: const Color(0x4D000000),
-        borderRadius: AppTokens.brLg,
-        clipBehavior: Clip.antiAlias,
-        child: Builder(
-          builder: (context) => Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppTokens.s2,
-                  vertical: AppTokens.s2,
-                ),
-                child: Row(
-                  children: [
-                    if (canGoBack)
-                      IconButton(
-                        icon: const AppIcon(AppIcons.arrowBack),
-                        onPressed: () => _goTo(_SongMenuView.root),
-                        tooltip: l10n.actionBack,
-                      )
-                    else
-                      const SizedBox(width: 48),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Text(
-                            widget.songTitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: AppTokens.paneTitle(context)
-                                .copyWith(fontSize: 16),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            switch (_view) {
-                              _SongMenuView.root => l10n.songMenuTitle,
-                              _SongMenuView.playback =>
-                                l10n.settingsPagePlaybackTitle,
-                              _SongMenuView.library => l10n.libraryTitle,
-                              _SongMenuView.personalize =>
-                                l10n.songMenuPersonalize,
-                              _SongMenuView.danger => l10n.songMenuDanger,
-                            },
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
+/// A page reached from the root: a back row with its title, then its rows.
+class _SubPage extends StatelessWidget {
+  const _SubPage({
+    required this.title,
+    required this.onBack,
+    required this.children,
+  });
+
+  final String title;
+  final VoidCallback onBack;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: AppTokens.s1),
+        _Cascade(
+          index: 0,
+          child: Semantics(
+            button: true,
+            label: l10n.actionBack,
+            child: PressHighlight(
+              onTap: onBack,
+              child: SizedBox(
+                height: _rowHeight,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: AppTokens.s3),
+                  child: Row(
+                    children: [
+                      const AppIcon(
+                        AppIcons.arrowBack,
+                        size: AppTokens.iconMd,
+                        color: AppTokens.fgSecondary,
                       ),
-                    ),
-                    IconButton(
-                      icon: const AppIcon(AppIcons.close),
-                      onPressed: _closePopup,
-                      tooltip: l10n.actionClose,
-                    ),
-                  ],
+                      const SizedBox(width: AppTokens.s3),
+                      Expanded(
+                        child: Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTokens.rowTitle(context),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
+            ),
+          ),
+        ),
+        for (var i = 0; i < children.length; i++)
+          _Cascade(index: i + 1, child: children[i]),
+      ],
+    );
+  }
+}
+
+class _MenuRow extends StatelessWidget {
+  const _MenuRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.iconColor,
+    this.labelColor,
+    this.trailing,
+    this.emphasized = false,
+    this.selected = false,
+  });
+
+  final AppIconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final Color? iconColor;
+  final Color? labelColor;
+  final Widget? trailing;
+  final bool emphasized;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: PressHighlight(
+        onTap: onTap,
+        child: SizedBox(
+          height: _rowHeight,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppTokens.s3),
+            child: Row(
+              children: [
+                AnimatedSwitcher(
+                  duration: MotionTokens.fast,
+                  switchInCurve: MotionTokens.popCurve,
+                  transitionBuilder: (child, animation) =>
+                      ScaleTransition(scale: animation, child: child),
+                  child: AppIcon(
+                    icon,
+                    key: ValueKey(emphasized),
+                    size: AppTokens.iconMd,
+                    color: iconColor ?? AppTokens.fgSecondary,
+                    strokeWidth:
+                        emphasized ? AppTokens.iconStrokeEmphasis : null,
+                  ),
+                ),
+                const SizedBox(width: AppTokens.s3),
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTokens.rowTitle(context).copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w500,
+                      color: labelColor ?? AppTokens.fgPrimary,
+                    ),
+                  ),
+                ),
+                if (trailing != null) ...[
+                  const SizedBox(width: AppTokens.s2),
+                  trailing!,
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// How many playlists hold the song, then a chevron into the picker.
+class _Trailing extends StatelessWidget {
+  const _Trailing({required this.count, required this.accent});
+
+  final int count;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (count > 0)
+          Container(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTokens.s2,
+              vertical: 2,
+            ),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: AppTokens.popupTileAlpha),
+              borderRadius: AppTokens.brPill,
+            ),
+            child: Text(
+              '$count',
+              style: AppTokens.meta(context).copyWith(
+                color: AppTokens.fgPrimary,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        const SizedBox(width: AppTokens.s1),
+        const AppIcon(
+          AppIcons.chevronRight,
+          size: AppTokens.iconSm,
+          color: AppTokens.fgTertiary,
+        ),
+      ],
+    );
+  }
+}
+
+class _Check extends StatelessWidget {
+  const _Check({required this.checked, required this.accent});
+
+  final bool checked;
+  final Color accent;
+
+  static const double _size = 22;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedContainer(
+      duration: MotionTokens.fast,
+      curve: MotionTokens.standardCurve,
+      width: _size,
+      height: _size,
+      decoration: BoxDecoration(
+        color: checked ? accent : AppTokens.surface(2),
+        shape: BoxShape.circle,
+      ),
+      child: checked
+          ? AppIcon(
+              AppIcons.tick,
+              size: AppTokens.iconSm - AppTokens.s1,
+              color: AppTokens.onAccent(accent),
+              strokeWidth: AppTokens.iconStrokeEmphasis,
+            )
+          : null,
+    );
+  }
+}
+
+/// A solid block of colour with an icon and a label, side by side.
+class _BlockButton extends StatelessWidget {
+  const _BlockButton({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.foreground,
+    required this.onTap,
+    this.compact = false,
+  });
+
+  final AppIconData icon;
+  final String label;
+  final Color color;
+  final Color foreground;
+  final VoidCallback onTap;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = compact
+        ? AppTokens.rowSubtitle(context)
+        : AppTokens.rowTitle(context).copyWith(fontSize: 15);
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Pressable(
+        onTap: onTap,
+        child: Container(
+          height: compact ? _rowHeight - AppTokens.s1 : _buttonHeight,
+          padding: const EdgeInsets.symmetric(horizontal: AppTokens.s3),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: AppTokens.brMd,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AppIcon(
+                icon,
+                size: compact ? AppTokens.iconSm : AppTokens.iconMd,
+                color: foreground,
+              ),
+              const SizedBox(width: AppTokens.s2),
               Flexible(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
-                  child: _buildAnimatedMenuContent(
-                    isFavorite: isFavorite,
-                    isSuggestLess: isSuggestLess,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: style.copyWith(
+                    color: foreground,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+// ------------------------------------------------------------------- header
+
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.slotKey,
+    required this.slotVisible,
+    required this.song,
+    required this.title,
+    required this.accent,
+    required this.wash,
+    required this.parentContext,
+  });
+
+  final GlobalKey slotKey;
+  final bool slotVisible;
+  final Song? song;
+  final String title;
+  final Color accent;
+  final Color wash;
+  final BuildContext parentContext;
+
+  @override
+  Widget build(BuildContext context) {
+    final song = this.song;
+    final epoch = song?.songDateEpochSec;
+    final year = epoch == null || epoch <= 0
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch((epoch * 1000).round()).year;
+    final duration = song?.duration;
+    final album = song?.album.trim() ?? '';
+    final meta = [
+      if (album.isNotEmpty) album,
+      if (year != null) '$year',
+      if (duration != null && duration.inSeconds > 0)
+        DurationFormatter.format(duration),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(AppTokens.s3),
+      decoration: BoxDecoration(color: wash, borderRadius: AppTokens.brMd),
+      child: Row(
+        children: [
+          SizedBox(
+            key: slotKey,
+            width: _coverSize,
+            height: _coverSize,
+            child: Opacity(
+              opacity: slotVisible ? 1 : 0,
+              child: ClipRRect(
+                borderRadius: AppTokens.brSm,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    _CoverArt(song: song, size: _coverSize),
+                    if (song != null) _NowPlayingOverlay(song: song),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: AppTokens.s3),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTokens.rowTitle(context).copyWith(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    height: 1.2,
+                  ),
+                ),
+                if (song != null && song.artist.trim().isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    song.artist,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTokens.rowSubtitle(context).copyWith(
+                      color: AppTokens.fgPrimary,
+                      fontSize: 14,
+                    ),
+                  ),
+                ],
+                if (meta.isNotEmpty) ...[
+                  const SizedBox(height: 2),
+                  Text(
+                    meta.join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppTokens.meta(context).copyWith(
+                      color: AppTokens.fgSecondary,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          if (song != null) ...[
+            const SizedBox(width: AppTokens.s2),
+            _PlayButton(
+              song: song,
+              accent: accent,
+              parentContext: parentContext,
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Cover art that paints the row's cached rendition first, so the flight
+/// never starts on an empty frame while the sharper one decodes.
+class _CoverArt extends StatelessWidget {
+  const _CoverArt({required this.song, required this.size});
+
+  final Song? song;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final song = this.song;
+    if (song == null) {
+      return ColoredBox(
+        color: AppTokens.surface(2),
+        child: const Center(
+          child: AppIcon(
+            AppIcons.musicNote,
+            size: AppTokens.iconLg,
+            color: AppTokens.fgTertiary,
+          ),
+        ),
+      );
+    }
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        for (final cache in const [_rowCacheWidth, _coverCacheWidth])
+          AlbumArtImage(
+            url: song.coverUrl ?? '',
+            filename: song.filename,
+            width: size,
+            height: size,
+            memCacheWidth: cache,
+          ),
+      ],
+    );
+  }
+}
+
+/// Live state of the player for [song]: whether it is the current track, and
+/// whether it is sounding.
+Widget _watchPlayback(
+  WidgetRef ref,
+  Song song,
+  Widget Function(bool isCurrent, bool playing) builder,
+) {
+  final manager = ref.watch(audioPlayerManagerProvider);
+  return ValueListenableBuilder<Song?>(
+    valueListenable: manager.currentSongNotifier,
+    builder: (context, current, _) {
+      if (current?.filename != song.filename) return builder(false, false);
+      return StreamBuilder<PlayerState>(
+        stream: manager.player.playerStateStream,
+        initialData: manager.player.playerState,
+        builder: (context, snapshot) =>
+            builder(true, snapshot.data?.playing ?? false),
+      );
+    },
+  );
+}
+
+class _NowPlayingOverlay extends ConsumerWidget {
+  const _NowPlayingOverlay({required this.song});
+
+  final Song song;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(settingsProvider.select((s) => s.visualizerMode));
+    return _watchPlayback(
+      ref,
+      song,
+      (isCurrent, playing) => isCurrent
+          ? PlayingVisualizerOverlay(
+              playing: playing,
+              mode: mode,
+              size: 20,
+              radius: AppTokens.brSm,
+            )
+          : const SizedBox.shrink(),
+    );
+  }
+}
+
+/// Starts the song, or pauses and resumes it once it is the current track.
+/// The popup stays open so the cover can show it playing.
+class _PlayButton extends ConsumerWidget {
+  const _PlayButton({
+    required this.song,
+    required this.accent,
+    required this.parentContext,
+  });
+
+  final Song song;
+  final Color accent;
+  final BuildContext parentContext;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    return _watchPlayback(ref, song, (isCurrent, playing) {
+      final label = !isCurrent
+          ? l10n.songMenuCoverPlay
+          : playing
+              ? l10n.songMenuCoverPause
+              : l10n.songMenuCoverResume;
+      return Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: Pressable(
+          haptic: PressHaptic.medium,
+          onTap: () {
+            if (isCurrent) {
+              ref.read(audioPlayerManagerProvider).togglePlayPause();
+            } else {
+              unawaited(songActionPlayNow(parentContext, ref, song));
+            }
+          },
+          child: Container(
+            width: _playSize,
+            height: _playSize,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+            child: AnimatedSwitcher(
+              duration: MotionTokens.fast,
+              switchInCurve: MotionTokens.popCurve,
+              transitionBuilder: (child, animation) =>
+                  ScaleTransition(scale: animation, child: child),
+              child: AppIcon(
+                isCurrent && playing ? AppIcons.pause : AppIcons.play,
+                key: ValueKey(isCurrent && playing),
+                size: AppTokens.iconMd,
+                color: AppTokens.onAccent(accent),
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+}
+
+// --------------------------------------------------------------------- info
+
+class _InfoPage extends ConsumerWidget {
+  const _InfoPage({
+    required this.song,
+    required this.filename,
+    required this.accent,
+    required this.onBack,
+  });
+
+  final Song? song;
+  final String filename;
+  final Color accent;
+  final VoidCallback onBack;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l10n = AppLocalizations.of(context);
+    final song = this.song;
+    final affinity = ref.watch(
+      songAffinitiesProvider.select((value) => value.value?[filename]),
+    );
+    final library = ref.watch(songsProvider.select((value) => value.value));
+
+    final plays = math.max(song?.playCount ?? 0, affinity?.playCount ?? 0);
+    int? rank;
+    if (plays > 0 && library != null && song?.isLocal == true) {
+      rank = 1 + library.where((s) => s.playCount > plays).length;
+    }
+
+    String percent(double? v) => v == null || plays == 0
+        ? '-'
+        : l10n.songMenuPercent((v * 100).round().clamp(0, 100));
+
+    final materialL10n = MaterialLocalizations.of(context);
+    final added = song?.createdEpochSec;
+    final genres = song?.genres?.where((g) => g.trim().isNotEmpty).toList();
+    final folder =
+        song != null && song.isLocal ? p.basename(p.dirname(song.url)) : null;
+    final ext = song != null && song.isLocal
+        ? p.extension(song.filename).replaceFirst('.', '').toUpperCase()
+        : null;
+
+    final facts = <(String, String)>[
+      if (ext != null && ext.isNotEmpty) (l10n.songMenuFactFormat, ext),
+      if (added != null && added > 0)
+        (
+          l10n.songMenuFactAdded,
+          materialL10n.formatMediumDate(
+            DateTime.fromMillisecondsSinceEpoch((added * 1000).round()),
+          ),
+        ),
+      if (genres != null && genres.isNotEmpty)
+        (l10n.songMenuFactGenre, genres.join(', ')),
+      if (folder != null && folder.isNotEmpty && folder != '.')
+        (l10n.songMenuFactFolder, folder),
+      if (song != null)
+        (
+          l10n.songMenuFactLyrics,
+          song.hasLyrics ? l10n.songMenuFactYes : l10n.songMenuFactNo,
+        ),
+    ];
+
+    return _SubPage(
+      title: l10n.songMenuInfo,
+      onBack: onBack,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _StatTile(
+                label: l10n.songMenuStatPlays,
+                value: '$plays',
+                color: accent,
+                foreground: AppTokens.onAccent(accent),
+              ),
+            ),
+            const SizedBox(width: AppTokens.s2),
+            Expanded(
+              child: _StatTile(
+                label: l10n.songMenuStatLastPlayed,
+                value: _lastPlayedLabel(l10n, affinity?.lastPlayedAt),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppTokens.s2),
+        Row(
+          children: [
+            Expanded(
+              child: _StatTile(
+                label: l10n.songMenuTasteMatch,
+                value: percent(affinity?.affinity),
+              ),
+            ),
+            const SizedBox(width: AppTokens.s2),
+            Expanded(
+              child: _StatTile(
+                label: l10n.songMenuStatCompletion,
+                value: percent(affinity?.completionRate),
+              ),
+            ),
+            const SizedBox(width: AppTokens.s2),
+            Expanded(
+              child: _StatTile(
+                label: l10n.songMenuStatSkips,
+                value: percent(affinity?.skipRate),
+              ),
+            ),
+          ],
+        ),
+        if (rank != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppTokens.s3,
+              AppTokens.s3,
+              AppTokens.s3,
+              0,
+            ),
+            child: Row(
+              children: [
+                AppIcon(AppIcons.star, size: AppTokens.iconSm, color: accent),
+                const SizedBox(width: AppTokens.s2),
+                Expanded(
+                  child: Text(
+                    l10n.songMenuRank(rank),
+                    style: AppTokens.rowSubtitle(context).copyWith(
+                      color: AppTokens.fgPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        if (facts.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppTokens.s3,
+              AppTokens.s2,
+              AppTokens.s3,
+              AppTokens.s1,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (label, value) in facts)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      vertical: AppTokens.s1 + 2,
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        SizedBox(
+                          width: _factLabelWidth,
+                          child: Text(
+                            label,
+                            style: AppTokens.rowSubtitle(context)
+                                .copyWith(color: AppTokens.fgTertiary),
+                          ),
+                        ),
+                        Expanded(
+                          child: Text(
+                            value,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTokens.rowSubtitle(context)
+                                .copyWith(color: AppTokens.fgPrimary),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  static String _lastPlayedLabel(AppLocalizations l10n, double? epochSec) {
+    if (epochSec == null || epochSec <= 0) return l10n.songMenuNever;
+    final then = DateTime.fromMillisecondsSinceEpoch((epochSec * 1000).round());
+    final now = DateTime.now();
+    final days = DateTime(now.year, now.month, now.day)
+        .difference(DateTime(then.year, then.month, then.day))
+        .inDays;
+    return days <= 0 ? l10n.songMenuToday : l10n.songMenuDaysAgo(days);
+  }
+}
+
+class _StatTile extends StatelessWidget {
+  const _StatTile({
+    required this.label,
+    required this.value,
+    this.color,
+    this.foreground = AppTokens.fgPrimary,
+  });
+
+  final String label;
+  final String value;
+  final Color? color;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(AppTokens.s3),
+      decoration: BoxDecoration(
+        color: color ?? AppTokens.surface(1),
+        borderRadius: AppTokens.brMd,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTokens.stat(context).copyWith(
+              color: foreground,
+              fontSize: 18,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: AppTokens.meta(context).copyWith(
+              color: foreground.withValues(alpha: AppTokens.aSecondary),
+            ),
+          ),
+        ],
       ),
     );
   }

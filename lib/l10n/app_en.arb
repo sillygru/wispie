@@ -832,6 +832,122 @@
   "@songMenuDeleteHint": {
     "description": "Hint for permanent delete action"
   },
+  "songAddedToQueue": "{title} added to the queue",
+  "@songAddedToQueue": {
+    "description": "Snackbar after adding one song to the end of the play queue",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "songMenuCoverPlay": "Play now",
+  "@songMenuCoverPlay": {
+    "description": "Accessibility label for the play button on the cover in the song options popup header"
+  },
+  "songMenuCoverPause": "Pause",
+  "@songMenuCoverPause": {
+    "description": "Accessibility label for the cover button in the song options popup header while this song is playing"
+  },
+  "songMenuCoverResume": "Resume",
+  "@songMenuCoverResume": {
+    "description": "Accessibility label for the cover button in the song options popup header while this song is the current one but paused"
+  },
+  "songMenuTasteMatch": "Taste match",
+  "@songMenuTasteMatch": {
+    "description": "Label of the meter in the song options popup's Insights tab showing how strongly the song matches the listener's taste"
+  },
+  "songMenuPercent": "{value}%",
+  "@songMenuPercent": {
+    "description": "A whole-number percentage in the song options popup's Insights tab",
+    "placeholders": {
+      "value": {
+        "type": "int"
+      }
+    }
+  },
+  "songMenuStatPlays": "Plays",
+  "@songMenuStatPlays": {
+    "description": "Stat tile label in the song options popup's Insights tab: how many times the song was played"
+  },
+  "songMenuStatCompletion": "Heard",
+  "@songMenuStatCompletion": {
+    "description": "Stat tile label in the song options popup's Insights tab: average share of the song listened to before moving on"
+  },
+  "songMenuStatSkips": "Skipped",
+  "@songMenuStatSkips": {
+    "description": "Stat tile label in the song options popup's Insights tab: share of plays abandoned early"
+  },
+  "songMenuStatLastPlayed": "Last played",
+  "@songMenuStatLastPlayed": {
+    "description": "Stat tile label in the song options popup's Insights tab: when the song was last played"
+  },
+  "songMenuNever": "Never",
+  "@songMenuNever": {
+    "description": "Last played value in the song options popup when the song has never been played"
+  },
+  "songMenuToday": "Today",
+  "@songMenuToday": {
+    "description": "Last played value in the song options popup when the song was played today"
+  },
+  "songMenuDaysAgo": "{count, plural, =1{Yesterday} other{{count} days ago}}",
+  "@songMenuDaysAgo": {
+    "description": "Last played value in the song options popup, counted in days",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "songMenuRank": "#{rank} most played in your library",
+  "@songMenuRank": {
+    "description": "Line in the song options popup's Insights tab ranking the song by play count among all library songs",
+    "placeholders": {
+      "rank": {
+        "type": "int"
+      }
+    }
+  },
+  "songMenuFactFormat": "Format",
+  "@songMenuFactFormat": {
+    "description": "File detail label in the song options popup's Insights tab: the file extension, such as FLAC"
+  },
+  "songMenuFactAdded": "Added",
+  "@songMenuFactAdded": {
+    "description": "File detail label in the song options popup's Insights tab: when the file was added to the library"
+  },
+  "songMenuFactGenre": "Genre",
+  "@songMenuFactGenre": {
+    "description": "File detail label in the song options popup's Insights tab: the song's genre tags"
+  },
+  "songMenuFactFolder": "Folder",
+  "@songMenuFactFolder": {
+    "description": "File detail label in the song options popup's Insights tab: the folder the file sits in"
+  },
+  "songMenuFactLyrics": "Lyrics",
+  "@songMenuFactLyrics": {
+    "description": "File detail label in the song options popup's Insights tab: whether the song has lyrics"
+  },
+  "songMenuFactYes": "Available",
+  "@songMenuFactYes": {
+    "description": "Value for the Lyrics detail in the song options popup when the song has lyrics"
+  },
+  "songMenuFactNo": "None",
+  "@songMenuFactNo": {
+    "description": "Value for the Lyrics detail in the song options popup when the song has no lyrics"
+  },
+  "songMenuAddToQueue": "Add to Queue",
+  "@songMenuAddToQueue": {
+    "description": "Button in the song options popup that appends the song to the end of the play queue"
+  },
+  "songMenuInfo": "Song Info",
+  "@songMenuInfo": {
+    "description": "Button and page title in the song options popup that shows play stats and file details for the song"
+  },
+  "songMenuMore": "More",
+  "@songMenuMore": {
+    "description": "Button and page title in the song options popup that opens less common actions such as editing metadata, moving the file, and deleting it"
+  },
   "bulkSelected": "selected",
   "@bulkSelected": {
     "description": "Suffix appended to selected count in bulk selection bar"

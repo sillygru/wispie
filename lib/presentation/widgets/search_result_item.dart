@@ -14,6 +14,7 @@ import '../components/app_icon.dart';
 import '../components/app_list_row.dart';
 import '../components/pop_icon.dart';
 import '../components/selection_marks.dart';
+import '../components/song_cover_anchor.dart';
 import '../tokens/app_icons.dart';
 import '../tokens/app_tokens.dart';
 import 'album_art_image.dart';
@@ -60,7 +61,8 @@ class SearchResultItem extends ConsumerWidget {
     final accent = AppTokens.accentOf(context, ref);
     final currentSong =
         ref.watch(audioPlayerManagerProvider).currentSongNotifier;
-    return ValueListenableBuilder<Song?>(
+    return SongCoverScope(
+        child: ValueListenableBuilder<Song?>(
       valueListenable: currentSong,
       builder: (context, current, _) => _build(
         context,
@@ -74,7 +76,7 @@ class SearchResultItem extends ConsumerWidget {
         isSuggestLess: isSuggestLess,
         isActive: isSelected || current?.filename == song.filename,
       ),
-    );
+    ));
   }
 
   Widget _build(
@@ -171,15 +173,17 @@ class SearchResultItem extends ConsumerWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              AppRowArt(
-                size: AppTokens.artSizeLarge,
-                child: AlbumArtImage(
-                  url: song.coverUrl ?? '',
-                  filename: song.filename,
-                  width: AppTokens.artSizeLarge,
-                  height: AppTokens.artSizeLarge,
-                  fit: coverFit,
-                  memCacheWidth: 140,
+              SongCoverAnchor(
+                child: AppRowArt(
+                  size: AppTokens.artSizeLarge,
+                  child: AlbumArtImage(
+                    url: song.coverUrl ?? '',
+                    filename: song.filename,
+                    width: AppTokens.artSizeLarge,
+                    height: AppTokens.artSizeLarge,
+                    fit: coverFit,
+                    memCacheWidth: 140,
+                  ),
                 ),
               ),
               SelectionArtOverlay(selected: isSelected, accent: accent),

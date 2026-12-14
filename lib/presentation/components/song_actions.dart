@@ -125,6 +125,39 @@ Future<void> songActionPlayNext(
       duration: const Duration(seconds: 2));
 }
 
+Future<void> songActionPlayNow(
+  BuildContext host,
+  WidgetRef ref,
+  Song song,
+) async {
+  try {
+    await ref.read(userDataProvider.notifier).cacheRemoteSong(song);
+    await ref.read(audioPlayerManagerProvider).playSong(song);
+  } on YouTubeApiException catch (error) {
+    if (!host.mounted) return;
+    _showOnlinePlaybackError(host, error);
+  }
+}
+
+Future<void> songActionAddToQueue(
+  BuildContext host,
+  WidgetRef ref,
+  Song song,
+) async {
+  final l10n = AppLocalizations.of(host);
+  try {
+    await ref.read(userDataProvider.notifier).cacheRemoteSong(song);
+    await ref.read(audioPlayerManagerProvider).addToQueue(song);
+  } on YouTubeApiException catch (error) {
+    if (!host.mounted) return;
+    _showOnlinePlaybackError(host, error);
+    return;
+  }
+  if (!host.mounted) return;
+  appSnack(host, l10n.songAddedToQueue(song.title),
+      duration: const Duration(seconds: 2));
+}
+
 void songActionShare(BuildContext host, Song song) {
   unawaited(shareLocalSongs(host, [song]));
 }

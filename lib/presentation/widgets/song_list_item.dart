@@ -10,6 +10,7 @@ import '../../services/audio_player_manager.dart';
 import '../components/app_list_row.dart';
 import '../components/pop_icon.dart';
 import '../components/selection_marks.dart';
+import '../components/song_cover_anchor.dart';
 import '../tokens/app_tokens.dart';
 import 'album_art_image.dart';
 import 'song_options_menu.dart';
@@ -72,7 +73,8 @@ class SongListItem extends ConsumerWidget {
         ? '${heroTagPrefix}_${song.filename}'
         : 'list_art_${song.filename}_${key.toString()}';
 
-    return ValueListenableBuilder<Song?>(
+    return SongCoverScope(
+        child: ValueListenableBuilder<Song?>(
       valueListenable: audioManager.currentSongNotifier,
       builder: (context, currentSong, _) {
         final effectiveIsPlaying =
@@ -132,7 +134,7 @@ class SongListItem extends ConsumerWidget {
           ),
         );
       },
-    );
+    ));
   }
 }
 
@@ -222,15 +224,17 @@ class _Artwork extends StatelessWidget {
             curve: AppTokens.cSpring,
             child: Stack(
               children: [
-                AppRowArt(
-                  size: AppTokens.artSizeLarge,
-                  child: AlbumArtImage(
-                    url: song.coverUrl ?? '',
-                    filename: song.filename,
-                    width: AppTokens.artSizeLarge,
-                    height: AppTokens.artSizeLarge,
-                    fit: coverFit,
-                    memCacheWidth: 140,
+                SongCoverAnchor(
+                  child: AppRowArt(
+                    size: AppTokens.artSizeLarge,
+                    child: AlbumArtImage(
+                      url: song.coverUrl ?? '',
+                      filename: song.filename,
+                      width: AppTokens.artSizeLarge,
+                      height: AppTokens.artSizeLarge,
+                      fit: coverFit,
+                      memCacheWidth: 140,
+                    ),
                   ),
                 ),
                 Positioned.fill(

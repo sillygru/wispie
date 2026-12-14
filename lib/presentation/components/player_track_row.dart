@@ -7,6 +7,7 @@ import '../tokens/app_icons.dart';
 import '../tokens/app_tokens.dart';
 import '../tokens/player_tokens.dart';
 import 'app_icon.dart';
+import 'song_cover_anchor.dart';
 import '../widgets/album_art_image.dart' show StaticAlbumArtImage, coverFitFor;
 import '../widgets/audio_visualizer.dart';
 import '../widgets/duration_display.dart' show DurationFormatter;
@@ -127,58 +128,62 @@ class PlayerTrackRow extends ConsumerWidget {
   }
 
   Widget _buildArtwork(BoxFit coverFit) {
-    final art = ClipRRect(
-      borderRadius: PlayerTokens.brSm,
-      child: SizedBox(
-        width: PlayerTokens.artSize,
-        height: PlayerTokens.artSize,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            StaticAlbumArtImage(
-              url: song.coverUrl ?? '',
-              filename: song.filename,
-              width: PlayerTokens.artSize,
-              height: PlayerTokens.artSize,
-              fit: coverFit,
-            ),
-            if (isCurrent)
-              GestureDetector(
-                onTap: onIndicatorTap,
-                child: Container(
-                  color: Colors.black.withValues(alpha: 0.42),
-                  child: Center(
-                    child: Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        AnimatedOpacity(
-                          opacity: showAnimatedWave ? 1 : 0,
-                          duration: AppTokens.dBase,
-                          curve: AppTokens.cStandard,
-                          child: AudioVisualizer(
-                            width: 18,
-                            height: 18,
-                            color: Colors.white,
-                            isPlaying: showAnimatedWave,
-                            mode: visualizerMode,
+    // Inside a SongCoverScope, the options menu flies this cover out and back.
+    final art = SongCoverAnchor(
+      radius: PlayerTokens.rSm,
+      child: ClipRRect(
+        borderRadius: PlayerTokens.brSm,
+        child: SizedBox(
+          width: PlayerTokens.artSize,
+          height: PlayerTokens.artSize,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              StaticAlbumArtImage(
+                url: song.coverUrl ?? '',
+                filename: song.filename,
+                width: PlayerTokens.artSize,
+                height: PlayerTokens.artSize,
+                fit: coverFit,
+              ),
+              if (isCurrent)
+                GestureDetector(
+                  onTap: onIndicatorTap,
+                  child: Container(
+                    color: Colors.black.withValues(alpha: 0.42),
+                    child: Center(
+                      child: Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          AnimatedOpacity(
+                            opacity: showAnimatedWave ? 1 : 0,
+                            duration: AppTokens.dBase,
+                            curve: AppTokens.cStandard,
+                            child: AudioVisualizer(
+                              width: 18,
+                              height: 18,
+                              color: Colors.white,
+                              isPlaying: showAnimatedWave,
+                              mode: visualizerMode,
+                            ),
                           ),
-                        ),
-                        AnimatedOpacity(
-                          opacity: showAnimatedWave ? 0 : 1,
-                          duration: AppTokens.dBase,
-                          curve: AppTokens.cStandard,
-                          child: const AppIcon(
-                            AppIcons.graphicEq,
-                            size: 18,
-                            color: Colors.white,
+                          AnimatedOpacity(
+                            opacity: showAnimatedWave ? 0 : 1,
+                            duration: AppTokens.dBase,
+                            curve: AppTokens.cStandard,
+                            child: const AppIcon(
+                              AppIcons.graphicEq,
+                              size: 18,
+                              color: Colors.white,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
