@@ -1,8 +1,8 @@
 use std::{ops::Range, sync::Arc, time::Duration};
 
 use gpui::{
-    AppContext, Context, FontWeight, IntoElement, Render, RenderImage, SharedString, Window, div,
-    prelude::*, px, rgb, uniform_list,
+    Animation, AnimationExt, AppContext, Context, FontWeight, IntoElement, Render, RenderImage,
+    SharedString, Window, div, ease_out_quint, prelude::*, px, rgb, uniform_list,
 };
 use gpui_component::{
     menu::{ContextMenuExt, PopupMenuItem},
@@ -10,12 +10,12 @@ use gpui_component::{
 };
 
 use super::{
-    Desktop, Glyph, PLAYER_WIDTH, TITLEBAR_HEIGHT, artwork, color, icon_button, labels,
-    panel_empty, pill,
+    Desktop, Glyph, PLAYER_WIDTH, artwork, color, icon_button, labels, panel, panel_empty, pill,
 };
-use crate::{PanelTab, library::title};
+use crate::{PanelTab, library::title, theme::motion};
 
 const CONTENT_WIDTH: f32 = PLAYER_WIDTH - 40.0;
+const TAB_HEIGHT: f32 = 30.0;
 const QUEUE_THUMB: f32 = 40.0;
 const QUEUE_ROW_HEIGHT: f32 = 56.0;
 const QUEUE_ROW: &str = "queue-row";
@@ -27,23 +27,38 @@ pub fn render(
     cover: Option<Arc<RenderImage>>,
     cx: &Context<Desktop>,
 ) -> impl IntoElement {
-    div()
+    // Keyed on the track and whether its cover has arrived, so a late cover still fades in.
+    let cover_key = SharedString::from(format!(
+        "cover-{}-{}-{}",
+        app.playback
+            .current()
+            .map_or("", |track| track.path.as_str()),
+        cover.is_some(),
+        app.panel_tab as usize,
+    ));
+    panel()
         .w(px(PLAYER_WIDTH))
         .flex_none()
-        .flex()
-        .flex_col()
-        .min_h_0()
         .px_5()
-        .pt(px(TITLEBAR_HEIGHT.max(16.0)))
+        .pt_5()
         .pb_3()
         .gap_4()
         .bg(rgb(color::sidebar()))
         .child(heading(labels::NOW_PLAYING))
-        .map(|panel| match app.panel_tab {
-            // Lyrics need the height, so the cover shrinks to a row while they show.
-            PanelTab::Lyrics => panel.child(compact_card(app, cover)),
-            PanelTab::Queue => panel.child(track_card(app, cover)),
-        })
+        .child(
+            div()
+                .flex_none()
+                .map(|slot| match app.panel_tab {
+                    // Lyrics need the height, so the cover shrinks to a row while they show.
+                    PanelTab::Lyrics => slot.child(compact_card(app, cover)),
+                    PanelTab::Queue => slot.child(track_card(app, cover)),
+                })
+                .with_animation(
+                    cover_key,
+                    Animation::new(motion::COVER).with_easing(ease_out_quint()),
+                    |slot, delta| slot.opacity(0.35 + 0.65 * delta),
+                ),
+        )
         .child(tabs(app, cx))
         .child(
             div()
@@ -53,7 +68,12 @@ pub fn render(
                 .map(|body| match app.panel_tab {
                     PanelTab::Lyrics => body.child(app.lyrics.clone()),
                     PanelTab::Queue => body.child(queue_list(app, cx)),
-                }),
+                })
+                .with_animation(
+                    ("panel-body", app.panel_tab as usize),
+                    Animation::new(motion::SWAP).with_easing(ease_out_quint()),
+                    |body, delta| body.opacity(delta).mt(px(motion::RISE * (1.0 - delta))),
+                ),
         )
 }
 
@@ -64,34 +84,40 @@ fn tabs(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
         .flex()
         .items_center()
         .gap_2()
-        .children(
-            [
-                ("panel-lyrics", labels::LYRICS, PanelTab::Lyrics),
-                ("panel-queue", labels::QUEUE, PanelTab::Queue),
-            ]
-            .into_iter()
-            .map(|(id, label, tab)| {
-                let selected = app.panel_tab == tab;
-                pill(id)
-                    .h_8()
-                    .child(label)
-                    .font_weight(FontWeight::MEDIUM)
-                    .cursor_pointer()
-                    .map(|chip| {
-                        if selected {
-                            chip.bg(rgb(color::TEXT)).text_color(rgb(color::canvas()))
-                        } else {
-                            chip.bg(rgb(color::surface()))
-                                .text_color(rgb(color::MUTED))
-                                .hover(|chip| {
-                                    chip.bg(rgb(color::raised())).text_color(rgb(color::TEXT))
-                                })
-                        }
-                    })
-                    .on_click(
-                        cx.listener(move |app, _, window, cx| app.set_panel_tab(tab, window, cx)),
-                    )
-            }),
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap_1()
+                .p_1()
+                .rounded_full()
+                .bg(rgb(color::surface()))
+                .children(
+                    [
+                        ("panel-lyrics", labels::LYRICS, PanelTab::Lyrics),
+                        ("panel-queue", labels::QUEUE, PanelTab::Queue),
+                    ]
+                    .into_iter()
+                    .map(|(id, label, tab)| {
+                        let selected = app.panel_tab == tab;
+                        pill(id)
+                            .h(px(TAB_HEIGHT))
+                            .child(label)
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .cursor_pointer()
+                            .map(|chip| {
+                                if selected {
+                                    chip.bg(rgb(color::TEXT)).text_color(rgb(color::frame()))
+                                } else {
+                                    chip.text_color(rgb(color::MUTED))
+                                        .hover(|chip| chip.text_color(rgb(color::TEXT)))
+                                }
+                            })
+                            .on_click(cx.listener(move |app, _, window, cx| {
+                                app.set_panel_tab(tab, window, cx)
+                            }))
+                    }),
+                ),
         )
         .child(div().flex_1())
         .child(
@@ -158,7 +184,7 @@ fn track_card(app: &Desktop, cover: Option<Arc<RenderImage>>) -> gpui::Div {
         .flex()
         .flex_col()
         .gap_4()
-        .child(artwork(cover, CONTENT_WIDTH, Glyph::Album))
+        .child(artwork(cover, CONTENT_WIDTH, Glyph::Album).shadow_xl())
         .child(
             div()
                 .w(px(CONTENT_WIDTH))
@@ -170,8 +196,8 @@ fn track_card(app: &Desktop, cover: Option<Arc<RenderImage>>) -> gpui::Div {
                         .w(px(CONTENT_WIDTH))
                         .line_clamp(2)
                         .text_ellipsis()
-                        .text_lg()
-                        .line_height(gpui::relative(1.25))
+                        .text_xl()
+                        .line_height(gpui::relative(1.2))
                         .font_weight(FontWeight::BOLD)
                         .child(track.map_or(labels::NOTHING_PLAYING, title).to_owned()),
                 )
@@ -238,7 +264,8 @@ fn queue_row(
             .gap_3()
             .px_2()
             .cursor_pointer()
-            .hover(|row| row.bg(rgb(color::surface())))
+            .hover(|row| row.bg(rgb(color::hover())))
+            .active(|row| row.bg(rgb(color::raised())))
             .drag_over::<QueueDrag>(|row, _, _, _| row.bg(rgb(color::raised())))
             .on_drag(drag, |drag, _, _, cx| cx.new(|_| drag.clone()))
             .on_drop(cx.listener(move |app, drag: &QueueDrag, _, cx| {

@@ -44,4 +44,13 @@ fn main() {
 
     let output = PathBuf::from(env::var_os("OUT_DIR").expect("Cargo output directory"));
     fs::write(output.join("labels.rs"), generated).expect("generate desktop labels");
+
+    // GPUI loads icon resource 1 for the taskbar and every window.
+    println!("cargo:rerun-if-changed=wispie.rc");
+    println!("cargo:rerun-if-changed=../../windows/runner/resources/app_icon.ico");
+    if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        embed_resource::compile("wispie.rc", embed_resource::NONE)
+            .manifest_optional()
+            .expect("embed the Windows app icon");
+    }
 }

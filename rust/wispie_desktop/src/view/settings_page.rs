@@ -7,10 +7,10 @@ use gpui_component::{
     switch::Switch,
 };
 
-use super::{Desktop, Glyph, TITLEBAR_HEIGHT, color, glyph, icon_button, labels, page_title};
+use super::{Desktop, Glyph, color, glyph, icon_button, labels, page_title};
 use crate::shuffle::DISCOVERY_DIVISIONS;
 
-const SETTINGS_MAX_WIDTH: f32 = 760.0;
+const SETTINGS_MAX_WIDTH: f32 = 720.0;
 
 pub fn render(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
     let busy = app.loading_library || app.loading_folder;
@@ -26,110 +26,136 @@ pub fn render(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                 .overflow_y_scroll()
                 .track_scroll(&app.settings_scroll)
                 .px_8()
-                .pt(px(TITLEBAR_HEIGHT.max(20.0) + 8.0))
-                .pb_6()
-                .max_w(px(SETTINGS_MAX_WIDTH))
-                .flex()
-                .flex_col()
-                .gap_5()
-                .child(page_title(labels::SETTINGS))
-                .when_some(app.library_error.clone(), |pane, error| {
-                    pane.child(div().text_color(rgb(color::accent())).child(error))
-                })
-                .child(shuffle_settings(app, cx))
-                .child(lyrics_settings(app, cx))
+                .pt(px(44.0))
+                .pb_8()
                 .child(
-                    card(labels::MUSIC_FOLDERS)
-                        .when(app.saved.folder_roots.is_empty(), |card| {
-                            card.child(
-                                div()
-                                    .text_sm()
-                                    .text_color(rgb(color::MUTED))
-                                    .child(labels::NO_MUSIC_FOLDERS),
-                            )
+                    div()
+                        .w_full()
+                        .max_w(px(SETTINGS_MAX_WIDTH))
+                        .mx_auto()
+                        .flex()
+                        .flex_col()
+                        .gap_4()
+                        .child(page_title(labels::SETTINGS).mb_2())
+                        .when_some(app.library_error.clone(), |pane, error| {
+                            pane.child(div().text_color(rgb(color::accent_text())).child(error))
                         })
-                        .children(app.saved.folder_roots.iter().map(|path| {
-                            let name = path
-                                .file_name()
-                                .unwrap_or(path.as_os_str())
-                                .to_string_lossy()
-                                .into_owned();
-                            let remove = path.clone();
-                            let display = path.display().to_string();
-                            let issue = app
-                                .saved
-                                .folders
-                                .get(path)
-                                .and_then(|folder| folder.error.as_ref());
-                            div()
-                                .id(SharedString::from(display.clone()))
-                                .flex()
-                                .items_center()
-                                .gap_3()
-                                .px_3()
-                                .py_2()
-                                .bg(rgb(color::surface()))
-                                .rounded_lg()
-                                .child(glyph(Glyph::Folder).text_color(rgb(color::accent())))
+                        .child(shuffle_settings(app, cx))
+                        .child(lyrics_settings(app, cx))
+                        .child(
+                            card(labels::MUSIC_FOLDERS)
+                                .when(app.saved.folder_roots.is_empty(), |card| {
+                                    card.child(
+                                        div()
+                                            .text_sm()
+                                            .text_color(rgb(color::MUTED))
+                                            .child(labels::NO_MUSIC_FOLDERS),
+                                    )
+                                })
+                                .children(app.saved.folder_roots.iter().map(|path| {
+                                    let name = path
+                                        .file_name()
+                                        .unwrap_or(path.as_os_str())
+                                        .to_string_lossy()
+                                        .into_owned();
+                                    let remove = path.clone();
+                                    let display = path.display().to_string();
+                                    let issue = app
+                                        .saved
+                                        .folders
+                                        .get(path)
+                                        .and_then(|folder| folder.error.as_ref());
+                                    div()
+                                        .id(SharedString::from(display.clone()))
+                                        .flex()
+                                        .items_center()
+                                        .gap_3()
+                                        .px_3()
+                                        .py_2p5()
+                                        .bg(rgb(color::canvas()))
+                                        .rounded_lg()
+                                        .child(
+                                            div()
+                                                .size_9()
+                                                .flex_none()
+                                                .rounded_md()
+                                                .flex()
+                                                .items_center()
+                                                .justify_center()
+                                                .bg(rgb(color::selected()))
+                                                .child(
+                                                    glyph(Glyph::Folder)
+                                                        .text_color(rgb(color::accent_text())),
+                                                ),
+                                        )
+                                        .child(
+                                            div()
+                                                .flex_1()
+                                                .min_w_0()
+                                                .child(
+                                                    div()
+                                                        .truncate()
+                                                        .font_weight(FontWeight::SEMIBOLD)
+                                                        .child(name),
+                                                )
+                                                .child(
+                                                    div()
+                                                        .truncate()
+                                                        .text_xs()
+                                                        .text_color(rgb(color::MUTED))
+                                                        .child(display),
+                                                )
+                                                .when_some(issue, |row, issue| {
+                                                    row.child(
+                                                        div()
+                                                            .truncate()
+                                                            .text_xs()
+                                                            .text_color(rgb(color::accent_text()))
+                                                            .child(issue.clone()),
+                                                    )
+                                                }),
+                                        )
+                                        .child(
+                                            icon_button(
+                                                "remove-folder",
+                                                Glyph::Remove,
+                                                labels::REMOVE_FROM_LIBRARY,
+                                            )
+                                            .disabled(busy)
+                                            .on_click(
+                                                cx.listener(move |app, _, _, cx| {
+                                                    app.remove_folder(remove.clone(), cx)
+                                                }),
+                                            ),
+                                        )
+                                }))
                                 .child(
                                     div()
-                                        .flex_1()
-                                        .min_w_0()
+                                        .flex()
+                                        .flex_wrap()
+                                        .gap_2()
                                         .child(
-                                            div()
-                                                .truncate()
-                                                .font_weight(FontWeight::SEMIBOLD)
-                                                .child(name),
+                                            Button::new("settings-open-folder")
+                                                .primary()
+                                                .label(labels::OPEN_FOLDER)
+                                                .icon(glyph(Glyph::FolderAdd))
+                                                .disabled(busy)
+                                                .on_click(
+                                                    cx.listener(|app, _, _, cx| {
+                                                        app.open_folder(cx)
+                                                    }),
+                                                ),
                                         )
                                         .child(
-                                            div()
-                                                .truncate()
-                                                .text_xs()
-                                                .text_color(rgb(color::MUTED))
-                                                .child(display),
-                                        )
-                                        .when_some(issue, |row, issue| {
-                                            row.child(
-                                                div()
-                                                    .truncate()
-                                                    .text_xs()
-                                                    .text_color(rgb(color::accent()))
-                                                    .child(issue.clone()),
-                                            )
-                                        }),
-                                )
-                                .child(
-                                    icon_button(
-                                        "remove-folder",
-                                        Glyph::Remove,
-                                        labels::REMOVE_FROM_LIBRARY,
-                                    )
-                                    .disabled(busy)
-                                    .on_click(cx.listener(
-                                        move |app, _, _, cx| app.remove_folder(remove.clone(), cx),
-                                    )),
-                                )
-                        }))
-                        .child(
-                            div()
-                                .flex()
-                                .flex_wrap()
-                                .gap_2()
-                                .child(
-                                    Button::new("settings-open-folder")
-                                        .primary()
-                                        .label(labels::OPEN_FOLDER)
-                                        .icon(glyph(Glyph::FolderAdd))
-                                        .disabled(busy)
-                                        .on_click(cx.listener(|app, _, _, cx| app.open_folder(cx))),
-                                )
-                                .child(
-                                    Button::new("settings-refresh")
-                                        .ghost()
-                                        .label(labels::RELOAD)
-                                        .icon(glyph(Glyph::Refresh))
-                                        .disabled(busy)
-                                        .on_click(cx.listener(|app, _, _, cx| app.refresh(cx))),
+                                            Button::new("settings-refresh")
+                                                .ghost()
+                                                .label(labels::RELOAD)
+                                                .icon(glyph(Glyph::Refresh))
+                                                .disabled(busy)
+                                                .on_click(
+                                                    cx.listener(|app, _, _, cx| app.refresh(cx)),
+                                                ),
+                                        ),
                                 ),
                         ),
                 ),
@@ -145,7 +171,11 @@ fn shuffle_settings(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
                 .flex()
                 .flex_col()
                 .gap_2()
-                .child(labels::SHUFFLE_DISCOVERY)
+                .child(
+                    div()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(labels::SHUFFLE_DISCOVERY),
+                )
                 .child(discovery_slider(app))
                 .child(
                     div()
@@ -159,22 +189,22 @@ fn shuffle_settings(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
         )
         .child(shuffle_switch(
             Switch::new("shuffle-recent")
-                .label(labels::SHUFFLE_RECENT)
                 .checked(settings.anti_repeat_enabled)
                 .on_click(cx.listener(|app, checked: &bool, _, cx| {
                     app.shuffle.settings.anti_repeat_enabled = *checked;
                     app.commit_shuffle_settings(cx);
                 })),
+            labels::SHUFFLE_RECENT,
             labels::SHUFFLE_RECENT_DESCRIPTION,
         ))
         .child(shuffle_switch(
             Switch::new("shuffle-spacing")
-                .label(labels::SHUFFLE_SPACING)
                 .checked(settings.streak_breaker_enabled)
                 .on_click(cx.listener(|app, checked: &bool, _, cx| {
                     app.shuffle.settings.streak_breaker_enabled = *checked;
                     app.commit_shuffle_settings(cx);
                 })),
+            labels::SHUFFLE_SPACING,
             labels::SHUFFLE_SPACING_DESCRIPTION,
         ))
 }
@@ -182,11 +212,11 @@ fn shuffle_settings(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
 fn lyrics_settings(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
     card(labels::LYRICS).child(shuffle_switch(
         Switch::new("simulate-word-lyrics")
-            .label(labels::SIMULATE_WORD_LYRICS)
             .checked(app.simulate_word_lyrics)
             .on_click(cx.listener(|app, checked: &bool, window, cx| {
                 app.set_simulate_word_lyrics(*checked, window, cx);
             })),
+        labels::SIMULATE_WORD_LYRICS,
         labels::SIMULATE_WORD_LYRICS_DESCRIPTION,
     ))
 }
@@ -237,13 +267,28 @@ fn discovery_slider(app: &Desktop) -> gpui::Div {
         )
 }
 
-fn shuffle_switch(switch: Switch, description: &'static str) -> gpui::Div {
-    div().flex().flex_col().gap_1().child(switch).child(
-        div()
-            .text_sm()
-            .text_color(rgb(color::MUTED))
-            .child(description),
-    )
+/// A setting's name and explanation on the left, its switch on the right.
+fn shuffle_switch(switch: Switch, title: &'static str, description: &'static str) -> gpui::Div {
+    div()
+        .flex()
+        .items_center()
+        .gap_6()
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .flex()
+                .flex_col()
+                .gap_0p5()
+                .child(div().font_weight(FontWeight::MEDIUM).child(title))
+                .child(
+                    div()
+                        .text_sm()
+                        .text_color(rgb(color::MUTED))
+                        .child(description),
+                ),
+        )
+        .child(div().flex_none().child(switch))
 }
 
 fn card(title: &'static str) -> gpui::Div {
@@ -251,9 +296,9 @@ fn card(title: &'static str) -> gpui::Div {
         .flex_none()
         .flex()
         .flex_col()
-        .gap_4()
+        .gap_5()
         .rounded_xl()
-        .bg(rgb(color::sidebar()))
-        .p_5()
+        .bg(rgb(color::surface()))
+        .p_6()
         .child(div().text_lg().font_weight(FontWeight::BOLD).child(title))
 }

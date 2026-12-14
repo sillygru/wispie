@@ -2,13 +2,16 @@ use gpui::{Context, FontWeight, IntoElement, MouseButton, RenderImage, div, prel
 use gpui_component::{Disableable, Sizable, button::Button, slider::Slider, tooltip::Tooltip};
 use std::sync::Arc;
 
-use super::{Desktop, Glyph, artwork, color, glyph, icon_button, labels, time_label};
+use wispie_core::LibraryList;
+
+use super::{Desktop, FRAME_GAP, Glyph, artwork, color, icon_button, labels, time_label};
 use crate::library::title;
 
-const TRANSPORT_THUMB: f32 = 52.0;
-const TRANSPORT_HEIGHT: f32 = 84.0;
-const PLAY_SIZE: f32 = 38.0;
-const SKIP_SIZE: f32 = 34.0;
+const TRANSPORT_THUMB: f32 = 56.0;
+const TRANSPORT_HEIGHT: f32 = 92.0;
+const PLAY_SIZE: f32 = 42.0;
+const PLAY_ICON: f32 = 20.0;
+const SKIP_SIZE: f32 = 36.0;
 const TIME_WIDTH: f32 = 44.0;
 const SEEK_MAX_WIDTH: f32 = 600.0;
 const VOLUME_WIDTH: f32 = 112.0;
@@ -26,8 +29,8 @@ pub fn render(
         .flex()
         .items_center()
         .gap_6()
-        .px_4()
-        .bg(rgb(color::sidebar()))
+        .px(px(FRAME_GAP + 12.0))
+        .bg(rgb(color::frame()))
         .child(
             div()
                 .flex_1()
@@ -35,7 +38,7 @@ pub fn render(
                 .flex()
                 .items_center()
                 .gap_3()
-                .child(artwork(cover, TRANSPORT_THUMB, Glyph::Music))
+                .child(artwork(cover, TRANSPORT_THUMB, Glyph::Music).shadow_md())
                 .child(
                     div()
                         .flex_1()
@@ -62,7 +65,8 @@ pub fn render(
                                     .child(track.artist.clone()),
                             )
                         }),
-                ),
+                )
+                .when_some(favorite_button(app, cx), |row, button| row.child(button)),
         )
         .child(
             div()
@@ -72,7 +76,7 @@ pub fn render(
                 .flex()
                 .flex_col()
                 .items_center()
-                .gap_0p5()
+                .gap_1()
                 .child(playback_controls(app, cx))
                 .child(timeline(app, cx)),
         )
@@ -133,7 +137,7 @@ fn playback_controls(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
     div()
         .flex()
         .items_center()
-        .gap_4()
+        .gap_5()
         .child(
             icon_button("previous", Glyph::Previous, labels::PREVIOUS)
                 .with_size(px(SKIP_SIZE))
@@ -146,8 +150,13 @@ fn playback_controls(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
                 .with_size(px(PLAY_SIZE))
                 .rounded_full()
                 .bg(rgb(color::TEXT))
-                .text_color(rgb(color::canvas()))
-                .icon(glyph(if playing { Glyph::Pause } else { Glyph::Play }))
+                .text_color(rgb(color::frame()))
+                .shadow_md()
+                .icon(
+                    (if playing { Glyph::Pause } else { Glyph::Play })
+                        .icon()
+                        .size(px(PLAY_ICON)),
+                )
                 .tooltip(if playing { labels::PAUSE } else { labels::PLAY })
                 .disabled(playback.current().is_none() && app.visible.is_empty())
                 .on_click(cx.listener(|app, _, window, cx| app.toggle(window, cx))),
@@ -230,4 +239,37 @@ fn mute_button(app: &Desktop, cx: &Context<Desktop>) -> Button {
     };
     icon_button("mute", icon, label)
         .on_click(cx.listener(|app, _, window, cx| app.toggle_mute(window, cx)))
+}
+
+/// Heart for the playing track; tracks from a browsed folder are not in the library.
+fn favorite_button(app: &Desktop, cx: &Context<Desktop>) -> Option<Button> {
+    let track = app
+        .playback
+        .current()
+        .filter(|_| !app.playback.external_queue)?;
+    let favorite = app.saved.favorites.contains(&track.filename);
+    let filename = track.filename.clone();
+    Some(
+        icon_button(
+            "now-playing-favorite",
+            if favorite {
+                Glyph::FavoriteFilled
+            } else {
+                Glyph::Favorite
+            },
+            if favorite {
+                labels::UNFAVORITE
+            } else {
+                labels::FAVORITE
+            },
+        )
+        .flex_none()
+        .when(favorite, |button| {
+            button.text_color(rgb(color::accent_text()))
+        })
+        .disabled(!app.can_edit_library())
+        .on_click(cx.listener(move |app, _, _, cx| {
+            app.update_song_list(LibraryList::Favorites, filename.clone(), !favorite, cx);
+        })),
+    )
 }

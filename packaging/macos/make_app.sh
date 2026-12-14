@@ -11,7 +11,15 @@ test -n "$BUILD"
 
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 install -m 755 "$BINARY" "$APP/Contents/MacOS/wispie"
-cp "$ROOT/assets/app_icon.icns" "$APP/Contents/Resources/AppIcon.icns"
+# Built from the same appiconset as the Flutter app so both ship the current icon.
+ICONSET="$(mktemp -d)/AppIcon.iconset"
+SOURCE="$ROOT/macos/Runner/Assets.xcassets/AppIcon.appiconset"
+mkdir -p "$ICONSET"
+for size in 16 32 128 256 512; do
+  cp "$SOURCE/app_icon_$size.png" "$ICONSET/icon_${size}x${size}.png"
+  cp "$SOURCE/app_icon_$((size * 2)).png" "$ICONSET/icon_${size}x${size}@2x.png"
+done
+iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>

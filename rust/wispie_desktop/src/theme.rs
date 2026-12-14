@@ -9,10 +9,12 @@ use gpui::{App, rgb};
 use gpui_component::Theme as ComponentTheme;
 
 const FADE: Duration = Duration::from_millis(700);
-const BASE_ACCENT: [u8; 3] = [0xff, 0xa8, 0x83];
+const BASE_ACCENT: [u8; 3] = [0xf9, 0x91, 0xb4];
+
+const SLOTS: usize = 12;
 
 #[derive(Clone, Copy, PartialEq)]
-pub struct Palette([u32; 9]);
+pub struct Palette([u32; SLOTS]);
 
 impl Palette {
     pub const BASE: Self = Self::from_accent(BASE_ACCENT);
@@ -22,14 +24,20 @@ impl Palette {
         Self([
             pack(accent),
             pack(mix([0, 0, 0], accent, 0.16)),
-            pack(mix(unpack(0x101114), accent, 0.035)),
-            pack(mix(unpack(0x17181c), accent, 0.045)),
-            pack(mix(unpack(0x212228), accent, 0.06)),
-            pack(mix(unpack(0x1d1e23), accent, 0.05)),
-            pack(mix(unpack(0x2a2b32), accent, 0.08)),
-            pack(mix(unpack(0x1b1c21), accent, 0.14)),
+            pack(mix(unpack(0x131418), accent, 0.04)),
+            pack(mix(unpack(0x131418), accent, 0.04)),
+            pack(mix(unpack(0x202128), accent, 0.07)),
+            pack(mix(unpack(0x1b1c22), accent, 0.06)),
+            pack(mix(unpack(0x2b2c34), accent, 0.10)),
+            pack(mix(unpack(0x1c1d23), accent, 0.18)),
             // The lyrics stage is the one place the cover colour fills a whole block.
             pack(mix(unpack(0x0e0f12), accent, 0.30)),
+            // The window backdrop the panels sit on.
+            pack(mix(unpack(0x07070a), accent, 0.03)),
+            // Cover-derived backdrop at the top of the main panel.
+            pack(mix(unpack(0x131418), accent, 0.30)),
+            // Accent kept readable as text on the darkest surfaces.
+            pack(mix(accent, [0xff, 0xff, 0xff], 0.18)),
         ])
     }
 
@@ -61,28 +69,24 @@ const fn mix(from: [u8; 3], to: [u8; 3], t: f32) -> [u8; 3] {
     ]
 }
 
-static CURRENT: [AtomicU32; 9] = {
+static CURRENT: [AtomicU32; SLOTS] = {
     let base = Palette::BASE.0;
-    [
-        AtomicU32::new(base[0]),
-        AtomicU32::new(base[1]),
-        AtomicU32::new(base[2]),
-        AtomicU32::new(base[3]),
-        AtomicU32::new(base[4]),
-        AtomicU32::new(base[5]),
-        AtomicU32::new(base[6]),
-        AtomicU32::new(base[7]),
-        AtomicU32::new(base[8]),
-    ]
+    let mut slots = [const { AtomicU32::new(0) }; SLOTS];
+    let mut index = 0;
+    while index < SLOTS {
+        slots[index] = AtomicU32::new(base[index]);
+        index += 1;
+    }
+    slots
 };
 
 pub mod color {
     use super::CURRENT;
     use std::sync::atomic::Ordering::Relaxed;
 
-    pub const TEXT: u32 = 0xf5f2ed;
-    pub const MUTED: u32 = 0x9c9ea8;
-    pub const DIM: u32 = 0x5d5f69;
+    pub const TEXT: u32 = 0xf7f4ef;
+    pub const MUTED: u32 = 0xa3a5b0;
+    pub const DIM: u32 = 0x666874;
 
     pub fn accent() -> u32 {
         CURRENT[0].load(Relaxed)
@@ -112,6 +116,18 @@ pub mod color {
     /// Backdrop of the lyrics view.
     pub fn stage() -> u32 {
         CURRENT[8].load(Relaxed)
+    }
+    /// Window backdrop behind the panels and the transport.
+    pub fn frame() -> u32 {
+        CURRENT[9].load(Relaxed)
+    }
+    /// Top of the main panel's cover-derived backdrop.
+    pub fn glow() -> u32 {
+        CURRENT[10].load(Relaxed)
+    }
+    /// Accent for text and small glyphs on dark surfaces.
+    pub fn accent_text() -> u32 {
+        CURRENT[11].load(Relaxed)
     }
 }
 
@@ -157,6 +173,12 @@ impl Theme {
             colors.primary_active = rgb(color::accent()).into();
             colors.primary_foreground = rgb(color::ink()).into();
             colors.accent = rgb(color::raised()).into();
+            colors.secondary = rgb(color::surface()).into();
+            colors.secondary_hover = rgb(color::raised()).into();
+            colors.secondary_active = rgb(color::raised()).into();
+            colors.list_hover = rgb(color::hover()).into();
+            colors.switch = rgb(color::raised()).into();
+            colors.slider_bar = rgb(color::TEXT).into();
             colors.background = rgb(color::canvas()).into();
             colors.popover = rgb(color::surface()).into();
             colors.caret = rgb(color::accent()).into();
@@ -166,4 +188,22 @@ impl Theme {
         }
         t < 1.0
     }
+}
+
+/// Durations shared by every desktop transition.
+pub mod motion {
+    use std::time::Duration;
+
+    pub const ENTER: Duration = Duration::from_millis(280);
+    pub const SWAP: Duration = Duration::from_millis(200);
+    pub const COVER: Duration = Duration::from_millis(420);
+    pub const STAGE: Duration = Duration::from_millis(340);
+    // Unequal periods keep the now-playing bars from moving in lockstep.
+    pub const EQUALIZER: [Duration; 3] = [
+        Duration::from_millis(760),
+        Duration::from_millis(1040),
+        Duration::from_millis(880),
+    ];
+    /// Distance a page or panel rises while it fades in.
+    pub const RISE: f32 = 10.0;
 }

@@ -1,3 +1,4 @@
+mod app_icon;
 mod artwork;
 mod audio;
 mod icons;
@@ -197,6 +198,8 @@ struct Desktop {
     pending_volume: Option<f32>,
     pending_window: Option<(bool, f64, f64)>,
     page: Page,
+    /// Bumped on every navigation so the new page plays its entrance.
+    page_epoch: usize,
     expanded_folders: HashSet<PathBuf>,
     sidebar_scroll: ScrollHandle,
     visible: Vec<LibrarySearchHit>,
@@ -345,6 +348,7 @@ impl Desktop {
             pending_volume: None,
             pending_window: None,
             page: Page::Library,
+            page_epoch: 0,
             expanded_folders: HashSet::new(),
             sidebar_scroll: ScrollHandle::new(),
             visible: Vec::new(),
@@ -651,6 +655,7 @@ impl Desktop {
             self.expanded_folders.insert(path.clone());
         }
         self.page = page;
+        self.page_epoch = self.page_epoch.wrapping_add(1);
         if self.lyrics_open {
             self.lyrics_open = false;
             self.show_lyrics(window, cx);
@@ -1018,6 +1023,7 @@ fn main() {
     Application::new()
         .with_assets(icons::DesktopAssets)
         .run(move |cx: &mut App| {
+            app_icon::install_dock_icon();
             gpui_component::init(cx);
             Theme::change(ThemeMode::Dark, None, cx);
             let colors = &mut Theme::global_mut(cx).colors;
@@ -1067,7 +1073,7 @@ fn main() {
                         title: Some(labels::APP_NAME.into()),
                         appears_transparent: cfg!(target_os = "macos"),
                         traffic_light_position: cfg!(target_os = "macos")
-                            .then(|| point(px(16.0), px(14.0))),
+                            .then(|| point(px(20.0), px(20.0))),
                     }),
                     window_bounds: Some(bounds),
                     window_min_size: Some(minimum),

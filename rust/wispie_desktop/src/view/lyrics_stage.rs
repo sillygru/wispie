@@ -1,9 +1,12 @@
 use std::sync::Arc;
 
-use gpui::{Context, FontWeight, IntoElement, RenderImage, Rgba, div, prelude::*, px, rgb};
+use gpui::{
+    Animation, AnimationExt, Context, FontWeight, IntoElement, RenderImage, Rgba, div,
+    ease_out_quint, prelude::*, px, rgb,
+};
 
-use super::{Desktop, Glyph, TITLEBAR_HEIGHT, artwork, color, icon_button, labels};
-use crate::library::title;
+use super::{Desktop, Glyph, TITLEBAR_HEIGHT, artwork, color, icon_button, labels, panel};
+use crate::{library::title, theme::motion};
 
 /// Stage width from which the cover column fits beside the lyrics.
 pub const WIDE: f32 = 880.0;
@@ -25,12 +28,11 @@ pub fn render(
     cx: &Context<Desktop>,
 ) -> impl IntoElement {
     let track = app.playback.current();
-    div()
+    panel()
         .flex_1()
         .min_w_0()
         .h_full()
-        .relative()
-        .flex()
+        .flex_row()
         .bg(rgb(color::stage()))
         .when(wide, |stage| {
             stage.child(
@@ -43,7 +45,15 @@ pub fn render(
                     .justify_center()
                     .px(px(GUTTER))
                     .gap_6()
-                    .child(artwork(cover, COVER, Glyph::Album).shadow_2xl())
+                    .child(
+                        artwork(cover, COVER, Glyph::Album)
+                            .shadow_2xl()
+                            .with_animation(
+                                "stage-cover",
+                                Animation::new(motion::STAGE).with_easing(ease_out_quint()),
+                                |cover, delta| cover.opacity(delta).mt(px(24.0 * (1.0 - delta))),
+                            ),
+                    )
                     .child(
                         div()
                             .w(px(COVER))
@@ -99,17 +109,18 @@ pub fn render(
                 ),
         )
         .child(
-            div()
-                .absolute()
-                .top(px(TITLEBAR_HEIGHT.max(12.0) - 4.0))
-                .right_4()
-                .child(
-                    icon_button(
-                        "close-lyrics",
-                        Glyph::ArrowDown,
-                        labels::CLOSE_FULL_SCREEN_LYRICS,
-                    )
-                    .on_click(cx.listener(|app, _, window, cx| app.toggle_lyrics(window, cx))),
-                ),
+            div().absolute().top_3().right_3().child(
+                icon_button(
+                    "close-lyrics",
+                    Glyph::ArrowDown,
+                    labels::CLOSE_FULL_SCREEN_LYRICS,
+                )
+                .on_click(cx.listener(|app, _, window, cx| app.toggle_lyrics(window, cx))),
+            ),
+        )
+        .with_animation(
+            "lyrics-stage",
+            Animation::new(motion::SWAP).with_easing(ease_out_quint()),
+            |stage, delta| stage.opacity(delta),
         )
 }
