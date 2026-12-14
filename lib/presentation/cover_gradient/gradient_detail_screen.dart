@@ -23,6 +23,7 @@ import '../../l10n/app_localizations.dart';
 import '../components/app_dialog.dart';
 import '../components/app_feedback.dart';
 import '../components/app_icon.dart';
+import '../components/selection_marks.dart';
 import '../components/app_sheet.dart';
 import '../components/pop_icon.dart';
 import '../components/pressable.dart';
@@ -49,7 +50,6 @@ import '../../providers/browse_palette_provider.dart';
 import 'floating_mini_player.dart';
 import 'glass_chrome.dart';
 import '../components/animated_removal.dart';
-import '../motion/motion.dart';
 
 /// Shared artist/album/playlist layout over a continuous cover gradient.
 ///
@@ -181,7 +181,8 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
   @override
   Widget build(BuildContext context) {
     final audioManager = ref.watch(audioPlayerManagerProvider);
-    final selectionState = ref.watch(selectionProvider);
+    final isSelectionMode =
+        ref.watch(selectionProvider.select((s) => s.isSelectionMode));
     final sortOrder = ref.watch(settingsProvider).sortOrder;
     final userData = ref.watch(userDataProvider);
     final shuffleConfig = audioManager.shuffleStateNotifier.value.config;
@@ -578,10 +579,10 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
     );
 
     return PopScope(
-      canPop: !selectionState.isSelectionMode,
+      canPop: !isSelectionMode,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        if (selectionState.isSelectionMode) {
+        if (isSelectionMode) {
           ref.read(selectionProvider.notifier).exitSelectionMode();
         }
       },
@@ -671,9 +672,9 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
                 bottom: 0,
                 child: SafeArea(
                   top: false,
-                  child: selectionState.isSelectionMode
-                      ? const BulkSelectionBar()
-                      : const FloatingGlassMiniPlayer(),
+                  child: const SelectionBarSlot(
+                    idle: FloatingGlassMiniPlayer(),
+                  ),
                 ),
               ),
           ],
@@ -1516,9 +1517,8 @@ class _GradientSongRow extends ConsumerWidget {
                   type: MaterialType.transparency,
                   child: InkWell(
                     onTap: isSelectionMode
-                        ? () => ref
-                            .read(selectionProvider.notifier)
-                            .toggleSelection(song.filename)
+                        ? () =>
+                            SongSelection.toggle(ref, song, scope: visibleSongs)
                         : () {
                             audioManager.playSong(
                               song,
@@ -1526,18 +1526,14 @@ class _GradientSongRow extends ConsumerWidget {
                               playlistId: playlistId,
                             );
                           },
-                    onLongPress: () {
-                      if (!isSelectionMode) {
-                        ref
-                            .read(selectionProvider.notifier)
-                            .enterSelectionMode(song.filename);
-                        MotionHaptics.heavy();
-                      } else {
-                        showSongOptionsMenu(
-                            context, ref, song.filename, song.title,
-                            song: song, playlistId: playlistId);
-                      }
-                    },
+                    onLongPress: () => SongSelection.longPress(
+                      ref,
+                      song,
+                      scope: visibleSongs,
+                      orElse: () => showSongOptionsMenu(
+                          context, ref, song.filename, song.title,
+                          song: song, playlistId: playlistId),
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -1601,54 +1597,62 @@ class _GradientSongRow extends ConsumerWidget {
                               ],
                             ),
                           ),
-                          if (!isSelectionMode) ...[
-                            if (song.playCount > 0)
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: accent.withValues(
-                                      alpha: AppTokens.accentWashAlpha),
-                                  borderRadius: AppTokens.brPill,
-                                ),
-                                child: Text(
-                                  '${song.playCount}',
-                                  style: AppTokens.meta(context).copyWith(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: accent,
+                          SelectionTrailing(
+                            selecting: isSelectionMode,
+                            selected: isSelected,
+                            accent: accent,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (song.playCount > 0)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: accent.withValues(
+                                          alpha: AppTokens.accentWashAlpha),
+                                      borderRadius: AppTokens.brPill,
+                                    ),
+                                    child: Text(
+                                      '${song.playCount}',
+                                      style: AppTokens.meta(context).copyWith(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w700,
+                                        color: accent,
+                                      ),
+                                    ),
                                   ),
+                                PopIcon(
+                                  isActive: isFavorite,
+                                  activeColor: accent,
+                                  inactiveColor:
+                                      Colors.white.withValues(alpha: 0.5),
+                                  size: 20,
+                                  onTap: () => ref
+                                      .read(userDataProvider.notifier)
+                                      .toggleFavorite(song.filename),
                                 ),
-                              ),
-                            PopIcon(
-                              isActive: isFavorite,
-                              activeColor: accent,
-                              inactiveColor:
-                                  Colors.white.withValues(alpha: 0.5),
-                              size: 20,
-                              onTap: () => ref
-                                  .read(userDataProvider.notifier)
-                                  .toggleFavorite(song.filename),
+                                IconButton(
+                                  iconSize: 20,
+                                  visualDensity: VisualDensity.compact,
+                                  icon: AppIcon(
+                                    AppIcons.moreVert,
+                                    color: Colors.white.withValues(alpha: 0.62),
+                                  ),
+                                  onPressed: () {
+                                    showSongOptionsMenu(
+                                      context,
+                                      ref,
+                                      song.filename,
+                                      song.title,
+                                      song: song,
+                                      playlistId: playlistId,
+                                    );
+                                  },
+                                ),
+                              ],
                             ),
-                            IconButton(
-                              iconSize: 20,
-                              visualDensity: VisualDensity.compact,
-                              icon: AppIcon(
-                                AppIcons.moreVert,
-                                color: Colors.white.withValues(alpha: 0.62),
-                              ),
-                              onPressed: () {
-                                showSongOptionsMenu(
-                                  context,
-                                  ref,
-                                  song.filename,
-                                  song.title,
-                                  song: song,
-                                  playlistId: playlistId,
-                                );
-                              },
-                            ),
-                          ],
+                          ),
                         ],
                       ),
                     ),
@@ -1875,21 +1879,7 @@ class _RowArtwork extends StatelessWidget {
               ),
             ),
           ),
-          if (isSelected)
-            Positioned.fill(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.72),
-                  borderRadius: AppTokens.brSm,
-                ),
-                child: AppIcon(
-                  AppIcons.tick,
-                  color: AppTokens.onAccent(accent),
-                  size: 26,
-                ),
-              ),
-            )
-          else if (isActive)
+          if (isActive && !isSelected)
             Positioned.fill(
               child: StreamBuilder<PlayerState>(
                 stream: audioManager.player.playerStateStream,
@@ -1904,6 +1894,9 @@ class _RowArtwork extends StatelessWidget {
                 },
               ),
             ),
+          Positioned.fill(
+            child: SelectionArtOverlay(selected: isSelected, accent: accent),
+          ),
         ],
       ),
     );

@@ -175,7 +175,8 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
       }
     }
     final audioManager = ref.watch(audioPlayerManagerProvider);
-    final selectionState = ref.watch(selectionProvider);
+    final isSelectionMode =
+        ref.watch(selectionProvider.select((s) => s.isSelectionMode));
     final sortOrder = ref.watch(settingsProvider).sortOrder;
     final userData = ref.watch(userDataProvider);
     final shuffleConfig = audioManager.shuffleStateNotifier.value.config;
@@ -452,10 +453,10 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
     }
 
     return PopScope(
-      canPop: !selectionState.isSelectionMode,
+      canPop: !isSelectionMode,
       onPopInvokedWithResult: (didPop, result) {
         if (didPop) return;
-        if (selectionState.isSelectionMode) {
+        if (isSelectionMode) {
           ref.read(selectionProvider.notifier).exitSelectionMode();
         }
       },
@@ -469,202 +470,219 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
         fallback: ref.watch(themeProvider).extractedColor ??
             Theme.of(context).colorScheme.primary,
         child: AmbientScaffold(
-          body: WideContentCenter(
-            child: CustomScrollView(
-              slivers: [
-                AppSliverHeader(
-                  title: title,
-                  large: false,
-                  floating: true,
-                  snap: true,
-                  actions: [
-                    if (usesLocalSort)
-                      SortMenu(
-                        sortOrder: effectiveSortOrder,
-                        onSelected: (order) =>
-                            setState(() => _localSort = order),
-                      )
-                    else
-                      const SortMenu(),
-                    if (canFetchCover)
-                      IconButton(
-                        icon: const AppIcon(AppIcons.imageSearch),
-                        onPressed: handleFetchCover,
-                        tooltip: effectiveIsArtist
-                            ? l10n.songListFetchArtistCover
-                            : (effectiveIsAlbum
-                                ? l10n.songListFetchAlbumCover
-                                : l10n.songListFetchCover),
-                      ),
-                    if (playlistId != null)
-                      IconButton(
-                        icon: const AppIcon(AppIcons.moreVert),
-                        onPressed: () => _showPlaylistOptions(context, ref),
-                        tooltip: l10n.songListPlaylistOptions,
-                      ),
-                    if (playlistId == null &&
-                        !effectiveIsArtist &&
-                        !effectiveIsAlbum &&
-                        sortedSongs.length >= 2)
-                      IconButton(
-                        icon: const AppIcon(AppIcons.merge),
-                        onPressed: () async {
-                          final result =
-                              await context.pushApp<Map<String, dynamic>>(
-                            SelectSongsScreen(
-                              songs: sortedSongs,
-                              title: l10n.songListSelectSongsToMerge,
-                            ),
-                          );
-                          if (result != null && context.mounted) {
-                            final selected =
-                                result['filenames'] as List<String>;
-                            final priority = result['priority'] as String?;
-                            if (selected.length >= 2) {
-                              try {
-                                await ref
-                                    .read(userDataProvider.notifier)
-                                    .createMergedGroup(
-                                      selected,
-                                      priorityFilename: priority,
-                                    );
-                                if (context.mounted) {
-                                  appSnack(
-                                    context,
-                                    l10n.songListMergedSongs(selected.length),
-                                  );
-                                }
-                              } catch (e) {
-                                if (context.mounted) {
-                                  appSnack(
-                                      context, l10n.songListMergeError('$e'));
+          body: Stack(
+            children: [
+              WideContentCenter(
+                child: CustomScrollView(
+                  slivers: [
+                    AppSliverHeader(
+                      title: title,
+                      large: false,
+                      floating: true,
+                      snap: true,
+                      actions: [
+                        if (usesLocalSort)
+                          SortMenu(
+                            sortOrder: effectiveSortOrder,
+                            onSelected: (order) =>
+                                setState(() => _localSort = order),
+                          )
+                        else
+                          const SortMenu(),
+                        if (canFetchCover)
+                          IconButton(
+                            icon: const AppIcon(AppIcons.imageSearch),
+                            onPressed: handleFetchCover,
+                            tooltip: effectiveIsArtist
+                                ? l10n.songListFetchArtistCover
+                                : (effectiveIsAlbum
+                                    ? l10n.songListFetchAlbumCover
+                                    : l10n.songListFetchCover),
+                          ),
+                        if (playlistId != null)
+                          IconButton(
+                            icon: const AppIcon(AppIcons.moreVert),
+                            onPressed: () => _showPlaylistOptions(context, ref),
+                            tooltip: l10n.songListPlaylistOptions,
+                          ),
+                        if (playlistId == null &&
+                            !effectiveIsArtist &&
+                            !effectiveIsAlbum &&
+                            sortedSongs.length >= 2)
+                          IconButton(
+                            icon: const AppIcon(AppIcons.merge),
+                            onPressed: () async {
+                              final result =
+                                  await context.pushApp<Map<String, dynamic>>(
+                                SelectSongsScreen(
+                                  songs: sortedSongs,
+                                  title: l10n.songListSelectSongsToMerge,
+                                ),
+                              );
+                              if (result != null && context.mounted) {
+                                final selected =
+                                    result['filenames'] as List<String>;
+                                final priority = result['priority'] as String?;
+                                if (selected.length >= 2) {
+                                  try {
+                                    await ref
+                                        .read(userDataProvider.notifier)
+                                        .createMergedGroup(
+                                          selected,
+                                          priorityFilename: priority,
+                                        );
+                                    if (context.mounted) {
+                                      appSnack(
+                                        context,
+                                        l10n.songListMergedSongs(
+                                            selected.length),
+                                      );
+                                    }
+                                  } catch (e) {
+                                    if (context.mounted) {
+                                      appSnack(context,
+                                          l10n.songListMergeError('$e'));
+                                    }
+                                  }
                                 }
                               }
-                            }
-                          }
-                        },
-                        tooltip: l10n.songListMergeSongs,
+                            },
+                            tooltip: l10n.songListMergeSongs,
+                          ),
+                      ],
+                    ),
+                    SliverToBoxAdapter(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: isWide
+                            ? Padding(
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 24),
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.center,
+                                  children: [
+                                    buildArtwork(),
+                                    const SizedBox(width: 32),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          buildTitleBlock(),
+                                          const SizedBox(height: 20),
+                                          buildActions(),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : Column(
+                                children: [
+                                  const SizedBox(height: 16),
+                                  Center(child: buildArtwork()),
+                                  const SizedBox(height: 16),
+                                  buildTitleBlock(),
+                                  const SizedBox(height: 24),
+                                  buildActions(),
+                                  const SizedBox(height: 24),
+                                ],
+                              ),
                       ),
+                    ),
+                    if (showAlbumGroups)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: AppTokens.s3),
+                          child: AlbumCardSelector(
+                            allSongs: songs,
+                            albums: orderedAlbums,
+                            albumGroups: albumGroups,
+                            selected: selectedAlbum,
+                            artistName: effectiveArtistName,
+                            onSelected: (album) => setState(() {
+                              _selectedAlbum = album;
+                              _localSort = null;
+                            }),
+                          ),
+                        ),
+                      ),
+                    if (visibleSongs.isEmpty)
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: AppEmptyState(
+                          icon: AppIcons.musicNote,
+                          title: l10n.songListEmpty,
+                        ),
+                      )
+                    else
+                      SliverList(
+                        delegate: SliverChildBuilderDelegate((context, index) {
+                          final song = visibleSongs[index];
+
+                          return _desktopRow(
+                            context,
+                            ref,
+                            song: song,
+                            child: SongListItem(
+                              song: song,
+                              heroTagPrefix: 'song_list_$title',
+                              selectionScope: visibleSongs,
+                              playlistId: playlistId,
+                              onTap: () async {
+                                final songByFilename =
+                                    ref.read(songsByFilenameProvider);
+                                final selectedSong =
+                                    songByFilename[song.filename] ?? song;
+                                // Availability is resolved when the stream is
+                                // fetched, so a remote row is always worth the
+                                // attempt: refusing here made a saved track look
+                                // like a dead button.
+                                final contextSongs = visibleSongs
+                                    .map((item) =>
+                                        songByFilename[item.filename] ?? item)
+                                    .toList();
+                                try {
+                                  await audioManager.playSong(
+                                    selectedSong,
+                                    contextQueue: contextSongs,
+                                    playlistId: playlistId,
+                                  );
+                                } on YouTubeApiException catch (error) {
+                                  if (!context.mounted) return;
+                                  appSnack(
+                                    context,
+                                    YouTubeErrorMessage.forError(
+                                      error,
+                                      AppLocalizations.of(context),
+                                    ),
+                                    tone: AppTone.danger,
+                                  );
+                                }
+                              },
+                            ),
+                          );
+                        }, childCount: visibleSongs.length),
+                      ),
+                    // Room for the selection bar, which floats over the list.
+                    const SliverPadding(
+                      padding:
+                          EdgeInsets.only(bottom: AppTokens.scrollBottomInset),
+                    ),
                   ],
                 ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: isWide
-                        ? Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 24),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.center,
-                              children: [
-                                buildArtwork(),
-                                const SizedBox(width: 32),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      buildTitleBlock(),
-                                      const SizedBox(height: 20),
-                                      buildActions(),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          )
-                        : Column(
-                            children: [
-                              const SizedBox(height: 16),
-                              Center(child: buildArtwork()),
-                              const SizedBox(height: 16),
-                              buildTitleBlock(),
-                              const SizedBox(height: 24),
-                              buildActions(),
-                              const SizedBox(height: 24),
-                            ],
-                          ),
-                  ),
+              ),
+              // Inside the library tab the shell's own bar serves this page.
+              if (!LibraryTabScope.isEmbedded(context))
+                const Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: SelectionBarSlot(),
                 ),
-                if (showAlbumGroups)
-                  SliverToBoxAdapter(
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: AppTokens.s3),
-                      child: AlbumCardSelector(
-                        allSongs: songs,
-                        albums: orderedAlbums,
-                        albumGroups: albumGroups,
-                        selected: selectedAlbum,
-                        artistName: effectiveArtistName,
-                        onSelected: (album) => setState(() {
-                          _selectedAlbum = album;
-                          _localSort = null;
-                        }),
-                      ),
-                    ),
-                  ),
-                if (visibleSongs.isEmpty)
-                  SliverFillRemaining(
-                    hasScrollBody: false,
-                    child: AppEmptyState(
-                      icon: AppIcons.musicNote,
-                      title: l10n.songListEmpty,
-                    ),
-                  )
-                else
-                  SliverList(
-                    delegate: SliverChildBuilderDelegate((context, index) {
-                      final song = visibleSongs[index];
-
-                      return _desktopRow(
-                        context,
-                        ref,
-                        song: song,
-                        child: SongListItem(
-                          song: song,
-                          heroTagPrefix: 'song_list_$title',
-                          playlistId: playlistId,
-                          onTap: () async {
-                            final songByFilename =
-                                ref.read(songsByFilenameProvider);
-                            final selectedSong =
-                                songByFilename[song.filename] ?? song;
-                            // Availability is resolved when the stream is
-                            // fetched, so a remote row is always worth the
-                            // attempt: refusing here made a saved track look
-                            // like a dead button.
-                            final contextSongs = visibleSongs
-                                .map((item) =>
-                                    songByFilename[item.filename] ?? item)
-                                .toList();
-                            try {
-                              await audioManager.playSong(
-                                selectedSong,
-                                contextQueue: contextSongs,
-                                playlistId: playlistId,
-                              );
-                            } on YouTubeApiException catch (error) {
-                              if (!context.mounted) return;
-                              appSnack(
-                                context,
-                                YouTubeErrorMessage.forError(
-                                  error,
-                                  AppLocalizations.of(context),
-                                ),
-                                tone: AppTone.danger,
-                              );
-                            }
-                          },
-                        ),
-                      );
-                    }, childCount: visibleSongs.length),
-                  ),
-                const SliverPadding(padding: EdgeInsets.only(bottom: 100)),
-              ],
-            ),
+            ],
           ),
-          bottomNavigationBar:
-              selectionState.isSelectionMode ? const BulkSelectionBar() : null,
         ),
       ),
     );

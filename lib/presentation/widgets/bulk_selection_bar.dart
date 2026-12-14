@@ -17,22 +17,145 @@ import '../components/pressable.dart';
 import '../components/song_share.dart';
 import '../routes/app_page_route.dart';
 import '../components/app_icon.dart';
+import '../motion/motion.dart';
 import '../tokens/app_icons.dart';
 
-class BulkSelectionBar extends ConsumerWidget {
+/// Hosts the selection bar in a screen's bottom slot. [idle] (the dock, a
+/// mini player) stays mounted and steps aside while the bar rises over it, so
+/// entering and leaving selection is one motion instead of a swap.
+class SelectionBarSlot extends ConsumerStatefulWidget {
+  final Widget? idle;
+
+  const SelectionBarSlot({super.key, this.idle});
+
+  @override
+  ConsumerState<SelectionBarSlot> createState() => _SelectionBarSlotState();
+}
+
+class _SelectionBarSlotState extends ConsumerState<SelectionBarSlot>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: AppTokens.dBase,
+    reverseDuration: AppTokens.dFast,
+    value: ref.read(selectionProvider).isSelectionMode ? 1 : 0,
+  );
+  late final Animation<double> _curve = CurvedAnimation(
+    parent: _controller,
+    curve: AppTokens.cEmphasizedDecel,
+    reverseCurve: AppTokens.cEmphasizedAccel,
+  );
+  late final Animation<Offset> _barSlide = Tween<Offset>(
+    begin: const Offset(0, 1),
+    end: Offset.zero,
+  ).animate(_curve);
+  late final Animation<Offset> _idleSlide = Tween<Offset>(
+    begin: Offset.zero,
+    end: const Offset(0, 0.35),
+  ).animate(_curve);
+  late final Animation<double> _idleFade = ReverseAnimation(_curve);
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addStatusListener((_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _sync(bool selecting) {
+    if (MotionPolicy.read(context).reduceMotion) {
+      _controller.value = selecting ? 1 : 0;
+      return;
+    }
+    selecting ? _controller.forward() : _controller.reverse();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selecting =
+        ref.watch(selectionProvider.select((s) => s.isSelectionMode));
+    ref.listen<bool>(
+      selectionProvider.select((s) => s.isSelectionMode),
+      (_, next) => _sync(next),
+    );
+    final showBar = selecting || !_controller.isDismissed;
+    final idleHidden = _controller.isCompleted;
+    final idle = widget.idle;
+
+    return Stack(
+      alignment: Alignment.bottomCenter,
+      children: [
+        if (idle != null)
+          IgnorePointer(
+            ignoring: selecting,
+            child: ExcludeFocus(
+              excluding: selecting,
+              child: TickerMode(
+                enabled: !idleHidden,
+                child: SlideTransition(
+                  position: _idleSlide,
+                  child: FadeTransition(opacity: _idleFade, child: idle),
+                ),
+              ),
+            ),
+          ),
+        if (showBar)
+          IgnorePointer(
+            ignoring: !selecting,
+            child: SlideTransition(
+              position: _barSlide,
+              child: FadeTransition(
+                opacity: _curve,
+                child: const BulkSelectionBar(),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// Floating action panel for the current multi-selection. Keeps showing the
+/// last selection while it animates away, so the exit never flashes empty.
+class BulkSelectionBar extends ConsumerStatefulWidget {
   const BulkSelectionBar({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final selectionState = ref.watch(selectionProvider);
-    if (!selectionState.isSelectionMode) return const SizedBox.shrink();
+  ConsumerState<BulkSelectionBar> createState() => _BulkSelectionBarState();
+}
 
+class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
+  SelectionState? _last;
+  int _previousCount = 0;
+  int _countDirection = 1;
+
+  @override
+  Widget build(BuildContext context) {
+    final live = ref.watch(selectionProvider);
+    if (live.isSelectionMode && live.count > 0) {
+      if (live.count != (_last?.count ?? 0)) {
+        _previousCount = _last?.count ?? 0;
+        _countDirection = live.count >= _previousCount ? 1 : -1;
+      }
+      _last = live;
+    }
+    final selectionState = _last;
+    if (selectionState == null) return const SizedBox.shrink();
+
+    final l10n = AppLocalizations.of(context);
     final accent = AppTokens.accentOf(context, ref);
     final settings = ref.watch(settingsProvider);
     final enabledActions = settings.quickActionConfig.enabledActions;
     final actionOrder = settings.quickActionConfig.actionOrder;
 
-    final selectedCount = selectionState.selectedFilenames.length;
+    final selectedCount = selectionState.count;
     final byFilename = ref.watch(songsByFilenameProvider);
     final selectedSongs = <Song>[];
     var hasRemoteSong = false;
@@ -50,6 +173,22 @@ class BulkSelectionBar extends ConsumerWidget {
     final isCurrentlyPlaying = currentSong != null &&
         byFilename.containsKey(currentSong.filename) &&
         selectionState.selectedFilenames.contains(currentSong.filename);
+
+    // Select all means the list the selection started in; without one it
+    // means the library, which a streamed selection is not part of.
+    final notifier = ref.read(selectionProvider.notifier);
+    final scope = notifier.scope;
+    final List<String>? scopeFilenames = scope != null
+        ? [for (final song in scope) song.filename]
+        : fileOnly
+            ? null
+            : [
+                for (final song in ref.read(songsProvider).value ?? const [])
+                  song.filename,
+              ];
+    final allSelected = scopeFilenames != null &&
+        scopeFilenames.isNotEmpty &&
+        scopeFilenames.every(selectionState.selectedFilenames.contains);
 
     final buttons = <Widget>[];
     for (final action in actionOrder) {
@@ -106,73 +245,96 @@ class BulkSelectionBar extends ConsumerWidget {
       if (button != null) buttons.add(button);
     }
 
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      decoration: BoxDecoration(
-        color: Color.alphaBlend(
-          AppTokens.surface(2),
-          Theme.of(context).scaffoldBackgroundColor,
+    final reduce = MotionPolicy.of(context).reduceMotion;
+    final titleStyle = AppTokens.paneTitle(context);
+
+    return SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppTokens.s3,
+          0,
+          AppTokens.s3,
+          AppTokens.s3,
         ),
-        borderRadius: const BorderRadius.vertical(
-          top: Radius.circular(AppTokens.rLg),
-        ),
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                IconButton(
-                  icon: const AppIcon(AppIcons.close),
-                  tooltip: AppLocalizations.of(context).actionDone,
-                  onPressed: () =>
-                      ref.read(selectionProvider.notifier).exitSelectionMode(),
-                ),
-                Text.rich(
-                  TextSpan(children: [
-                    TextSpan(
-                      text: '$selectedCount',
-                      style: AppTokens.paneTitle(context).copyWith(
-                        color: accent,
-                        fontSize: 18,
-                      ),
-                    ),
-                    TextSpan(
-                      text: ' ${AppLocalizations.of(context).bulkSelected}',
-                      style:
-                          AppTokens.paneTitle(context).copyWith(fontSize: 18),
-                    ),
-                  ]),
-                ),
-                const Spacer(),
-                // Select all means the library, which a streamed selection is not.
-                if (!fileOnly)
-                  TextButton(
-                    onPressed: () {
-                      final allFilenames = (ref.read(songsProvider).value ?? [])
-                          .map((song) => song.filename)
-                          .toList();
-                      ref
-                          .read(selectionProvider.notifier)
-                          .selectAll(allFilenames);
-                    },
-                    style: TextButton.styleFrom(foregroundColor: accent),
-                    child: Text(AppLocalizations.of(context).bulkSelectAll),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints:
+                const BoxConstraints(maxWidth: AppTokens.popupMaxWidth),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Color.alphaBlend(
+                  accent.withValues(alpha: AppTokens.accentWashAlpha),
+                  Color.alphaBlend(
+                    AppTokens.surface(2),
+                    Theme.of(context).scaffoldBackgroundColor,
                   ),
-              ],
-            ),
-            const SizedBox(height: AppTokens.s2),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                children: buttons,
+                ),
+                borderRadius: BorderRadius.circular(AppTokens.rLg),
+                boxShadow: AppTokens.shadowFloating,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppTokens.s1,
+                  AppTokens.s1,
+                  AppTokens.s3,
+                  AppTokens.s2,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      children: [
+                        IconButton(
+                          icon: const AppIcon(AppIcons.close),
+                          tooltip: l10n.actionDone,
+                          onPressed: notifier.exitSelectionMode,
+                        ),
+                        _AnimatedCount(
+                          count: selectedCount,
+                          direction: _countDirection,
+                          reduceMotion: reduce,
+                          style: titleStyle.copyWith(
+                            color: accent,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                        const SizedBox(width: AppTokens.s1),
+                        Flexible(
+                          child: Text(
+                            l10n.bulkSelected,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: titleStyle,
+                          ),
+                        ),
+                        const Spacer(),
+                        if (scopeFilenames != null && scopeFilenames.isNotEmpty)
+                          _SelectAllPill(
+                            label: allSelected
+                                ? l10n.bulkSelectNone
+                                : l10n.bulkSelectAll,
+                            accent: accent,
+                            reduceMotion: reduce,
+                            onTap: () {
+                              MotionHaptics.selection();
+                              if (allSelected) {
+                                notifier.deselectAll(scopeFilenames);
+                              } else {
+                                notifier.selectAll(scopeFilenames);
+                              }
+                            },
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: AppTokens.s1),
+                    _ActionStrip(buttons: buttons),
+                  ],
+                ),
               ),
             ),
-            const SizedBox(height: 8),
-          ],
+          ),
         ),
       ),
     );
@@ -525,6 +687,134 @@ Future<_BulkDeleteChoice?> _showBulkDeleteChoice(
   );
 }
 
+/// The selected count, rolling up or down as rows are added or removed.
+class _AnimatedCount extends StatelessWidget {
+  final int count;
+  final int direction;
+  final bool reduceMotion;
+  final TextStyle style;
+
+  const _AnimatedCount({
+    required this.count,
+    required this.direction,
+    required this.reduceMotion,
+    required this.style,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSwitcher(
+      duration: reduceMotion ? Duration.zero : AppTokens.dFast,
+      switchInCurve: AppTokens.cEmphasizedDecel,
+      switchOutCurve: AppTokens.cEmphasizedAccel,
+      layoutBuilder: (current, previous) => Stack(
+        alignment: Alignment.centerLeft,
+        children: [...previous, if (current != null) current],
+      ),
+      transitionBuilder: (child, animation) {
+        final incoming = child.key == ValueKey<int>(count);
+        final double from = incoming ? 0.6 * direction : -0.6 * direction;
+        return ClipRect(
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: Offset(0, from),
+              end: Offset.zero,
+            ).animate(animation),
+            child: FadeTransition(opacity: animation, child: child),
+          ),
+        );
+      },
+      child: Text('$count', key: ValueKey<int>(count), style: style),
+    );
+  }
+}
+
+class _SelectAllPill extends StatelessWidget {
+  final String label;
+  final Color accent;
+  final bool reduceMotion;
+  final VoidCallback onTap;
+
+  const _SelectAllPill({
+    required this.label,
+    required this.accent,
+    required this.reduceMotion,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Pressable(
+      onTap: onTap,
+      haptic: PressHaptic.none,
+      child: Semantics(
+        button: true,
+        child: Container(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.s3,
+            vertical: AppTokens.s2,
+          ),
+          decoration: BoxDecoration(
+            color: accent.withValues(alpha: AppTokens.wellAlpha),
+            borderRadius: AppTokens.brPill,
+          ),
+          child: AnimatedSize(
+            duration: reduceMotion ? Duration.zero : AppTokens.dFast,
+            curve: AppTokens.cStandard,
+            child: AnimatedSwitcher(
+              duration: reduceMotion ? Duration.zero : AppTokens.dFast,
+              child: Text(
+                label,
+                key: ValueKey<String>(label),
+                style: AppTokens.meta(context).copyWith(
+                  color: accent,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lays the actions out evenly when they fit and scrolls them when they do not,
+/// so a short action list never bunches up on one side.
+class _ActionStrip extends StatelessWidget {
+  final List<Widget> buttons;
+
+  const _ActionStrip({required this.buttons});
+
+  static const double _minButtonWidth = 72;
+
+  @override
+  Widget build(BuildContext context) {
+    if (buttons.isEmpty) return const SizedBox.shrink();
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final fits = buttons.length * _minButtonWidth <= constraints.maxWidth;
+        if (fits) {
+          return Row(
+            children: [
+              for (final button in buttons) Expanded(child: button),
+            ],
+          );
+        }
+        return SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final button in buttons)
+                SizedBox(width: _minButtonWidth, child: button),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _ActionButton extends StatelessWidget {
   final AppIconData icon;
   final String label;
@@ -540,37 +830,50 @@ class _ActionButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveColor = color ?? AppTokens.fg(AppTokens.aSecondary);
+    final effectiveColor = color ?? AppTokens.fg(AppTokens.aPrimary);
     final isDisabled = onTap == null;
-    final tint =
-        isDisabled ? effectiveColor.withValues(alpha: 0.3) : effectiveColor;
 
-    return Pressable(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s3,
-          vertical: AppTokens.s2,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 46,
-              height: 46,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: AppTokens.surface(1),
-                shape: BoxShape.circle,
-              ),
-              child: AppIcon(icon, size: 22, color: tint),
+    return Semantics(
+      button: true,
+      enabled: !isDisabled,
+      label: label,
+      excludeSemantics: true,
+      child: Pressable(
+        onTap: onTap,
+        haptic: PressHaptic.light,
+        child: AnimatedOpacity(
+          opacity: isDisabled ? 0.32 : 1,
+          duration: AppTokens.dFast,
+          curve: AppTokens.cStandard,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppTokens.s1),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 44,
+                  height: 44,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppTokens.surface(2),
+                    shape: BoxShape.circle,
+                  ),
+                  child: AppIcon(icon,
+                      size: AppTokens.iconMd, color: effectiveColor),
+                ),
+                const SizedBox(height: AppTokens.s1 + 2),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: AppTokens.meta(context).copyWith(
+                    color: AppTokens.fg(AppTokens.aSecondary),
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: AppTokens.s1 + 2),
-            Text(
-              label,
-              style: AppTokens.meta(context).copyWith(color: tint),
-            ),
-          ],
+          ),
         ),
       ),
     );

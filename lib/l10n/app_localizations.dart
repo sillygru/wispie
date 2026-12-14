@@ -1293,6 +1293,12 @@ abstract class AppLocalizations {
   /// **'Select all'**
   String get bulkSelectAll;
 
+  /// Label for the bulk selection bar button that replaces Select all once every song in the current list is selected; clears those songs from the selection
+  ///
+  /// In en, this message translates to:
+  /// **'Select none'**
+  String get bulkSelectNone;
+
   /// Favorite label shared by bulk selection and quick actions
   ///
   /// In en, this message translates to:

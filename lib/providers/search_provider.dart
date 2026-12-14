@@ -95,9 +95,11 @@ final searchTasteProvider = FutureProvider<SearchTaste>((ref) async {
   );
 });
 
-/// Provider for search results
-final searchResultsProvider =
-    FutureProvider.family<List<SearchResult>, String>((ref, query) async {
+/// Provider for search results. Auto-disposed so each keystroke's query does
+/// not stay cached; the screen keeps the last answer on screen while the next
+/// one runs.
+final searchResultsProvider = FutureProvider.autoDispose
+    .family<List<SearchResult>, String>((ref, query) async {
   final filterState = ref.watch(searchFilterProvider);
 
   if (query.isEmpty) {
@@ -105,7 +107,13 @@ final searchResultsProvider =
   }
 
   final local = await ref.watch(songsProvider.future);
-  final userData = ref.watch(userDataProvider);
+  // Only the saved streamed set matters here; a favourite or a play count
+  // changing must not re-run the search.
+  ref.watch(userDataProvider.select((data) => [
+        for (final song in data.remoteSongs.values)
+          if (data.isInRemoteLibrary(song.filename)) song.filename,
+      ].join('\u0000')));
+  final userData = ref.read(userDataProvider);
 
   // A streamed track counts as a library row once it is saved, so its title,
   // artist and the lyrics the player cached for it are searchable too.

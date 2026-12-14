@@ -477,22 +477,22 @@ class _MainScreenState extends ConsumerState<MainScreen>
             // page scrolls underneath, and a shared layer would drag every
             // list row into those frames.
             child: RepaintBoundary(
-              child: isSelectionMode
-                  ? const BulkSelectionBar()
-                  : isWide
-                      ? const NowPlayingBar(
-                          padding: EdgeInsets.zero,
-                          docked: true,
-                          leadingInset: 76,
-                        )
-                      : FloatingDock(
-                          selectedIndex: _selectedIndex,
-                          onSelected: _onTabSelected,
-                          items: [for (final tab in tabs) tab.nav],
-                          key: _dockKey,
-                          displayCorners: widget.displayCorners,
-                          autoCollapse: settings.autoHideBottomBarOnScroll,
-                        ),
+              child: SelectionBarSlot(
+                idle: isWide
+                    ? const NowPlayingBar(
+                        padding: EdgeInsets.zero,
+                        docked: true,
+                        leadingInset: 76,
+                      )
+                    : FloatingDock(
+                        selectedIndex: _selectedIndex,
+                        onSelected: _onTabSelected,
+                        items: [for (final tab in tabs) tab.nav],
+                        key: _dockKey,
+                        displayCorners: widget.displayCorners,
+                        autoCollapse: settings.autoHideBottomBarOnScroll,
+                      ),
+              ),
             ),
           ),
         ],
@@ -623,7 +623,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
       );
     }
 
-    if (isWide && !isSelectionMode) {
+    if (isWide) {
       void openSearch() => context.pushApp(const SearchScreen());
       void openSettings() => context.pushApp(const SettingsScreen());
       void openSleepTimer() => context.pushApp(const SleepTimerScreen());

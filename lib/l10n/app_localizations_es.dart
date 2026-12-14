@@ -693,6 +693,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get bulkSelectAll => 'Seleccionar todo';
 
   @override
+  String get bulkSelectNone => 'Select none';
+
+  @override
   String get bulkFavorite => 'Añadir a favoritos';
 
   @override

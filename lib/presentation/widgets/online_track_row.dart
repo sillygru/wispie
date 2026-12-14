@@ -12,7 +12,7 @@ import '../../services/online_music_service.dart';
 import '../components/app_feedback.dart';
 import '../components/app_icon.dart';
 import '../components/app_list_row.dart';
-import '../motion/motion.dart';
+import '../components/selection_marks.dart';
 import '../tokens/app_icons.dart';
 import '../tokens/app_tokens.dart';
 import '../utils/youtube_error_message.dart';
@@ -68,71 +68,84 @@ class OnlineTrackRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final song = track.toSong();
-    final selection = ref.watch(selectionProvider);
-    final isSelected = selection.selectedFilenames.contains(song.filename);
+    final isSelectionMode =
+        ref.watch(selectionProvider.select((s) => s.isSelectionMode));
+    final isSelected =
+        ref.watch(selectionProvider.select((s) => s.contains(song.filename)));
     final isFavorite = ref.watch(
       userDataProvider.select((state) => state.isFavorite(song.filename)),
     );
+    final accent = AppTokens.accentOf(context, ref);
     return AppListRow(
       tall: true,
+      accent: accent,
       isActive: isSelected,
       title: track.title,
       titleMaxLines: 1,
       subtitle: subtitleOf(context, track),
       subtitleMaxLines: 1,
-      onTap: selection.isSelectionMode
+      onTap: isSelectionMode
           ? () => _toggleSelection(ref, song)
           : () => play(context, ref, track, queue),
       // Same hold as a library row: it starts a selection, and holding again
       // while selecting opens the actions.
       onLongPress: () {
-        if (selection.isSelectionMode) {
-          showSongOptionsMenu(context, ref, song.filename, song.title,
-              song: song);
-          return;
-        }
         _remember(ref, song);
-        ref.read(selectionProvider.notifier).enterSelectionMode(song.filename);
-        MotionHaptics.heavy();
+        SongSelection.longPress(
+          ref,
+          song,
+          orElse: () => showSongOptionsMenu(
+              context, ref, song.filename, song.title,
+              song: song),
+        );
       },
-      leading: AlbumArtImage(
-        url: track.coverUrl ?? '',
-        width: 52,
-        height: 52,
-        borderRadius: AppTokens.rSm,
+      leading: Stack(
+        children: [
+          AlbumArtImage(
+            url: track.coverUrl ?? '',
+            width: 52,
+            height: 52,
+            borderRadius: AppTokens.rSm,
+          ),
+          Positioned.fill(
+            child: SelectionArtOverlay(selected: isSelected, accent: accent),
+          ),
+        ],
       ),
-      trailing: selection.isSelectionMode
-          ? null
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  tooltip: isFavorite
-                      ? context.l10n.songMenuRemoveFavorite
-                      : context.l10n.songMenuAddFavorite,
-                  onPressed: () => ref
-                      .read(userDataProvider.notifier)
-                      .toggleFavorite(song.filename, remoteSong: song),
-                  icon: AppIcon(
-                    AppIcons.favorite,
-                    size: AppTokens.iconMd,
-                    color: isFavorite ? AppTokens.danger : null,
-                  ),
-                ),
-                IconButton(
-                  tooltip: context.l10n.songMenuTitle,
-                  onPressed: () => showSongOptionsMenu(
-                    context,
-                    ref,
-                    song.filename,
-                    song.title,
-                    song: song,
-                  ),
-                  icon:
-                      const AppIcon(AppIcons.moreVert, size: AppTokens.iconMd),
-                ),
-              ],
+      trailing: SelectionTrailing(
+        selecting: isSelectionMode,
+        selected: isSelected,
+        accent: accent,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: isFavorite
+                  ? context.l10n.songMenuRemoveFavorite
+                  : context.l10n.songMenuAddFavorite,
+              onPressed: () => ref
+                  .read(userDataProvider.notifier)
+                  .toggleFavorite(song.filename, remoteSong: song),
+              icon: AppIcon(
+                AppIcons.favorite,
+                size: AppTokens.iconMd,
+                color: isFavorite ? AppTokens.danger : null,
+              ),
             ),
+            IconButton(
+              tooltip: context.l10n.songMenuTitle,
+              onPressed: () => showSongOptionsMenu(
+                context,
+                ref,
+                song.filename,
+                song.title,
+                song: song,
+              ),
+              icon: const AppIcon(AppIcons.moreVert, size: AppTokens.iconMd),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -144,6 +157,6 @@ class OnlineTrackRow extends ConsumerWidget {
 
   static void _toggleSelection(WidgetRef ref, Song song) {
     _remember(ref, song);
-    ref.read(selectionProvider.notifier).toggleSelection(song.filename);
+    SongSelection.toggle(ref, song);
   }
 }

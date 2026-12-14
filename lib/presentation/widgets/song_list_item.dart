@@ -9,6 +9,7 @@ import '../../providers/selection_provider.dart';
 import '../../services/audio_player_manager.dart';
 import '../components/app_list_row.dart';
 import '../components/pop_icon.dart';
+import '../components/selection_marks.dart';
 import '../tokens/app_tokens.dart';
 import 'album_art_image.dart';
 import 'song_options_menu.dart';
@@ -16,7 +17,6 @@ import 'audio_visualizer.dart';
 import 'duration_display.dart';
 import '../components/app_icon.dart';
 import '../tokens/app_icons.dart';
-import '../motion/motion.dart';
 
 /// A song in any of the app's lists.
 ///
@@ -32,6 +32,9 @@ class SongListItem extends ConsumerWidget {
   final String? heroTagPrefix;
   final String? playlistId;
 
+  /// The list this row sits in, for select all and range selection.
+  final List<Song>? selectionScope;
+
   const SongListItem({
     super.key,
     required this.song,
@@ -40,6 +43,7 @@ class SongListItem extends ConsumerWidget {
     this.showMenu = true,
     this.heroTagPrefix,
     this.playlistId,
+    this.selectionScope,
   });
 
   @override
@@ -50,7 +54,10 @@ class SongListItem extends ConsumerWidget {
     );
     final settings = ref.watch(settingsProvider);
     final audioManager = ref.watch(audioPlayerManagerProvider);
-    final selectionState = ref.watch(selectionProvider);
+    final isSelectionMode =
+        ref.watch(selectionProvider.select((s) => s.isSelectionMode));
+    final isSelected = ref
+        .watch(selectionProvider.select((s) => s.contains(this.song.filename)));
     final accent = AppTokens.accentOf(context, ref);
 
     final isSuggestLess = ref.watch(
@@ -59,7 +66,6 @@ class SongListItem extends ConsumerWidget {
     final isFavorite = ref.watch(
       userDataProvider.select((data) => data.isFavorite(song.filename)),
     );
-    final isSelected = selectionState.selectedFilenames.contains(song.filename);
 
     // Unique per list so the same song in two lists does not collide.
     final heroTag = heroTagPrefix != null
@@ -81,22 +87,17 @@ class SongListItem extends ConsumerWidget {
             strikeThrough: isSuggestLess,
             title: song.title,
             titleMaxLines: 1,
-            onTap: selectionState.isSelectionMode
-                ? () => ref
-                    .read(selectionProvider.notifier)
-                    .toggleSelection(song.filename)
+            onTap: isSelectionMode
+                ? () => SongSelection.toggle(ref, song, scope: selectionScope)
                 : onTap,
-            onLongPress: () {
-              if (!selectionState.isSelectionMode) {
-                ref
-                    .read(selectionProvider.notifier)
-                    .enterSelectionMode(song.filename);
-                MotionHaptics.heavy();
-              } else {
-                showSongOptionsMenu(context, ref, song.filename, song.title,
-                    song: song, playlistId: playlistId);
-              }
-            },
+            onLongPress: () => SongSelection.longPress(
+              ref,
+              song,
+              scope: selectionScope,
+              orElse: () => showSongOptionsMenu(
+                  context, ref, song.filename, song.title,
+                  song: song, playlistId: playlistId),
+            ),
             leading: _Artwork(
               song: song,
               heroTag: heroTag,
@@ -113,14 +114,21 @@ class SongListItem extends ConsumerWidget {
               song: song,
               showDuration: settings.showSongDuration,
             ),
-            trailing: showMenu && !selectionState.isSelectionMode
-                ? _Actions(
-                    song: song,
-                    isFavorite: isFavorite,
+            trailing: !showMenu && !isSelectionMode
+                ? null
+                : SelectionTrailing(
+                    selecting: isSelectionMode,
+                    selected: isSelected,
                     accent: accent,
-                    playlistId: playlistId,
-                  )
-                : null,
+                    child: showMenu
+                        ? _Actions(
+                            song: song,
+                            isFavorite: isFavorite,
+                            accent: accent,
+                            playlistId: playlistId,
+                          )
+                        : null,
+                  ),
           ),
         );
       },
@@ -210,35 +218,32 @@ class _Artwork extends StatelessWidget {
           tag: heroTag,
           child: AnimatedScale(
             duration: AppTokens.dBase,
-            scale: isSelected ? 0.85 : 1.0,
-            child: AppRowArt(
-              size: AppTokens.artSizeLarge,
-              child: AlbumArtImage(
-                url: song.coverUrl ?? '',
-                filename: song.filename,
-                width: AppTokens.artSizeLarge,
-                height: AppTokens.artSizeLarge,
-                fit: coverFit,
-                memCacheWidth: 140,
-              ),
+            scale: isSelected ? 0.88 : 1.0,
+            curve: AppTokens.cSpring,
+            child: Stack(
+              children: [
+                AppRowArt(
+                  size: AppTokens.artSizeLarge,
+                  child: AlbumArtImage(
+                    url: song.coverUrl ?? '',
+                    filename: song.filename,
+                    width: AppTokens.artSizeLarge,
+                    height: AppTokens.artSizeLarge,
+                    fit: coverFit,
+                    memCacheWidth: 140,
+                  ),
+                ),
+                Positioned.fill(
+                  child: SelectionArtOverlay(
+                    selected: isSelected,
+                    accent: accent,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
-        if (isSelected)
-          Positioned.fill(
-            child: Container(
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.72),
-                borderRadius: AppTokens.brSm,
-              ),
-              child: AppIcon(
-                AppIcons.tick,
-                color: AppTokens.onAccent(accent),
-                size: 26,
-              ),
-            ),
-          )
-        else if (isPlaying)
+        if (isPlaying && !isSelected)
           Positioned.fill(
             child: StreamBuilder<PlayerState>(
               stream: audioManager.player.playerStateStream,

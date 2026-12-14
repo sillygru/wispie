@@ -840,6 +840,10 @@
   "@bulkSelectAll": {
     "description": "Label for select all button in bulk selection bar"
   },
+  "bulkSelectNone": "Select none",
+  "@bulkSelectNone": {
+    "description": "Label for the bulk selection bar button that replaces Select all once every song in the current list is selected; clears those songs from the selection"
+  },
   "bulkFavorite": "Favorite",
   "@bulkFavorite": {
     "description": "Favorite label shared by bulk selection and quick actions"

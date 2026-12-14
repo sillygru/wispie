@@ -672,6 +672,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         child: SongListItem(
           song: song,
           heroTagPrefix: 'library_${widget.relativePath ?? 'root'}',
+          selectionScope: visibleSongs,
           onTap: () {
             audioManager.playSong(song, contextQueue: visibleSongs);
           },
@@ -783,6 +784,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                                       heroTagPrefix:
                                           'library_${widget.relativePath ?? 'root'}',
                                       showAlbum: true,
+                                      selectionScope: tableSongs,
                                       onTap: () => audioManager.playSong(
                                         song,
                                         contextQueue: tableSongs,
@@ -912,6 +914,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                                         heroTagPrefix:
                                             'library_${widget.relativePath ?? 'root'}',
                                         showAlbum: true,
+                                        selectionScope: visibleSongs,
                                         onTap: () => audioManager.playSong(
                                           song,
                                           contextQueue: visibleSongs,

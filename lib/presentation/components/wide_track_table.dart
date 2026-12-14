@@ -13,7 +13,7 @@ import '../widgets/album_art_image.dart';
 import '../widgets/duration_display.dart';
 import '../widgets/song_options_menu.dart';
 import '../components/pop_icon.dart';
-import '../motion/motion.dart';
+import 'selection_marks.dart';
 
 /// Wide-window track table shared by browse surfaces.
 ///
@@ -52,6 +52,7 @@ class WideTrackTable extends StatelessWidget {
             heroTagPrefix: heroTagPrefix,
             showAlbum: showAlbum,
             playlistId: playlistId,
+            selectionScope: songs,
             onTap: () => onTapSong(song),
           ),
       ],
@@ -118,6 +119,9 @@ class WideTrackRow extends ConsumerStatefulWidget {
   final String? playlistId;
   final VoidCallback onTap;
 
+  /// The list this row sits in, for select all and range selection.
+  final List<Song>? selectionScope;
+
   const WideTrackRow({
     super.key,
     required this.song,
@@ -125,6 +129,7 @@ class WideTrackRow extends ConsumerStatefulWidget {
     required this.onTap,
     this.showAlbum = true,
     this.playlistId,
+    this.selectionScope,
   });
 
   @override
@@ -137,14 +142,16 @@ class _WideTrackRowState extends ConsumerState<WideTrackRow> {
   @override
   Widget build(BuildContext context) {
     final audioManager = ref.watch(audioPlayerManagerProvider);
-    final selectionState = ref.watch(selectionProvider);
     final accent = AppTokens.accentOf(context, ref);
     final song = widget.song;
+    final isSelectionMode =
+        ref.watch(selectionProvider.select((s) => s.isSelectionMode));
+    final isSelected =
+        ref.watch(selectionProvider.select((s) => s.contains(song.filename)));
 
     final isFavorite = ref.watch(
       userDataProvider.select((data) => data.isFavorite(song.filename)),
     );
-    final isSelected = selectionState.selectedFilenames.contains(song.filename);
 
     return ValueListenableBuilder<Song?>(
       valueListenable: audioManager.currentSongNotifier,
@@ -159,19 +166,15 @@ class _WideTrackRowState extends ConsumerState<WideTrackRow> {
           onExit: (_) => setState(() => _hovering = false),
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTap: selectionState.isSelectionMode
-                ? () => ref
-                    .read(selectionProvider.notifier)
-                    .toggleSelection(song.filename)
+            onTap: isSelectionMode
+                ? () => SongSelection.toggle(ref, song,
+                    scope: widget.selectionScope)
                 : widget.onTap,
-            onLongPress: () {
-              if (!selectionState.isSelectionMode) {
-                ref
-                    .read(selectionProvider.notifier)
-                    .enterSelectionMode(song.filename);
-                MotionHaptics.heavy();
-              }
-            },
+            onLongPress: () => SongSelection.longPress(
+              ref,
+              song,
+              scope: widget.selectionScope,
+            ),
             onSecondaryTap: () {
               if (!mounted) return;
               showSongOptionsMenu(
@@ -200,7 +203,19 @@ class _WideTrackRowState extends ConsumerState<WideTrackRow> {
                 children: [
                   Hero(
                     tag: '${widget.heroTagPrefix}_${song.filename}',
-                    child: AppRowArtSmall(child: _RowArt(song: song)),
+                    child: AppRowArtSmall(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          _RowArt(song: song),
+                          SelectionArtOverlay(
+                            selected: isSelected,
+                            accent: accent,
+                            iconSize: AppTokens.iconSm,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                   const SizedBox(width: AppTokens.s3),
                   Expanded(
@@ -251,49 +266,57 @@ class _WideTrackRowState extends ConsumerState<WideTrackRow> {
                   ),
                   SizedBox(
                     width: 76,
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      mainAxisAlignment: MainAxisAlignment.end,
-                      children: [
-                        Opacity(
-                          opacity:
-                              (_hovering || isFavorite || isActive) ? 1 : 0,
-                          child: PopIcon(
-                            isActive: isFavorite,
-                            activeColor: accent,
-                            inactiveColor: AppTokens.fgTertiary,
-                            size: 18,
-                            onTap: () => ref
-                                .read(userDataProvider.notifier)
-                                .toggleFavorite(song.filename),
-                          ),
-                        ),
-                        Builder(
-                          builder: (btnContext) => IconButton(
-                            iconSize: 18,
-                            visualDensity: VisualDensity.compact,
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(
-                              minWidth: 32,
-                              minHeight: 32,
+                    child: Align(
+                      alignment: Alignment.centerRight,
+                      child: SelectionTrailing(
+                        selecting: isSelectionMode,
+                        selected: isSelected,
+                        accent: accent,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Opacity(
+                              opacity:
+                                  (_hovering || isFavorite || isActive) ? 1 : 0,
+                              child: PopIcon(
+                                isActive: isFavorite,
+                                activeColor: accent,
+                                inactiveColor: AppTokens.fgTertiary,
+                                size: 18,
+                                onTap: () => ref
+                                    .read(userDataProvider.notifier)
+                                    .toggleFavorite(song.filename),
+                              ),
                             ),
-                            icon: AppIcon(
-                              AppIcons.moreVert,
-                              color: AppTokens.fgSecondary,
+                            Builder(
+                              builder: (btnContext) => IconButton(
+                                iconSize: 18,
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 32,
+                                  minHeight: 32,
+                                ),
+                                icon: AppIcon(
+                                  AppIcons.moreVert,
+                                  color: AppTokens.fgSecondary,
+                                ),
+                                onPressed: () {
+                                  showSongOptionsMenu(
+                                    context,
+                                    ref,
+                                    song.filename,
+                                    song.title,
+                                    song: song,
+                                    playlistId: widget.playlistId,
+                                  );
+                                },
+                              ),
                             ),
-                            onPressed: () {
-                              showSongOptionsMenu(
-                                context,
-                                ref,
-                                song.filename,
-                                song.title,
-                                song: song,
-                                playlistId: widget.playlistId,
-                              );
-                            },
-                          ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                 ],

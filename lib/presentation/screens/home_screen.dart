@@ -767,6 +767,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                           return SongListItem(
                             song: song,
                             heroTagPrefix: 'all_songs',
+                            selectionScope: sortedSongs,
                             onTap: () => audioManager.playSong(
                               song,
                               contextQueue: sortedSongs,
