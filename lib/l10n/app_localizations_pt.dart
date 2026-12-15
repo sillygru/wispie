@@ -160,6 +160,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get desktopMoveToTop => 'Move to top';
 
   @override
+  String get desktopClearQueue => 'Clear queue';
+
+  @override
+  String get desktopPlayInOrder => 'Play in order';
+
+  @override
   String get desktopRemoveFromQueue => 'Remove from queue';
 
   @override

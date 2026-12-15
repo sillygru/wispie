@@ -35,7 +35,7 @@ use gpui_component::{
 };
 use wispie_core::{
     LIBRARY_DATA_FILE, LibrarySearchHit, LibraryTrack, SearchFilter,
-    playback_session::{RestoredQueue, restore_local_queue, save_local_queue},
+    playback_session::{RestoredQueue, queue_local_track, restore_local_queue, save_local_queue},
     prune_cover_thumbnails,
 };
 
@@ -58,6 +58,8 @@ actions!(
         OpenSettings,
         Refresh,
         CloseLyrics,
+        NextTrack,
+        PreviousTrack,
         Quit
     ]
 );
@@ -672,7 +674,44 @@ impl Desktop {
         cx.notify();
     }
 
+    /// Clicking a track keeps the live queue: it plays next and the rest still follows.
     fn play_visible(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(hit) = self.visible.get(index) else {
+            return;
+        };
+        let track = self.catalog().tracks[hit.index].clone();
+        let external = self.page == Page::Folder;
+        let Some(current) = self
+            .playback
+            .current
+            .filter(|_| self.playback.external_queue == external)
+        else {
+            self.play_visible_queue(index, window, cx);
+            return;
+        };
+        self.shuffle.starting = None;
+        self.focus.focus(window);
+        if self.playback.queue[current].path == track.path {
+            self.restart(window, cx);
+            return;
+        }
+        let queue = queue_local_track(
+            &self.playback.queue,
+            Some(current),
+            track,
+            true,
+            &self.saved.merged,
+        );
+        let previous = std::mem::replace(&mut self.playback.queue, queue.into());
+        if self.play_at(current + 1, Duration::ZERO, window, cx) {
+            self.shuffle.reordering = None;
+        } else {
+            self.playback.queue = previous;
+        }
+    }
+
+    /// Replaces the queue with the tracks on screen, in order, starting at `index`.
+    fn play_visible_queue(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         self.shuffle.starting = None;
         self.focus.focus(window);
         let catalog = self.catalog();
@@ -715,14 +754,37 @@ impl Desktop {
         } else if let Some(index) = self.playback.current {
             self.play_at(index, self.playback.resume_position, window, cx);
         } else if !self.visible.is_empty() {
-            self.play_visible(0, window, cx);
+            self.play_visible_queue(0, window, cx);
         }
         cx.notify();
     }
 
-    fn previous(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(index) = self.playback.current.and_then(|index| index.checked_sub(1)) {
+    /// Plays the current track from its start, resuming it if paused.
+    fn restart(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(index) = self.playback.current else {
+            return;
+        };
+        if self.playback.audio.player.is_none() {
             self.play_at(index, Duration::ZERO, window, cx);
+            return;
+        }
+        self.seek_to(Duration::ZERO, window, cx);
+        if !self.playback.playing() {
+            self.toggle(window, cx);
+        }
+    }
+
+    fn previous(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // Past the opening seconds, previous rewinds the track like a media player does.
+        const RESTART_AFTER: Duration = Duration::from_secs(3);
+        let Some(current) = self.playback.current else {
+            return;
+        };
+        match current.checked_sub(1) {
+            Some(index) if self.playback.position() < RESTART_AFTER => {
+                self.play_at(index, Duration::ZERO, window, cx);
+            }
+            _ => self.restart(window, cx),
         }
     }
 
@@ -738,9 +800,10 @@ impl Desktop {
         position: Duration,
         window: &mut Window,
         cx: &mut Context<Self>,
-    ) {
+    ) -> bool {
         self.shuffle.starting = None;
-        if self.playback.start(index, "manual", position) {
+        let started = self.playback.start(index, "manual", position);
+        if started {
             self.queue_scroll.scroll_to_item(0, ScrollStrategy::Top);
             self.checkpoint(cx);
             if self.lyrics_visible(window) {
@@ -749,6 +812,7 @@ impl Desktop {
         }
         self.tick(window, cx);
         cx.notify();
+        started
     }
 
     fn checkpoint(&mut self, cx: &App) {
@@ -1046,6 +1110,12 @@ fn main() {
             cx.bind_keys([
                 KeyBinding::new("space", TogglePlayback, Some("WispiePlayer && !Input")),
                 KeyBinding::new("escape", CloseLyrics, Some("WispiePlayer && !Input")),
+                KeyBinding::new("secondary-right", NextTrack, Some("WispiePlayer && !Input")),
+                KeyBinding::new(
+                    "secondary-left",
+                    PreviousTrack,
+                    Some("WispiePlayer && !Input"),
+                ),
                 KeyBinding::new("secondary-f", FocusSearch, None),
                 KeyBinding::new("secondary-o", OpenFolder, None),
                 KeyBinding::new("secondary-r", Refresh, None),

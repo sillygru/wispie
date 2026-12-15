@@ -1,4 +1,4 @@
-use std::{ops::Range, sync::Arc, time::Duration};
+use std::{ops::Range, sync::Arc};
 
 use gpui::{
     Animation, AnimationExt, AppContext, Context, FontWeight, IntoElement, Render, RenderImage,
@@ -11,6 +11,7 @@ use gpui_component::{
 
 use super::{
     Desktop, Glyph, PLAYER_WIDTH, artwork, color, icon_button, labels, panel, panel_empty, pill,
+    track_count,
 };
 use crate::{PanelTab, library::title, theme::motion};
 
@@ -222,21 +223,47 @@ fn queue_list(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
     }
     div()
         .size_full()
-        .relative()
+        .flex()
+        .flex_col()
+        .gap_1()
         .child(
-            uniform_list(
-                "queue",
-                count,
-                cx.processor(move |app, range: Range<usize>, window, cx| {
-                    range
-                        .filter_map(|row| queue_row(app, start + row, window, cx))
-                        .collect()
-                }),
-            )
-            .size_full()
-            .track_scroll(app.queue_scroll.clone()),
+            div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .pl_2()
+                .child(
+                    div()
+                        .flex_1()
+                        .text_xs()
+                        .text_color(rgb(color::DIM))
+                        .child(track_count(count)),
+                )
+                .child(
+                    icon_button("queue-clear", Glyph::Remove, labels::CLEAR_QUEUE)
+                        .on_click(cx.listener(|app, _, _, cx| app.clear_upcoming(cx))),
+                ),
         )
-        .vertical_scrollbar(&app.queue_scroll)
+        .child(
+            div()
+                .flex_1()
+                .min_h_0()
+                .relative()
+                .child(
+                    uniform_list(
+                        "queue",
+                        count,
+                        cx.processor(move |app, range: Range<usize>, window, cx| {
+                            range
+                                .filter_map(|row| queue_row(app, start + row, window, cx))
+                                .collect()
+                        }),
+                    )
+                    .size_full()
+                    .track_scroll(app.queue_scroll.clone()),
+                )
+                .vertical_scrollbar(&app.queue_scroll),
+        )
 }
 
 fn queue_row(
@@ -322,9 +349,7 @@ fn queue_row(
                     ),
             )
             .on_click(
-                cx.listener(move |app, _, window, cx| {
-                    app.play_at(index, Duration::ZERO, window, cx)
-                }),
+                cx.listener(move |app, _, window, cx| app.jump_to_queue_track(index, window, cx)),
             )
             .context_menu(move |menu, _, _| {
                 let top = menu_app.clone();

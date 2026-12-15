@@ -9,8 +9,8 @@ use std::{ops::Range, path::Path, sync::Arc, time::Duration};
 use wispie_core::{LibraryList, SearchFilter};
 
 use super::{
-    CloseLyrics, Desktop, FocusSearch, OpenFolder, OpenSettings, Page, Refresh, TogglePlayback,
-    labels,
+    CloseLyrics, Desktop, FocusSearch, NextTrack, OpenFolder, OpenSettings, Page, PreviousTrack,
+    Refresh, TogglePlayback, labels,
 };
 use crate::{
     app_icon,
@@ -124,6 +124,8 @@ pub fn render(
         .key_context("WispiePlayer")
         .track_focus(&app.focus)
         .on_action(cx.listener(|app, _: &TogglePlayback, window, cx| app.toggle(window, cx)))
+        .on_action(cx.listener(|app, _: &NextTrack, window, cx| app.next(window, cx)))
+        .on_action(cx.listener(|app, _: &PreviousTrack, window, cx| app.previous(window, cx)))
         .on_action(cx.listener(|app, _: &FocusSearch, window, cx| {
             if app.page == Page::Settings {
                 app.navigate(Page::Library, window, cx);
@@ -659,7 +661,27 @@ fn catalog(app: &Desktop, columns: Columns, cx: &Context<Desktop>) -> impl IntoE
                     )
                 })
                 .when(!app.visible.is_empty(), |row| {
-                    row.child(div().w_3().flex_none())
+                    row.child(
+                        pill("play-visible")
+                            .h(px(SHUFFLE_HEIGHT))
+                            .px_5()
+                            .bg(rgb(color::surface()))
+                            .text_color(rgb(color::TEXT))
+                            .text_base()
+                            .font_weight(FontWeight::BOLD)
+                            .cursor_pointer()
+                            .hover(|play| play.bg(rgb(color::hover())))
+                            .active(|play| play.bg(rgb(color::raised())))
+                            .child(Glyph::Play.icon().size(px(18.0)))
+                            .child(labels::PLAY)
+                            .tooltip(|window, cx| {
+                                Tooltip::new(labels::PLAY_IN_ORDER).build(window, cx)
+                            })
+                            .on_click(cx.listener(|app, _, window, cx| {
+                                app.play_visible_queue(0, window, cx)
+                            })),
+                    )
+                    .child(div().w_3().flex_none())
                 })
                 .child(search_filters(app, cx)),
         )

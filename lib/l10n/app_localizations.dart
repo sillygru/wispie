@@ -393,6 +393,18 @@ abstract class AppLocalizations {
   /// **'Move to top'**
   String get desktopMoveToTop;
 
+  /// Desktop queue panel tooltip for the button that removes every upcoming track, leaving the current track playing.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear queue'**
+  String get desktopClearQueue;
+
+  /// Desktop tooltip for the Play button above a track list, which replaces the queue with the listed tracks in their shown order.
+  ///
+  /// In en, this message translates to:
+  /// **'Play in order'**
+  String get desktopPlayInOrder;
+
   /// Desktop Up next panel action, as a row hover button tooltip and context menu item, that removes an upcoming track from the queue.
   ///
   /// In en, this message translates to:

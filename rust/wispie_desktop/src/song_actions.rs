@@ -7,8 +7,8 @@ use gpui::{AppContext, Context, ScrollStrategy, Window};
 use wispie_core::{
     Library, LibraryList, LibraryTrack,
     playback_session::{
-        RestoredQueue, move_local_track, move_local_track_to_top, queue_local_track,
-        remove_local_track,
+        RestoredQueue, clear_local_upcoming, jump_local_track, move_local_track,
+        move_local_track_to_top, queue_local_track, remove_local_track,
     },
 };
 
@@ -56,6 +56,32 @@ impl Desktop {
 
     pub fn move_queue_track_to_top(&mut self, index: usize, cx: &mut Context<Self>) {
         let queue = move_local_track_to_top(&self.playback.queue, self.playback.current, index);
+        self.edit_upcoming(queue, cx);
+    }
+
+    /// Plays a queued track now; the tracks it skipped stay upcoming.
+    pub fn jump_to_queue_track(
+        &mut self,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some((queue, target)) =
+            jump_local_track(&self.playback.queue, self.playback.current, index)
+        else {
+            return;
+        };
+        let previous = std::mem::replace(&mut self.playback.queue, queue.into());
+        if self.play_at(target, Duration::ZERO, window, cx) {
+            self.shuffle.reordering = None;
+        } else {
+            self.playback.queue = previous;
+            cx.notify();
+        }
+    }
+
+    pub fn clear_upcoming(&mut self, cx: &mut Context<Self>) {
+        let queue = clear_local_upcoming(&self.playback.queue, self.playback.current);
         self.edit_upcoming(queue, cx);
     }
 

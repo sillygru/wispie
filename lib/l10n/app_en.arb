@@ -196,6 +196,14 @@
   "@desktopMoveToTop": {
     "description": "Desktop Up next panel action, as a row hover button tooltip and context menu item, that moves an upcoming track to play right after the current one."
   },
+  "desktopClearQueue": "Clear queue",
+  "@desktopClearQueue": {
+    "description": "Desktop queue panel tooltip for the button that removes every upcoming track, leaving the current track playing."
+  },
+  "desktopPlayInOrder": "Play in order",
+  "@desktopPlayInOrder": {
+    "description": "Desktop tooltip for the Play button above a track list, which replaces the queue with the listed tracks in their shown order."
+  },
   "desktopRemoveFromQueue": "Remove from queue",
   "@desktopRemoveFromQueue": {
     "description": "Desktop Up next panel action, as a row hover button tooltip and context menu item, that removes an upcoming track from the queue."

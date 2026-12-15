@@ -10,7 +10,9 @@ use serde_json::{json, Value};
 
 use crate::{
     file_workflow::atomic_write,
-    queue_ops::{plan_move_upcoming_to_top, plan_play_next, plan_reorder, restore_cursor},
+    queue_ops::{
+        plan_jump, plan_move_upcoming_to_top, plan_play_next, plan_reorder, restore_cursor,
+    },
     LibraryTrack,
 };
 
@@ -232,6 +234,43 @@ pub fn remove_local_track(
     let mut queue = queue.to_vec();
     queue.remove(index);
     Some(queue)
+}
+
+/// Plays a queued entry next without skipping the tracks in between: an upcoming entry
+/// moves to just after the current one, a played one is copied there so history stays.
+/// Returns the new queue and the index to start.
+pub fn jump_local_track(
+    queue: &[LibraryTrack],
+    current: Option<usize>,
+    index: usize,
+) -> Option<(Vec<LibraryTrack>, usize)> {
+    let ids: Vec<_> = (0..queue.len()).map(|index| index.to_string()).collect();
+    let plan = plan_jump(&json!({
+        "queueIds": ids,
+        "currentIndex": current.map_or(-1, |index| index as i64),
+        "queueId": index.to_string(),
+    }));
+    if plan["valid"] != true {
+        // Already next, or nothing is current: no reordering is needed.
+        return (index < queue.len() && current != Some(index)).then(|| (queue.to_vec(), index));
+    }
+    let to = plan["to"].as_u64()? as usize;
+    let mut queue = queue.to_vec();
+    let track = match plan["from"].as_u64() {
+        Some(from) => queue.remove(from as usize),
+        None => queue.get(plan["source"].as_u64()? as usize)?.clone(),
+    };
+    queue.insert(to.min(queue.len()), track);
+    Some((queue, to))
+}
+
+/// Drops every track after the current one.
+pub fn clear_local_upcoming(
+    queue: &[LibraryTrack],
+    current: Option<usize>,
+) -> Option<Vec<LibraryTrack>> {
+    let keep = current.map_or(0, |index| index + 1);
+    (keep < queue.len()).then(|| queue[..keep].to_vec())
 }
 
 fn reorder(queue: &[LibraryTrack], plan: &Value) -> Option<Vec<LibraryTrack>> {
