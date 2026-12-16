@@ -20,6 +20,7 @@ import '../utils/youtube_error_message.dart';
 import 'album_art_image.dart';
 import 'duration_display.dart';
 import 'song_options_menu.dart';
+import '../../domain/models/play_source.dart';
 
 /// One YouTube track, the way every online surface draws it.
 ///
@@ -55,6 +56,7 @@ class OnlineTrackRow extends ConsumerWidget {
       await ref.read(audioPlayerManagerProvider).playSong(
             song,
             contextQueue: queue.map((item) => item.toSong()).toList(),
+            origin: PlayOrigin.online,
           );
     } on Object catch (error) {
       if (!context.mounted) return;

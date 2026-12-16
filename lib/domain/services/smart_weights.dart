@@ -3,7 +3,8 @@
 /// Familiar scores tracks within artist buckets. Discover ranks tracks across
 /// the pool using listening frequency, skip history and library newness.
 ///
-/// Rust-backed, with no clock reads. Consumes [TasteSnapshot] from `taste_model.dart`.
+/// Rust-backed, with no clock reads: callers pass the current [daypart]
+/// (local hour ~/ 6) when time of day should count. Consumes [TasteSnapshot] from `taste_model.dart`.
 library;
 
 import 'dart:math';
@@ -60,6 +61,7 @@ Map<T, double> computeSmartWeights<T>({
   int historyLimit = 0,
   double favoriteMultiplier = 1.0,
   double suggestLessMultiplier = 1.0,
+  int? daypart,
 }) {
   final reply = runCoreCommand(
     'smart_weights',
@@ -74,6 +76,7 @@ Map<T, double> computeSmartWeights<T>({
       historyLimit: historyLimit,
       favoriteMultiplier: favoriteMultiplier,
       suggestLessMultiplier: suggestLessMultiplier,
+      daypart: daypart,
     ),
   );
   final weights = (reply['weights'] as List).cast<num>();
@@ -93,6 +96,7 @@ Map<String, Object?> _smartRequest<T>({
   required int historyLimit,
   required double favoriteMultiplier,
   required double suggestLessMultiplier,
+  required int? daypart,
 }) =>
     {
       'pool': _poolNative(pool),
@@ -106,6 +110,7 @@ Map<String, Object?> _smartRequest<T>({
       'historyLimit': historyLimit,
       'favoriteMultiplier': favoriteMultiplier,
       'suggestLessMultiplier': suggestLessMultiplier,
+      if (daypart != null) 'daypart': daypart,
     };
 
 List<Map<String, Object?>> _poolNative<T>(List<SmartCandidate<T>> pool) => [
@@ -136,6 +141,9 @@ Map<String, Object?> _tasteNative(TasteSnapshot taste) => {
             'saturation': entry.value.saturation,
             'skipRate': entry.value.skipRate,
             'playCount': entry.value.playCount,
+            'momentum': entry.value.momentum,
+            'intentMass': entry.value.intentMass,
+            if (entry.value.daypart case final daypart?) 'daypart': daypart,
           },
       },
       'artists': {
@@ -143,6 +151,8 @@ Map<String, Object?> _tasteNative(TasteSnapshot taste) => {
           entry.key: {
             'trendMass': entry.value.trendMass,
             'longMass': entry.value.longMass,
+            'momentum': entry.value.momentum,
+            if (entry.value.daypart case final daypart?) 'daypart': daypart,
           },
       },
       'artistCoPlay': taste.artistCoPlay,
@@ -182,6 +192,7 @@ List<T> orderSmartQueue<T>({
   double suggestLessMultiplier = 1.0,
   String? lastArtist,
   String? lastAlbum,
+  int? daypart,
   Random? random,
 }) {
   if (pool.length <= 1) return [for (final c in pool) c.item];
@@ -198,6 +209,7 @@ List<T> orderSmartQueue<T>({
       historyLimit: historyLimit,
       favoriteMultiplier: favoriteMultiplier,
       suggestLessMultiplier: suggestLessMultiplier,
+      daypart: daypart,
     ),
     'streakBreakerEnabled': streakBreakerEnabled,
     'draws': [for (final _ in pool) rng.nextDouble()],
@@ -219,6 +231,7 @@ T? selectSmartSeed<T>({
   int historyLimit = 0,
   double favoriteMultiplier = 1.0,
   double suggestLessMultiplier = 1.0,
+  int? daypart,
   Random? random,
 }) {
   if (pool.isEmpty) return null;
@@ -233,6 +246,7 @@ T? selectSmartSeed<T>({
     historyLimit: historyLimit,
     favoriteMultiplier: favoriteMultiplier,
     suggestLessMultiplier: suggestLessMultiplier,
+    daypart: daypart,
   );
   return selectSeedWeighted<T>(
     [for (final c in pool) c.item],

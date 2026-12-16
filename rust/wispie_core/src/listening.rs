@@ -46,14 +46,37 @@ pub struct ListeningSession {
     current: Option<Listen>,
 }
 
+/// How a listen began. Values are the `playevent.origin` and `entry` strings
+/// read by `taste_listen`.
+#[derive(Clone, Copy)]
+pub struct ListenStart {
+    pub source: &'static str,
+    pub origin: Option<&'static str>,
+    pub entry: &'static str,
+    pub position: Duration,
+}
+
 struct Listen {
     id: String,
     filename: String,
     source: &'static str,
+    origin: Option<&'static str>,
+    entry: &'static str,
+    start_position: f64,
     duration: Duration,
     active_since: Option<Instant>,
     foreground: Duration,
     background: Duration,
+    // Increments since the last written flush.
+    seek_count: u32,
+    seek_forward: f64,
+    seek_back: f64,
+    pause_count: u32,
+}
+
+/// Minutes east of UTC on this machine right now.
+pub fn local_offset_minutes() -> i32 {
+    chrono::Local::now().offset().local_minus_utc() / 60
 }
 
 impl ListeningSession {
@@ -75,19 +98,45 @@ impl ListeningSession {
         &mut self,
         filename: &str,
         duration: Option<Duration>,
-        source: &'static str,
+        start: ListenStart,
         now: Instant,
     ) -> Result<(), String> {
         self.current = Some(Listen {
             id: uuid_v4()?,
             filename: filename.to_owned(),
-            source,
+            source: start.source,
+            origin: start.origin,
+            entry: start.entry,
+            start_position: start.position.as_secs_f64(),
             duration: duration.unwrap_or_default(),
             active_since: Some(now),
             foreground: Duration::ZERO,
             background: Duration::ZERO,
+            seek_count: 0,
+            seek_forward: 0.0,
+            seek_back: 0.0,
+            pause_count: 0,
         });
         Ok(())
+    }
+
+    /// A playhead jump within the current listen.
+    pub fn seek(&mut self, from: Duration, to: Duration) {
+        if let Some(listen) = &mut self.current {
+            listen.seek_count += 1;
+            let delta = to.as_secs_f64() - from.as_secs_f64();
+            if delta >= 0.0 {
+                listen.seek_forward += delta;
+            } else {
+                listen.seek_back -= delta;
+            }
+        }
+    }
+
+    pub fn pause(&mut self) {
+        if let Some(listen) = &mut self.current {
+            listen.pause_count += 1;
+        }
     }
 
     pub fn resume(&mut self, now: Instant) {
@@ -117,7 +166,36 @@ impl ListeningSession {
         }
     }
 
-    pub fn checkpoint(&mut self, now: Instant, terminal: bool) -> Option<Value> {
+    /// Writes what has been heard so far. A terminal checkpoint closes the
+    /// listen without saying how it ended, as when the app goes away.
+    pub fn checkpoint(
+        &mut self,
+        now: Instant,
+        terminal: bool,
+        position: Option<Duration>,
+    ) -> Option<Value> {
+        self.flush(now, terminal, None, position)
+    }
+
+    /// Ends the current listen. `exit` is how it ended (`complete`, `next`,
+    /// `previous`, `jump`, `replace`, `stop`); `position` is where the playhead
+    /// stood when it did.
+    pub fn finish(
+        &mut self,
+        now: Instant,
+        exit: Option<&'static str>,
+        position: Option<Duration>,
+    ) -> Option<Value> {
+        self.flush(now, true, exit, position)
+    }
+
+    fn flush(
+        &mut self,
+        now: Instant,
+        terminal: bool,
+        exit: Option<&'static str>,
+        position: Option<Duration>,
+    ) -> Option<Value> {
         self.accrue(now);
         let listen = self.current.as_mut()?;
         listen.active_since = None;
@@ -131,7 +209,7 @@ impl ListeningSession {
         }))
         .ok()?;
         let event = (record["emit"].as_bool() == Some(true)).then(|| {
-            let fields = Map::from_iter([
+            let mut fields = Map::from_iter([
                 ("uid".into(), json!(listen.id)),
                 ("song_filename".into(), json!(listen.filename)),
                 ("duration_played".into(), record["durationPlayed"].clone()),
@@ -139,7 +217,34 @@ impl ListeningSession {
                 ("background_duration".into(), json!(background)),
                 ("total_length".into(), record["totalLength"].clone()),
                 ("source".into(), json!(listen.source)),
+                ("entry".into(), json!(listen.entry)),
+                ("start_position".into(), json!(listen.start_position)),
+                ("seek_count".into(), json!(listen.seek_count)),
+                ("seek_forward".into(), json!(listen.seek_forward)),
+                ("seek_back".into(), json!(listen.seek_back)),
+                ("pause_count".into(), json!(listen.pause_count)),
+                ("tz_offset".into(), json!(local_offset_minutes())),
             ]);
+            if !listen.duration.is_zero() {
+                fields.insert("track_length".into(), json!(listen.duration.as_secs_f64()));
+            }
+            if let Some(origin) = listen.origin {
+                fields.insert("origin".into(), json!(origin));
+            }
+            if let Some(exit) = exit {
+                fields.insert("exit".into(), json!(exit));
+            }
+            let end = position.map(|position| position.as_secs_f64()).or_else(|| {
+                (exit == Some("complete") && !listen.duration.is_zero())
+                    .then_some(listen.duration.as_secs_f64())
+            });
+            if let Some(end) = end {
+                fields.insert("end_position".into(), json!(end));
+            }
+            listen.seek_count = 0;
+            listen.seek_forward = 0.0;
+            listen.seek_back = 0.0;
+            listen.pause_count = 0;
             let timestamp = SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .unwrap_or_default()

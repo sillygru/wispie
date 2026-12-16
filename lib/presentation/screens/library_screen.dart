@@ -37,6 +37,7 @@ import '../utils/wide_layout.dart';
 import '../components/wide_track_table.dart';
 import '../components/animated_removal.dart';
 import '../motion/motion.dart';
+import '../../domain/models/play_source.dart';
 
 /// Gives the library tab its own navigator, so artist, album, playlist and
 /// folder drill-downs push inside the tab and the shell's dock stays on top.
@@ -674,7 +675,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           heroTagPrefix: 'library_${widget.relativePath ?? 'root'}',
           selectionScope: visibleSongs,
           onTap: () {
-            audioManager.playSong(song, contextQueue: visibleSongs);
+            audioManager.playSong(song,
+                contextQueue: visibleSongs, origin: PlayOrigin.folder);
           },
         ),
       );
@@ -788,6 +790,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                                       onTap: () => audioManager.playSong(
                                         song,
                                         contextQueue: tableSongs,
+                                        origin: PlayOrigin.folder,
                                       ),
                                     );
                                   },
@@ -847,6 +850,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                         onPressed: () => audioManager.shuffleAndPlay(
                           content.allSongsInFolder,
                           saveSnapshot: false,
+                          origin: PlayOrigin.folder,
                         ),
                       ),
                   ],
@@ -918,6 +922,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                                         onTap: () => audioManager.playSong(
                                           song,
                                           contextQueue: visibleSongs,
+                                          origin: PlayOrigin.folder,
                                         ),
                                       );
                                     },

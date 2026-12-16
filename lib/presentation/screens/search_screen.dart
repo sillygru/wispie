@@ -26,6 +26,7 @@ import '../widgets/bulk_selection_bar.dart';
 import '../widgets/search_filter_chips.dart';
 import '../widgets/search_result_item.dart';
 import 'song_list_screen.dart';
+import '../../domain/models/play_source.dart';
 
 class SearchScreen extends ConsumerStatefulWidget {
   const SearchScreen({super.key});
@@ -631,7 +632,9 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   void _playSearchResult(SearchResult result) {
     if (!mounted) return;
-    ref.read(audioPlayerManagerProvider).playSong(result.song);
+    ref
+        .read(audioPlayerManagerProvider)
+        .playSong(result.song, origin: PlayOrigin.search);
   }
 
   void _showArtistSongs(String artistName, List<Song> songs) {

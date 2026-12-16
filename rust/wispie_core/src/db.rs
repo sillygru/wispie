@@ -34,7 +34,7 @@ use serde_json::{json, Map, Value};
 
 use crate::emitter::{Emit, Emitter};
 
-pub const STATS_VERSION: i64 = 8;
+pub const STATS_VERSION: i64 = 9;
 pub const DATA_VERSION: i64 = 15;
 pub const LIBRARY_DATA_FILE: &str = "wispie_data.db";
 pub const LIBRARY_STATS_FILE: &str = "wispie_stats.db";
@@ -87,7 +87,18 @@ const STATS_TABLES: &[&str] = &[
       foreground_duration REAL,
       background_duration REAL,
       source TEXT,
-      queue_id TEXT, hlc INTEGER, dirty INTEGER NOT NULL DEFAULT 1,
+      queue_id TEXT,
+      origin TEXT,
+      entry TEXT,
+      exit TEXT,
+      start_position REAL,
+      end_position REAL,
+      track_length REAL,
+      seek_count INTEGER,
+      seek_forward REAL,
+      seek_back REAL,
+      pause_count INTEGER,
+      tz_offset INTEGER, hlc INTEGER, dirty INTEGER NOT NULL DEFAULT 1,
       FOREIGN KEY (session_id) REFERENCES playsession (id)
     )",
     SYNC_TOMBSTONE,
@@ -318,6 +329,33 @@ const STATS_LATE_COLUMNS: &[(&str, &str, &str)] = &[
     ("playevent", "uid", "TEXT"),
     ("playevent", "queue_id", "TEXT"),
     ("playevent", "artist", "TEXT"),
+    ("playevent", "origin", "TEXT"),
+    ("playevent", "entry", "TEXT"),
+    ("playevent", "exit", "TEXT"),
+    ("playevent", "start_position", "REAL"),
+    ("playevent", "end_position", "REAL"),
+    ("playevent", "track_length", "REAL"),
+    ("playevent", "seek_count", "INTEGER"),
+    ("playevent", "seek_forward", "REAL"),
+    ("playevent", "seek_back", "REAL"),
+    ("playevent", "pause_count", "INTEGER"),
+    ("playevent", "tz_offset", "INTEGER"),
+];
+
+/// Listen-context columns added in stats v9. Older rows leave them null, which
+/// the taste model reads as "recorded before context existed".
+pub(crate) const PLAY_CONTEXT_COLUMNS: &[&str] = &[
+    "origin",
+    "entry",
+    "exit",
+    "start_position",
+    "end_position",
+    "track_length",
+    "seek_count",
+    "seek_forward",
+    "seek_back",
+    "pause_count",
+    "tz_offset",
 ];
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
@@ -1040,6 +1078,16 @@ fn upgrade(connection: &Connection, stats: bool, from: i64, base_hlc: i64) -> Re
             connection
                 .execute_batch(STATS_FILENAME_INDEX)
                 .map_err(|error| error.to_string())?;
+        }
+        if from < 9 {
+            for column in PLAY_CONTEXT_COLUMNS {
+                let kind = match *column {
+                    "origin" | "entry" | "exit" => "TEXT",
+                    "seek_count" | "pause_count" | "tz_offset" => "INTEGER",
+                    _ => "REAL",
+                };
+                add_column_if_missing(connection, "playevent", column, kind)?;
+            }
         }
         return Ok(());
     }

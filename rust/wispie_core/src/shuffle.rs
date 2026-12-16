@@ -120,14 +120,32 @@ pub fn smart_weights(request: &Value) -> Value {
     let songs = object(taste, "songs");
     let newness = object(taste, "newness");
     let discovery = 1.0 - f;
+    let daypart = current_daypart(request);
+    let taste_artists = object(taste, "artists");
+    let strongest_artist = taste_artists
+        .values()
+        .map(|artist| number(artist, "longMass"))
+        .filter(|mass| mass.is_finite())
+        .fold(0.0, f64::max);
     let mut discovery_weights = Vec::new();
     if discovery > 0.0 {
         discovery_weights = pool
             .iter()
             .map(|candidate| {
-                let signal = signals_of(candidate, songs, newness);
+                let signal = signals_of(candidate, songs, newness, daypart);
                 let mut weight =
                     discovery_score(signal.play_count, signal.freshness, signal.skip_rate);
+                // Unheard songs by artists the listener already returns to are
+                // the likeliest good discoveries; songs on the rise get a nudge,
+                // songs wearing out get held back.
+                if signal.play_count < 1.0 && strongest_artist > 0.0 {
+                    let artist = taste_artists
+                        .get(string(candidate, "artistKey"))
+                        .unwrap_or(&Value::Null);
+                    let kinship = (number(artist, "longMass") / strongest_artist).clamp(0.0, 1.0);
+                    weight *= 1.0 + 0.6 * kinship.sqrt();
+                }
+                weight *= 1.0 + 0.4 * signal.momentum.max(0.0) + 0.5 * signal.momentum.min(0.0);
                 weight *= recent_play_multiplier(candidate, history, history_limit);
                 if boolean(candidate, "isSuggestLess") {
                     weight *= number(request, "suggestLessMultiplier");
@@ -188,6 +206,8 @@ pub fn smart_weights(request: &Value) -> Value {
     let shares = raw_shares.map(|share| share / share_total);
 
     let g = lerp(0.7, 1.5, f);
+    // Time of day matters more the more familiar the listener wants it.
+    let daypart_strength = lerp(0.25, 0.6, f);
     let current_artist_key = string(request, "currentArtistKey");
     let artist_co_row = object(taste, "artistCoPlay")
         .get(current_artist_key)
@@ -208,6 +228,8 @@ pub fn smart_weights(request: &Value) -> Value {
             _ => (members[artist_index].len() as f64).sqrt(),
         };
         mass *= 1.0 + 0.5 * number(artist_co_row, key);
+        mass *= (1.0 + 0.25 * finite_or(number(artist, "momentum"), 0.0)).clamp(0.6, 1.4);
+        mass *= daypart_lift(artist, daypart).powf(daypart_strength);
         if !mass.is_finite() || mass < 0.0 {
             mass = 0.0;
         }
@@ -228,8 +250,12 @@ pub fn smart_weights(request: &Value) -> Value {
         };
         let signals = candidates
             .iter()
-            .map(|index| signals_of(&pool[*index], songs, newness))
+            .map(|index| signals_of(&pool[*index], songs, newness, daypart))
             .collect::<Vec<_>>();
+        let max_intent = signals
+            .iter()
+            .map(|signal| signal.intent)
+            .fold(0.0, f64::max);
         let max_trend = signals
             .iter()
             .map(|signal| signal.trend)
@@ -247,8 +273,14 @@ pub fn smart_weights(request: &Value) -> Value {
                 0.4 * signal.long / max_long
             } else {
                 0.0
+            }) + (if max_intent > 0.0 {
+                0.25 * signal.intent / max_intent
+            } else {
+                0.0
             }) + prior;
             score *= 1.0 + freshness_boost * signal.freshness;
+            score *= (1.0 + 0.35 * signal.momentum).clamp(0.55, 1.45);
+            score *= signal.daypart.powf(daypart_strength * 0.8);
             score *= (1.0 - signal.skip_rate * 0.3).clamp(0.2, 1.0);
             score /= 1.0 + signal.saturation;
             score *= recent_play_multiplier(candidate, history, history_limit);
@@ -703,12 +735,18 @@ struct Signals {
     saturation: f64,
     skip_rate: f64,
     freshness: f64,
+    /// -1..1: falling out of favour below zero, growing on the listener above.
+    momentum: f64,
+    intent: f64,
+    /// How much more this song is played at the current time of day.
+    daypart: f64,
 }
 
 fn signals_of(
     candidate: &Value,
     songs: &serde_json::Map<String, Value>,
     newness: &serde_json::Map<String, Value>,
+    daypart: Option<usize>,
 ) -> Signals {
     let filename = representative_filename(candidate);
     let song = songs.get(filename).unwrap_or(&Value::Null);
@@ -719,7 +757,34 @@ fn signals_of(
         saturation: number(song, "saturation"),
         skip_rate: number(song, "skipRate"),
         freshness: newness.get(filename).and_then(Value::as_f64).unwrap_or(0.0),
+        momentum: finite_or(number(song, "momentum"), 0.0).clamp(-1.0, 1.0),
+        intent: finite_or(number(song, "intentMass"), 0.0).max(0.0),
+        daypart: daypart_lift(song, daypart),
     }
+}
+
+fn finite_or(value: f64, fallback: f64) -> f64 {
+    if value.is_finite() {
+        value
+    } else {
+        fallback
+    }
+}
+
+/// The snapshot's lift for `daypart`, or 1 when it has none.
+fn daypart_lift(entry: &Value, daypart: Option<usize>) -> f64 {
+    daypart
+        .and_then(|part| entry.get("daypart")?.as_array()?.get(part)?.as_f64())
+        .filter(|lift| lift.is_finite() && *lift > 0.0)
+        .unwrap_or(1.0)
+}
+
+fn current_daypart(request: &Value) -> Option<usize> {
+    request
+        .get("daypart")
+        .and_then(Value::as_u64)
+        .filter(|part| *part < 4)
+        .map(|part| part as usize)
 }
 
 fn representative_filename(candidate: &Value) -> &str {

@@ -12,7 +12,7 @@ use wispie_core::{
     },
 };
 
-use crate::{Desktop, labels, library::local_path};
+use crate::{Desktop, Transition, labels, library::local_path};
 
 impl Desktop {
     pub fn queue_track(
@@ -25,6 +25,14 @@ impl Desktop {
     ) {
         self.shuffle.starting = None;
         self.shuffle.reordering = None;
+        let origin = if play_next {
+            "play_next"
+        } else {
+            "add_to_queue"
+        };
+        self.playback
+            .track_origins
+            .insert(track.filename.clone(), origin);
         let queue = queue_local_track(
             &self.playback.queue,
             self.playback.current,
@@ -35,7 +43,8 @@ impl Desktop {
         let previous = std::mem::replace(&mut self.playback.queue, queue.into());
         if self.playback.current.is_none() {
             let previous_external = std::mem::replace(&mut self.playback.external_queue, external);
-            self.play_at(0, Duration::ZERO, window, cx);
+            let how = Transition::manual("tap", None);
+            self.play_at(0, Duration::ZERO, how, window, cx);
             if self.playback.current.is_none() {
                 self.playback.queue = previous;
                 self.playback.external_queue = previous_external;
@@ -72,7 +81,8 @@ impl Desktop {
             return;
         };
         let previous = std::mem::replace(&mut self.playback.queue, queue.into());
-        if self.play_at(target, Duration::ZERO, window, cx) {
+        let how = Transition::manual("jump", Some("jump"));
+        if self.play_at(target, Duration::ZERO, how, window, cx) {
             self.shuffle.reordering = None;
         } else {
             self.playback.queue = previous;
@@ -215,8 +225,9 @@ impl Desktop {
             playback.current = Some(index);
             playback.queue = tracks.into();
         } else {
+            let position = playback.position();
             if let Some(stats) = &mut playback.stats {
-                stats.checkpoint(Instant::now(), true);
+                stats.finish(Instant::now(), Some("stop"), Some(position));
             }
             playback.audio.player = None;
             playback.audio.duration = None;

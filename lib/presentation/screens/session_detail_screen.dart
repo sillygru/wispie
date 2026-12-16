@@ -10,6 +10,7 @@ import '../tokens/app_tokens.dart';
 import '../components/app_feedback.dart';
 import '../components/app_icon.dart';
 import '../tokens/app_icons.dart';
+import '../../domain/models/play_source.dart';
 
 class SessionDetailScreen extends ConsumerWidget {
   final PlaySession session;
@@ -292,6 +293,7 @@ class SessionDetailScreen extends ConsumerWidget {
                   contextQueue: allSongs,
                   playlistId: session.id,
                   forceLinear: true,
+                  origin: PlayOrigin.history,
                 );
             PlayerPanel.open(from: context);
           }
@@ -451,7 +453,10 @@ class SessionDetailScreen extends ConsumerWidget {
     }
 
     await audioManager.replaceQueue(songs,
-        playlistId: session.id, forceLinear: true, clearCurrentSong: true);
+        playlistId: session.id,
+        forceLinear: true,
+        clearCurrentSong: true,
+        origin: PlayOrigin.history);
 
     if (!context.mounted) return;
 

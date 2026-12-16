@@ -23,6 +23,25 @@ class PlaySignal {
   final String? sessionId;
   final PlaySource? source;
 
+  /// Listen context, recorded since stats v9. Null or zero on older rows.
+  final PlayOrigin? origin;
+  final PlayEntry? entry;
+  final PlayExit? exit;
+
+  /// Playhead seconds where the listen began and ended.
+  final double? startPosition;
+  final double? endPosition;
+
+  /// Full length of the track, independent of where the listen began.
+  final double? trackLength;
+  final double seekForward;
+  final double seekBack;
+  final int seekCount;
+  final int pauseCount;
+
+  /// Minutes east of UTC when the listen was recorded.
+  final int? tzOffsetMinutes;
+
   const PlaySignal({
     required this.filename,
     required this.timestamp,
@@ -30,6 +49,17 @@ class PlaySignal {
     required this.secondsPlayed,
     this.sessionId,
     this.source,
+    this.origin,
+    this.entry,
+    this.exit,
+    this.startPosition,
+    this.endPosition,
+    this.trackLength,
+    this.seekForward = 0,
+    this.seekBack = 0,
+    this.seekCount = 0,
+    this.pauseCount = 0,
+    this.tzOffsetMinutes,
   });
 }
 
@@ -79,6 +109,17 @@ class SongTaste {
   /// Epoch seconds, or null if never played.
   final double? lastPlayed;
 
+  /// -1..1: negative while the listener is going off the song, positive while
+  /// it grows on them.
+  final double momentum;
+
+  /// Decayed strength of times the song was chosen on purpose and kept.
+  final double intentMass;
+
+  /// Play lift per six-hour daypart (night, morning, afternoon, evening)
+  /// against the listener's overall hours. Null when too little is known.
+  final List<double>? daypart;
+
   const SongTaste({
     required this.trendMass,
     required this.longMass,
@@ -86,14 +127,24 @@ class SongTaste {
     required this.skipRate,
     required this.playCount,
     required this.lastPlayed,
+    this.momentum = 0,
+    this.intentMass = 0,
+    this.daypart,
   });
 }
 
 class ArtistTaste {
   final double trendMass;
   final double longMass;
+  final double momentum;
+  final List<double>? daypart;
 
-  const ArtistTaste({required this.trendMass, required this.longMass});
+  const ArtistTaste({
+    required this.trendMass,
+    required this.longMass,
+    this.momentum = 0,
+    this.daypart,
+  });
 }
 
 class TasteSnapshot {
@@ -142,9 +193,11 @@ List<String> tasteArtistKeys(List<({String artist, String filename})> songs) =>
     ]);
 
 /// One event row: filename index, timestamp, ratio, seconds, session index,
-/// source code.
-const int _eventStride = 33;
+/// source code, then the listen context laid out in
+/// `rust/wispie_core/src/taste.rs` (`CONTEXT_STRIDE`).
+const int _eventStride = 64;
 const int _noSession = 0xFFFFFFFF;
+const int _unknownOffset = -32768;
 
 /// Builds the taste snapshot. Runs in an isolate in production, so it must stay
 /// free of Flutter and platform calls.
@@ -191,6 +244,23 @@ TasteSnapshot buildTasteSnapshot(TasteInputs inputs) {
     );
     rows.setUint32(offset + 28, session, Endian.little);
     rows.setUint8(offset + 32, _sourceCode(event.source));
+    rows.setUint8(offset + 33, event.origin?.code ?? 0);
+    rows.setUint8(offset + 34, event.entry?.code ?? 0);
+    rows.setUint8(offset + 35, event.exit?.code ?? 0);
+    rows.setFloat32(offset + 36, _orNan(event.startPosition), Endian.little);
+    rows.setFloat32(offset + 40, _orNan(event.endPosition), Endian.little);
+    rows.setFloat32(offset + 44, _orNan(event.trackLength), Endian.little);
+    rows.setFloat32(offset + 48, _orZero(event.seekForward), Endian.little);
+    rows.setFloat32(offset + 52, _orZero(event.seekBack), Endian.little);
+    rows.setUint16(
+        offset + 56, event.seekCount.clamp(0, 0xFFFF), Endian.little);
+    rows.setUint16(
+        offset + 58, event.pauseCount.clamp(0, 0xFFFF), Endian.little);
+    rows.setInt16(
+      offset + 60,
+      event.tzOffsetMinutes?.clamp(-1440, 1440) ?? _unknownOffset,
+      Endian.little,
+    );
   }
 
   final addedFiles = <String>[];
@@ -212,6 +282,9 @@ TasteSnapshot buildTasteSnapshot(TasteInputs inputs) {
   return _snapshotFrom(NativeAccel.tasteSnapshot({
     'now': inputs.now.millisecondsSinceEpoch / 1000.0,
     'eventCount': events.length,
+    'stride': _eventStride,
+    // Rows from before the offset was recorded are read in today's time zone.
+    'tzOffset': inputs.now.timeZoneOffset.inMinutes,
     'filenames': filenames,
     'artists': artists,
     'genresByFilename': {
@@ -223,6 +296,11 @@ TasteSnapshot buildTasteSnapshot(TasteInputs inputs) {
     'addedFiles': addedFiles,
   }, bytes));
 }
+
+double _orNan(double? value) =>
+    value != null && value.isFinite ? value : double.nan;
+
+double _orZero(double value) => value.isFinite ? value : 0.0;
 
 int _sourceCode(PlaySource? source) => switch (source) {
       PlaySource.manual => 1,
@@ -242,12 +320,17 @@ TasteSnapshot _snapshotFrom(Map<String, dynamic> reply) {
   final skipRate = _doubles(songs['skipRate']);
   final playCount = songs['playCount'] as List<dynamic>? ?? const [];
   final lastPlayed = songs['lastPlayed'] as List<dynamic>? ?? const [];
+  final momentum = _doubles(songs['momentum']);
+  final intent = _doubles(songs['intentMass']);
+  final daypart = songs['daypart'] as List<dynamic>? ?? const [];
 
   final artists = reply['artists'] as Map<String, dynamic>? ?? const {};
   final artistNames =
       (artists['keys'] as List<dynamic>? ?? const []).cast<String>();
   final artistTrend = _doubles(artists['trendMass']);
   final artistLong = _doubles(artists['longMass']);
+  final artistMomentum = _doubles(artists['momentum']);
+  final artistDaypart = artists['daypart'] as List<dynamic>? ?? const [];
 
   final newness = reply['newness'] as Map<String, dynamic>? ?? const {};
   final newnessNames =
@@ -264,6 +347,9 @@ TasteSnapshot _snapshotFrom(Map<String, dynamic> reply) {
           skipRate: skipRate[i],
           playCount: (playCount[i] as num).toInt(),
           lastPlayed: (lastPlayed[i] as num?)?.toDouble(),
+          momentum: i < momentum.length ? momentum[i] : 0,
+          intentMass: i < intent.length ? intent[i] : 0,
+          daypart: i < daypart.length ? _daypart(daypart[i]) : null,
         ),
     },
     artists: {
@@ -271,6 +357,8 @@ TasteSnapshot _snapshotFrom(Map<String, dynamic> reply) {
         artistNames[i]: ArtistTaste(
           trendMass: artistTrend[i],
           longMass: artistLong[i],
+          momentum: i < artistMomentum.length ? artistMomentum[i] : 0,
+          daypart: i < artistDaypart.length ? _daypart(artistDaypart[i]) : null,
         ),
     },
     coPlay: _transitions(reply['coPlay']),
@@ -300,5 +388,8 @@ Map<String, Map<String, double>> _transitions(Object? raw) => {
             row.key: _double(row.value),
         },
     };
+
+List<double>? _daypart(Object? raw) =>
+    raw is List ? [for (final value in raw) (value as num).toDouble()] : null;
 
 double _double(Object? value) => (value as num?)?.toDouble() ?? 0.0;

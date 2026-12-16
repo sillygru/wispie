@@ -39,6 +39,7 @@ import '../widgets/album_art_image.dart';
 import '../widgets/album_card_selector.dart';
 import 'select_songs_screen.dart';
 import '../components/animated_removal.dart';
+import '../../domain/models/play_source.dart';
 
 class SongListScreen extends ConsumerStatefulWidget {
   final String title;
@@ -65,6 +66,15 @@ class SongListScreen extends ConsumerStatefulWidget {
 }
 
 class _SongListScreenState extends ConsumerState<SongListScreen> {
+  /// Where plays started here came from, for the taste model.
+  PlayOrigin get _playOrigin => widget.playlistId != null
+      ? PlayOrigin.playlist
+      : widget.isAlbum
+          ? PlayOrigin.album
+          : widget.isArtist || _inferredLooksLikeArtist
+              ? PlayOrigin.artist
+              : PlayOrigin.folder;
+
   late bool _inferredLooksLikeArtist;
   final CollectionViewCache _view = CollectionViewCache();
 
@@ -392,7 +402,7 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
             onPressed: visibleSongs.isNotEmpty
                 ? () {
                     audioManager.shuffleAndPlay(visibleSongs,
-                        saveSnapshot: false);
+                        saveSnapshot: false, origin: _playOrigin);
                   }
                 : null,
             icon: const AppIcon(AppIcons.shuffle),
@@ -421,6 +431,7 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
                           playlistId: playlistId,
                           forceLinear: true,
                           clearCurrentSong: true,
+                          origin: _playOrigin,
                         );
                       }
                     : null,
@@ -648,6 +659,7 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
                                     selectedSong,
                                     contextQueue: contextSongs,
                                     playlistId: playlistId,
+                                    origin: _playOrigin,
                                   );
                                 } on YouTubeApiException catch (error) {
                                   if (!context.mounted) return;

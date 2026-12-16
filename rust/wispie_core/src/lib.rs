@@ -65,6 +65,7 @@ pub mod sync_transport;
 pub mod sync_workflow;
 mod tasks;
 mod taste;
+mod taste_listen;
 pub mod translation;
 mod waveform;
 mod youtube;

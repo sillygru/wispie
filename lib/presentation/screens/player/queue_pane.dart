@@ -33,6 +33,7 @@ import '../../utils/wide_layout.dart';
 import '../../widgets/album_art_image.dart';
 import '../../widgets/duration_display.dart' show DurationFormatter;
 import '../../widgets/song_options_menu.dart';
+import '../../../domain/models/play_source.dart';
 
 /// Right pane: the live queue, plus past queue snapshots. Content only — the
 /// shell owns the backdrop, header, pill and transport dock. Do not add a
@@ -1387,6 +1388,7 @@ class _HistoryListState extends ConsumerState<_HistoryList> {
           playlistId: snapshot.source == 'shuffle' ? null : snapshot.source,
           forceLinear: true,
           clearCurrentSong: true,
+          origin: PlayOrigin.history,
         );
     if (!mounted) return;
     appSnack(

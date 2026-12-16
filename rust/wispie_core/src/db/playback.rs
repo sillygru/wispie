@@ -7,7 +7,9 @@ use crate::listening::known_artist;
 
 pub(super) const TASTE_SQL: &str =
     "SELECT song_filename, timestamp, play_ratio, duration_played, total_length,
-            session_id, source FROM playevent WHERE timestamp >= ? ORDER BY session_id, timestamp";
+            session_id, source, origin, entry, exit, start_position, end_position,
+            track_length, seek_count, seek_forward, seek_back, pause_count, tz_offset
+     FROM playevent WHERE timestamp >= ? ORDER BY session_id, timestamp";
 
 pub(super) fn run(payload: &Value) -> Result<Value, String> {
     let op = text_field(payload, "op")?;
@@ -192,6 +194,7 @@ fn write_event(db: &Connection, event: &Value, hlc: i64, sync: bool) -> Result<(
     });
     let fg = event["foreground_duration"].as_f64();
     let bg = event["background_duration"].as_f64();
+    let context = ListenContext::from(event);
 
     if let Some(last) = last {
         if length <= 0.0 {
@@ -232,6 +235,7 @@ fn write_event(db: &Connection, event: &Value, hlc: i64, sync: bool) -> Result<(
              WHERE id = ?",
             params![duration, fg, bg, length, timestamp, ratio, hlc, dirty, source, artist, last["id"].as_i64()],
         ).map_err(|error| error.to_string())?;
+        update_context(db, &last, &context, sync)?;
     } else {
         if length > 0.0 && duration > length * 1.05 + 10.0 {
             duration = length;
@@ -250,7 +254,109 @@ fn write_event(db: &Connection, event: &Value, hlc: i64, sync: bool) -> Result<(
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             params![uid, session, filename, timestamp, duration, length, ratio, fg, bg, source, queue, hlc, dirty, artist],
         ).map_err(|error| error.to_string())?;
+        let id = db.last_insert_rowid();
+        update_context(db, &json!({"id": id}), &context, false)?;
     }
+    Ok(())
+}
+
+/// How a listen started and ended, recorded alongside its durations.
+///
+/// A listen is written in several flushes (every pause flushes). What it
+/// started as belongs to the first flush, how it ended to the last, and the
+/// counters are per-flush increments.
+struct ListenContext<'a> {
+    origin: Option<&'a str>,
+    entry: Option<&'a str>,
+    exit: Option<&'a str>,
+    start_position: Option<f64>,
+    end_position: Option<f64>,
+    track_length: Option<f64>,
+    seek_count: Option<i64>,
+    seek_forward: Option<f64>,
+    seek_back: Option<f64>,
+    pause_count: Option<i64>,
+    tz_offset: Option<i64>,
+}
+
+impl<'a> ListenContext<'a> {
+    fn from(event: &'a Value) -> Self {
+        let text = |key: &str| event[key].as_str().filter(|value| !value.is_empty());
+        let real = |key: &str| event[key].as_f64().filter(|value| value.is_finite());
+        Self {
+            origin: text("origin"),
+            entry: text("entry"),
+            exit: text("exit"),
+            start_position: real("start_position").map(|value| value.max(0.0)),
+            end_position: real("end_position").map(|value| value.max(0.0)),
+            track_length: real("track_length").filter(|value| *value > 0.0),
+            seek_count: event["seek_count"].as_i64(),
+            seek_forward: real("seek_forward"),
+            seek_back: real("seek_back"),
+            pause_count: event["pause_count"].as_i64(),
+            tz_offset: event["tz_offset"].as_i64(),
+        }
+    }
+
+    fn is_empty(&self) -> bool {
+        self.origin.is_none()
+            && self.entry.is_none()
+            && self.exit.is_none()
+            && self.start_position.is_none()
+            && self.end_position.is_none()
+            && self.track_length.is_none()
+            && self.seek_count.is_none()
+            && self.seek_forward.is_none()
+            && self.seek_back.is_none()
+            && self.pause_count.is_none()
+            && self.tz_offset.is_none()
+    }
+}
+
+fn update_context(
+    db: &Connection,
+    row: &Value,
+    context: &ListenContext<'_>,
+    sync: bool,
+) -> Result<(), String> {
+    if context.is_empty() {
+        return Ok(());
+    }
+    // Replayed sync rows carry running totals, local flushes carry increments.
+    let counter = if sync {
+        "max(COALESCE({c}, 0), COALESCE(?, 0))"
+    } else {
+        "COALESCE({c}, 0) + COALESCE(?, 0)"
+    };
+    let add = |column: &str| format!("{column} = {}", counter.replace("{c}", column));
+    let sql = format!(
+        "UPDATE playevent SET origin = COALESCE(origin, ?), entry = COALESCE(entry, ?),
+         exit = COALESCE(?, exit), start_position = COALESCE(start_position, ?),
+         end_position = COALESCE(?, end_position), track_length = COALESCE(?, track_length),
+         {}, {}, {}, {}, tz_offset = COALESCE(tz_offset, ?) WHERE id = ?",
+        add("seek_count"),
+        add("seek_forward"),
+        add("seek_back"),
+        add("pause_count"),
+    );
+    db.execute(
+        &sql,
+        params![
+            context.origin,
+            context.entry,
+            context.exit,
+            context.start_position,
+            context.end_position,
+            context.track_length,
+            context.seek_count,
+            context.seek_forward,
+            context.seek_back,
+            context.pause_count,
+            context.tz_offset,
+            row["id"].as_i64(),
+        ],
+    )
+    .map_err(|error| error.to_string())?;
     Ok(())
 }
 

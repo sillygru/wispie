@@ -19,6 +19,7 @@ import '../tokens/app_tokens.dart';
 import '../utils/youtube_error_message.dart';
 import '../utils/youtube_account_error_message.dart';
 import '../widgets/album_art_image.dart';
+import '../../domain/models/play_source.dart';
 
 /// A YouTube playlist's tracks, before it is imported.
 ///
@@ -90,7 +91,8 @@ class _YouTubePlaylistPreviewScreenState
       for (final song in songs) {
         await ref.read(userDataProvider.notifier).cacheRemoteSong(song);
       }
-      await manager.playSong(songs.first, contextQueue: songs);
+      await manager.playSong(songs.first,
+          contextQueue: songs, origin: PlayOrigin.online);
     } on Object catch (error) {
       if (!mounted) return;
       appSnack(
@@ -110,7 +112,7 @@ class _YouTubePlaylistPreviewScreenState
       await ref.read(userDataProvider.notifier).cacheRemoteSong(song);
       await ref
           .read(audioPlayerManagerProvider)
-          .playSong(song, contextQueue: queue);
+          .playSong(song, contextQueue: queue, origin: PlayOrigin.online);
     } on Object catch (error) {
       if (!mounted) return;
       appSnack(

@@ -4,7 +4,7 @@ use gpui::{AppContext, Context, Entity, Pixels, Task, Timer, Window};
 use gpui_component::slider::SliderState;
 use wispie_core::{Library, LibraryTrack, SmartShuffleSettings};
 
-use crate::{Desktop, Page, Settings, labels, library::library_directory};
+use crate::{Desktop, Page, Settings, Transition, labels, library::library_directory};
 
 pub const DISCOVERY_DIVISIONS: u8 = 10;
 
@@ -93,8 +93,15 @@ impl Desktop {
     ) {
         let previous = std::mem::replace(&mut self.playback.queue, queue);
         let previous_external = std::mem::replace(&mut self.playback.external_queue, external);
+        let previous_origin = self.playback.queue_origin;
+        self.playback.begin_queue("mix");
+        let how = Transition {
+            source: "shuffle",
+            entry: "auto",
+            exit: Some("replace"),
+        };
         let started = (0..self.playback.queue.len())
-            .any(|index| self.playback.start(index, "shuffle", Duration::ZERO));
+            .any(|index| self.playback.start(index, how, Duration::ZERO));
         if started {
             self.shuffle.reordering = None;
             self.playback.smart_shuffle = true;
@@ -105,6 +112,7 @@ impl Desktop {
         } else {
             self.playback.queue = previous;
             self.playback.external_queue = previous_external;
+            self.playback.queue_origin = previous_origin;
         }
         self.tick(window, cx);
     }

@@ -16,7 +16,7 @@ mod labels {
 }
 
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     path::PathBuf,
     sync::Arc,
     time::{Duration, Instant},
@@ -46,7 +46,7 @@ use crate::{
     lyrics::{LyricsLayout, LyricsPane, SeekLyric},
     settings::Settings,
     shuffle::Shuffle,
-    stats::Stats,
+    stats::{ListenStart, Stats},
 };
 
 actions!(
@@ -88,10 +88,36 @@ enum FolderChange {
     Remove(PathBuf),
 }
 
+/// Why playback moved to a track: the play source, how the new listen began
+/// and how the one before it ended. Strings are the `playevent` values.
+#[derive(Clone, Copy)]
+struct Transition {
+    source: &'static str,
+    entry: &'static str,
+    exit: Option<&'static str>,
+}
+
+impl Transition {
+    const fn manual(entry: &'static str, exit: Option<&'static str>) -> Self {
+        Self {
+            source: "manual",
+            entry,
+            exit,
+        }
+    }
+}
+
 #[derive(Default)]
 struct Playback {
     audio: Audio,
     queue: Arc<[LibraryTrack]>,
+    /// Surface the live queue was started from.
+    queue_origin: Option<&'static str>,
+    /// Tracks added from elsewhere (play next, a click that keeps the queue),
+    /// with where they came from, until they play.
+    track_origins: HashMap<String, &'static str>,
+    /// The current track came back from the last session and has not played.
+    restored: bool,
     resume_position: Duration,
     current: Option<usize>,
     error: Option<String>,
@@ -107,6 +133,7 @@ impl Playback {
     }
 
     fn restore(&mut self, saved: RestoredQueue) {
+        self.restored = true;
         self.queue = saved.tracks.into();
         self.smart_shuffle = saved.smart_shuffle;
         self.current = Some(saved.index);
@@ -129,17 +156,39 @@ impl Playback {
         }
     }
 
-    fn start(&mut self, index: usize, source: &'static str, position: Duration) -> bool {
+    /// Starts a new queue from `origin`, forgetting per-track origins.
+    fn begin_queue(&mut self, origin: &'static str) {
+        self.queue_origin = Some(origin);
+        self.track_origins.clear();
+        self.restored = false;
+    }
+
+    fn start(&mut self, index: usize, how: Transition, position: Duration) -> bool {
+        let ended_at = self.audio.player.is_some().then(|| self.position());
         let Some(track) = self.queue.get(index) else {
             return false;
         };
         let switched_at = Instant::now();
         match self.audio.play(track, position) {
             Ok(seek_failed) => {
+                let restoring = std::mem::take(&mut self.restored) && self.current == Some(index);
+                let origin = self
+                    .track_origins
+                    .remove(&track.filename)
+                    .or(self.queue_origin);
                 if let Some(stats) = &mut self.stats {
-                    stats.checkpoint(switched_at, true);
+                    stats.finish(switched_at, how.exit, ended_at);
                     if !self.external_queue {
-                        stats.start(&track.filename, self.audio.duration, source);
+                        stats.start(
+                            &track.filename,
+                            self.audio.duration,
+                            ListenStart {
+                                source: how.source,
+                                origin,
+                                entry: if restoring { "restore" } else { how.entry },
+                                position,
+                            },
+                        );
                     }
                 }
                 self.current = Some(index);
@@ -158,18 +207,22 @@ impl Playback {
     fn advance(&mut self) {
         if let Some(current) = self.current {
             for index in current + 1..self.queue.len() {
-                let source = if self.smart_shuffle {
-                    "shuffle"
-                } else {
-                    "linear"
+                let how = Transition {
+                    source: if self.smart_shuffle {
+                        "shuffle"
+                    } else {
+                        "linear"
+                    },
+                    entry: "auto",
+                    exit: Some("complete"),
                 };
-                if self.start(index, source, Duration::ZERO) {
+                if self.start(index, how, Duration::ZERO) {
                     return;
                 }
             }
         }
         if let Some(stats) = &mut self.stats {
-            stats.checkpoint(Instant::now(), true);
+            stats.finish(Instant::now(), Some("complete"), None);
         }
         self.audio.player = None;
         self.scrub_changed = None;
@@ -695,6 +748,10 @@ impl Desktop {
             self.restart(window, cx);
             return;
         }
+        let origin = self.play_origin(cx);
+        self.playback
+            .track_origins
+            .insert(track.filename.clone(), origin);
         let queue = queue_local_track(
             &self.playback.queue,
             Some(current),
@@ -703,7 +760,8 @@ impl Desktop {
             &self.saved.merged,
         );
         let previous = std::mem::replace(&mut self.playback.queue, queue.into());
-        if self.play_at(current + 1, Duration::ZERO, window, cx) {
+        let how = Transition::manual("tap", Some("replace"));
+        if self.play_at(current + 1, Duration::ZERO, how, window, cx) {
             self.shuffle.reordering = None;
         } else {
             self.playback.queue = previous;
@@ -723,7 +781,11 @@ impl Desktop {
         let previous = std::mem::replace(&mut self.playback.queue, queue);
         let external =
             std::mem::replace(&mut self.playback.external_queue, self.page == Page::Folder);
-        if self.playback.start(index, "manual", Duration::ZERO) {
+        let origin = self.play_origin(cx);
+        let previous_origin = self.playback.queue_origin;
+        self.playback.begin_queue(origin);
+        let how = Transition::manual("tap", Some("replace"));
+        if self.playback.start(index, how, Duration::ZERO) {
             self.shuffle.reordering = None;
             self.playback.smart_shuffle = false;
             self.queue_scroll.scroll_to_item(0, ScrollStrategy::Top);
@@ -731,9 +793,22 @@ impl Desktop {
         } else {
             self.playback.queue = previous;
             self.playback.external_queue = external;
+            self.playback.queue_origin = previous_origin;
         }
         self.tick(window, cx);
         cx.notify();
+    }
+
+    /// The surface a click plays from, for the taste model.
+    fn play_origin(&self, cx: &App) -> &'static str {
+        if !self.search.read(cx).value().trim().is_empty() {
+            return "search";
+        }
+        match self.page {
+            Page::Favorites | Page::Playlist(_) => "playlist",
+            Page::MusicFolder(_) | Page::Folder => "folder",
+            Page::Library | Page::Settings => "library",
+        }
     }
 
     fn toggle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -746,13 +821,16 @@ impl Desktop {
                 }
             } else {
                 player.pause();
+                let position = self.playback.position();
                 if let Some(stats) = &mut self.playback.stats {
-                    stats.checkpoint(now, false);
+                    stats.pause();
+                    stats.checkpoint(now, false, Some(position));
                 }
                 self.checkpoint(cx);
             }
         } else if let Some(index) = self.playback.current {
-            self.play_at(index, self.playback.resume_position, window, cx);
+            let position = self.playback.resume_position;
+            self.play_at(index, position, Transition::manual("tap", None), window, cx);
         } else if !self.visible.is_empty() {
             self.play_visible_queue(0, window, cx);
         }
@@ -765,7 +843,8 @@ impl Desktop {
             return;
         };
         if self.playback.audio.player.is_none() {
-            self.play_at(index, Duration::ZERO, window, cx);
+            let how = Transition::manual("tap", Some("replace"));
+            self.play_at(index, Duration::ZERO, how, window, cx);
             return;
         }
         self.seek_to(Duration::ZERO, window, cx);
@@ -782,7 +861,8 @@ impl Desktop {
         };
         match current.checked_sub(1) {
             Some(index) if self.playback.position() < RESTART_AFTER => {
-                self.play_at(index, Duration::ZERO, window, cx);
+                let how = Transition::manual("previous", Some("previous"));
+                self.play_at(index, Duration::ZERO, how, window, cx);
             }
             _ => self.restart(window, cx),
         }
@@ -790,7 +870,8 @@ impl Desktop {
 
     fn next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if let Some(index) = self.playback.current {
-            self.play_at(index + 1, Duration::ZERO, window, cx);
+            let how = Transition::manual("next", Some("next"));
+            self.play_at(index + 1, Duration::ZERO, how, window, cx);
         }
     }
 
@@ -798,11 +879,12 @@ impl Desktop {
         &mut self,
         index: usize,
         position: Duration,
+        how: Transition,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
         self.shuffle.starting = None;
-        let started = self.playback.start(index, "manual", position);
+        let started = self.playback.start(index, how, position);
         if started {
             self.queue_scroll.scroll_to_item(0, ScrollStrategy::Top);
             self.checkpoint(cx);
@@ -1031,10 +1113,16 @@ impl Desktop {
             .duration
             .map_or(target, |duration| target.min(duration));
         if let Some(player) = &self.playback.audio.player {
+            let from = self.playback.audio.position();
             self.playback.error = player
                 .try_seek(target)
                 .err()
                 .map(|_| labels::SEEK_ERROR.to_owned());
+            if self.playback.error.is_none()
+                && let Some(stats) = &mut self.playback.stats
+            {
+                stats.seek(from, target);
+            }
         } else {
             self.playback.resume_position = target;
         }

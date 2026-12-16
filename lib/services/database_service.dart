@@ -6,9 +6,11 @@ import 'package:flutter/foundation.dart';
 import '../data/rust/native_database.dart';
 import '../data/repositories/search_index_repository.dart';
 import '../domain/models/listening_insights.dart';
+import '../domain/models/play_source.dart';
 import '../domain/models/youtube_playlist_link.dart';
 import '../domain/services/fun_stats_export.dart';
 import '../domain/services/insights_builder.dart';
+import '../domain/services/taste_model.dart';
 import '../models/playlist.dart';
 import '../models/queue_snapshot.dart';
 import '../models/song.dart';
@@ -1527,16 +1529,7 @@ class DatabaseService {
 
   /// Full event stream for the smart taste model, grouped by session so burst
   /// and co-play detection can walk it in one pass. Timestamps are epoch seconds.
-  Future<
-      List<
-          ({
-            String filename,
-            double timestamp,
-            double ratio,
-            double secondsPlayed,
-            String? sessionId,
-            String? source,
-          })>> getTasteEvents({int sinceDays = 365}) async {
+  Future<List<PlaySignal>> getTasteEvents({int sinceDays = 365}) async {
     await _ensureInitialized();
     if (_statsDatabase == null) return [];
     try {
@@ -1546,31 +1539,36 @@ class DatabaseService {
           1000.0;
       final results = await playbackRows(_statsDatabase!, 'taste', [cutoff]);
 
-      final events = <({
-        String filename,
-        double timestamp,
-        double ratio,
-        double secondsPlayed,
-        String? sessionId,
-        String? source,
-      })>[];
+      double? real(Object? value) => (value as num?)?.toDouble();
+      final events = <PlaySignal>[];
       for (final r in results) {
         final filename = r['song_filename'] as String?;
-        final timestamp = (r['timestamp'] as num?)?.toDouble();
+        final timestamp = real(r['timestamp']);
         if (filename == null || timestamp == null) continue;
 
-        final duration = (r['duration_played'] as num?)?.toDouble() ?? 0.0;
-        final totalLength = (r['total_length'] as num?)?.toDouble() ?? 0.0;
-        final ratio = (r['play_ratio'] as num?)?.toDouble() ??
+        final duration = real(r['duration_played']) ?? 0.0;
+        final totalLength = real(r['total_length']) ?? 0.0;
+        final ratio = real(r['play_ratio']) ??
             (totalLength > 0 ? duration / totalLength : 0.0);
 
-        events.add((
+        events.add(PlaySignal(
           filename: filename,
           timestamp: timestamp,
           ratio: ratio,
           secondsPlayed: duration,
           sessionId: r['session_id'] as String?,
-          source: r['source'] as String?,
+          source: PlaySource.parse(r['source'] as String?),
+          origin: PlayOrigin.parse(r['origin'] as String?),
+          entry: PlayEntry.parse(r['entry'] as String?),
+          exit: PlayExit.parse(r['exit'] as String?),
+          startPosition: real(r['start_position']),
+          endPosition: real(r['end_position']),
+          trackLength: real(r['track_length']),
+          seekForward: real(r['seek_forward']) ?? 0.0,
+          seekBack: real(r['seek_back']) ?? 0.0,
+          seekCount: (r['seek_count'] as num?)?.toInt() ?? 0,
+          pauseCount: (r['pause_count'] as num?)?.toInt() ?? 0,
+          tzOffsetMinutes: (r['tz_offset'] as num?)?.toInt(),
         ));
       }
       return events;

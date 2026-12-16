@@ -154,7 +154,10 @@ impl Library {
             .collect();
         let last = current.and_then(|index| queue.get(index));
         let last_artist = last.map(|track| artist_key(&track.artist, &track.filename));
+        let offset = crate::listening::local_offset_minutes() as f64 * 60.0;
+        let daypart = ((now + offset).rem_euclid(86_400.0) / 21_600.0) as u64;
         let request = json!({
+            "daypart": daypart,
             "pool": pool,
             "taste": snapshot,
             "familiarity": 1.0 - settings.discovery_level,
@@ -244,6 +247,7 @@ impl Library {
             genres: &genres,
             added_files,
             added_times,
+            fallback_offset: Some(crate::listening::local_offset_minutes()),
         };
         for row in read_rows(&self.stats, TASTE_SQL, [now - 365.0 * 86_400.0])? {
             let (Some(filename), Some(timestamp)) =
@@ -267,28 +271,9 @@ impl Library {
                     inputs.sessions.len() - 1
                 })
             });
-            let seconds = row["duration_played"].as_f64().unwrap_or_default();
-            let length = row["total_length"].as_f64().unwrap_or_default();
-            inputs.events.push(Event {
-                file,
-                timestamp,
-                seconds,
-                session,
-                ratio: row["play_ratio"].as_f64().unwrap_or_else(|| {
-                    if length > 0.0 {
-                        seconds / length
-                    } else {
-                        0.0
-                    }
-                }),
-                source: match row["source"].as_str() {
-                    Some("manual") => 1,
-                    Some("shuffle") => 2,
-                    Some("queued") => 3,
-                    Some("linear") => 4,
-                    _ => 0,
-                },
-            });
+            inputs
+                .events
+                .push(Event::from_row(&row, file, session, timestamp));
         }
         Ok(taste::build(inputs, false))
     }

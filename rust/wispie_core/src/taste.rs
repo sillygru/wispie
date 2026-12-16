@@ -6,23 +6,26 @@
 //! library-sized history would otherwise pay for JSON on both sides.
 
 use crate::affinity::decay_factor;
+use crate::taste_listen::{interpret, trajectory};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 
 const NEGATIVE_CAP: f64 = 3.0;
-const FULL_LISTEN_RATIO: f64 = 0.85;
-const SHORT_LISTEN_SECONDS: f64 = 3.0;
-const LONG_LISTEN_SECONDS: f64 = 240.0;
-const BURST_WINDOW_SECONDS: f64 = 90.0;
-const FORGIVENESS_FACTOR: f64 = 0.3;
-const REPLAY_BONUS: f64 = 0.5;
 const CO_PLAY_TOP: usize = 20;
 const ARTIST_CO_PLAY_TOP: usize = 10;
 const FRESHNESS_MIN_LIBRARY_AGE_DAYS: f64 = 30.0;
 const FRESHNESS_WINDOW_DAYS: f64 = 90.0;
+/// Positive mass a song or artist needs before its hours mean anything.
+const DAYPART_MIN_MASS: f64 = 1.5;
+const DAYPART_PRIOR: f64 = 2.0;
+const DAYPARTS: usize = 4;
 
 /// filename u32 | timestamp f64 | ratio f64 | seconds f64 | session u32 | source u8
-const STRIDE: usize = 33;
+const LEGACY_STRIDE: usize = 33;
+/// The legacy row, then origin u8 | entry u8 | exit u8 | start f32 | end f32 |
+/// length f32 | seek forward f32 | seek back f32 | seeks u16 | pauses u16 |
+/// tz offset i16 (i16::MIN when unknown) | 2 bytes padding.
+const CONTEXT_STRIDE: usize = 64;
 const NO_SESSION: u32 = u32::MAX;
 
 /// Normalized artist key. Untagged songs get a per-file key so they never pool.
@@ -93,13 +96,40 @@ fn strings(payload: &Value, key: &str) -> Result<Vec<String>, String> {
     }
 }
 
-pub(crate) struct Event {
-    pub file: usize,
-    pub timestamp: f64,
-    pub ratio: f64,
-    pub seconds: f64,
-    pub session: Option<usize>,
-    pub source: u8,
+pub(crate) use crate::taste_listen::{Context, Event};
+
+impl Event {
+    /// One `TASTE_SQL` row. `file` and `session` index the caller's tables.
+    pub(crate) fn from_row(
+        row: &Value,
+        file: usize,
+        session: Option<usize>,
+        timestamp: f64,
+    ) -> Self {
+        let seconds = row["duration_played"].as_f64().unwrap_or_default();
+        let length = row["total_length"].as_f64().unwrap_or_default();
+        Self {
+            file,
+            timestamp,
+            seconds,
+            session,
+            ratio: row["play_ratio"].as_f64().unwrap_or_else(|| {
+                if length > 0.0 {
+                    seconds / length
+                } else {
+                    0.0
+                }
+            }),
+            source: match row["source"].as_str() {
+                Some("manual") => 1,
+                Some("shuffle") => 2,
+                Some("queued") => 3,
+                Some("linear") => 4,
+                _ => 0,
+            },
+            context: Context::from_row(row),
+        }
+    }
 }
 
 pub(crate) struct Inputs<'a> {
@@ -111,6 +141,9 @@ pub(crate) struct Inputs<'a> {
     pub genres: &'a Value,
     pub added_files: Vec<String>,
     pub added_times: Vec<f64>,
+    /// Minutes east of UTC assumed for rows recorded without an offset, so
+    /// older history still has a time of day.
+    pub fallback_offset: Option<i32>,
 }
 
 pub fn run(payload: &Value, bytes: &[u8]) -> Result<Value, String> {
@@ -126,7 +159,13 @@ pub fn run(payload: &Value, bytes: &[u8]) -> Result<Value, String> {
         .get("eventCount")
         .and_then(Value::as_u64)
         .unwrap_or(0) as usize;
-    let rows_len = count * STRIDE;
+    let stride = match payload.get("stride").and_then(Value::as_u64) {
+        None => LEGACY_STRIDE,
+        Some(value) if value as usize == LEGACY_STRIDE => LEGACY_STRIDE,
+        Some(value) if value as usize == CONTEXT_STRIDE => CONTEXT_STRIDE,
+        Some(_) => return Err("unsupported taste event stride".to_string()),
+    };
+    let rows_len = count * stride;
     if rows_len > bytes.len() {
         return Err("taste event payload is shorter than eventCount".to_string());
     }
@@ -136,7 +175,7 @@ pub fn run(payload: &Value, bytes: &[u8]) -> Result<Value, String> {
     }
 
     let mut events: Vec<Event> = Vec::with_capacity(count);
-    for row in rows.as_chunks::<STRIDE>().0 {
+    for row in rows.chunks_exact(stride) {
         let file = u32::from_le_bytes(row[0..4].try_into().unwrap()) as usize;
         if file >= filenames.len() {
             return Err("taste event filename index is out of range".to_string());
@@ -158,6 +197,11 @@ pub fn run(payload: &Value, bytes: &[u8]) -> Result<Value, String> {
             seconds: f64::from_le_bytes(row[20..28].try_into().unwrap()),
             session,
             source: row[32],
+            context: if stride == CONTEXT_STRIDE {
+                context_from(row)
+            } else {
+                Context::default()
+            },
         });
     }
 
@@ -176,9 +220,33 @@ pub fn run(payload: &Value, bytes: &[u8]) -> Result<Value, String> {
                 .iter()
                 .map(|chunk| f64::from_le_bytes(*chunk))
                 .collect(),
+            fallback_offset: payload
+                .get("tzOffset")
+                .and_then(Value::as_i64)
+                .filter(|offset| offset.abs() <= 1440)
+                .map(|offset| offset as i32),
         },
         true,
     ))
+}
+
+fn context_from(row: &[u8]) -> Context {
+    let real = |at: usize| f32::from_le_bytes(row[at..at + 4].try_into().unwrap()) as f64;
+    let short = |at: usize| u16::from_le_bytes(row[at..at + 2].try_into().unwrap());
+    let offset = i16::from_le_bytes(row[60..62].try_into().unwrap());
+    Context {
+        origin: row[33],
+        entry: row[34],
+        exit: row[35],
+        start: real(36),
+        end: real(40),
+        length: real(44),
+        seek_forward: real(48).max(0.0),
+        seek_back: real(52).max(0.0),
+        // Pauses (bytes 58..60) are stored for insights, not read as taste.
+        seek_count: short(56) as u32,
+        tz_offset: (offset != i16::MIN).then_some(offset as i32),
+    }
 }
 
 pub(crate) fn build(inputs: Inputs<'_>, columnar: bool) -> Value {
@@ -191,6 +259,7 @@ pub(crate) fn build(inputs: Inputs<'_>, columnar: bool) -> Value {
         genres,
         added_files,
         added_times,
+        fallback_offset,
     } = inputs;
     events.sort_by(|a, b| {
         let left = a.session.map(|i| sessions[i].as_str()).unwrap_or("");
@@ -199,25 +268,7 @@ pub(crate) fn build(inputs: Inputs<'_>, columnar: bool) -> Value {
             .then_with(|| a.timestamp.total_cmp(&b.timestamp))
     });
     let count = events.len();
-
-    let mut ratio = vec![0.0; count];
-    let mut seconds = vec![0.0; count];
-    let mut quality = vec![0.0; count];
-    for (index, event) in events.iter().enumerate() {
-        let value = event.ratio.clamp(0.0, 1.0);
-        let played = event.seconds;
-        let mut q = base_quality(value);
-        if played >= LONG_LISTEN_SECONDS {
-            q = q.max(0.6);
-        }
-        ratio[index] = value;
-        seconds[index] = played;
-        quality[index] = q;
-    }
-
-    let burst = burst_flags(&events, &quality);
-    let forgiven = forgiveness_flags(&events, &quality, &ratio);
-    let replay = replay_flags(&events, &ratio);
+    let readings = interpret(&events, fallback_offset);
     let artist_of: Vec<String> = filenames
         .iter()
         .enumerate()
@@ -234,64 +285,81 @@ pub(crate) fn build(inputs: Inputs<'_>, columnar: bool) -> Value {
     let mut artists_ledger = ArtistLedger::default();
     let mut co_raw: HashMap<usize, HashMap<usize, f64>> = HashMap::new();
     let mut artist_co_raw: HashMap<usize, HashMap<usize, f64>> = HashMap::new();
+    let mut global_daypart = [0.0; DAYPARTS];
+    let mut previous_live: Option<usize> = None;
 
     for index in 0..count {
         let event = &events[index];
+        let reading = &readings[index];
+        if index > 0 && events[index - 1].session != event.session {
+            previous_live = None;
+        }
+        if !reading.live() {
+            continue;
+        }
         let decay = decay_at((now - event.timestamp) / 86400.0);
-        let q = quality[index];
-
-        let weight = if q > 0.0 {
-            q * positive_source_multiplier(event.source)
-        } else if q < 0.0 {
-            let mut multiplier = negative_source_multiplier(event.source);
-            if seconds[index] < SHORT_LISTEN_SECONDS {
-                multiplier *= 0.1;
-            }
-            if burst[index] {
-                multiplier *= 0.15;
-            }
-            if forgiven[index] {
-                multiplier *= FORGIVENESS_FACTOR;
-            }
-            q * multiplier
-        } else {
-            0.0
-        };
-
         let slot = artists_ledger.slot(&artist_of[event.file]);
         song_credited[event.file] = true;
-        songs[event.file].add(weight, event.timestamp, &decay, true);
-        artists_ledger.accs[slot].add(weight, event.timestamp, &decay, true);
-        if replay[index] {
-            songs[event.file].add(REPLAY_BONUS, event.timestamp, &decay, false);
-            artists_ledger.accs[slot].add(REPLAY_BONUS, event.timestamp, &decay, false);
+        songs[event.file].add(reading.weight, event.timestamp, &decay, true);
+        artists_ledger.accs[slot].add(reading.weight, event.timestamp, &decay, true);
+        if reading.bonus > 0.0 {
+            songs[event.file].add(reading.bonus, event.timestamp, &decay, false);
+            artists_ledger.accs[slot].add(reading.bonus, event.timestamp, &decay, false);
+        }
+        songs[event.file].intent += reading.intent * decay.long;
+        artists_ledger.accs[slot].intent += reading.intent * decay.long;
+        if let Some(outcome) = reading.outcome {
+            songs[event.file].outcomes.push((event.timestamp, outcome));
+            artists_ledger.accs[slot]
+                .outcomes
+                .push((event.timestamp, outcome));
+        }
+        if let (Some(hour), true) = (reading.local_hour, reading.weight > 0.0) {
+            let part = ((hour / 6.0) as usize).min(DAYPARTS - 1);
+            let mass = reading.weight * decay.long;
+            songs[event.file].daypart[part] += mass;
+            artists_ledger.accs[slot].daypart[part] += mass;
+            global_daypart[part] += mass;
         }
 
-        if index > 0
-            && event.session.is_some()
-            && events[index - 1].session == event.session
-            && quality[index - 1] >= 0.5
-            && q >= 0.5
-            && decay.trend > 0.0
-        {
-            let previous = &events[index - 1];
-            if previous.file != event.file {
-                *co_raw
-                    .entry(previous.file)
-                    .or_default()
-                    .entry(event.file)
-                    .or_insert(0.0) += decay.trend;
-            }
-            let previous_artist = artists_ledger.slot(&artist_of[previous.file]);
-            if previous_artist != slot {
-                *artist_co_raw
-                    .entry(previous_artist)
-                    .or_default()
-                    .entry(slot)
-                    .or_insert(0.0) += decay.trend;
+        if let Some(previous_index) = previous_live {
+            let previous = &events[previous_index];
+            if event.session.is_some()
+                && readings[previous_index].quality >= 0.5
+                && reading.quality >= 0.5
+                && decay.trend > 0.0
+            {
+                if previous.file != event.file {
+                    *co_raw
+                        .entry(previous.file)
+                        .or_default()
+                        .entry(event.file)
+                        .or_insert(0.0) += decay.trend;
+                }
+                let previous_artist = artists_ledger.slot(&artist_of[previous.file]);
+                if previous_artist != slot {
+                    *artist_co_raw
+                        .entry(previous_artist)
+                        .or_default()
+                        .entry(slot)
+                        .or_insert(0.0) += decay.trend;
+                }
             }
         }
+        previous_live = Some(index);
     }
+
+    for acc in songs.iter_mut().chain(artists_ledger.accs.iter_mut()) {
+        acc.settle(now);
+    }
+    let global_total: f64 = global_daypart.iter().sum();
+    let global_share = global_daypart.map(|mass| {
+        if global_total > 0.0 {
+            mass / global_total
+        } else {
+            0.25
+        }
+    });
 
     let artist_keys = artists_ledger.names.clone();
     let mut song_order: Vec<usize> = Vec::new();
@@ -330,6 +398,9 @@ pub(crate) fn build(inputs: Inputs<'_>, columnar: bool) -> Value {
                         "saturation": song.saturation,
                         "skipRate": song.skip_rate(),
                         "playCount": song.play_count,
+                        "momentum": song.momentum,
+                        "intentMass": song.intent,
+                        "daypart": daypart_json(song.daypart_lift(&global_share)),
                     }),
                 )
             })
@@ -344,6 +415,8 @@ pub(crate) fn build(inputs: Inputs<'_>, columnar: bool) -> Value {
                     json!({
                         "trendMass": artist.trend_mass(),
                         "longMass": artist.long_mass(),
+                        "momentum": artist.momentum,
+                        "daypart": daypart_json(artist.daypart_lift(&global_share)),
                     }),
                 )
             })
@@ -369,6 +442,9 @@ pub(crate) fn build(inputs: Inputs<'_>, columnar: bool) -> Value {
             "saturation": song_order.iter().map(|i| json!(songs[*i].saturation)).collect::<Vec<_>>(),
             "skipRate": song_order.iter().map(|i| json!(songs[*i].skip_rate())).collect::<Vec<_>>(),
             "playCount": song_order.iter().map(|i| json!(songs[*i].play_count)).collect::<Vec<_>>(),
+            "momentum": song_order.iter().map(|i| json!(songs[*i].momentum)).collect::<Vec<_>>(),
+            "intentMass": song_order.iter().map(|i| json!(songs[*i].intent)).collect::<Vec<_>>(),
+            "daypart": song_order.iter().map(|i| daypart_json(songs[*i].daypart_lift(&global_share))).collect::<Vec<_>>(),
             "lastPlayed": song_order.iter().map(|i| if songs[*i].last_played.is_finite() {
                 json!(songs[*i].last_played)
             } else {
@@ -379,120 +455,14 @@ pub(crate) fn build(inputs: Inputs<'_>, columnar: bool) -> Value {
             "keys": artists_ledger.names,
             "trendMass": artists_ledger.accs.iter().map(|acc| json!(acc.trend_mass())).collect::<Vec<_>>(),
             "longMass": artists_ledger.accs.iter().map(|acc| json!(acc.long_mass())).collect::<Vec<_>>(),
+            "momentum": artists_ledger.accs.iter().map(|acc| json!(acc.momentum)).collect::<Vec<_>>(),
+            "daypart": artists_ledger.accs.iter().map(|acc| daypart_json(acc.daypart_lift(&global_share))).collect::<Vec<_>>(),
         },
         "coPlay": top_normalized(co_raw, &filenames, CO_PLAY_TOP),
         "artistCoPlay": top_normalized(artist_co_raw, &artist_keys, ARTIST_CO_PLAY_TOP),
         "newness": { "filenames": fresh_names, "values": fresh_scores },
         "genreMass": genre_mass,
     })
-}
-
-/// Base evidence of one play from how much of it was heard.
-fn base_quality(ratio: f64) -> f64 {
-    if ratio >= FULL_LISTEN_RATIO {
-        return 1.0;
-    }
-    if ratio >= 0.5 {
-        return 0.5 + 0.5 * (ratio - 0.5) / 0.35;
-    }
-    if ratio >= 0.25 {
-        return 0.5 * (ratio - 0.25) / 0.25;
-    }
-    -1.0
-}
-
-/// Skips that are one of at least three within 90 s in the same session.
-/// Events are sorted by session then time, so a two-pointer window suffices.
-fn burst_flags(events: &[Event], quality: &[f64]) -> Vec<bool> {
-    let mut burst = vec![false; events.len()];
-    let mut group_start = 0;
-    while group_start < events.len() {
-        let mut group_end = group_start + 1;
-        while group_end < events.len() && events[group_end].session == events[group_start].session {
-            group_end += 1;
-        }
-        if events[group_start].session.is_some() {
-            let skips: Vec<usize> = (group_start..group_end)
-                .filter(|index| quality[*index] < 0.0)
-                .collect();
-            let mut low = 0usize;
-            let mut high: isize = -1;
-            for index in 0..skips.len() {
-                let stamp = events[skips[index]].timestamp;
-                while high + 1 < skips.len() as isize
-                    && events[skips[(high + 1) as usize]].timestamp <= stamp + BURST_WINDOW_SECONDS
-                {
-                    high += 1;
-                }
-                while low < skips.len()
-                    && events[skips[low]].timestamp < stamp - BURST_WINDOW_SECONDS
-                {
-                    low += 1;
-                }
-                if high - low as isize >= 2 {
-                    burst[skips[index]] = true;
-                }
-            }
-        }
-        group_start = group_end;
-    }
-    burst
-}
-
-/// A skip is forgiven if the same song was fully heard at some later time.
-fn forgiveness_flags(events: &[Event], quality: &[f64], ratio: &[f64]) -> Vec<bool> {
-    let mut forgiven = vec![false; events.len()];
-    let mut order: Vec<usize> = (0..events.len()).collect();
-    order.sort_by(|&a, &b| events[b].timestamp.total_cmp(&events[a].timestamp));
-    let mut completed_later: HashMap<usize, ()> = HashMap::new();
-    for index in order {
-        let file = events[index].file;
-        if quality[index] < 0.0 && completed_later.contains_key(&file) {
-            forgiven[index] = true;
-        }
-        if ratio[index] >= FULL_LISTEN_RATIO {
-            completed_later.insert(file, ());
-        }
-    }
-    forgiven
-}
-
-/// Marks the second full listen of a song within one session.
-fn replay_flags(events: &[Event], ratio: &[f64]) -> Vec<bool> {
-    let mut replay = vec![false; events.len()];
-    let mut completions: HashMap<(usize, usize), i32> = HashMap::new();
-    for (index, event) in events.iter().enumerate() {
-        let Some(session) = event.session else {
-            continue;
-        };
-        if ratio[index] < FULL_LISTEN_RATIO {
-            continue;
-        }
-        let count = completions.entry((session, event.file)).or_insert(0);
-        *count += 1;
-        if *count == 2 {
-            replay[index] = true;
-        }
-    }
-    replay
-}
-
-fn positive_source_multiplier(source: u8) -> f64 {
-    match source {
-        3 => 1.4, // queued
-        1 => 1.3, // manual
-        2 => 0.8, // shuffle
-        _ => 1.0,
-    }
-}
-
-fn negative_source_multiplier(source: u8) -> f64 {
-    match source {
-        2 => 1.0, // shuffle
-        3 => 0.5, // queued
-        1 => 0.3, // manual
-        _ => 0.6,
-    }
 }
 
 struct Decay {
@@ -551,6 +521,12 @@ struct Acc {
     total_w: f64,
     play_count: i64,
     last_played: f64,
+    /// Decayed strength of explicit, kept choices.
+    intent: f64,
+    /// (timestamp, -1..1) verdicts, in event order until `settle` sorts them.
+    outcomes: Vec<(f64, f64)>,
+    daypart: [f64; DAYPARTS],
+    momentum: f64,
 }
 
 impl Acc {
@@ -565,6 +541,10 @@ impl Acc {
             total_w: 0.0,
             play_count: 0,
             last_played: f64::NEG_INFINITY,
+            intent: 0.0,
+            outcomes: Vec::new(),
+            daypart: [0.0; DAYPARTS],
+            momentum: 0.0,
         }
     }
 
@@ -582,6 +562,49 @@ impl Acc {
         } else {
             0.0
         }
+    }
+
+    /// Reweighs accumulated evidence by where the listener is with it now.
+    ///
+    /// Decay alone keeps a favourite that is now skipped every time riding on
+    /// months of old completions, and keeps a once-skipped song that is now on
+    /// repeat dragged down by its old skips. The trajectory corrects both.
+    fn settle(&mut self, now: f64) {
+        self.outcomes.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let verdicts: Vec<f64> = self.outcomes.iter().map(|(_, value)| *value).collect();
+        let path = trajectory(&verdicts);
+        let latest = self.outcomes.last().map(|(stamp, _)| *stamp).unwrap_or(now);
+        let freshness = decay_factor(((now - latest) / 86400.0).max(0.0), 45.0);
+        self.momentum = path.momentum * freshness;
+        if path.samples >= 3 && path.recent < -0.25 {
+            let keep = (1.0 + 0.7 * path.recent * freshness).clamp(0.3, 1.0);
+            self.pos_long *= keep;
+            self.pos_trend *= keep;
+        }
+        if path.samples >= 2 && path.recent > 0.5 {
+            let keep = 1.0 - 0.6 * freshness;
+            self.neg_long *= keep;
+            self.neg_trend *= keep;
+            self.total_w -= self.skip_w * (1.0 - keep);
+            self.skip_w *= keep;
+        }
+        self.outcomes = Vec::new();
+    }
+
+    /// Lift per daypart against the listener's overall hours, or `None` when
+    /// there is too little to tell.
+    fn daypart_lift(&self, global: &[f64; DAYPARTS]) -> Option<[f64; DAYPARTS]> {
+        let total: f64 = self.daypart.iter().sum();
+        if total < DAYPART_MIN_MASS {
+            return None;
+        }
+        let mut lift = [1.0; DAYPARTS];
+        for part in 0..DAYPARTS {
+            let share = global[part].max(0.02);
+            let local = (self.daypart[part] + DAYPART_PRIOR * share) / (total + DAYPART_PRIOR);
+            lift[part] = (local / share).clamp(0.5, 2.0);
+        }
+        Some(lift)
     }
 
     fn add(&mut self, weight: f64, timestamp: f64, decay: &Decay, count_play: bool) {
@@ -603,6 +626,10 @@ impl Acc {
             self.last_played = self.last_played.max(timestamp);
         }
     }
+}
+
+fn daypart_json(lift: Option<[f64; DAYPARTS]>) -> Value {
+    lift.map_or(Value::Null, |values| json!(values))
 }
 
 fn top_normalized(

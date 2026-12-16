@@ -6,6 +6,7 @@ use std::{
 };
 
 use serde_json::Value;
+pub use wispie_core::listening::ListenStart;
 use wispie_core::listening::{ListeningSession, MAX_PENDING_EVENTS, write_events};
 
 use crate::{labels, library::library_directory, settings::Settings};
@@ -36,17 +37,37 @@ impl Stats {
         })
     }
 
-    pub fn start(&mut self, filename: &str, duration: Option<Duration>, source: &'static str) {
+    pub fn start(&mut self, filename: &str, duration: Option<Duration>, start: ListenStart) {
         if let Err(error) = self
             .session
-            .start(filename, duration, source, Instant::now())
+            .start(filename, duration, start, Instant::now())
         {
             eprintln!("{} {error}", labels::STATS_ERROR);
         }
     }
 
-    pub fn checkpoint(&mut self, now: Instant, terminal: bool) {
-        if let Some(event) = self.session.checkpoint(now, terminal)
+    /// Writes what has been heard; `terminal` closes the listen without an exit.
+    pub fn checkpoint(&mut self, now: Instant, terminal: bool, position: Option<Duration>) {
+        let event = self.session.checkpoint(now, terminal, position);
+        self.send(event);
+    }
+
+    /// Closes the listen with how it ended and where the playhead stood.
+    pub fn finish(&mut self, now: Instant, exit: Option<&'static str>, position: Option<Duration>) {
+        let event = self.session.finish(now, exit, position);
+        self.send(event);
+    }
+
+    pub fn seek(&mut self, from: Duration, to: Duration) {
+        self.session.seek(from, to);
+    }
+
+    pub fn pause(&mut self) {
+        self.session.pause();
+    }
+
+    fn send(&self, event: Option<Value>) {
+        if let Some(event) = event
             && let Some(sender) = &self.sender
             && let Err(error) = sender.send(event)
         {
@@ -65,7 +86,7 @@ impl Stats {
 
 impl Drop for Stats {
     fn drop(&mut self) {
-        self.checkpoint(Instant::now(), true);
+        self.checkpoint(Instant::now(), true, None);
         self.sender.take();
         if let Some(writer) = self.writer.take() {
             let _ = writer.join();

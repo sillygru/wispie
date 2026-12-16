@@ -82,6 +82,17 @@ fn entity(name: &str) -> Result<Entity, String> {
                 "source",
                 "queue_id",
                 "artist",
+                "origin",
+                "entry",
+                "exit",
+                "start_position",
+                "end_position",
+                "track_length",
+                "seek_count",
+                "seek_forward",
+                "seek_back",
+                "pause_count",
+                "tz_offset",
             ],
         ),
         "settings" => ("sync_setting_meta", &["key"], &[]),
@@ -618,7 +629,22 @@ fn merge_play(name: &str, a: &Value, b: &Value) -> Value {
         .then_with(|| compare_text(&name_key(b), &name_key(a)))
         .is_gt();
     let (winner, other) = if incoming_wins { (b, a) } else { (a, b) };
-    json!({
+    // The copy that heard more of the listen saw how it ended.
+    let (fuller, shorter) = if b["duration_played"].as_f64().unwrap_or_default()
+        > a["duration_played"].as_f64().unwrap_or_default()
+    {
+        (b, a)
+    } else {
+        (a, b)
+    };
+    let either = |first: &Value, second: &Value, col: &str| {
+        if first[col].is_null() {
+            second[col].clone()
+        } else {
+            first[col].clone()
+        }
+    };
+    let mut merged = json!({
         "session_id": winner["session_id"], "song_filename": winner["song_filename"],
         "timestamp": max("timestamp"), "duration_played": duration, "total_length": total,
         "play_ratio": if total > 0.0 { (duration / total).min(1.0) } else { max("play_ratio") },
@@ -626,7 +652,27 @@ fn merge_play(name: &str, a: &Value, b: &Value) -> Value {
         "source": text("source", None, false),
         "queue_id": winner["queue_id"].as_str().or_else(|| other["queue_id"].as_str()),
         "artist": text("artist", None, false),
-    })
+    });
+    for col in [
+        "origin",
+        "entry",
+        "start_position",
+        "track_length",
+        "tz_offset",
+    ] {
+        merged[col] = either(winner, other, col);
+    }
+    for col in ["exit", "end_position"] {
+        merged[col] = either(fuller, shorter, col);
+    }
+    for col in ["seek_count", "seek_forward", "seek_back", "pause_count"] {
+        merged[col] = match (a[col].as_f64(), b[col].as_f64()) {
+            (Some(left), Some(right)) if left >= right => a[col].clone(),
+            (Some(_), Some(_)) | (None, Some(_)) => b[col].clone(),
+            _ => a[col].clone(),
+        };
+    }
+    merged
 }
 
 const APPLY_ENTITIES: [(&str, &str, bool); 13] = [

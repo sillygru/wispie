@@ -38,6 +38,7 @@ import '../components/app_icon.dart';
 import '../widgets/header_shuffle_button.dart';
 import '../tokens/app_icons.dart';
 import '../utils/wide_layout.dart';
+import '../../domain/models/play_source.dart';
 
 final _homeSortedSongsProvider = FutureProvider.autoDispose
     .family<({List<Song> source, List<Song> sorted}), SongSortOrder>(
@@ -143,6 +144,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         song,
         contextQueue: contextQueue,
         playlistId: audioManager.currentPlaylistId,
+        origin: PlayOrigin.home,
       ),
       child: Row(
         children: [
@@ -362,6 +364,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         playlistId: snapshot.source,
                         forceLinear: true,
                         clearCurrentSong: true,
+                        origin: PlayOrigin.history,
                       );
                       appSnack(
                         context,
@@ -772,6 +775,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                               song,
                               contextQueue: sortedSongs,
                               playlistId: audioManager.currentPlaylistId,
+                              origin: PlayOrigin.library,
                             ),
                           );
                         }, childCount: sortedSongs.length),

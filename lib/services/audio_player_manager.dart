@@ -276,6 +276,31 @@ class AudioPlayerManager extends WidgetsBindingObserver {
   double _backgroundDuration = 0.0;
   AppLifecycleState _appLifecycleState = AppLifecycleState.resumed;
 
+  // Context of the listen now playing, written with each of its stats rows so
+  // the taste model can tell a mis-tap or a closed app from a real skip.
+  PlayOrigin? _listenOrigin;
+  PlayEntry? _listenEntry;
+  double? _listenStartSec;
+  double _listenPlayedSec = 0;
+  int _listenSeekCount = 0;
+  double _listenSeekForward = 0;
+  double _listenSeekBack = 0;
+  int _listenPauseCount = 0;
+  int? _listenIndex;
+
+  /// The surface the live queue was started from, for entries not tagged with
+  /// their own origin.
+  PlayOrigin? _queueOrigin;
+  final Map<String, PlayOrigin> _itemOrigin = {};
+
+  /// What the user just asked for, consumed by the next track change.
+  _ListenIntent? _pendingIntent;
+  DateTime? _lastAutoAdvanceAt;
+  _SeekMark? _lastSeek;
+  bool _suppressSeekTracking = false;
+  static const Duration _intentWindow = Duration(seconds: 8);
+  static const Duration _causeWindow = Duration(seconds: 3);
+
   final ValueNotifier<bool> shuffleNotifier = ValueNotifier(false);
   final ValueNotifier<ShuffleState> shuffleStateNotifier = ValueNotifier(
     const ShuffleState(),
@@ -419,10 +444,12 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       // pausing alone would let those through.
       await _player.setVolume(0);
       await _player.pause();
+      _suppressSeekTracking = true;
       await _player.seek(Duration.zero);
     } catch (e) {
       debugPrint('AudioPlayerManager: failed to park the queue: $e');
     }
+    _suppressSeekTracking = false;
     _holdMutedUntilNextTrack = false;
     _isFadingOut = false;
     _parking = false;
@@ -604,12 +631,15 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     await save;
   }
 
+  /// Plays [song] because the listener picked it. [origin] is the surface it
+  /// was picked from, which the taste model reads as how deliberate it was.
   Future<void> playSong(
     Song song, {
     List<Song>? contextQueue,
     String? playlistId,
     bool startPlaying = true,
     bool forceLinear = false,
+    PlayOrigin? origin,
   }) =>
       _runSerializedQueueMutation(() async {
         await _playSong(
@@ -618,6 +648,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
           playlistId: playlistId,
           startPlaying: startPlaying,
           forceLinear: forceLinear,
+          origin: origin,
         );
       });
 
@@ -627,6 +658,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     String? playlistId,
     bool startPlaying = true,
     bool forceLinear = false,
+    PlayOrigin? origin,
   }) async {
     _resetFading();
     await _player.setShuffleModeEnabled(false);
@@ -653,6 +685,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     }
 
     _rememberedUpcomingIds = null;
+    if (startPlaying) _announceIntent(PlayEntry.tap, PlayExit.replace);
 
     bool usedContextQueue = false;
     if (_effectiveQueue.isEmpty) {
@@ -668,6 +701,8 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       final originalIdx = _originalQueue.indexWhere(
         (item) => item.song.filename == song.filename,
       );
+      _queueOrigin = origin;
+      _tagSource(_originalQueue[originalIdx].queueId, PlaySource.manual);
 
       if (_shuffleState.config.enabled && !forceLinear) {
         final otherItems = List<QueueItem>.from(_originalQueue)
@@ -705,6 +740,8 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     final targetIndex = (currentIndex + 1).clamp(0, _effectiveQueue.length);
 
     final duplicate = QueueItem(song: song);
+    _tagSource(duplicate.queueId, PlaySource.manual);
+    _tagOrigin(duplicate.queueId, origin);
     _effectiveQueue.insert(targetIndex, duplicate);
 
     final origTarget = (currentIndex + 1).clamp(0, _originalQueue.length);
@@ -757,6 +794,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
           !_isInGap &&
           !_pausedByGap &&
           !_isPausingByFade) {
+        _listenPauseCount++;
         _handleManualIntervention();
       }
 
@@ -790,9 +828,12 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       }
       if (state.processingState == ProcessingState.completed) {
         _isCompleting = true;
-        _flushStats(isTerminal: true);
+        _flushStats(isTerminal: true, exit: PlayExit.complete);
       }
     }));
+
+    _track(
+        _player.positionDiscontinuityStream.listen(_onPositionDiscontinuity));
 
     // Listen for seek operations to cancel fade out. The fade-related seek
     // detection lives in _initFadingListeners, which owns the single
@@ -804,7 +845,9 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       final currentItem = state.currentSource?.tag;
 
       if (state.sequence.isEmpty) {
-        if (_currentSongFilename != null) _flushStats(isTerminal: true);
+        if (_currentSongFilename != null) {
+          _flushStats(isTerminal: true, exit: PlayExit.stop);
+        }
         _currentSongFilename = null;
         _currentQueueId = null;
         _currentSongQueueSnapshotId = null;
@@ -819,30 +862,47 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         final queueId = currentItem.extras?['queueId'] as String?;
         final entryChanged =
             _currentSongFilename != newFilename || _currentQueueId != queueId;
+        if (!entryChanged) _listenIndex = state.currentIndex;
 
         // Stats tracking
-        if (_currentSongFilename != null && entryChanged) {
+        final transition = entryChanged
+            ? _classifyTransition(
+                newIndex: state.currentIndex,
+                sameSong: _currentSongFilename == newFilename,
+              )
+            : null;
+        if (_currentSongFilename != null && transition != null) {
           if (!_isCompleting) {
             final shouldIgnore = _isResumedFromPreviousSession &&
                 _currentSongFilename == _previousSessionSongFilename &&
                 _foregroundDuration + _backgroundDuration <= 10.0;
 
             if (!shouldIgnore) {
-              _flushStats(isTerminal: true);
+              _flushStats(
+                isTerminal: true,
+                exit: transition.exit,
+                endPosition: transition.endPosition,
+              );
             }
           }
         }
 
-        if (entryChanged) {
+        if (transition != null) {
           final liveStartSec =
               max(0.0, _player.position.inMilliseconds / 1000.0);
           double songStartSec = liveStartSec;
-          if (_pendingResumedSongStartSec != null &&
-              _isResumedFromPreviousSession &&
-              _previousSessionSongFilename == newFilename) {
+          final restoring = _isResumedFromPreviousSession &&
+              _previousSessionSongFilename == newFilename;
+          if (_pendingResumedSongStartSec != null && restoring) {
             songStartSec = max(songStartSec, _pendingResumedSongStartSec!);
             _pendingResumedSongStartSec = null;
           }
+          _beginListen(
+            queueId: queueId,
+            index: state.currentIndex,
+            entry: restoring ? PlayEntry.restore : transition.entry,
+            startSec: songStartSec,
+          );
           if (!_sessionFirstSongCaptured) {
             _sessionFirstSongCaptured = true;
             _sessionFirstSongFilename = newFilename;
@@ -950,6 +1010,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         now.difference(_lastAdvanceAt) > const Duration(milliseconds: 700) &&
         _player.hasNext) {
       _lastAdvanceAt = now;
+      _announceIntent(PlayEntry.auto, PlayExit.complete);
       _player.seekToNext();
     }
   }
@@ -1069,6 +1130,158 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     }
   }
 
+  void _tagOrigin(String queueId, PlayOrigin? origin) {
+    _itemOrigin.remove(queueId);
+    if (origin == null) return;
+    _itemOrigin[queueId] = origin;
+    while (_itemOrigin.length > _maxItemSources) {
+      _itemOrigin.remove(_itemOrigin.keys.first);
+    }
+  }
+
+  PlayOrigin? _originFor(String? queueId) =>
+      queueId == null ? null : _itemOrigin[queueId] ?? _queueOrigin;
+
+  /// Records why the queue is about to move, for the next track change.
+  void _announceIntent(PlayEntry entry, PlayExit exit) {
+    _pendingIntent = _ListenIntent(entry, exit, DateTime.now());
+  }
+
+  /// Why the listen that is ending gave way to the entry at [newIndex], and how
+  /// the new one began. Consumes the pending intent and seek.
+  ({PlayExit? exit, PlayEntry entry, double? endPosition}) _classifyTransition({
+    required int? newIndex,
+    required bool sameSong,
+  }) {
+    final now = DateTime.now();
+    bool recent(DateTime? at, Duration window) =>
+        at != null && now.difference(at) <= window;
+    final intent = _pendingIntent;
+    _pendingIntent = null;
+    final seek = _lastSeek;
+    _lastSeek = null;
+    final advancedAt = _lastAutoAdvanceAt;
+    _lastAutoAdvanceAt = null;
+
+    double? endPosition;
+    final seekMoved = seek != null && recent(seek.at, _causeWindow);
+    if (seekMoved) {
+      // That seek changed the entry; it was not a seek within the old song.
+      _applySeek(seek, -1);
+      endPosition = seek.from;
+    }
+    if (intent != null && recent(intent.at, _intentWindow)) {
+      return (exit: intent.exit, entry: intent.entry, endPosition: endPosition);
+    }
+    if (recent(advancedAt, _causeWindow) &&
+        (!seekMoved || advancedAt!.isAfter(seek.at))) {
+      return (
+        exit: PlayExit.complete,
+        entry: sameSong ? PlayEntry.repeat : PlayEntry.auto,
+        endPosition: null,
+      );
+    }
+    final previousIndex = _listenIndex;
+    if (seekMoved && newIndex != null && previousIndex != null) {
+      final forward = newIndex > previousIndex;
+      return (
+        exit: forward ? PlayExit.next : PlayExit.previous,
+        entry: forward ? PlayEntry.next : PlayEntry.previous,
+        endPosition: endPosition,
+      );
+    }
+    return (exit: null, entry: PlayEntry.auto, endPosition: endPosition);
+  }
+
+  void _beginListen({
+    required String? queueId,
+    required int? index,
+    required PlayEntry entry,
+    double? startSec,
+  }) {
+    _listenEntry = entry;
+    _listenOrigin = _originFor(queueId);
+    _listenStartSec = startSec;
+    _listenIndex = index;
+    _listenPlayedSec = 0;
+    _resetListenCounters();
+  }
+
+  void _resetListenCounters() {
+    _listenSeekCount = 0;
+    _listenSeekForward = 0;
+    _listenSeekBack = 0;
+    _listenPauseCount = 0;
+  }
+
+  void _onPositionDiscontinuity(PositionDiscontinuity discontinuity) {
+    final now = DateTime.now();
+    if (discontinuity.reason == PositionDiscontinuityReason.autoAdvance) {
+      // just_audio can report the index change of a skip as an advance.
+      final seek = _lastSeek;
+      if (seek != null &&
+          now.difference(seek.at) < const Duration(milliseconds: 1500)) {
+        return;
+      }
+      if (discontinuity.previousEvent.currentIndex ==
+              discontinuity.event.currentIndex &&
+          _currentSongFilename != null) {
+        _restartListenOnLoop();
+        return;
+      }
+      _lastAutoAdvanceAt = now;
+      return;
+    }
+    if (_suppressSeekTracking || _currentSongFilename == null) return;
+    final mark = _SeekMark(
+      now,
+      _positionOf(discontinuity.previousEvent, now),
+      max(0.0, discontinuity.event.updatePosition.inMilliseconds / 1000.0),
+    );
+    _applySeek(mark, 1);
+    _lastSeek = mark;
+  }
+
+  double _positionOf(PlaybackEvent event, DateTime now) {
+    var ms = event.updatePosition.inMilliseconds.toDouble();
+    if (_player.playing && event.processingState == ProcessingState.ready) {
+      ms += now.difference(event.updateTime).inMilliseconds * _player.speed;
+    }
+    return max(0.0, ms / 1000.0);
+  }
+
+  void _applySeek(_SeekMark mark, int sign) {
+    final delta = mark.to - mark.from;
+    _listenSeekCount = max(0, _listenSeekCount + sign);
+    if (delta >= 0) {
+      _listenSeekForward = max(0.0, _listenSeekForward + sign * delta);
+    } else {
+      _listenSeekBack = max(0.0, _listenSeekBack - sign * delta);
+    }
+  }
+
+  /// Loop-one replays the same entry: close the finished pass as complete and
+  /// open a new listen, so each pass counts once.
+  void _restartListenOnLoop() {
+    final length = _resolveSong(_currentSongFilename!)?.duration;
+    _flushStats(
+      isTerminal: true,
+      exit: PlayExit.complete,
+      endPosition: length == null ? null : length.inMilliseconds / 1000.0,
+    );
+    _currentListenId = null;
+    _currentSongQueueSnapshotId = null;
+    _foregroundDuration = 0.0;
+    _backgroundDuration = 0.0;
+    _playStartTime = _player.playing ? DateTime.now() : null;
+    _beginListen(
+      queueId: _currentQueueId,
+      index: _listenIndex,
+      entry: PlayEntry.repeat,
+      startSec: 0,
+    );
+  }
+
   Future<void> _initPersistence() async {
     final savedShuffleJson = await _storageService.loadShuffleState();
     _shuffleState = savedShuffleJson == null
@@ -1178,6 +1391,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
 
     // Skip to next song after gap and resume playback
     if (_player.hasNext) {
+      _announceIntent(PlayEntry.auto, PlayExit.complete);
       _player.seekToNext();
     }
     _player.play();
@@ -1849,7 +2063,17 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     }
   }
 
-  void _flushStats({bool isTerminal = false}) {
+  /// Writes what has been heard of the current listen since the last flush.
+  ///
+  /// [exit] is how the listen ended, and only a real end passes one: going to
+  /// the background flushes as terminal while the song keeps playing.
+  /// [endPosition] is where the old entry stopped when the player has already
+  /// moved on to the next one.
+  void _flushStats({
+    bool isTerminal = false,
+    PlayExit? exit,
+    double? endPosition,
+  }) {
     if (_currentSongFilename == null) return;
     if (_playStartTime != null) _updateDurations();
 
@@ -1876,6 +2100,10 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         }
       }
       _bindUnrecordedListenToQueue();
+      _listenPlayedSec += record.durationPlayed;
+      final trackLength = song?.duration == null
+          ? null
+          : song!.duration!.inMilliseconds / 1000.0;
       unawaited(_statsService.trackStats({
         'uid': _currentListenId ??= const Uuid().v4(),
         'song_filename': _currentSongFilename!,
@@ -1886,7 +2114,20 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         'total_length': record.totalLength,
         'source': _sourceFor(_currentQueueId)?.dbValue,
         'queue_id': _currentSongQueueSnapshotId,
+        'origin': _listenOrigin?.dbValue,
+        'entry': _listenEntry?.dbValue,
+        'exit': exit?.dbValue,
+        'start_position': _listenStartSec,
+        'end_position':
+            _listenEndPosition(isTerminal, endPosition, trackLength, exit),
+        'track_length': trackLength,
+        'seek_count': _listenSeekCount,
+        'seek_forward': _listenSeekForward,
+        'seek_back': _listenSeekBack,
+        'pause_count': _listenPauseCount,
+        'tz_offset': DateTime.now().timeZoneOffset.inMinutes,
       }));
+      _resetListenCounters();
     }
     _foregroundDuration = 0.0;
     _backgroundDuration = 0.0;
@@ -1902,6 +2143,24 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       queuePlayedRevision.value++;
     }));
     _ref?.read(songsProvider.notifier).refreshPlayCounts();
+  }
+
+  double? _listenEndPosition(
+    bool isTerminal,
+    double? reported,
+    double? trackLength,
+    PlayExit? exit,
+  ) {
+    if (reported != null) return reported;
+    if (exit == PlayExit.complete && trackLength != null) return trackLength;
+    // Outside a track change the player still sits on this entry.
+    if (exit == null) return max(0.0, _player.position.inMilliseconds / 1000.0);
+    final estimate = (_listenStartSec ?? 0) +
+        _listenPlayedSec +
+        _listenSeekForward -
+        _listenSeekBack;
+    final clamped = max(0.0, estimate);
+    return trackLength == null ? clamped : min(clamped, trackLength);
   }
 
   // ==================== INIT & QUEUE ====================
@@ -2526,16 +2785,21 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     List<Song> songs, {
     ShuffleContext? context,
     bool saveSnapshot = true,
+    PlayOrigin? origin,
   }) =>
-      _runSerializedQueueMutation(() =>
-          _shuffleAndPlay(songs, context: context, saveSnapshot: saveSnapshot));
+      _runSerializedQueueMutation(() => _shuffleAndPlay(songs,
+          context: context, saveSnapshot: saveSnapshot, origin: origin));
 
   Future<void> _shuffleAndPlay(
     List<Song> songs, {
     ShuffleContext? context,
     bool saveSnapshot = true,
+    PlayOrigin? origin,
   }) async {
     if (songs.isEmpty) return;
+    // Shuffle chose the opening song, so it starts like any other advance.
+    _announceIntent(PlayEntry.auto, PlayExit.replace);
+    _queueOrigin = origin ?? PlayOrigin.mix;
 
     _resetFading();
     await _player.setShuffleModeEnabled(false);
@@ -2778,12 +3042,14 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     bool forceLinear = false,
     bool saveSnapshot = true,
     bool clearCurrentSong = false,
+    PlayOrigin? origin,
   }) =>
       _runSerializedQueueMutation(() => _replaceQueue(songs,
           playlistId: playlistId,
           forceLinear: forceLinear,
           saveSnapshot: saveSnapshot,
-          clearCurrentSong: clearCurrentSong));
+          clearCurrentSong: clearCurrentSong,
+          origin: origin));
 
   Future<void> _replaceQueue(
     List<Song> songs, {
@@ -2791,8 +3057,11 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     bool forceLinear = false,
     bool saveSnapshot = true,
     bool clearCurrentSong = false,
+    PlayOrigin? origin,
   }) async {
     if (songs.isEmpty) return;
+    _announceIntent(PlayEntry.auto, PlayExit.replace);
+    _queueOrigin = origin;
 
     // Clear any pending queue replacement since we're replacing immediately
     _pendingQueueSongs = null;
@@ -3140,17 +3409,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         ...streamed.map((s) => s.filename),
       };
       final inputs = TasteInputs(
-        events: [
-          for (final r in rows)
-            PlaySignal(
-              filename: r.filename,
-              timestamp: r.timestamp,
-              ratio: r.ratio,
-              secondsPlayed: r.secondsPlayed,
-              sessionId: r.sessionId,
-              source: PlaySource.parse(r.source),
-            ),
-        ],
+        events: rows,
         meta: meta,
         favorites: {
           for (final filename in known)
@@ -3177,6 +3436,10 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       _tasteBuilding = null;
     }
   }
+
+  /// Six-hour local daypart (night, morning, afternoon, evening) the taste
+  /// model's time-of-day lift is read for.
+  static int _currentDaypart() => DateTime.now().hour ~/ 6;
 
   ShuffleWeights _weightsFor() => ShuffleWeights.fallback(_shuffleState.config);
 
@@ -3322,6 +3585,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         historyLimit: config.antiRepeatEnabled ? config.historyLimit : 0,
         favoriteMultiplier: config.favoriteMultiplier,
         suggestLessMultiplier: config.suggestLessMultiplier,
+        daypart: _currentDaypart(),
       );
     } else {
       final candidates =
@@ -3361,6 +3625,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         suggestLessMultiplier: config.suggestLessMultiplier,
         lastArtist: lastItem?.song.artist,
         lastAlbum: lastItem?.song.album,
+        daypart: _currentDaypart(),
       );
     } else {
       final candidates =
@@ -3636,6 +3901,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       await _applyPriorityEdit(edit.placement,
           remove: edit.remove, source: source);
       _tagSource(edit.placement.item.queueId, PlaySource.queued);
+      _tagOrigin(edit.placement.item.queueId, PlayOrigin.playNext);
       _rememberPriority(edit.placement.item.queueId);
       _syncCoverWarmer();
       await _updateCurrentSnapshotSongs();
@@ -3746,11 +4012,12 @@ class AudioPlayerManager extends WidgetsBindingObserver {
   Future<void> addToQueue(Song song) async {
     await _runSerializedQueueMutation(() async {
       if (_effectiveQueue.isEmpty) {
-        await _playSong(song);
+        await _playSong(song, origin: PlayOrigin.addToQueue);
         return;
       }
       final item = QueueItem(song: song);
       _tagSource(item.queueId, PlaySource.queued);
+      _tagOrigin(item.queueId, PlayOrigin.addToQueue);
       _effectiveQueue.add(item);
       _originalQueue.add(item);
 
@@ -3841,6 +4108,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
           _effectiveQueue.indexWhere((item) => item.queueId == queueId);
       if (sourceIndex < 0 || sourceIndex == currentIndex) return;
       _tagSource(queueId, PlaySource.manual);
+      _announceIntent(PlayEntry.jump, PlayExit.jump);
 
       final targetIndex = currentIndex + 1;
 
@@ -3860,6 +4128,8 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         // A fresh QueueItem, so the original entry keeps its own identity in
         // the played section rather than being yanked out of history.
         final copy = QueueItem(song: _effectiveQueue[sourceIndex].song);
+        _tagSource(copy.queueId, PlaySource.manual);
+        _tagOrigin(copy.queueId, _originFor(queueId));
         _effectiveQueue.insert(targetIndex, copy);
         try {
           final source = await _createAudioSource(
@@ -3928,4 +4198,23 @@ class _VirtualShuffleItem {
     required this.representative,
     this.groupId,
   });
+}
+
+/// A user action that is about to move the queue.
+class _ListenIntent {
+  final PlayEntry entry;
+  final PlayExit exit;
+  final DateTime at;
+
+  const _ListenIntent(this.entry, this.exit, this.at);
+}
+
+/// One playhead jump, in seconds, kept until it is known whether it stayed in
+/// the song or moved to another entry.
+class _SeekMark {
+  final DateTime at;
+  final double from;
+  final double to;
+
+  const _SeekMark(this.at, this.from, this.to);
 }

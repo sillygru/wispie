@@ -8,6 +8,7 @@ import '../models/song.dart';
 import '../services/open_file_service.dart';
 import '../services/scanner_service.dart';
 import 'providers.dart';
+import '../domain/models/play_source.dart';
 
 /// Files opened via Android Open-with / Share.
 ///
@@ -145,7 +146,8 @@ class OpenFilesNotifier extends Notifier<OpenFilesState> {
     );
 
     try {
-      await manager.playSong(songs.first, contextQueue: songs);
+      await manager.playSong(songs.first,
+          contextQueue: songs, origin: PlayOrigin.openWith);
     } on FileSystemException catch (e) {
       debugPrint('OpenFiles: playback failed, file unreadable: $e');
       state =

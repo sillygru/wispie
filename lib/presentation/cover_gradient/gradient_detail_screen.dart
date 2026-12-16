@@ -50,6 +50,7 @@ import '../../providers/browse_palette_provider.dart';
 import 'floating_mini_player.dart';
 import 'glass_chrome.dart';
 import '../components/animated_removal.dart';
+import '../../domain/models/play_source.dart';
 
 /// Shared artist/album/playlist layout over a continuous cover gradient.
 ///
@@ -93,6 +94,15 @@ class GradientDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
+  /// Where plays started here came from, for the taste model.
+  PlayOrigin get _playOrigin => widget.playlistId != null
+      ? PlayOrigin.playlist
+      : widget.isAlbum
+          ? PlayOrigin.album
+          : widget.isArtist || _inferredLooksLikeArtist
+              ? PlayOrigin.artist
+              : PlayOrigin.folder;
+
   late bool _inferredLooksLikeArtist;
   String? _selectedAlbum;
   SongSortOrder? _localSort;
@@ -488,6 +498,7 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
                   song: song,
                   accent: baseAccent,
                   playlistId: widget.playlistId,
+                  origin: _playOrigin,
                   heroTagPrefix: 'gradient_${widget.title}',
                   visibleSongs: visibleSongs,
                   // Every song on an artist page is by that artist, so the
@@ -505,6 +516,7 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
       visibleSongs: visibleSongs,
       sortedSongs: sortedSongs,
       playlistId: widget.playlistId,
+      origin: _playOrigin,
       albumCount: showAlbumGroups ? albumGroups.length : 0,
       accent: baseAccent,
     );
@@ -1191,6 +1203,7 @@ class _DetailInfo extends ConsumerWidget {
   final List<Song> visibleSongs;
   final List<Song> sortedSongs;
   final String? playlistId;
+  final PlayOrigin origin;
   final int albumCount;
   final Color accent;
 
@@ -1200,6 +1213,7 @@ class _DetailInfo extends ConsumerWidget {
     required this.visibleSongs,
     required this.sortedSongs,
     required this.playlistId,
+    required this.origin,
     required this.albumCount,
     required this.accent,
   });
@@ -1271,7 +1285,7 @@ class _DetailInfo extends ConsumerWidget {
                 enabled: enabled,
                 onTap: () {
                   audioManager.shuffleAndPlay(visibleSongs,
-                      saveSnapshot: false);
+                      saveSnapshot: false, origin: origin);
                 },
               ),
               const SizedBox(width: 12),
@@ -1303,6 +1317,7 @@ class _DetailInfo extends ConsumerWidget {
                       playlistId: playlistId,
                       forceLinear: true,
                       clearCurrentSong: true,
+                      origin: origin,
                     );
                   },
                 ),
@@ -1460,11 +1475,13 @@ class _GradientSongRow extends ConsumerWidget {
   final String heroTagPrefix;
   final List<Song> visibleSongs;
   final bool showAlbumLine;
+  final PlayOrigin origin;
 
   const _GradientSongRow({
     required this.song,
     required this.accent,
     required this.playlistId,
+    required this.origin,
     required this.heroTagPrefix,
     required this.visibleSongs,
     required this.showAlbumLine,
@@ -1524,6 +1541,7 @@ class _GradientSongRow extends ConsumerWidget {
                               song,
                               contextQueue: visibleSongs,
                               playlistId: playlistId,
+                              origin: origin,
                             );
                           },
                     onLongPress: () => SongSelection.longPress(
