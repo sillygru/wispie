@@ -25,6 +25,9 @@ class RankedRow extends StatelessWidget {
   final Widget? leading;
   final VoidCallback? onTap;
 
+  /// Replaces the play count on the right.
+  final String? trailing;
+
   const RankedRow({
     super.key,
     required this.entry,
@@ -33,6 +36,7 @@ class RankedRow extends StatelessWidget {
     required this.accent,
     this.leading,
     this.onTap,
+    this.trailing,
   });
 
   @override
@@ -104,7 +108,7 @@ class RankedRow extends StatelessWidget {
                 ),
                 const SizedBox(width: AppTokens.s3),
                 Text(
-                  '${entry.plays}',
+                  trailing ?? '${entry.plays}',
                   style: AppTokens.meta(context)
                       .copyWith(fontWeight: FontWeight.w600),
                 ),
@@ -140,6 +144,10 @@ class RankedGroup extends StatelessWidget {
   final Widget? Function(RankedName entry, int index)? leadingBuilder;
   final void Function(RankedName entry)? onTap;
 
+  /// What the bars measure, when it is not plays.
+  final double Function(RankedName entry)? weightOf;
+  final String Function(RankedName entry)? trailingOf;
+
   const RankedGroup({
     super.key,
     required this.entries,
@@ -147,6 +155,8 @@ class RankedGroup extends StatelessWidget {
     this.maxRows = 5,
     this.leadingBuilder,
     this.onTap,
+    this.weightOf,
+    this.trailingOf,
   });
 
   @override
@@ -154,7 +164,9 @@ class RankedGroup extends StatelessWidget {
     if (entries.isEmpty) return const SizedBox.shrink();
 
     final visible = entries.take(maxRows).toList(growable: false);
-    final leaderPlays = visible.first.plays;
+    double weight(RankedName entry) =>
+        weightOf?.call(entry) ?? entry.plays.toDouble();
+    final leader = visible.map(weight).fold<double>(0, (a, b) => a > b ? a : b);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -169,10 +181,11 @@ class RankedGroup extends StatelessWidget {
                 child: RankedRow(
                   entry: entry,
                   rank: index + 1,
-                  share: leaderPlays <= 0 ? 0.0 : entry.plays / leaderPlays,
+                  share: leader <= 0 ? 0.0 : weight(entry) / leader,
                   accent: accent,
                   leading: leadingBuilder?.call(entry, index),
                   onTap: onTap == null ? null : () => onTap!(entry),
+                  trailing: trailingOf?.call(entry),
                 ),
               );
             },

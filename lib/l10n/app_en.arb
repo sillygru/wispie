@@ -6524,6 +6524,62 @@
   "@statsTopTracks": {
     "description": "Section label for the most-played tracks list"
   },
+  "statsSectionTasteProfile": "What Smart Shuffle knows",
+  "@statsSectionTasteProfile": {
+    "description": "Section header on the stats screen for the profile Smart Shuffle has learned from listening history"
+  },
+  "statsTasteProfileNote": "Learned from all your listening, whatever range is selected above.",
+  "@statsTasteProfileNote": {
+    "description": "Note under the Smart Shuffle profile header explaining it ignores the stats range chips"
+  },
+  "statsTasteLearning": "Smart Shuffle is still learning. Play a few songs and your profile appears here.",
+  "@statsTasteLearning": {
+    "description": "Shown in the Smart Shuffle profile section when the taste model has nothing to show yet"
+  },
+  "statsTasteArtists": "SHUFFLE FAVOURS",
+  "@statsTasteArtists": {
+    "description": "List label for the artists Smart Shuffle weighs most"
+  },
+  "statsTasteRising": "GROWING ON YOU",
+  "@statsTasteRising": {
+    "description": "List label for songs the listener is skipping less and finishing more lately"
+  },
+  "statsTasteCooling": "WEARING OFF",
+  "@statsTasteCooling": {
+    "description": "List label for songs the listener has started skipping lately"
+  },
+  "statsTastePicks": "YOUR OWN PICKS",
+  "@statsTastePicks": {
+    "description": "List label for songs the listener chose on purpose (search, play next, tapped) and kept listening to"
+  },
+  "statsTasteGenres": "GENRES",
+  "@statsTasteGenres": {
+    "description": "List label for the genres Smart Shuffle weighs most"
+  },
+  "statsTasteTrendRising": "Rising",
+  "@statsTasteTrendRising": {
+    "description": "Subtitle on an artist in the Smart Shuffle profile whose plays are increasing lately"
+  },
+  "statsTasteTrendCooling": "Cooling off",
+  "@statsTasteTrendCooling": {
+    "description": "Subtitle on an artist in the Smart Shuffle profile whose plays are decreasing lately"
+  },
+  "statsTastePeakNight": "Mostly at night",
+  "@statsTastePeakNight": {
+    "description": "Subtitle on an artist the listener plays mostly between midnight and 6 am"
+  },
+  "statsTastePeakMorning": "Mostly in the morning",
+  "@statsTastePeakMorning": {
+    "description": "Subtitle on an artist the listener plays mostly between 6 am and noon"
+  },
+  "statsTastePeakAfternoon": "Mostly in the afternoon",
+  "@statsTastePeakAfternoon": {
+    "description": "Subtitle on an artist the listener plays mostly between noon and 6 pm"
+  },
+  "statsTastePeakEvening": "Mostly in the evening",
+  "@statsTastePeakEvening": {
+    "description": "Subtitle on an artist the listener plays mostly between 6 pm and midnight"
+  },
   "statsTimeListened": "TIME LISTENED",
   "@statsTimeListened": {
     "description": "Hero label for total time listened"

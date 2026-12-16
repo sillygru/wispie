@@ -8554,6 +8554,90 @@ abstract class AppLocalizations {
   /// **'TOP TRACKS'**
   String get statsTopTracks;
 
+  /// Section header on the stats screen for the profile Smart Shuffle has learned from listening history
+  ///
+  /// In en, this message translates to:
+  /// **'What Smart Shuffle knows'**
+  String get statsSectionTasteProfile;
+
+  /// Note under the Smart Shuffle profile header explaining it ignores the stats range chips
+  ///
+  /// In en, this message translates to:
+  /// **'Learned from all your listening, whatever range is selected above.'**
+  String get statsTasteProfileNote;
+
+  /// Shown in the Smart Shuffle profile section when the taste model has nothing to show yet
+  ///
+  /// In en, this message translates to:
+  /// **'Smart Shuffle is still learning. Play a few songs and your profile appears here.'**
+  String get statsTasteLearning;
+
+  /// List label for the artists Smart Shuffle weighs most
+  ///
+  /// In en, this message translates to:
+  /// **'SHUFFLE FAVOURS'**
+  String get statsTasteArtists;
+
+  /// List label for songs the listener is skipping less and finishing more lately
+  ///
+  /// In en, this message translates to:
+  /// **'GROWING ON YOU'**
+  String get statsTasteRising;
+
+  /// List label for songs the listener has started skipping lately
+  ///
+  /// In en, this message translates to:
+  /// **'WEARING OFF'**
+  String get statsTasteCooling;
+
+  /// List label for songs the listener chose on purpose (search, play next, tapped) and kept listening to
+  ///
+  /// In en, this message translates to:
+  /// **'YOUR OWN PICKS'**
+  String get statsTastePicks;
+
+  /// List label for the genres Smart Shuffle weighs most
+  ///
+  /// In en, this message translates to:
+  /// **'GENRES'**
+  String get statsTasteGenres;
+
+  /// Subtitle on an artist in the Smart Shuffle profile whose plays are increasing lately
+  ///
+  /// In en, this message translates to:
+  /// **'Rising'**
+  String get statsTasteTrendRising;
+
+  /// Subtitle on an artist in the Smart Shuffle profile whose plays are decreasing lately
+  ///
+  /// In en, this message translates to:
+  /// **'Cooling off'**
+  String get statsTasteTrendCooling;
+
+  /// Subtitle on an artist the listener plays mostly between midnight and 6 am
+  ///
+  /// In en, this message translates to:
+  /// **'Mostly at night'**
+  String get statsTastePeakNight;
+
+  /// Subtitle on an artist the listener plays mostly between 6 am and noon
+  ///
+  /// In en, this message translates to:
+  /// **'Mostly in the morning'**
+  String get statsTastePeakMorning;
+
+  /// Subtitle on an artist the listener plays mostly between noon and 6 pm
+  ///
+  /// In en, this message translates to:
+  /// **'Mostly in the afternoon'**
+  String get statsTastePeakAfternoon;
+
+  /// Subtitle on an artist the listener plays mostly between 6 pm and midnight
+  ///
+  /// In en, this message translates to:
+  /// **'Mostly in the evening'**
+  String get statsTastePeakEvening;
+
   /// Hero label for total time listened
   ///
   /// In en, this message translates to:

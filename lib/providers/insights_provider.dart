@@ -2,7 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/repositories/insights_repository.dart';
 import '../domain/models/listening_insights.dart';
+import '../domain/models/taste_profile.dart';
 import '../domain/services/insights_builder.dart';
+import '../domain/services/taste_model.dart';
+import '../models/song.dart';
 import 'providers.dart';
 
 /// Which window the stats screen is showing.
@@ -54,4 +57,30 @@ final listeningInsightsProvider =
     range: range,
     now: DateTime.now(),
   );
+});
+
+/// Smart Shuffle's learned taste, for the stats screen. Covers all history,
+/// not the selected range, because that is what the shuffle itself reads.
+final tasteProfileProvider = FutureProvider<TasteProfile?>((ref) async {
+  final snapshot = await ref.watch(tasteSnapshotProvider.future);
+  if (snapshot == null) return null;
+  final library = await ref.watch(songsProvider.future);
+  final remoteSongs = ref.watch(userDataProvider.select((s) => s.remoteSongs));
+  final songs = <String, Song>{
+    for (final song in library) song.filename: song,
+    ...remoteSongs,
+  };
+  final played = [
+    for (final filename in snapshot.songs.keys)
+      if (songs[filename] case final song?) song,
+  ];
+  final keys = tasteArtistKeys([
+    for (final song in played) (artist: song.artist, filename: song.filename),
+  ]);
+  final artistKeys = <String, String>{};
+  for (final (index, key) in keys.indexed) {
+    final name = played[index].artist.trim();
+    if (name.isNotEmpty) artistKeys.putIfAbsent(key, () => name);
+  }
+  return TasteProfile.from(snapshot, songs: songs, artistKeys: artistKeys);
 });

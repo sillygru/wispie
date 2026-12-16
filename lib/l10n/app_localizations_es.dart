@@ -5168,6 +5168,50 @@ class AppLocalizationsEs extends AppLocalizations {
   String get statsTopTracks => 'CANCIONES FAVORITAS';
 
   @override
+  String get statsSectionTasteProfile => 'What Smart Shuffle knows';
+
+  @override
+  String get statsTasteProfileNote =>
+      'Learned from all your listening, whatever range is selected above.';
+
+  @override
+  String get statsTasteLearning =>
+      'Smart Shuffle is still learning. Play a few songs and your profile appears here.';
+
+  @override
+  String get statsTasteArtists => 'SHUFFLE FAVOURS';
+
+  @override
+  String get statsTasteRising => 'GROWING ON YOU';
+
+  @override
+  String get statsTasteCooling => 'WEARING OFF';
+
+  @override
+  String get statsTastePicks => 'YOUR OWN PICKS';
+
+  @override
+  String get statsTasteGenres => 'GENRES';
+
+  @override
+  String get statsTasteTrendRising => 'Rising';
+
+  @override
+  String get statsTasteTrendCooling => 'Cooling off';
+
+  @override
+  String get statsTastePeakNight => 'Mostly at night';
+
+  @override
+  String get statsTastePeakMorning => 'Mostly in the morning';
+
+  @override
+  String get statsTastePeakAfternoon => 'Mostly in the afternoon';
+
+  @override
+  String get statsTastePeakEvening => 'Mostly in the evening';
+
+  @override
   String get statsTimeListened => 'TIEMPO DE ESCUCHA';
 
   @override

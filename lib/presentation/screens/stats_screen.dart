@@ -15,6 +15,7 @@ import '../utils/wide_layout.dart';
 import '../widgets/stats/overview_section.dart';
 import '../widgets/stats/rhythm_section.dart';
 import '../widgets/stats/stats_range_bar.dart';
+import '../widgets/stats/taste_profile_section.dart';
 import '../widgets/stats/taste_section.dart';
 import '../widgets/stats/top_lists_section.dart';
 import '../widgets/stats/trend_section.dart';
@@ -40,7 +41,10 @@ class StatsScreen extends ConsumerWidget {
       body: AppPullToRefresh(
         // The play log is appended by the player, so a refresh is the only way
         // to pick up a session that ended after the screen was built.
-        onRefresh: () => ref.refresh(listeningInsightsProvider.future),
+        onRefresh: () {
+          ref.invalidate(tasteProfileProvider);
+          return ref.refresh(listeningInsightsProvider.future);
+        },
         builder: (physics) => CustomScrollView(
           physics: physics,
           slivers: [
@@ -110,6 +114,8 @@ class _StatsBody extends StatelessWidget {
         _Gutter(child: TopListsSection(insights: insights, accent: accent)),
         _Section(label: context.l10n.statsSectionTaste),
         _Gutter(child: TasteSection(insights: insights, accent: accent)),
+        _Section(label: context.l10n.statsSectionTasteProfile),
+        _Gutter(child: _TasteProfile(accent: accent)),
       ],
     );
   }
@@ -150,6 +156,8 @@ class _StatsBody extends StatelessWidget {
                   RhythmSection(insights: insights, accent: accent),
                   _Section(label: context.l10n.statsSectionTop),
                   TopListsSection(insights: insights, accent: accent),
+                  _Section(label: context.l10n.statsSectionTasteProfile),
+                  _TasteProfile(accent: accent),
                 ],
               ),
             ),
@@ -157,6 +165,23 @@ class _StatsBody extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// Watches the taste model on its own, so the rest of the screen does not wait
+/// for it.
+class _TasteProfile extends ConsumerWidget {
+  final Color accent;
+
+  const _TasteProfile({required this.accent});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final profile = ref.watch(tasteProfileProvider);
+    if (profile.isLoading && !profile.hasValue) {
+      return const AppLoading();
+    }
+    return TasteProfileSection(profile: profile.value, accent: accent);
   }
 }
 
