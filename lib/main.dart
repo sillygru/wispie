@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'l10n/app_localizations.dart';
 import 'providers/locale_provider.dart';
@@ -46,6 +47,13 @@ import 'theme/app_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await DebugSandbox.init();
+
+  // Touch samples don't align with 120 Hz vsync; unresampled scrolling judders.
+  if (Platform.isAndroid || Platform.isIOS) {
+    GestureBinding.instance
+      ..resamplingEnabled = true
+      ..samplingOffset = const Duration(milliseconds: -16);
+  }
 
   // Linux and Windows have no platform implementations for audio_session or
   // audio_service; playback goes through just_audio_media_kit instead. SQLite

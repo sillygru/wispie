@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/services/panel_release.dart';
@@ -179,11 +180,17 @@ class PlayerPanelController {
   /// down rather than the controller reaching up for it.
   bool Function()? prefersInstant;
 
+  /// Global y where a closing drag lifted; null for other closes.
+  double? get releaseY => _releaseY;
+  double? _releaseY;
+  double _pointerY = 0;
+
   void open() => _settleTo(1);
 
   void close() => _settleTo(0);
 
-  void _settleTo(double target, {bool fromDrag = false}) {
+  /// [velocity] is progress/s; omitted, current momentum carries over.
+  void _settleTo(double target, {bool fromDrag = false, double? velocity}) {
     final bool open = target == 1;
     if (!fromDrag &&
         !_dragging &&
@@ -191,7 +198,9 @@ class PlayerPanelController {
         (progress.isAnimating || value == target)) {
       return;
     }
+    final double startVelocity = velocity ?? progress.velocity;
     _dragging = false;
+    if (!fromDrag) _releaseY = null;
     PlayerPanel.openState.value = open;
     if (!open) onClosing?.call();
     DisplayRefreshService.instance.boost120();
@@ -200,10 +209,15 @@ class PlayerPanelController {
       onSettled?.call();
       return;
     }
-    unawaited(_snap.snapTo(
-      target,
-      duration: MotionTokens.medium,
-      curve: open ? MotionTokens.enterCurve : MotionTokens.overshootCurve,
+    // Spring from the release speed so letting go continues the drag.
+    unawaited(_snap.drive(
+      _PanelSettleSimulation(
+        spring:
+            open ? PlayerTokens.panelOpenSpring : PlayerTokens.panelCloseSpring,
+        from: value,
+        target: target,
+        velocity: startVelocity,
+      ),
       onSettled: onSettled,
     ));
   }
@@ -212,6 +226,7 @@ class PlayerPanelController {
     if (_dragging) return;
     _dragging = true;
     _pointerOriginY = details.globalPosition.dy;
+    _pointerY = _pointerOriginY;
     _lastDragTime = details.sourceTimeStamp;
     _dragVelocity = progress.velocity;
     _dragAnchor = value;
@@ -247,6 +262,7 @@ class PlayerPanelController {
       _dragVelocity += (sampled - _dragVelocity) * weight;
     }
     _lastDragTime = now;
+    _pointerY = details.globalPosition.dy;
     progress.value = next;
   }
 
@@ -265,12 +281,14 @@ class PlayerPanelController {
         (value - _dragAnchor).abs() * _travel > PlayerTokens.panelActuation) {
       MotionHaptics.light();
     }
-    _settleTo(close ? 0 : 1, fromDrag: true);
+    _releaseY = close ? _pointerY : null;
+    _settleTo(close ? 0 : 1, fromDrag: true, velocity: -velocity / _travel);
   }
 
   void dragCancel() {
     if (!_dragging) return;
-    _settleTo(isOpen ? 1 : 0, fromDrag: true);
+    _releaseY = null;
+    _settleTo(isOpen ? 1 : 0, fromDrag: true, velocity: _dragVelocity);
   }
 
   void dispose() {
@@ -303,9 +321,16 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
   /// Live only inside the window after a close lands, while an upward swipe can
   /// still pick the surface back up.
   Timer? _graceTimer;
+  final Stopwatch _graceClock = Stopwatch();
+  double? _graceLiftY;
 
   // A gesture that starts in time keeps its recognizer after the window ends.
   int? _catchPointer;
+
+  // Keeps the catch layer mounted so its drag end is never dropped.
+  bool _catchDragging = false;
+
+  Offset? _hoverAnchor;
 
   bool get _inGrace => _graceTimer != null;
 
@@ -326,7 +351,7 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
     PlayerPanel._attach(this, _panel);
     _panel
       ..travelOf = _travelForGrab
-      ..onClosing = _startFlight
+      ..onClosing = _onClosing
       ..onGrabbed = _onGrabbed
       ..onSettled = _onSettled
       ..prefersInstant = () => MotionPolicy.read(context).reduceMotion;
@@ -366,18 +391,76 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
   void _onSettled() {
     _endFlight();
     if (!mounted) return;
-    if (!PlayerPanel.openState.value) {
-      _graceTimer?.cancel();
-      _graceTimer = Timer(PlayerTokens.panelCloseGrace, () {
-        if (mounted) setState(() => _graceTimer = null);
-      });
-    }
     setState(() {});
+  }
+
+  void _onClosing() {
+    _graceTimer?.cancel();
+    _graceLiftY = _panel.releaseY;
+    _graceClock
+      ..reset()
+      ..start();
+    final Duration touch = _graceLiftY == null
+        ? PlayerTokens.panelCloseGrace
+        : PlayerTokens.panelCloseGrace + PlayerTokens.panelCloseLinger;
+    final Duration window = touch > PlayerTokens.panelCloseGraceIndirect
+        ? touch
+        : PlayerTokens.panelCloseGraceIndirect;
+    _graceTimer = Timer(window, () {
+      if (mounted) setState(_endGrace);
+    });
+    _startFlight();
   }
 
   void _endGrace() {
     _graceTimer?.cancel();
     _graceTimer = null;
+    _graceClock.stop();
+    _hoverAnchor = null;
+  }
+
+  /// The user moved on: stop offering the re-open early.
+  void _disarm() {
+    if (!_inGrace || PlayerPanel.isOpen || !mounted) return;
+    setState(_endGrace);
+  }
+
+  void _onCatchHover(PointerHoverEvent event) {
+    final Offset? anchor = _hoverAnchor;
+    if (anchor == null) {
+      _hoverAnchor = event.position;
+    } else if ((event.position - anchor).distance >
+        PlayerTokens.panelGraceHoverSlop) {
+      _disarm();
+    }
+  }
+
+  static bool _isIndirect(PointerDeviceKind? kind) =>
+      kind == PointerDeviceKind.trackpad || kind == PointerDeviceKind.mouse;
+
+  /// Touch: the flight anywhere in the zone, then a band around the lift point.
+  /// Touchpad and mouse have no lift point, so they get a flat window.
+  bool _acceptsCatch(PointerEvent event) {
+    if (PlayerPanel.isOpen) return true;
+    if (!_inGrace) return false;
+    final Duration elapsed = _graceClock.elapsed;
+    if (event.kind != PointerDeviceKind.touch &&
+        event.kind != PointerDeviceKind.stylus) {
+      return elapsed <= PlayerTokens.panelCloseGraceIndirect;
+    }
+    final double sheetTop = (1 - _panel.value.clamp(0.0, 1.0)) * _travel;
+    final double zoneTop =
+        MediaQuery.sizeOf(context).height * (1 - PlayerTokens.panelGraceZone);
+    if (event.position.dy < math.min(sheetTop, zoneTop)) return false;
+    final Duration firm = PlayerTokens.panelCloseGrace;
+    if (elapsed <= firm) return true;
+    final double? liftY = _graceLiftY;
+    if (liftY == null) return false;
+    final double t = ((elapsed - firm).inMicroseconds /
+            PlayerTokens.panelCloseLinger.inMicroseconds)
+        .clamp(0.0, 1.0);
+    final double band = PlayerTokens.panelGraceBand * (2 - t);
+    return (event.position.dy - liftY).abs() <= band;
   }
 
   void _onGrabbed() {
@@ -531,16 +614,28 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
   // The grace window's own drag layer reports to the same controller the panes
   // use, so picking the surface back up after it lands and mid-flight are one
   // gesture as far as the panel is concerned.
-  void _onDismissDragStart(DragStartDetails details) =>
-      _panel.dragStart(details);
+  void _onDismissDragStart(DragStartDetails details) {
+    // On a touchpad the re-catching flick finishes the open by itself.
+    if (!PlayerPanel.isOpen && _isIndirect(details.kind)) {
+      _open(initialPane: _pane, queueShowsHistory: _queueHistory);
+      return;
+    }
+    _catchDragging = true;
+    _panel.dragStart(details);
+  }
 
   void _onDismissDragUpdate(DragUpdateDetails details) =>
       _panel.dragUpdate(details);
 
-  void _onDismissDragEnd(DragEndDetails details) =>
-      _panel.dragEnd(velocity: details.primaryVelocity ?? 0);
+  void _onDismissDragEnd(DragEndDetails details) {
+    _catchDragging = false;
+    _panel.dragEnd(velocity: details.primaryVelocity ?? 0);
+  }
 
-  void _onDismissDragCancel() => _panel.dragCancel();
+  void _onDismissDragCancel() {
+    _catchDragging = false;
+    _panel.dragCancel();
+  }
 
   void _startFlight() {
     if (_flying || MotionPolicy.read(context).reduceMotion) return;
@@ -640,7 +735,9 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
         final double clamped = p.clamp(0.0, 1.0);
         final bool open = PlayerPanel.isOpen;
         final bool catchDrag = _catchPointer != null ||
-            (!_panel.isDragging && (_inGrace || _panel.progress.isAnimating));
+            _catchDragging ||
+            (!_panel.isDragging &&
+                (open ? _panel.progress.isAnimating : _inGrace));
         final bool active = p > 0.0005 || _panel.isDragging || catchDrag;
         if (_travel <= 0) _measureTravel();
         final Size size = MediaQuery.sizeOf(context);
@@ -767,19 +864,33 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
                     left: 0,
                     right: 0,
                     bottom: 0,
-                    top: math.min(
-                      offset,
-                      size.height * (1 - PlayerTokens.panelGraceZone),
-                    ),
+                    // Full height when closed: a touchpad swipe lands at the cursor.
+                    top: open
+                        ? math.min(
+                            offset,
+                            size.height * (1 - PlayerTokens.panelGraceZone),
+                          )
+                        : 0,
                     // Translucent and drag-only so the mini bar still gets taps.
                     child: IgnorePointer(
                       ignoring: _panel.isDragging,
                       child: Listener(
                         behavior: HitTestBehavior.translucent,
-                        onPointerDown: (event) =>
-                            _catchPointer ??= event.pointer,
+                        onPointerDown: (event) {
+                          if (_acceptsCatch(event)) {
+                            _catchPointer ??= event.pointer;
+                          }
+                        },
+                        // Trackpad scrolls never send a pointer down.
+                        onPointerPanZoomStart: (event) {
+                          if (_acceptsCatch(event)) {
+                            _catchPointer ??= event.pointer;
+                          }
+                        },
+                        onPointerHover: _onCatchHover,
                         onPointerUp: _releaseCatchPointer,
                         onPointerCancel: _releaseCatchPointer,
+                        onPointerPanZoomEnd: _releaseCatchPointer,
                         child: RawGestureDetector(
                           behavior: HitTestBehavior.translucent,
                           gestures: {
@@ -788,7 +899,10 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
                                     _PanelCatchRecognizer>(
                               _PanelCatchRecognizer.new,
                               (recognizer) => recognizer
+                                ..accepts = _acceptsCatch
                                 ..onlyUp = !open && p <= 0
+                                ..indirectOnlyUp = !open
+                                ..onDeclined = _disarm
                                 ..onStart = _onDismissDragStart
                                 ..onUpdate = _onDismissDragUpdate
                                 ..onEnd = _onDismissDragEnd
@@ -827,26 +941,52 @@ class _PanelCatchRecognizer extends VerticalDragGestureRecognizer {
   }
 
   bool onlyUp = false;
-  double? _upwardStartY;
+
+  bool indirectOnlyUp = false;
+  bool Function(PointerEvent event)? accepts;
+
+  VoidCallback? onDeclined;
+
+  bool _guardingUp = false;
+  double _startY = 0;
 
   @override
   void addAllowedPointer(PointerDownEvent event) {
-    _upwardStartY = onlyUp ? event.position.dy : null;
+    // Not joining the arena leaves the touch wholly to the page underneath.
+    if (!(accepts?.call(event) ?? true)) return;
+    _guardingUp =
+        onlyUp || (indirectOnlyUp && event.kind == PointerDeviceKind.mouse);
+    _startY = event.position.dy;
     super.addAllowedPointer(event);
   }
 
   @override
+  void addAllowedPointerPanZoom(PointerPanZoomStartEvent event) {
+    if (!(accepts?.call(event) ?? true)) return;
+    _guardingUp = onlyUp || indirectOnlyUp;
+    // Pan offsets are already relative to the gesture's start.
+    _startY = 0;
+    super.addAllowedPointerPanZoom(event);
+  }
+
+  @override
   void handleEvent(PointerEvent event) {
-    final double? start = _upwardStartY;
-    if (start != null && event is PointerMoveEvent) {
-      final double dy = event.position.dy - start;
-      final double slop = computeHitSlop(event.kind, gestureSettings);
-      if (dy > slop) {
-        resolve(GestureDisposition.rejected);
-        stopTrackingPointer(event.pointer);
-        return;
+    if (_guardingUp) {
+      final double? dy = switch (event) {
+        PointerMoveEvent() => event.position.dy - _startY,
+        PointerPanZoomUpdateEvent() => event.pan.dy - _startY,
+        _ => null,
+      };
+      if (dy != null) {
+        final double slop = computeHitSlop(event.kind, gestureSettings);
+        if (dy > slop) {
+          resolve(GestureDisposition.rejected);
+          stopTrackingPointer(event.pointer);
+          onDeclined?.call();
+          return;
+        }
+        if (dy < -slop) _guardingUp = false;
       }
-      if (dy < -slop) _upwardStartY = null;
     }
     super.handleEvent(event);
   }
@@ -875,4 +1015,55 @@ class _PanelClipper extends CustomClipper<RRect> {
   @override
   bool shouldReclip(_PanelClipper old) =>
       old.left != left || old.right != right || old.radius != radius;
+}
+
+/// Settle spring in finger space: past closed it rubber-bands like a drag, and
+/// opening stops at the top edge instead of overshooting out of sight.
+class _PanelSettleSimulation extends Simulation {
+  _PanelSettleSimulation({
+    required SpringDescription spring,
+    required double from,
+    required this.target,
+    required double velocity,
+  })  : _spring = SpringSimulation(
+          spring,
+          PanelRelease.unresist(
+            from,
+            low: 0,
+            high: 1,
+            room: PlayerTokens.panelRubberRoom,
+          ),
+          target,
+          velocity,
+          tolerance: const Tolerance(distance: 0.0005, velocity: 0.02),
+        ),
+        _stopsAtTop = target == 1 && from <= 1;
+
+  final double target;
+  final SpringSimulation _spring;
+  final bool _stopsAtTop;
+
+  bool _landed(double time) => _stopsAtTop && _spring.x(time) >= 1;
+
+  @override
+  double x(double time) {
+    if (_landed(time)) return 1;
+    return PanelRelease.resist(
+      _spring.x(time),
+      low: 0,
+      high: 1,
+      room: PlayerTokens.panelRubberRoom,
+    );
+  }
+
+  @override
+  double dx(double time) {
+    if (_landed(time)) return 0;
+    final double raw = _spring.x(time);
+    final double excess = raw < 0 ? -raw : (raw > 1 ? raw - 1 : 0);
+    return _spring.dx(time) * math.exp(-excess / PlayerTokens.panelRubberRoom);
+  }
+
+  @override
+  bool isDone(double time) => _landed(time) || _spring.isDone(time);
 }

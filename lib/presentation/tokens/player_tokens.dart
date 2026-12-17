@@ -145,7 +145,22 @@ class PlayerTokens {
 
   static const Curve cPanelWiden = Curves.easeOutCubic;
   static const double panelShellHandoff = 0.18;
-  static const Duration panelCloseGrace = Duration(milliseconds: 150);
+
+  /// Re-catch windows, timed from the start of a close: anywhere in the zone,
+  /// then a band around the lift point, and a flat window for touchpad/mouse.
+  static const Duration panelCloseGrace = Duration(milliseconds: 300);
+  static const Duration panelCloseLinger = Duration(milliseconds: 250);
+  static const double panelGraceBand = 72;
+  static const Duration panelCloseGraceIndirect = Duration(milliseconds: 1200);
+
+  /// Cursor travel that disarms the touchpad re-open.
+  static const double panelGraceHoverSlop = 24;
+
+  /// Opening is critically damped; closing keeps a small dip into the dock.
+  static final SpringDescription panelOpenSpring =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 380, ratio: 1);
+  static final SpringDescription panelCloseSpring =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 380, ratio: 0.8);
 
   /// Share of the screen height, measured from the bottom, where the grace
   /// window listens. An upward swipe starts where the thumb ended the close, so
