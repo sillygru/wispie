@@ -18,7 +18,8 @@ class SortMenu extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final effectiveSort = sortOrder ?? ref.watch(settingsProvider).sortOrder;
+    final effectiveSort =
+        sortOrder ?? ref.watch(settingsProvider.select((s) => s.sortOrder));
 
     return PopupMenuButton<SongSortOrder>(
       icon: const AppIcon(AppIcons.sort, size: 20),

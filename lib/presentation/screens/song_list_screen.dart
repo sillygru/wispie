@@ -66,6 +66,19 @@ class SongListScreen extends ConsumerStatefulWidget {
 }
 
 class _SongListScreenState extends ConsumerState<SongListScreen> {
+  // The header art path is checked once per path rather than on every build:
+  // existsSync blocks the UI thread, and this screen rebuilds often.
+  String? _artCheckedPath;
+  bool _artExists = false;
+  bool _artworkExists(String? path) {
+    if (path == null) return false;
+    if (path != _artCheckedPath) {
+      _artCheckedPath = path;
+      _artExists = File(path).existsSync();
+    }
+    return _artExists;
+  }
+
   /// Where plays started here came from, for the taste model.
   PlayOrigin get _playOrigin => widget.playlistId != null
       ? PlayOrigin.playlist
@@ -187,7 +200,7 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
     final audioManager = ref.watch(audioPlayerManagerProvider);
     final isSelectionMode =
         ref.watch(selectionProvider.select((s) => s.isSelectionMode));
-    final sortOrder = ref.watch(settingsProvider).sortOrder;
+    final sortOrder = ref.watch(settingsProvider.select((s) => s.sortOrder));
     final userData = ref.watch(userDataProvider);
     final shuffleConfig = audioManager.shuffleStateNotifier.value.config;
     final playCounts = ref.watch(playCountsProvider);
@@ -266,7 +279,7 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
             : null);
 
     final bool hasCustomArtwork =
-        artworkPath != null && File(artworkPath).existsSync();
+        artworkPath != null && _artworkExists(artworkPath);
 
     // Streamed collections already carry their catalogue art.
     if (!streamed) {

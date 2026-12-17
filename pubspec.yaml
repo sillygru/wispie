@@ -1,7 +1,7 @@
 name: wispie
 description: "A feature packed local music player."
 publish_to: "none"
-version: 2.6.0-release+64
+version: 2.6.1-release+65
 
 environment:
   sdk: ">=3.1.0 <4.0.0"

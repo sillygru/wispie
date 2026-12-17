@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
@@ -53,7 +54,13 @@ class SongListItem extends ConsumerWidget {
       songsByFilenameProvider
           .select((byFilename) => byFilename[this.song.filename] ?? this.song),
     );
-    final settings = ref.watch(settingsProvider);
+    // One row per visible song: watch only what the row draws, so a settings
+    // slider drag does not rebuild the whole list each tick.
+    final settings = ref.watch(settingsProvider.select((s) => (
+          visualizerMode: s.visualizerMode,
+          coverSizingMode: s.coverSizingMode,
+          showSongDuration: s.showSongDuration,
+        )));
     final audioManager = ref.watch(audioPlayerManagerProvider);
     final isSelectionMode =
         ref.watch(selectionProvider.select((s) => s.isSelectionMode));
@@ -74,11 +81,11 @@ class SongListItem extends ConsumerWidget {
         : 'list_art_${song.filename}_${key.toString()}';
 
     return SongCoverScope(
-        child: ValueListenableBuilder<Song?>(
-      valueListenable: audioManager.currentSongNotifier,
-      builder: (context, currentSong, _) {
-        final effectiveIsPlaying =
-            isPlaying ?? (currentSong?.filename == song.filename);
+        child: _IsCurrentSongBuilder(
+      notifier: audioManager.currentSongNotifier,
+      filename: song.filename,
+      builder: (context, isCurrent) {
+        final effectiveIsPlaying = isPlaying ?? isCurrent;
 
         return Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppTokens.s3),
@@ -105,7 +112,7 @@ class SongListItem extends ConsumerWidget {
               heroTag: heroTag,
               isSelected: isSelected,
               isPlaying: effectiveIsPlaying,
-              currentSong: currentSong,
+              isCurrent: isCurrent,
               accent: accent,
               audioManager: audioManager,
               visualizerMode: settings.visualizerMode,
@@ -194,7 +201,7 @@ class _Artwork extends StatelessWidget {
   final String heroTag;
   final bool isSelected;
   final bool isPlaying;
-  final Song? currentSong;
+  final bool isCurrent;
   final Color accent;
   final AudioPlayerManager audioManager;
   final VisualizerMode visualizerMode;
@@ -205,7 +212,7 @@ class _Artwork extends StatelessWidget {
     required this.heroTag,
     required this.isSelected,
     required this.isPlaying,
-    required this.currentSong,
+    required this.isCurrent,
     required this.accent,
     required this.audioManager,
     required this.visualizerMode,
@@ -254,7 +261,7 @@ class _Artwork extends StatelessWidget {
               builder: (context, snapshot) {
                 final playing = snapshot.data?.playing ?? false;
                 return PlayingVisualizerOverlay(
-                  playing: playing && currentSong?.filename == song.filename,
+                  playing: playing && isCurrent,
                   mode: visualizerMode,
                   size: 22,
                   radius: AppTokens.brSm,
@@ -334,4 +341,58 @@ class _Actions extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Rebuilds only when [filename] becomes or stops being the current song.
+/// A plain listener on the current song rebuilt every visible row on each
+/// track change, which landed in the same frame as the player's own work.
+class _IsCurrentSongBuilder extends StatefulWidget {
+  final ValueListenable<Song?> notifier;
+  final String filename;
+  final Widget Function(BuildContext context, bool isCurrent) builder;
+
+  const _IsCurrentSongBuilder({
+    required this.notifier,
+    required this.filename,
+    required this.builder,
+  });
+
+  @override
+  State<_IsCurrentSongBuilder> createState() => _IsCurrentSongBuilderState();
+}
+
+class _IsCurrentSongBuilderState extends State<_IsCurrentSongBuilder> {
+  late bool _isCurrent = _read();
+
+  bool _read() => widget.notifier.value?.filename == widget.filename;
+
+  void _onChanged() {
+    final bool next = _read();
+    if (next != _isCurrent) setState(() => _isCurrent = next);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.notifier.addListener(_onChanged);
+  }
+
+  @override
+  void didUpdateWidget(_IsCurrentSongBuilder oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.notifier != widget.notifier) {
+      oldWidget.notifier.removeListener(_onChanged);
+      widget.notifier.addListener(_onChanged);
+    }
+    _isCurrent = _read();
+  }
+
+  @override
+  void dispose() {
+    widget.notifier.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _isCurrent);
 }

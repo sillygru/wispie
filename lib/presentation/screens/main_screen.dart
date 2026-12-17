@@ -335,7 +335,13 @@ class _MainScreenState extends ConsumerState<MainScreen>
   @override
   Widget build(BuildContext context) {
     final mediaQuery = MediaQuery.of(context);
-    final settings = ref.watch(settingsProvider);
+    // Narrow watch: settings sliders write on every drag tick, and rebuilding
+    // the whole shell for them stutters the page being dragged on.
+    final settings = ref.watch(settingsProvider.select((s) => (
+          youtubeEnabled: s.youtubeEnabled,
+          autoHideBottomBarOnScroll: s.autoHideBottomBarOnScroll,
+          desktopSidebarEnabled: s.desktopSidebarEnabled,
+        )));
     final sidePanelOpen = ref.watch(_sidePanelOpenProvider);
 
     final tabs = _visibleTabs = _tabs(context, settings.youtubeEnabled);

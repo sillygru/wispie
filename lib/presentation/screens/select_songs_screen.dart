@@ -49,7 +49,7 @@ class _SelectSongsScreenState extends ConsumerState<SelectSongsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final sortOrder = ref.watch(settingsProvider).sortOrder;
+    final sortOrder = ref.watch(settingsProvider.select((s) => s.sortOrder));
     final userData = ref.watch(userDataProvider);
     final lastPlayedAsync = ref.watch(lastPlayedTimestampsProvider);
     final lastPlayedTimestamps = lastPlayedAsync.asData?.value ?? const {};

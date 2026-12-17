@@ -203,6 +203,7 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
                                     File(currentSong.coverUrl!),
                                     height: 100,
                                     width: 100,
+                                    cacheWidth: 300,
                                     fit: BoxFit
                                         .contain, // Changed from cover to contain to show full image including borders
                                   ),
@@ -234,6 +235,7 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
                                     fixedOptions[selectedIndex],
                                     height: 100,
                                     width: 100,
+                                    cacheWidth: 300,
                                     fit: BoxFit.contain, // Consistent scaling
                                   ),
                                 ),
@@ -279,6 +281,7 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
                                     fixedOptions[index],
                                     width: 80,
                                     height: 80,
+                                    cacheWidth: 240,
                                     fit: BoxFit.contain,
                                   ),
                                 ),

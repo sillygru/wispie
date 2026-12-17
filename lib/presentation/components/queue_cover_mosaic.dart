@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../domain/services/cover_path.dart';
@@ -26,21 +25,6 @@ class QueueCoverMosaic extends StatelessWidget {
     this.size = 60,
   });
 
-  /// Resolves a cover URL to a local path and checks the file exists.
-  static bool _hasCover(String? url) {
-    final path = CoverPath.toLocalPath(url);
-    if (path == null) return false;
-    try {
-      return File(path).statSync().type != FileSystemEntityType.notFound;
-    } on FileSystemException {
-      return false;
-    } on ArgumentError {
-      // A stored path the platform rejects outright (embedded NUL, bad
-      // encoding) is a missing cover, not a crash.
-      return false;
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final first = songs.isEmpty ? null : songs.first;
@@ -50,13 +34,16 @@ class QueueCoverMosaic extends StatelessWidget {
       child: SizedBox(
         width: size,
         height: size,
-        child: first != null && _hasCover(first.coverUrl)
+        // A missing file falls back through errorWidget instead of a sync
+        // stat on the UI thread for every row build.
+        child: first != null && CoverPath.toLocalPath(first.coverUrl) != null
             ? StaticAlbumArtImage(
                 url: first.coverUrl ?? '',
                 filename: first.filename,
                 width: size,
                 height: size,
                 fit: BoxFit.cover,
+                errorWidget: _buildPlaceholder(),
               )
             : _buildPlaceholder(),
       ),

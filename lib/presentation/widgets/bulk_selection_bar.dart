@@ -151,9 +151,10 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
 
     final l10n = AppLocalizations.of(context);
     final accent = AppTokens.accentOf(context, ref);
-    final settings = ref.watch(settingsProvider);
-    final enabledActions = settings.quickActionConfig.enabledActions;
-    final actionOrder = settings.quickActionConfig.actionOrder;
+    final quickActions =
+        ref.watch(settingsProvider.select((s) => s.quickActionConfig));
+    final enabledActions = quickActions.enabledActions;
+    final actionOrder = quickActions.actionOrder;
 
     final selectedCount = selectionState.count;
     final byFilename = ref.watch(songsByFilenameProvider);

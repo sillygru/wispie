@@ -518,7 +518,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   @override
   Widget build(BuildContext context) {
-    final settings = ref.watch(settingsProvider);
+    final settings = ref.watch(settingsProvider.select((s) => (
+          showQuickPicks: s.showQuickPicks,
+          showRecentQueues: s.showRecentQueues,
+          showForYou: s.showForYou,
+        )));
     final pullToRefreshEnabled =
         ref.watch(pullToRefreshEnabledProvider).value ?? false;
     final songsAsyncValue = ref.watch(songsProvider);

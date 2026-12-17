@@ -1673,7 +1673,10 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
     final lyrics = _lyrics ?? const <LyricLine>[];
     if (lyrics.isEmpty) return _buildEmptyState(context);
 
-    final settings = ref.watch(settingsProvider);
+    final settings = ref.watch(settingsProvider.select((s) => (
+          lyricsSimulatedRichSyncEnabled: s.lyricsSimulatedRichSyncEnabled,
+          lyricsTranslationMode: s.lyricsTranslationMode,
+        )));
     final simulateEnabled = settings.lyricsSimulatedRichSyncEnabled;
 
     // Rebuilds when the singing moves on or a gap opens — not on every tick of

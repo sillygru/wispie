@@ -143,8 +143,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final rootPathAsync = ref.watch(libraryRootPathProvider);
     final userData = ref.watch(userDataProvider);
     final audioManager = ref.watch(audioPlayerManagerProvider);
-    final settings = ref.watch(settingsProvider);
-    final sortOrder = settings.sortOrder;
+    final sortOrder = ref.watch(settingsProvider.select((s) => s.sortOrder));
     final shuffleConfig = audioManager.shuffleStateNotifier.value.config;
     final playCounts = ref.watch(playCountsProvider);
     final lastPlayedAsync = ref.watch(lastPlayedTimestampsProvider);

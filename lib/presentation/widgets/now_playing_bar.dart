@@ -83,8 +83,8 @@ class _NowPlayingBarState extends ConsumerState<NowPlayingBar>
     final theme = Theme.of(context);
     final audioManager = ref.watch(audioPlayerManagerProvider);
     final player = audioManager.player;
-    final settings = ref.watch(settingsProvider);
-    ref.watch(audioPlayerManagerProvider).currentSongNotifier;
+    final visualizerMode =
+        ref.watch(settingsProvider.select((s) => s.visualizerMode));
     final isBarVisible = TickerMode.valuesOf(context).enabled &&
         (ModalRoute.of(context)?.isCurrent ?? true);
     final isDesktop =
@@ -119,7 +119,7 @@ class _NowPlayingBarState extends ConsumerState<NowPlayingBar>
           child: _NowPlayingContent(
             metadata: metadata,
             player: player,
-            visualizerMode: settings.visualizerMode,
+            visualizerMode: visualizerMode,
             isBarVisible: isBarVisible,
             appActive: _appActive,
             theme: theme,
@@ -628,7 +628,8 @@ class _BarElapsedTotalState extends State<_BarElapsedTotal> {
       return;
     }
     _positionSub = widget.player.positionStream.listen((p) {
-      if (p == _position || !mounted) return;
+      // The label shows whole seconds, so sub-second ticks need no rebuild.
+      if (!mounted || p.inSeconds == _position.inSeconds) return;
       setState(() => _position = p);
     });
     _durationSub = widget.player.durationStream.listen((d) {
