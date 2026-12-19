@@ -323,6 +323,61 @@
   "@desktopSimulateWordLyricsDescription": {
     "description": "Explanation under the desktop Simulate word sync switch in settings."
   },
+  "desktopHome": "Home",
+  "@desktopHome": {
+    "description": "Desktop sidebar and page title for the home screen with the now-playing spotlight and library shelves."
+  },
+  "desktopAlbums": "Albums",
+  "@desktopAlbums": {
+    "description": "Desktop sidebar label, page title and home shelf heading for the grid of albums."
+  },
+  "desktopArtists": "Artists",
+  "@desktopArtists": {
+    "description": "Desktop sidebar label, page title and home shelf heading for the grid of artists."
+  },
+  "desktopPlaylist": "Playlist",
+  "@desktopPlaylist": {
+    "description": "Small label above a playlist's name on the desktop playlist page."
+  },
+  "desktopSeeAll": "See all",
+  "@desktopSeeAll": {
+    "description": "Desktop link beside a home shelf heading that opens the full page for that shelf."
+  },
+  "desktopBack": "Back",
+  "@desktopBack": {
+    "description": "Tooltip on the desktop top bar button that returns to the previous page."
+  },
+  "desktopNoAlbums": "No albums here yet.",
+  "@desktopNoAlbums": {
+    "description": "Empty state on the desktop Albums page when no track has album metadata or the search matches none."
+  },
+  "desktopNoArtists": "No artists here yet.",
+  "@desktopNoArtists": {
+    "description": "Empty state on the desktop Artists page when no track has artist metadata or the search matches none."
+  },
+  "desktopAlbumCountOne": "1 album",
+  "@desktopAlbumCountOne": {
+    "description": "Singular album count on a desktop artist page or card."
+  },
+  "desktopAlbumsCount": "{count} albums",
+  "@desktopAlbumsCount": {
+    "description": "Plural album count on a desktop artist page or card; {count} is the number of albums.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "desktopArtistCountOne": "1 artist",
+  "@desktopArtistCountOne": {
+    "description": "Singular artist count under the desktop Artists page title."
+  },
+  "desktopArtistsCount": "{count} artists",
+  "@desktopArtistsCount": {
+    "description": "Plural artist count under the desktop Artists page title; {count} is the number of artists.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "desktopMinutes": "{count} min",
+  "@desktopMinutes": {
+    "description": "Total running time in minutes on a desktop album or playlist header; {count} is the number of minutes.",
+    "placeholders": { "count": { "type": "int" } }
+  },
   "settingsLanguageTitle": "Language",
   "@settingsLanguageTitle": {
     "description": "Language label shared by the language picker row/sheet and the settings group header"

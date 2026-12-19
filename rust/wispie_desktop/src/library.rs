@@ -21,6 +21,21 @@ pub struct Playlist {
     pub editable: bool,
 }
 
+pub struct Album {
+    pub key: String,
+    pub title: String,
+    pub artist: String,
+    pub tracks: Vec<usize>,
+    pub duration_ms: i64,
+}
+
+pub struct Artist {
+    pub key: String,
+    pub name: String,
+    pub tracks: Vec<usize>,
+    pub albums: Vec<usize>,
+}
+
 #[derive(Default)]
 pub struct MusicFolder {
     pub children: Vec<PathBuf>,
@@ -40,6 +55,9 @@ pub struct Catalog {
     pub folder_roots: Vec<PathBuf>,
     pub folders: BTreeMap<PathBuf, MusicFolder>,
     pub search: Arc<LibrarySearchIndex>,
+    pub albums: Vec<Album>,
+    pub artists: Vec<Artist>,
+    album_by_path: HashMap<String, usize>,
 }
 
 impl Catalog {
@@ -164,6 +182,113 @@ impl Catalog {
         for folder in self.folders.values_mut() {
             folder.tracks.retain(keep);
         }
+        self.index_collections();
+    }
+
+    /// Groups the library into albums and artists. An album is its name within one
+    /// folder, so two unrelated "Greatest Hits" never merge into one.
+    fn index_collections(&mut self) {
+        let mut albums: HashMap<String, Album> = HashMap::new();
+        for &index in &self.all_tracks {
+            let track = &self.tracks[index];
+            let name = track.album.trim();
+            if name.is_empty() {
+                continue;
+            }
+            let folder = local_path(&track.path)
+                .and_then(|path| path.parent().map(Path::to_path_buf))
+                .unwrap_or_default();
+            let key = format!("{}\u{1f}{}", name.to_lowercase(), folder.display());
+            let album = albums.entry(key.clone()).or_insert_with(|| Album {
+                key,
+                title: name.to_owned(),
+                artist: String::new(),
+                tracks: Vec::new(),
+                duration_ms: 0,
+            });
+            album.tracks.push(index);
+            album.duration_ms += track.duration_ms.unwrap_or(0).max(0);
+        }
+        let mut albums: Vec<Album> = albums.into_values().collect();
+        for album in &mut albums {
+            // File order follows track numbers in nearly every ripped or bought album.
+            album
+                .tracks
+                .sort_by(|&a, &b| self.tracks[a].path.cmp(&self.tracks[b].path));
+            let mut counts: HashMap<&str, usize> = HashMap::new();
+            for &index in &album.tracks {
+                let artist = self.tracks[index].artist.trim();
+                if !artist.is_empty() {
+                    *counts.entry(artist).or_default() += 1;
+                }
+            }
+            album.artist = counts
+                .into_iter()
+                .max_by(|a, b| a.1.cmp(&b.1).then(b.0.cmp(a.0)))
+                .map(|(artist, _)| artist.to_owned())
+                .unwrap_or_default();
+        }
+        albums
+            .sort_by_cached_key(|album| (album.title.to_lowercase(), album.artist.to_lowercase()));
+
+        let mut artists: HashMap<String, Artist> = HashMap::new();
+        for &index in &self.all_tracks {
+            let name = self.tracks[index].artist.trim();
+            if name.is_empty() {
+                continue;
+            }
+            let key = name.to_lowercase();
+            artists
+                .entry(key.clone())
+                .or_insert_with(|| Artist {
+                    key,
+                    name: name.to_owned(),
+                    tracks: Vec::new(),
+                    albums: Vec::new(),
+                })
+                .tracks
+                .push(index);
+        }
+        for (position, album) in albums.iter().enumerate() {
+            let mut seen = HashSet::new();
+            for &index in &album.tracks {
+                let key = self.tracks[index].artist.trim().to_lowercase();
+                if seen.insert(key.clone())
+                    && let Some(artist) = artists.get_mut(&key)
+                {
+                    artist.albums.push(position);
+                }
+            }
+        }
+        let mut artists: Vec<Artist> = artists.into_values().collect();
+        artists.sort_by_cached_key(|artist| artist.name.to_lowercase());
+        let tracks = &self.tracks;
+        let album_by_path = albums
+            .iter()
+            .enumerate()
+            .flat_map(|(position, album)| {
+                album
+                    .tracks
+                    .iter()
+                    .map(move |&index| (tracks[index].path.clone(), position))
+            })
+            .collect();
+        self.album_by_path = album_by_path;
+        self.albums = albums;
+        self.artists = artists;
+    }
+
+    pub fn album(&self, key: &str) -> Option<&Album> {
+        self.albums.iter().find(|album| album.key == key)
+    }
+
+    pub fn artist(&self, key: &str) -> Option<&Artist> {
+        self.artists.iter().find(|artist| artist.key == key)
+    }
+
+    /// The album a track belongs to, for links from rows and the transport.
+    pub fn album_of(&self, track: &LibraryTrack) -> Option<&Album> {
+        self.albums.get(*self.album_by_path.get(&track.path)?)
     }
 
     pub fn folder(path: &Path) -> Result<Self, String> {
@@ -188,12 +313,14 @@ impl Catalog {
             .collect();
         let tracks: Vec<_> = tracks.into_iter().map(|(track, _)| track).collect();
         let search = Arc::new(LibrarySearchIndex::new(&tracks, directory, local_path));
-        Self {
+        let mut catalog = Self {
             tracks: tracks.into(),
             all_tracks,
             search,
             ..Self::default()
-        }
+        };
+        catalog.index_collections();
+        catalog
     }
 
     pub fn is_favorite(&self, index: usize) -> bool {

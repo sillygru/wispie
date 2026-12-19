@@ -258,6 +258,51 @@ class AppLocalizationsEs extends AppLocalizations {
       'Highlight line-synced lyrics word by word using estimated timing.';
 
   @override
+  String get desktopHome => 'Home';
+
+  @override
+  String get desktopAlbums => 'Albums';
+
+  @override
+  String get desktopArtists => 'Artists';
+
+  @override
+  String get desktopPlaylist => 'Playlist';
+
+  @override
+  String get desktopSeeAll => 'See all';
+
+  @override
+  String get desktopBack => 'Back';
+
+  @override
+  String get desktopNoAlbums => 'No albums here yet.';
+
+  @override
+  String get desktopNoArtists => 'No artists here yet.';
+
+  @override
+  String get desktopAlbumCountOne => '1 album';
+
+  @override
+  String desktopAlbumsCount(int count) {
+    return '$count albums';
+  }
+
+  @override
+  String get desktopArtistCountOne => '1 artist';
+
+  @override
+  String desktopArtistsCount(int count) {
+    return '$count artists';
+  }
+
+  @override
+  String desktopMinutes(int count) {
+    return '$count min';
+  }
+
+  @override
   String get settingsLanguageTitle => 'Idioma';
 
   @override

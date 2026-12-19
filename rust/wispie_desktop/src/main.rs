@@ -67,7 +67,15 @@ actions!(
 #[derive(Clone, PartialEq, Eq, Default)]
 enum Page {
     #[default]
+    Home,
+    /// Every song in the library.
     Library,
+    Albums,
+    Artists,
+    /// An album by its catalog key.
+    Album(String),
+    /// An artist by its catalog key.
+    Artist(String),
     Favorites,
     Settings,
     Playlist(String),
@@ -253,6 +261,10 @@ struct Desktop {
     pending_volume: Option<f32>,
     pending_window: Option<(bool, f64, f64)>,
     page: Page,
+    /// Pages left by navigating, for the top bar's back button.
+    history: Vec<Page>,
+    home_scroll: ScrollHandle,
+    grid_scroll: UniformListScrollHandle,
     /// Bumped on every navigation so the new page plays its entrance.
     page_epoch: usize,
     expanded_folders: HashSet<PathBuf>,
@@ -315,7 +327,7 @@ impl Desktop {
         let subscriptions = [
             cx.subscribe(&search, |this, _, event, cx| {
                 if matches!(event, InputEvent::Change) {
-                    this.search_visible(cx);
+                    this.search_changed(cx);
                 }
             }),
             cx.subscribe(&seek, |this, _, _, cx| {
@@ -402,7 +414,10 @@ impl Desktop {
             settings_error: None,
             pending_volume: None,
             pending_window: None,
-            page: Page::Library,
+            page: Page::Home,
+            history: Vec::new(),
+            home_scroll: ScrollHandle::new(),
+            grid_scroll: UniformListScrollHandle::new(),
             page_epoch: 0,
             expanded_folders: HashSet::new(),
             sidebar_scroll: ScrollHandle::new(),
@@ -526,16 +541,23 @@ impl Desktop {
                                 this.page = Page::MusicFolder(path);
                             }
                         }
-                        let missing = match &this.page {
-                            Page::MusicFolder(_) => this.music_folder().is_none(),
+                        let missing = |app: &Self, page: &Page| match page {
+                            Page::MusicFolder(path) => !app.saved.folders.contains_key(path),
                             Page::Playlist(id) => {
-                                !this.saved.playlists.iter().any(|list| &list.id == id)
+                                !app.saved.playlists.iter().any(|list| &list.id == id)
                             }
+                            Page::Album(key) => app.saved.album(key).is_none(),
+                            Page::Artist(key) => app.saved.artist(key).is_none(),
                             _ => false,
                         };
-                        if missing {
-                            this.page = Page::Library;
+                        if missing(this, &this.page) {
+                            this.page = Page::Home;
                         }
+                        let history = std::mem::take(&mut this.history);
+                        this.history = history
+                            .into_iter()
+                            .filter(|page| !missing(this, page))
+                            .collect();
                     }
                     Err(error) => {
                         this.library_error = Some(format!("{} {error}", labels::LIBRARY_ERROR));
@@ -632,7 +654,15 @@ impl Desktop {
         let catalog = self.catalog();
         self.search_scope = match &self.page {
             Page::Library => catalog.all_tracks.clone(),
-            Page::Settings => Vec::new(),
+            Page::Home | Page::Albums | Page::Artists | Page::Settings => Vec::new(),
+            Page::Album(key) => catalog
+                .album(key)
+                .map(|album| album.tracks.clone())
+                .unwrap_or_default(),
+            Page::Artist(key) => catalog
+                .artist(key)
+                .map(|artist| artist.tracks.clone())
+                .unwrap_or_default(),
             Page::Folder if self.folder.is_none() => Vec::new(),
             Page::Folder => catalog
                 .all_tracks
@@ -699,7 +729,42 @@ impl Desktop {
         cx.notify();
     }
 
+    /// Typing on Home searches songs; the grids filter themselves while they render.
+    fn search_changed(&mut self, cx: &mut Context<Self>) {
+        if self.page == Page::Home && !self.search.read(cx).value().trim().is_empty() {
+            self.history.push(Page::Home);
+            self.page = Page::Library;
+            self.page_epoch = self.page_epoch.wrapping_add(1);
+            self.update_visible(cx);
+            return;
+        }
+        if matches!(self.page, Page::Albums | Page::Artists) {
+            self.grid_scroll.scroll_to_item(0, ScrollStrategy::Top);
+            cx.notify();
+            return;
+        }
+        self.search_visible(cx);
+    }
+
+    fn back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(page) = self.history.pop() {
+            self.show_page(page, window, cx);
+        }
+    }
+
     fn navigate(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
+        if page != self.page {
+            let left = std::mem::replace(&mut self.page, page.clone());
+            self.history.push(left);
+            // Long enough to retrace a browse, short enough to never matter for memory.
+            if self.history.len() > 64 {
+                self.history.remove(0);
+            }
+        }
+        self.show_page(page, window, cx);
+    }
+
+    fn show_page(&mut self, page: Page, window: &mut Window, cx: &mut Context<Self>) {
         if let Page::MusicFolder(path) = &page
             && self
                 .saved
@@ -711,6 +776,8 @@ impl Desktop {
         }
         self.page = page;
         self.page_epoch = self.page_epoch.wrapping_add(1);
+        self.home_scroll.set_offset(point(px(0.0), px(0.0)));
+        self.grid_scroll.scroll_to_item(0, ScrollStrategy::Top);
         if self.lyrics_open {
             self.lyrics_open = false;
             self.show_lyrics(window, cx);
@@ -770,17 +837,48 @@ impl Desktop {
 
     /// Replaces the queue with the tracks on screen, in order, starting at `index`.
     fn play_visible_queue(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        self.shuffle.starting = None;
-        self.focus.focus(window);
         let catalog = self.catalog();
-        let queue = self
+        let queue: Arc<[LibraryTrack]> = self
             .visible
             .iter()
             .map(|hit| catalog.tracks[hit.index].clone())
             .collect();
+        let external = self.page == Page::Folder;
+        self.play_tracks(queue, index, external, window, cx);
+    }
+
+    /// Library tracks by catalog index, as a new queue in order.
+    fn play_library(&mut self, tracks: &[usize], window: &mut Window, cx: &mut Context<Self>) {
+        let queue: Arc<[LibraryTrack]> = tracks
+            .iter()
+            .map(|&index| self.saved.tracks[index].clone())
+            .collect();
+        self.play_tracks(queue, 0, false, window, cx);
+    }
+
+    fn shuffle_library(&mut self, tracks: &[usize], window: &mut Window, cx: &mut Context<Self>) {
+        let tracks = tracks
+            .iter()
+            .map(|&index| self.saved.tracks[index].clone())
+            .collect();
+        self.shuffle_tracks(tracks, false, window, cx);
+    }
+
+    fn play_tracks(
+        &mut self,
+        queue: Arc<[LibraryTrack]>,
+        index: usize,
+        external: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if queue.is_empty() {
+            return;
+        }
+        self.shuffle.starting = None;
+        self.focus.focus(window);
         let previous = std::mem::replace(&mut self.playback.queue, queue);
-        let external =
-            std::mem::replace(&mut self.playback.external_queue, self.page == Page::Folder);
+        let external = std::mem::replace(&mut self.playback.external_queue, external);
         let origin = self.play_origin(cx);
         let previous_origin = self.playback.queue_origin;
         self.playback.begin_queue(origin);
@@ -807,7 +905,13 @@ impl Desktop {
         match self.page {
             Page::Favorites | Page::Playlist(_) => "playlist",
             Page::MusicFolder(_) | Page::Folder => "folder",
-            Page::Library | Page::Settings => "library",
+            Page::Home
+            | Page::Library
+            | Page::Albums
+            | Page::Artists
+            | Page::Album(_)
+            | Page::Artist(_)
+            | Page::Settings => "library",
         }
     }
 

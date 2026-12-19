@@ -60,6 +60,9 @@ icons! {
     ArrowUp => "icons/arrow-up.svg",
     ArrowDown => "icons/arrow-down.svg",
     ArrowRight => "icons/arrow-right.svg",
+    ArrowLeft => "icons/arrow-left.svg",
+    Home => "icons/home.svg",
+    Artist => "icons/artist.svg",
     Remove => "icons/remove.svg",
     Shuffle => "icons/shuffle.svg",
 }

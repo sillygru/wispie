@@ -6,10 +6,19 @@ use wispie_core::{LibraryTrack, cover_accent, load_cover_thumbnail};
 use crate::{library::local_path, settings::APP_ID};
 
 const SMALL_EDGE: u32 = 96;
+const CARD_EDGE: u32 = 256;
 const LARGE_EDGE: u32 = 384;
 const SMALL_LIMIT: usize = 256;
+// Enough for a screenful of grid cards plus the rows just scrolled past.
+const CARD_LIMIT: usize = 96;
 const LARGE_LIMIT: usize = 8;
 const LOAD_LIMIT: usize = 6;
+// Blurred small and stretched, so the GPU's filtering finishes the blur for free.
+const AMBIENT_EDGE: u32 = 40;
+const AMBIENT_SIGMA: f32 = 4.5;
+// Keeps white text legible over bright covers.
+const AMBIENT_BRIGHTNESS: f32 = 0.62;
+const AMBIENT_SATURATION: f32 = 1.25;
 
 // Keyed by track and cover together: a folder cover is shared by every track beside it.
 #[derive(Clone, PartialEq, Eq, Hash)]
@@ -67,6 +76,42 @@ impl Asset for Thumbnail {
     }
 }
 
+/// The cover blurred into a colour field for the panel backdrops.
+struct Ambient;
+
+impl Asset for Ambient {
+    type Source = Source;
+    type Output = Option<Arc<RenderImage>>;
+
+    #[allow(
+        clippy::manual_async_fn,
+        reason = "The future must not capture the GPUI app"
+    )]
+    fn load(source: Source, _: &mut App) -> impl Future<Output = Self::Output> + Send + 'static {
+        async move {
+            let pixels = source.load()?;
+            let small = image::imageops::resize(
+                &pixels,
+                AMBIENT_EDGE,
+                AMBIENT_EDGE,
+                image::imageops::FilterType::Triangle,
+            );
+            let mut field = image::imageops::blur(&small, AMBIENT_SIGMA);
+            for pixel in field.pixels_mut() {
+                let [r, g, b, _] = pixel.0.map(f32::from);
+                let luma = 0.299 * r + 0.587 * g + 0.114 * b;
+                let tone = |channel: f32| {
+                    ((luma + (channel - luma) * AMBIENT_SATURATION) * AMBIENT_BRIGHTNESS)
+                        .clamp(0.0, 255.0) as u8
+                };
+                // RenderImage wants BGRA.
+                pixel.0 = [tone(b), tone(g), tone(r), 255];
+            }
+            Some(Arc::new(RenderImage::new([image::Frame::new(field)])))
+        }
+    }
+}
+
 struct Accent;
 
 impl Asset for Accent {
@@ -95,6 +140,22 @@ pub struct Artwork {
     pending: usize,
     clock: u64,
     pub invalidate: bool,
+    ambient: [Option<(Source, Arc<RenderImage>)>; 2],
+}
+
+/// Which backdrop a blurred cover feeds; each keeps its own so they never evict each other.
+#[derive(Clone, Copy)]
+pub enum Ambience {
+    Playing,
+    Page,
+}
+
+/// The rendition a cover is drawn at.
+#[derive(Clone, Copy)]
+pub enum Size {
+    Thumb,
+    Card,
+    Large,
 }
 
 struct Entry {
@@ -122,6 +183,8 @@ impl Artwork {
             true
         });
         if self.invalidate {
+            self.drop_ambient(0, window, cx);
+            self.drop_ambient(1, window, cx);
             self.pending = 0;
             self.invalidate = false;
         }
@@ -134,8 +197,76 @@ impl Artwork {
         window: &mut Window,
         cx: &mut App,
     ) -> Option<Arc<RenderImage>> {
-        let edge = if large { LARGE_EDGE } else { SMALL_EDGE };
+        self.sized(
+            track,
+            if large { Size::Large } else { Size::Thumb },
+            window,
+            cx,
+        )
+    }
+
+    pub fn sized(
+        &mut self,
+        track: &LibraryTrack,
+        size: Size,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<Arc<RenderImage>> {
+        let edge = match size {
+            Size::Thumb => SMALL_EDGE,
+            Size::Card => CARD_EDGE,
+            Size::Large => LARGE_EDGE,
+        };
         self.request(Source::new(track, edge), edge, window, cx)?
+    }
+
+    pub fn ambient(
+        &mut self,
+        slot: Ambience,
+        track: Option<&LibraryTrack>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<Arc<RenderImage>> {
+        let slot = slot as usize;
+        let Some(track) = track else {
+            self.drop_ambient(slot, window, cx);
+            return None;
+        };
+        let source = Source::new(track, SMALL_EDGE);
+        if let Some((shown, image)) = &self.ambient[slot]
+            && *shown == source
+        {
+            return Some(image.clone());
+        }
+        match window.use_asset::<Ambient>(&source, cx) {
+            Some(Some(image)) => {
+                self.drop_ambient(slot, window, cx);
+                self.ambient[slot] = Some((source, image.clone()));
+                Some(image)
+            }
+            Some(None) => {
+                self.drop_ambient(slot, window, cx);
+                None
+            }
+            None => self.ambient[slot].as_ref().map(|(_, image)| image.clone()),
+        }
+    }
+
+    fn drop_ambient(&mut self, slot: usize, window: &mut Window, cx: &mut App) {
+        let Some((source, image)) = self.ambient[slot].take() else {
+            return;
+        };
+        // Both slots can show the same cover; the asset goes only when neither does.
+        if self
+            .ambient
+            .iter()
+            .flatten()
+            .any(|(other, _)| *other == source)
+        {
+            return;
+        }
+        cx.drop_image(image, Some(window));
+        cx.remove_asset::<Ambient>(&source);
     }
 
     /// The cover's accent colour and whether it was neutral; `None` until it is known.
@@ -163,10 +294,10 @@ impl Artwork {
         if self.pending >= LOAD_LIMIT {
             return None;
         }
-        let limit = if edge == LARGE_EDGE {
-            LARGE_LIMIT
-        } else {
-            SMALL_LIMIT
+        let limit = match edge {
+            LARGE_EDGE => LARGE_LIMIT,
+            CARD_EDGE => CARD_LIMIT,
+            _ => SMALL_LIMIT,
         };
         let bucket = self
             .entries

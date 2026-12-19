@@ -567,6 +567,84 @@ abstract class AppLocalizations {
   /// **'Highlight line-synced lyrics word by word using estimated timing.'**
   String get desktopSimulateWordLyricsDescription;
 
+  /// Desktop sidebar and page title for the home screen with the now-playing spotlight and library shelves.
+  ///
+  /// In en, this message translates to:
+  /// **'Home'**
+  String get desktopHome;
+
+  /// Desktop sidebar label, page title and home shelf heading for the grid of albums.
+  ///
+  /// In en, this message translates to:
+  /// **'Albums'**
+  String get desktopAlbums;
+
+  /// Desktop sidebar label, page title and home shelf heading for the grid of artists.
+  ///
+  /// In en, this message translates to:
+  /// **'Artists'**
+  String get desktopArtists;
+
+  /// Small label above a playlist's name on the desktop playlist page.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist'**
+  String get desktopPlaylist;
+
+  /// Desktop link beside a home shelf heading that opens the full page for that shelf.
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get desktopSeeAll;
+
+  /// Tooltip on the desktop top bar button that returns to the previous page.
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get desktopBack;
+
+  /// Empty state on the desktop Albums page when no track has album metadata or the search matches none.
+  ///
+  /// In en, this message translates to:
+  /// **'No albums here yet.'**
+  String get desktopNoAlbums;
+
+  /// Empty state on the desktop Artists page when no track has artist metadata or the search matches none.
+  ///
+  /// In en, this message translates to:
+  /// **'No artists here yet.'**
+  String get desktopNoArtists;
+
+  /// Singular album count on a desktop artist page or card.
+  ///
+  /// In en, this message translates to:
+  /// **'1 album'**
+  String get desktopAlbumCountOne;
+
+  /// Plural album count on a desktop artist page or card; {count} is the number of albums.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} albums'**
+  String desktopAlbumsCount(int count);
+
+  /// Singular artist count under the desktop Artists page title.
+  ///
+  /// In en, this message translates to:
+  /// **'1 artist'**
+  String get desktopArtistCountOne;
+
+  /// Plural artist count under the desktop Artists page title; {count} is the number of artists.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} artists'**
+  String desktopArtistsCount(int count);
+
+  /// Total running time in minutes on a desktop album or playlist header; {count} is the number of minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min'**
+  String desktopMinutes(int count);
+
   /// Language label shared by the language picker row/sheet and the settings group header
   ///
   /// In en, this message translates to:

@@ -4,111 +4,151 @@ use std::sync::Arc;
 
 use wispie_core::LibraryList;
 
-use super::{Desktop, FRAME_GAP, Glyph, artwork, color, icon_button, labels, time_label};
-use crate::library::title;
+use super::{Desktop, Glyph, artwork, color, icon_button, labels, link, time_label};
+use crate::{Page, library::title};
 
 const TRANSPORT_THUMB: f32 = 56.0;
-const TRANSPORT_HEIGHT: f32 = 92.0;
-const PLAY_SIZE: f32 = 42.0;
+const TRANSPORT_HEIGHT: f32 = 88.0;
+const PLAY_SIZE: f32 = 44.0;
 const PLAY_ICON: f32 = 20.0;
 const SKIP_SIZE: f32 = 36.0;
 const TIME_WIDTH: f32 = 44.0;
-const SEEK_MAX_WIDTH: f32 = 600.0;
-const VOLUME_WIDTH: f32 = 112.0;
+const SEEK_MAX_WIDTH: f32 = 620.0;
+const VOLUME_WIDTH: f32 = 104.0;
+const SIDE_MIN: f32 = 220.0;
+const SIDE_MAX: f32 = 380.0;
+const FAVORITE_SLOT: f32 = 36.0;
 
 pub fn render(
     app: &Desktop,
     cover: Option<Arc<RenderImage>>,
     panel_visible: bool,
+    window_width: f32,
     cx: &Context<Desktop>,
 ) -> impl IntoElement {
     let current = app.playback.current();
+    // Both sides share one width so the controls stay centred in the window.
+    let side = (window_width * 0.28).clamp(SIDE_MIN, SIDE_MAX);
+    let text_width = side - TRANSPORT_THUMB - FAVORITE_SLOT - 24.0;
+    let album_key = current
+        .filter(|_| !app.playback.external_queue)
+        .and_then(|track| app.saved.album_of(track))
+        .map(|album| album.key.clone());
+    let artist_key = current
+        .map(|track| track.artist.trim().to_lowercase())
+        .filter(|key| !app.playback.external_queue && app.saved.artist(key).is_some());
     div()
         .flex_none()
         .h(px(TRANSPORT_HEIGHT))
         .flex()
         .items_center()
-        .gap_6()
-        .px(px(FRAME_GAP + 12.0))
+        .px_4()
         .bg(rgb(color::frame()))
         .child(
             div()
-                .flex_1()
-                .min_w_0()
+                .w(px(side))
+                .flex_none()
                 .flex()
                 .items_center()
                 .gap_3()
-                .child(artwork(cover, TRANSPORT_THUMB, Glyph::Music).shadow_md())
                 .child(
                     div()
-                        .flex_1()
-                        .min_w_0()
+                        .id("transport-cover")
+                        .flex_none()
+                        .child(artwork(cover, TRANSPORT_THUMB, Glyph::Music))
+                        .when_some(album_key.clone(), |art, key| {
+                            art.cursor_pointer()
+                                .on_click(cx.listener(move |app, _, window, cx| {
+                                    app.navigate(Page::Album(key.clone()), window, cx)
+                                }))
+                        }),
+                )
+                .child(
+                    div()
+                        .w(px(text_width))
                         .flex()
                         .flex_col()
                         .gap_0p5()
                         .child(
                             div()
-                                .line_clamp(1)
-                                .text_ellipsis()
+                                .w(px(text_width))
+                                .truncate()
                                 .text_sm()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(rgb(color::TEXT))
-                                .child(current.map_or(labels::NOTHING_PLAYING, title).to_owned()),
+                                .map(|line| {
+                                    let name =
+                                        current.map_or(labels::NOTHING_PLAYING, title).to_owned();
+                                    match album_key {
+                                        Some(key) => {
+                                            line.child(link("transport-title", name).on_click(
+                                                cx.listener(move |app, _, window, cx| {
+                                                    app.navigate(
+                                                        Page::Album(key.clone()),
+                                                        window,
+                                                        cx,
+                                                    )
+                                                }),
+                                            ))
+                                        }
+                                        None => line.child(name),
+                                    }
+                                }),
                         )
                         .when_some(current, |label, track| {
                             label.child(
                                 div()
-                                    .line_clamp(1)
-                                    .text_ellipsis()
+                                    .w(px(text_width))
+                                    .truncate()
                                     .text_xs()
                                     .text_color(rgb(color::MUTED))
-                                    .child(track.artist.clone()),
+                                    .map(|line| match artist_key {
+                                        Some(key) => line.child(
+                                            link("transport-artist", track.artist.clone())
+                                                .on_click(cx.listener(
+                                                    move |app, _, window, cx| {
+                                                        app.navigate(
+                                                            Page::Artist(key.clone()),
+                                                            window,
+                                                            cx,
+                                                        )
+                                                    },
+                                                )),
+                                        ),
+                                        None => line.child(track.artist.clone()),
+                                    }),
                             )
                         }),
                 )
                 .when_some(favorite_button(app, cx), |row, button| row.child(button)),
         )
         .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .max_w(px(SEEK_MAX_WIDTH))
-                .flex()
-                .flex_col()
-                .items_center()
-                .gap_1()
-                .child(playback_controls(app, cx))
-                .child(timeline(app, cx)),
+            div().flex_1().min_w_0().flex().justify_center().child(
+                div()
+                    .w_full()
+                    .max_w(px(SEEK_MAX_WIDTH))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap_1p5()
+                    .child(playback_controls(app, cx))
+                    .child(timeline(app, cx)),
+            ),
         )
         .child(
             div()
-                .flex_1()
-                .min_w_0()
+                .w(px(side))
+                .flex_none()
                 .flex()
                 .items_center()
                 .justify_end()
-                .gap_2()
+                .gap_1()
                 .child(
                     icon_button("lyrics", Glyph::Lyrics, labels::FULL_SCREEN_LYRICS)
-                        .mr_2()
                         .when(app.lyrics_open, |button| {
-                            button
-                                .bg(rgb(color::raised()))
-                                .text_color(rgb(color::accent()))
+                            button.text_color(rgb(color::accent()))
                         })
                         .on_click(cx.listener(|app, _, window, cx| app.toggle_lyrics(window, cx))),
-                )
-                .child(mute_button(app, cx))
-                .child(
-                    div()
-                        .id("volume")
-                        .w(px(VOLUME_WIDTH))
-                        .tooltip(|window, cx| Tooltip::new(labels::VOLUME).build(window, cx))
-                        .child(
-                            Slider::new(&app.volume)
-                                .bg(rgb(color::TEXT))
-                                .text_color(rgb(color::TEXT)),
-                        ),
                 )
                 .child(
                     icon_button(
@@ -120,13 +160,23 @@ pub fn render(
                             labels::SHOW_PLAYER_PANEL
                         },
                     )
-                    .ml_2()
                     .when(panel_visible, |button| {
-                        button
-                            .bg(rgb(color::raised()))
-                            .text_color(rgb(color::accent()))
+                        button.text_color(rgb(color::accent()))
                     })
                     .on_click(cx.listener(|app, _, window, cx| app.toggle_panel(window, cx))),
+                )
+                .child(div().w_2())
+                .child(mute_button(app, cx))
+                .child(
+                    div()
+                        .id("volume")
+                        .w(px(VOLUME_WIDTH))
+                        .tooltip(|window, cx| Tooltip::new(labels::VOLUME).build(window, cx))
+                        .child(
+                            Slider::new(&app.volume)
+                                .bg(rgb(color::TEXT))
+                                .text_color(rgb(color::TEXT)),
+                        ),
                 ),
         )
 }
@@ -137,7 +187,7 @@ fn playback_controls(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
     div()
         .flex()
         .items_center()
-        .gap_5()
+        .gap_6()
         .child(
             icon_button("previous", Glyph::Previous, labels::PREVIOUS)
                 .with_size(px(SKIP_SIZE))
@@ -151,7 +201,6 @@ fn playback_controls(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
                 .rounded_full()
                 .bg(rgb(color::TEXT))
                 .text_color(rgb(color::frame()))
-                .shadow_md()
                 .icon(
                     (if playing { Glyph::Pause } else { Glyph::Play })
                         .icon()
@@ -178,13 +227,12 @@ fn timeline(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
     let playback = &app.playback;
     div()
         .w_full()
-        .max_w(px(SEEK_MAX_WIDTH))
         .min_w_0()
         .flex()
         .items_center()
         .gap_2()
         .text_size(px(11.0))
-        .text_color(rgb(color::DIM))
+        .text_color(rgb(color::MUTED))
         .child(
             div()
                 .w(px(TIME_WIDTH))

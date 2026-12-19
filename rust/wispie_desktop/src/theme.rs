@@ -24,18 +24,20 @@ impl Palette {
         Self([
             pack(accent),
             pack(mix([0, 0, 0], accent, 0.16)),
-            pack(mix(unpack(0x131418), accent, 0.04)),
-            pack(mix(unpack(0x131418), accent, 0.04)),
-            pack(mix(unpack(0x202128), accent, 0.07)),
-            pack(mix(unpack(0x1b1c22), accent, 0.06)),
-            pack(mix(unpack(0x2b2c34), accent, 0.10)),
-            pack(mix(unpack(0x1c1d23), accent, 0.18)),
+            // Main content column.
+            pack(mix(unpack(0x141417), accent, 0.03)),
+            // Side columns and the transport: a step darker than the content, which is what
+            // separates the columns instead of lines or gaps.
+            pack(mix(unpack(0x0b0b0e), accent, 0.02)),
+            pack(mix(unpack(0x222228), accent, 0.06)),
+            pack(mix(unpack(0x1c1c21), accent, 0.05)),
+            pack(mix(unpack(0x2c2c33), accent, 0.10)),
+            pack(mix(unpack(0x1c1c22), accent, 0.22)),
             // The lyrics stage is the one place the cover colour fills a whole block.
-            pack(mix(unpack(0x0e0f12), accent, 0.30)),
-            // The window backdrop the panels sit on.
-            pack(mix(unpack(0x07070a), accent, 0.03)),
-            // Cover-derived backdrop at the top of the main panel.
-            pack(mix(unpack(0x131418), accent, 0.30)),
+            pack(mix(unpack(0x0c0d10), accent, 0.32)),
+            pack(mix(unpack(0x0b0b0e), accent, 0.02)),
+            // Fallback backdrop when a cover has no art to blur.
+            pack(mix(unpack(0x141417), accent, 0.40)),
             // Accent kept readable as text on the darkest surfaces.
             pack(mix(accent, [0xff, 0xff, 0xff], 0.18)),
         ])

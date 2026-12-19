@@ -39,10 +39,6 @@ impl Shuffle {
 
 impl Desktop {
     pub fn shuffle_visible(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.visible.is_empty() || self.shuffle.starting.is_some() {
-            return;
-        }
-        self.focus.focus(window);
         let catalog = self.catalog();
         let tracks: Vec<_> = self
             .visible
@@ -50,6 +46,21 @@ impl Desktop {
             .map(|hit| catalog.tracks[hit.index].clone())
             .collect();
         let external = self.page == Page::Folder;
+        self.shuffle_tracks(tracks, external, window, cx);
+    }
+
+    /// Smart-shuffles a collection from anywhere, such as a card's button on Home.
+    pub fn shuffle_tracks(
+        &mut self,
+        tracks: Vec<wispie_core::LibraryTrack>,
+        external: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if tracks.is_empty() || self.shuffle.starting.is_some() {
+            return;
+        }
+        self.focus.focus(window);
         let settings = self.shuffle.settings;
         let directory = self.saved_directory.clone();
         let catalog = self.saved.tracks.clone();
