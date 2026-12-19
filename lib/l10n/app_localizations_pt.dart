@@ -388,6 +388,257 @@ class AppLocalizationsPt extends AppLocalizations {
       'Applies to every song list except playlists and albums, which keep their own order. Search results stay ranked by relevance.';
 
   @override
+  String get desktopStats => 'Stats';
+
+  @override
+  String get desktopStatsEyebrow => 'Listening stats';
+
+  @override
+  String get desktopStatsTitle => 'Your listening';
+
+  @override
+  String get desktopStatsRangeWeek => '7 days';
+
+  @override
+  String get desktopStatsRangeMonth => '30 days';
+
+  @override
+  String get desktopStatsRangeQuarter => '3 months';
+
+  @override
+  String get desktopStatsRangeYear => 'Year';
+
+  @override
+  String get desktopStatsRangeAllTime => 'All time';
+
+  @override
+  String get desktopStatsRangeWeekTitle => 'Last 7 days';
+
+  @override
+  String get desktopStatsRangeMonthTitle => 'Last 30 days';
+
+  @override
+  String get desktopStatsRangeQuarterTitle => 'Last 3 months';
+
+  @override
+  String get desktopStatsRangeYearTitle => 'Last year';
+
+  @override
+  String get desktopStatsRangeAllTimeTitle => 'All time';
+
+  @override
+  String get desktopStatsTimeListened => 'Time listened';
+
+  @override
+  String desktopStatsActiveDays(int count) {
+    return '$count days with music on';
+  }
+
+  @override
+  String get desktopStatsActiveDayOne => '1 day with music on';
+
+  @override
+  String desktopStatsTrendUp(int percent) {
+    return '$percent% more than the period before';
+  }
+
+  @override
+  String desktopStatsTrendDown(int percent) {
+    return '$percent% less than the period before';
+  }
+
+  @override
+  String get desktopStatsTrendSame => 'About the same as the period before';
+
+  @override
+  String get desktopStatsPlays => 'Plays';
+
+  @override
+  String get desktopStatsSkips => 'Skips';
+
+  @override
+  String desktopStatsSkipRate(int percent) {
+    return '$percent% of starts';
+  }
+
+  @override
+  String get desktopStatsTracks => 'Different tracks';
+
+  @override
+  String get desktopStatsStreak => 'Day streak';
+
+  @override
+  String desktopStatsStreakBest(int count) {
+    return 'Best: $count days';
+  }
+
+  @override
+  String get desktopStatsOverTime => 'Over time';
+
+  @override
+  String get desktopStatsWhen => 'When you listen';
+
+  @override
+  String get desktopStatsByHour => 'By hour of day';
+
+  @override
+  String get desktopStatsByWeekday => 'By day of week';
+
+  @override
+  String desktopStatsPeak(String when) {
+    return 'Peak: $when';
+  }
+
+  @override
+  String desktopStatsHourAm(int hour) {
+    return '$hour AM';
+  }
+
+  @override
+  String desktopStatsHourPm(int hour) {
+    return '$hour PM';
+  }
+
+  @override
+  String get desktopStatsMonday => 'Mon';
+
+  @override
+  String get desktopStatsTuesday => 'Tue';
+
+  @override
+  String get desktopStatsWednesday => 'Wed';
+
+  @override
+  String get desktopStatsThursday => 'Thu';
+
+  @override
+  String get desktopStatsFriday => 'Fri';
+
+  @override
+  String get desktopStatsSaturday => 'Sat';
+
+  @override
+  String get desktopStatsSunday => 'Sun';
+
+  @override
+  String get desktopStatsTop => 'Your top';
+
+  @override
+  String get desktopStatsTopTracks => 'Tracks';
+
+  @override
+  String get desktopStatsTopArtists => 'Artists';
+
+  @override
+  String get desktopStatsTopAlbums => 'Albums';
+
+  @override
+  String get desktopStatsHighlights => 'Highlights';
+
+  @override
+  String get desktopStatsLibraryExplored => 'Library explored';
+
+  @override
+  String desktopStatsLibraryExploredDetail(int count, int total) {
+    return '$count of $total tracks';
+  }
+
+  @override
+  String get desktopStatsFavoriteShare => 'From your favorites';
+
+  @override
+  String desktopStatsFavoriteShareDetail(int count) {
+    return '$count favorite plays';
+  }
+
+  @override
+  String get desktopStatsAverageListen => 'Average listen';
+
+  @override
+  String get desktopStatsAverageListenDetail => 'Per play, skips included';
+
+  @override
+  String get desktopStatsPerDay => 'On an active day';
+
+  @override
+  String get desktopStatsPerDayDetail => 'Days with no music left out';
+
+  @override
+  String get desktopStatsLoading => 'Reading your listening history';
+
+  @override
+  String get desktopStatsEmptyTitle => 'No listening history yet';
+
+  @override
+  String get desktopStatsEmpty =>
+      'Play something and your listening habits will show up here.';
+
+  @override
+  String get desktopStatsNoListening => 'Nothing played in this range';
+
+  @override
+  String get desktopInsightsError => 'Could not load your stats:';
+
+  @override
+  String desktopPlaysCount(int count) {
+    return '$count plays';
+  }
+
+  @override
+  String get desktopPlayCountOne => '1 play';
+
+  @override
+  String desktopDurationHoursMinutes(int hours, int minutes) {
+    return '${hours}h ${minutes}m';
+  }
+
+  @override
+  String desktopDurationHours(int hours) {
+    return '${hours}h';
+  }
+
+  @override
+  String desktopDurationMinutes(int minutes) {
+    return '${minutes}m';
+  }
+
+  @override
+  String desktopDurationSeconds(int seconds) {
+    return '${seconds}s';
+  }
+
+  @override
+  String get desktopSettingsShuffleSummary =>
+      'How shuffle picks what plays next';
+
+  @override
+  String get desktopSettingsLyricsSummary => 'How synced lyrics move';
+
+  @override
+  String get desktopSettingsLayoutSummary => 'What the sidebar and Home show';
+
+  @override
+  String get desktopSettingsLibrarySummary => 'Folders and song order';
+
+  @override
+  String get desktopShuffleLeanFamiliar => 'Mostly songs you love';
+
+  @override
+  String get desktopShuffleBalanced => 'A balanced mix';
+
+  @override
+  String get desktopShuffleLeanDiscover => 'Mostly songs you rarely hear';
+
+  @override
+  String get desktopTracks => 'Tracks';
+
+  @override
+  String get desktopSongOrder => 'Song order';
+
+  @override
+  String get desktopVisibility => 'Playlists';
+
+  @override
   String get settingsLanguageTitle => 'Idioma';
 
   @override

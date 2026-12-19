@@ -78,6 +78,10 @@ pub use db::{
     Library, LibraryList, LibraryPlaylist, LibraryPlaylistSong, LibraryTrack, SmartShuffleSettings,
     SyncApplyResult, TrackOrder, LIBRARY_DATA_FILE, LIBRARY_STATS_FILE,
 };
+pub use insights::{
+    InsightsBucket, InsightsChange, InsightsDate, InsightsRange, InsightsRanked,
+    InsightsTrendPoint, ListeningInsights,
+};
 pub use palette::cover_accent;
 pub use recommendations::{
     Recommendation, RecommendationListen, RecommendationRefresh, RecommendationTrack,

@@ -34,7 +34,8 @@ use gpui_component::{
     slider::{SliderEvent, SliderState, SliderValue},
 };
 use wispie_core::{
-    LIBRARY_DATA_FILE, LibrarySearchHit, LibraryTrack, SearchFilter,
+    InsightsRange, LIBRARY_DATA_FILE, Library, LibrarySearchHit, LibraryTrack, ListeningInsights,
+    SearchFilter,
     playback_session::{RestoredQueue, queue_local_track, restore_local_queue, save_local_queue},
     prune_cover_thumbnails,
 };
@@ -47,7 +48,11 @@ use crate::{
     settings::{PlaylistPlace, Settings, TrackSort},
     shuffle::Shuffle,
     stats::{ListenStart, Stats},
+    view::SettingsTab,
 };
+
+/// Ranked rows per top list on the stats page.
+const TOP_COUNT: usize = 10;
 
 actions!(
     wispie,
@@ -78,6 +83,8 @@ enum Page {
     Artist(String),
     Favorites,
     Settings,
+    /// Listening history summarised by the core.
+    Stats,
     Playlist(String),
     MusicFolder(PathBuf),
     Folder,
@@ -323,6 +330,13 @@ struct Desktop {
     panel_override: Option<bool>,
     queue_scroll: UniformListScrollHandle,
     settings_scroll: ScrollHandle,
+    settings_tab: SettingsTab,
+    stats_scroll: ScrollHandle,
+    stats_range: InsightsRange,
+    stats_top: view::TopList,
+    /// The last summary that landed; it stays up while a new range loads.
+    insights: Option<Result<Arc<ListeningInsights>, String>>,
+    insights_task: Option<Task<()>>,
     restore_pending: bool,
     seek_needs_sync: bool,
     checkpoint_at: Option<Instant>,
@@ -481,6 +495,12 @@ impl Desktop {
             panel_override: None,
             queue_scroll: UniformListScrollHandle::new(),
             settings_scroll: ScrollHandle::new(),
+            settings_tab: SettingsTab::default(),
+            stats_scroll: ScrollHandle::new(),
+            stats_range: InsightsRange::default(),
+            stats_top: view::TopList::default(),
+            insights: None,
+            insights_task: None,
             restore_pending: true,
             seek_needs_sync: false,
             checkpoint_at: None,
@@ -595,6 +615,9 @@ impl Desktop {
                         if missing(this, &this.page) {
                             this.page = Page::Home;
                         }
+                        if this.page == Page::Stats {
+                            this.load_insights(cx);
+                        }
                         let history = std::mem::take(&mut this.history);
                         this.history = history
                             .into_iter()
@@ -696,7 +719,7 @@ impl Desktop {
         let catalog = self.catalog();
         self.search_scope = match &self.page {
             Page::Library => catalog.all_tracks.clone(),
-            Page::Home | Page::Albums | Page::Artists | Page::Settings => Vec::new(),
+            Page::Home | Page::Albums | Page::Artists | Page::Settings | Page::Stats => Vec::new(),
             Page::Album(key) => catalog
                 .album(key)
                 .map(|album| album.tracks.clone())
@@ -859,6 +882,10 @@ impl Desktop {
         {
             self.expanded_folders.insert(path.clone());
         }
+        if page == Page::Stats {
+            self.stats_scroll.set_offset(point(px(0.0), px(0.0)));
+            self.load_insights(cx);
+        }
         self.page = page;
         self.page_epoch = self.page_epoch.wrapping_add(1);
         self.home_scroll.set_offset(point(px(0.0), px(0.0)));
@@ -870,6 +897,65 @@ impl Desktop {
         self.search
             .update(cx, |search, cx| search.set_value("", window, cx));
         self.update_visible(cx);
+    }
+
+    fn set_stats_range(&mut self, range: InsightsRange, cx: &mut Context<Self>) {
+        if range != self.stats_range {
+            self.stats_range = range;
+            self.load_insights(cx);
+        }
+    }
+
+    /// Summarises the play log off the main thread; a newer request drops the older one.
+    fn load_insights(&mut self, cx: &mut Context<Self>) {
+        let Some(directory) = self.saved_directory.clone() else {
+            return;
+        };
+        let tracks = self.saved.tracks.clone();
+        let favorites = self.saved.favorites.clone();
+        let range = self.stats_range;
+        let load = cx.background_spawn(async move {
+            Library::open_local(&directory)?
+                .listening_insights(&tracks, &favorites, range, TOP_COUNT)
+        });
+        self.insights_task = Some(cx.spawn(async move |this, cx| {
+            let result = load.await;
+            let _ = this.update(cx, |this, cx| {
+                this.insights = Some(
+                    result
+                        .map(Arc::new)
+                        .map_err(|error| format!("{} {error}", labels::INSIGHTS_ERROR)),
+                );
+                this.insights_task = None;
+                cx.notify();
+            });
+        }));
+        cx.notify();
+    }
+
+    /// Plays the stats page's top tracks, starting from the one clicked.
+    fn play_top_tracks(
+        &mut self,
+        filenames: &[String],
+        start: &str,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let queue: Vec<LibraryTrack> = filenames
+            .iter()
+            .filter_map(|name| {
+                self.saved
+                    .tracks
+                    .iter()
+                    .find(|track| &track.filename == name)
+            })
+            .cloned()
+            .collect();
+        let index = queue
+            .iter()
+            .position(|track| track.filename == start)
+            .unwrap_or(0);
+        self.play_tracks(queue.into(), index, false, window, cx);
     }
 
     fn toggle_folder(&mut self, path: &std::path::Path, cx: &mut Context<Self>) {
@@ -996,7 +1082,8 @@ impl Desktop {
             | Page::Artists
             | Page::Album(_)
             | Page::Artist(_)
-            | Page::Settings => "library",
+            | Page::Settings
+            | Page::Stats => "library",
         }
     }
 

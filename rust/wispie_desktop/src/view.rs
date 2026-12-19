@@ -4,6 +4,7 @@ mod lyrics_stage;
 mod player_panel;
 mod settings_page;
 mod song_menu;
+mod stats_page;
 mod tracks_page;
 mod transport;
 
@@ -25,7 +26,7 @@ use gpui::{
     linear_color_stop, linear_gradient, prelude::*, px, rgb,
 };
 use gpui_component::{
-    Disableable, Root, Sizable,
+    Root,
     button::{Button, ButtonVariants},
     input::Input,
     menu::{ContextMenuExt, PopupMenuItem},
@@ -34,6 +35,8 @@ use gpui_component::{
 };
 
 pub(crate) use crate::theme::color;
+pub(crate) use settings_page::SettingsTab;
+pub(crate) use stats_page::TopList;
 
 const SIDEBAR_WIDTH: f32 = 240.0;
 pub(crate) const PLAYER_WIDTH: f32 = 340.0;
@@ -65,6 +68,8 @@ const NAV_WIDTH: f32 = SIDEBAR_WIDTH - 24.0;
 const FOLDER_INDENT: f32 = 12.0;
 const FOLDER_MAX_INDENT: f32 = 36.0;
 const DISCLOSURE_WIDTH: f32 = 24.0;
+const DISCLOSURE_ICON: f32 = 15.0;
+const SIDEBAR_ACTION: f32 = 24.0;
 // Clears the macOS traffic lights, which sit over the content in a transparent title bar.
 pub(crate) const TITLEBAR_HEIGHT: f32 = if cfg!(target_os = "macos") { 44.0 } else { 0.0 };
 
@@ -173,7 +178,8 @@ pub fn render(
         lyrics_stage::render(app, cover.clone(), wide, cx).into_any_element()
     } else {
         let page = match &app.page {
-            Page::Settings => settings_page::render(app, cx).into_any_element(),
+            Page::Settings => settings_page::render(app, layout, window, cx).into_any_element(),
+            Page::Stats => stats_page::render(app, layout, window, cx),
             Page::Home => home::render(app, layout, window, cx),
             Page::Albums => collections::albums(app, layout, cx),
             Page::Artists => collections::artists(app, layout, cx),
@@ -223,7 +229,7 @@ pub fn render(
         .on_action(cx.listener(|app, _: &NextTrack, window, cx| app.next(window, cx)))
         .on_action(cx.listener(|app, _: &PreviousTrack, window, cx| app.previous(window, cx)))
         .on_action(cx.listener(|app, _: &FocusSearch, window, cx| {
-            if app.page == Page::Settings {
+            if matches!(app.page, Page::Settings | Page::Stats) {
                 app.navigate(Page::Library, window, cx);
             }
             app.search.focus_handle(cx).focus(window);
@@ -290,7 +296,7 @@ fn top_bar(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                         .on_click(cx.listener(|app, _, window, cx| app.back(window, cx)))
                 }),
         )
-        .when(app.page != Page::Settings, |bar| {
+        .when(!matches!(app.page, Page::Settings | Page::Stats), |bar| {
             bar.child(
                 div()
                     .w(px(SEARCH_WIDTH))
@@ -499,6 +505,7 @@ fn sidebar_navigation(
         .track_scroll(&app.sidebar_scroll)
         .overflow_y_scroll()
         .child(nav(app, Page::Home, labels::HOME, None, cx))
+        .child(nav(app, Page::Stats, labels::STATS, None, cx))
         .child(section_label(labels::LIBRARY))
         .child(nav(app, Page::Library, labels::ALL_TRACKS, None, cx))
         .child(nav(app, Page::Albums, labels::ALBUMS, None, cx))
@@ -519,16 +526,30 @@ fn sidebar_navigation(
                     .items_end()
                     .child(section_label(labels::MUSIC_FOLDERS).flex_1())
                     .child(
-                        icon_button("open-folder", Glyph::FolderAdd, labels::OPEN_FOLDER)
-                            .small()
-                            .disabled(busy)
-                            .on_click(cx.listener(|app, _, _, cx| app.open_folder(cx))),
-                    )
-                    .child(
-                        icon_button("refresh", Glyph::Refresh, labels::RELOAD)
-                            .small()
-                            .disabled(busy)
-                            .on_click(cx.listener(|app, _, _, cx| app.refresh(cx))),
+                        div()
+                            .pb_1()
+                            .pr_1()
+                            .flex()
+                            .gap_0p5()
+                            .child(
+                                sidebar_action(
+                                    "open-folder",
+                                    Glyph::FolderAdd,
+                                    labels::OPEN_FOLDER,
+                                    busy,
+                                )
+                                .when(!busy, |action| {
+                                    action
+                                        .on_click(cx.listener(|app, _, _, cx| app.open_folder(cx)))
+                                }),
+                            )
+                            .child(
+                                sidebar_action("refresh", Glyph::Refresh, labels::RELOAD, busy)
+                                    .when(!busy, |action| {
+                                        action
+                                            .on_click(cx.listener(|app, _, _, cx| app.refresh(cx)))
+                                    }),
+                            ),
                     ),
             )
             .children(roots.iter().map(|path| folder_branch(app, path, 0.0, cx)))
@@ -544,37 +565,44 @@ fn folder_branch(app: &Desktop, path: &Path, indent: f32, cx: &Context<Desktop>)
     let expanded = app.expanded_folders.contains(path);
     let page = Page::MusicFolder(path.to_path_buf());
     let selected = app.page == page;
-    let width = NAV_WIDTH - indent - DISCLOSURE_WIDTH;
-    let mut row = div()
-        .flex()
-        .items_center()
-        .pl(px(indent))
-        .flex_none()
-        .child(
-            nav_row(
-                SharedString::from(format!("folder-{}", path.display())),
-                NavIcon::Glyph(Glyph::Folder),
-                &name,
-                width,
-                selected,
-            )
-            .on_click(
-                cx.listener(move |app, _, window, cx| app.navigate(page.clone(), window, cx)),
-            ),
-        );
-    if !folder.children.is_empty() {
+    // The disclosure lives inside the row, so the hover and selection fill the same width
+    // as every other sidebar row instead of stopping short of an empty column.
+    let disclosure = (!folder.children.is_empty()).then(|| {
         let path = path.to_path_buf();
         let (icon, label) = if expanded {
             (Glyph::ArrowDown, labels::COLLAPSE_FOLDER)
         } else {
             (Glyph::ArrowRight, labels::EXPAND_FOLDER)
         };
-        row = row.child(
-            icon_button("disclosure", icon, label)
-                .with_size(px(DISCLOSURE_WIDTH))
-                .on_click(cx.listener(move |app, _, _, cx| app.toggle_folder(&path, cx))),
-        );
-    }
+        div()
+            .id("disclosure")
+            .size(px(DISCLOSURE_WIDTH))
+            .flex_none()
+            .rounded_md()
+            .flex()
+            .items_center()
+            .justify_center()
+            .text_color(rgb(color::DIM))
+            .hover(|button| button.bg(rgb(color::raised())).text_color(rgb(color::TEXT)))
+            .child(icon.icon().size(px(DISCLOSURE_ICON)))
+            .tooltip(move |window, cx| Tooltip::new(label).build(window, cx))
+            .on_click(cx.listener(move |app, _, _, cx| {
+                cx.stop_propagation();
+                app.toggle_folder(&path, cx);
+            }))
+            .into_any_element()
+    });
+    let row = div().flex().pl(px(indent)).flex_none().child(
+        nav_row_with(
+            SharedString::from(format!("folder-{}", path.display())),
+            NavIcon::Glyph(Glyph::Folder),
+            &name,
+            NAV_WIDTH - indent,
+            selected,
+            disclosure,
+        )
+        .on_click(cx.listener(move |app, _, window, cx| app.navigate(page.clone(), window, cx))),
+    );
 
     let remove_path = path.to_path_buf();
     let disabled = app.loading_library || app.loading_folder;
@@ -626,6 +654,22 @@ fn nav_row(
     width: f32,
     selected: bool,
 ) -> gpui::Stateful<gpui::Div> {
+    nav_row_with(id, icon, name, width, selected, None)
+}
+
+fn nav_row_with(
+    id: SharedString,
+    icon: NavIcon,
+    name: &str,
+    width: f32,
+    selected: bool,
+    trailing: Option<AnyElement>,
+) -> gpui::Stateful<gpui::Div> {
+    let trailing_width = if trailing.is_some() {
+        DISCLOSURE_WIDTH + 4.0
+    } else {
+        0.0
+    };
     let lead = match icon {
         NavIcon::Glyph(glyph) => div()
             .size(px(NAV_THUMB))
@@ -671,10 +715,37 @@ fn nav_row(
         .child(lead)
         .child(
             div()
-                .w(px(width - 16.0 - NAV_THUMB - 12.0))
+                .w(px(width - 16.0 - NAV_THUMB - 12.0 - trailing_width))
                 .truncate()
                 .child(name.to_owned()),
         )
+        .children(trailing.map(|trailing| div().ml_auto().child(trailing)))
+}
+
+/// A small square action beside a sidebar heading; its hover matches the nav rows.
+fn sidebar_action(
+    id: &'static str,
+    icon: Glyph,
+    tooltip: &'static str,
+    disabled: bool,
+) -> gpui::Stateful<gpui::Div> {
+    div()
+        .id(id)
+        .size(px(SIDEBAR_ACTION))
+        .flex_none()
+        .rounded_md()
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_color(rgb(color::DIM))
+        .when(disabled, |action| action.opacity(0.4))
+        .when(!disabled, |action| {
+            action
+                .cursor_pointer()
+                .hover(|action| action.bg(rgb(color::hover())).text_color(rgb(color::TEXT)))
+        })
+        .child(icon.icon().size(px(DISCLOSURE_ICON)))
+        .tooltip(move |window, cx| Tooltip::new(tooltip).build(window, cx))
 }
 
 fn nav(
@@ -696,6 +767,7 @@ fn nav(
         Page::Album(key) => (format!("album-{key}"), Glyph::Album),
         Page::Artist(key) => (format!("artist-{key}"), Glyph::Artist),
         Page::Settings => ("settings".into(), Glyph::Settings),
+        Page::Stats => ("stats".into(), Glyph::Stats),
     };
     let icon = match cover {
         Some(cover) => NavIcon::Cover(cover),

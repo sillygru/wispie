@@ -807,6 +807,444 @@ abstract class AppLocalizations {
   /// **'Applies to every song list except playlists and albums, which keep their own order. Search results stay ranked by relevance.'**
   String get desktopSortSongsDescription;
 
+  /// Desktop sidebar navigation label for the listening stats page.
+  ///
+  /// In en, this message translates to:
+  /// **'Stats'**
+  String get desktopStats;
+
+  /// Small uppercase caption above the title of the desktop listening stats page.
+  ///
+  /// In en, this message translates to:
+  /// **'Listening stats'**
+  String get desktopStatsEyebrow;
+
+  /// Large title of the desktop listening stats page.
+  ///
+  /// In en, this message translates to:
+  /// **'Your listening'**
+  String get desktopStatsTitle;
+
+  /// Desktop stats range selector option covering the last 7 days.
+  ///
+  /// In en, this message translates to:
+  /// **'7 days'**
+  String get desktopStatsRangeWeek;
+
+  /// Desktop stats range selector option covering the last 30 days.
+  ///
+  /// In en, this message translates to:
+  /// **'30 days'**
+  String get desktopStatsRangeMonth;
+
+  /// Desktop stats range selector option covering the last 3 months.
+  ///
+  /// In en, this message translates to:
+  /// **'3 months'**
+  String get desktopStatsRangeQuarter;
+
+  /// Desktop stats range selector option covering the last 365 days.
+  ///
+  /// In en, this message translates to:
+  /// **'Year'**
+  String get desktopStatsRangeYear;
+
+  /// Desktop stats range selector option covering every recorded play.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get desktopStatsRangeAllTime;
+
+  /// Desktop stats hero caption naming the selected 7 day range.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 7 days'**
+  String get desktopStatsRangeWeekTitle;
+
+  /// Desktop stats hero caption naming the selected 30 day range.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get desktopStatsRangeMonthTitle;
+
+  /// Desktop stats hero caption naming the selected 3 month range.
+  ///
+  /// In en, this message translates to:
+  /// **'Last 3 months'**
+  String get desktopStatsRangeQuarterTitle;
+
+  /// Desktop stats hero caption naming the selected one year range.
+  ///
+  /// In en, this message translates to:
+  /// **'Last year'**
+  String get desktopStatsRangeYearTitle;
+
+  /// Desktop stats hero caption naming the all time range.
+  ///
+  /// In en, this message translates to:
+  /// **'All time'**
+  String get desktopStatsRangeAllTimeTitle;
+
+  /// Caption over the large listening time figure in the desktop stats hero block.
+  ///
+  /// In en, this message translates to:
+  /// **'Time listened'**
+  String get desktopStatsTimeListened;
+
+  /// Desktop stats hero line; {count} is the number of days in the range with any listening.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} days with music on'**
+  String desktopStatsActiveDays(int count);
+
+  /// Desktop stats hero line when exactly one day in the range had listening.
+  ///
+  /// In en, this message translates to:
+  /// **'1 day with music on'**
+  String get desktopStatsActiveDayOne;
+
+  /// Desktop stats hero comparison when this range had more listening time than the equally long range before it; {percent} is the increase.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% more than the period before'**
+  String desktopStatsTrendUp(int percent);
+
+  /// Desktop stats hero comparison when this range had less listening time than the equally long range before it; {percent} is the decrease.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% less than the period before'**
+  String desktopStatsTrendDown(int percent);
+
+  /// Desktop stats hero comparison when listening time barely changed from the equally long range before it.
+  ///
+  /// In en, this message translates to:
+  /// **'About the same as the period before'**
+  String get desktopStatsTrendSame;
+
+  /// Desktop stats tile caption for the number of plays in the range.
+  ///
+  /// In en, this message translates to:
+  /// **'Plays'**
+  String get desktopStatsPlays;
+
+  /// Desktop stats tile caption for the number of tracks skipped in the range.
+  ///
+  /// In en, this message translates to:
+  /// **'Skips'**
+  String get desktopStatsSkips;
+
+  /// Detail under the desktop stats skips tile; {percent} is the share of started tracks that were skipped.
+  ///
+  /// In en, this message translates to:
+  /// **'{percent}% of starts'**
+  String desktopStatsSkipRate(int percent);
+
+  /// Desktop stats tile caption for how many distinct tracks were played in the range.
+  ///
+  /// In en, this message translates to:
+  /// **'Different tracks'**
+  String get desktopStatsTracks;
+
+  /// Desktop stats tile caption for the current run of consecutive days with listening.
+  ///
+  /// In en, this message translates to:
+  /// **'Day streak'**
+  String get desktopStatsStreak;
+
+  /// Detail under the desktop stats streak tile; {count} is the longest run of consecutive listening days ever.
+  ///
+  /// In en, this message translates to:
+  /// **'Best: {count} days'**
+  String desktopStatsStreakBest(int count);
+
+  /// Desktop stats section heading over the listening time chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Over time'**
+  String get desktopStatsOverTime;
+
+  /// Desktop stats section heading over the hour and weekday charts.
+  ///
+  /// In en, this message translates to:
+  /// **'When you listen'**
+  String get desktopStatsWhen;
+
+  /// Desktop stats card title for the chart of listening per hour of the day.
+  ///
+  /// In en, this message translates to:
+  /// **'By hour of day'**
+  String get desktopStatsByHour;
+
+  /// Desktop stats card title for the chart of listening per weekday.
+  ///
+  /// In en, this message translates to:
+  /// **'By day of week'**
+  String get desktopStatsByWeekday;
+
+  /// Detail on a desktop stats rhythm card; {when} is the busiest hour or weekday.
+  ///
+  /// In en, this message translates to:
+  /// **'Peak: {when}'**
+  String desktopStatsPeak(String when);
+
+  /// Morning clock hour on the desktop stats charts; {hour} is 1 to 12.
+  ///
+  /// In en, this message translates to:
+  /// **'{hour} AM'**
+  String desktopStatsHourAm(int hour);
+
+  /// Afternoon or evening clock hour on the desktop stats charts; {hour} is 1 to 12.
+  ///
+  /// In en, this message translates to:
+  /// **'{hour} PM'**
+  String desktopStatsHourPm(int hour);
+
+  /// Short weekday name on the desktop stats weekday chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Mon'**
+  String get desktopStatsMonday;
+
+  /// Short weekday name on the desktop stats weekday chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Tue'**
+  String get desktopStatsTuesday;
+
+  /// Short weekday name on the desktop stats weekday chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Wed'**
+  String get desktopStatsWednesday;
+
+  /// Short weekday name on the desktop stats weekday chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Thu'**
+  String get desktopStatsThursday;
+
+  /// Short weekday name on the desktop stats weekday chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Fri'**
+  String get desktopStatsFriday;
+
+  /// Short weekday name on the desktop stats weekday chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Sat'**
+  String get desktopStatsSaturday;
+
+  /// Short weekday name on the desktop stats weekday chart.
+  ///
+  /// In en, this message translates to:
+  /// **'Sun'**
+  String get desktopStatsSunday;
+
+  /// Desktop stats section heading over the top tracks, artists and albums.
+  ///
+  /// In en, this message translates to:
+  /// **'Your top'**
+  String get desktopStatsTop;
+
+  /// Desktop stats tab and list title for the most played tracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracks'**
+  String get desktopStatsTopTracks;
+
+  /// Desktop stats tab and list title for the most played artists.
+  ///
+  /// In en, this message translates to:
+  /// **'Artists'**
+  String get desktopStatsTopArtists;
+
+  /// Desktop stats tab and list title for the most played albums.
+  ///
+  /// In en, this message translates to:
+  /// **'Albums'**
+  String get desktopStatsTopAlbums;
+
+  /// Desktop stats section heading over the smaller derived figures.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlights'**
+  String get desktopStatsHighlights;
+
+  /// Desktop stats highlight caption for the share of the library played in the range.
+  ///
+  /// In en, this message translates to:
+  /// **'Library explored'**
+  String get desktopStatsLibraryExplored;
+
+  /// Detail under the desktop stats library explored figure; {count} tracks played out of {total} in the library.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} of {total} tracks'**
+  String desktopStatsLibraryExploredDetail(int count, int total);
+
+  /// Desktop stats highlight caption for the share of plays that were favorited tracks.
+  ///
+  /// In en, this message translates to:
+  /// **'From your favorites'**
+  String get desktopStatsFavoriteShare;
+
+  /// Detail under the desktop stats favorites figure; {count} is how many plays were favorited tracks.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} favorite plays'**
+  String desktopStatsFavoriteShareDetail(int count);
+
+  /// Desktop stats highlight caption for the average time heard per play.
+  ///
+  /// In en, this message translates to:
+  /// **'Average listen'**
+  String get desktopStatsAverageListen;
+
+  /// Detail under the desktop stats average listen figure.
+  ///
+  /// In en, this message translates to:
+  /// **'Per play, skips included'**
+  String get desktopStatsAverageListenDetail;
+
+  /// Desktop stats highlight caption for the average listening time on days with any listening.
+  ///
+  /// In en, this message translates to:
+  /// **'On an active day'**
+  String get desktopStatsPerDay;
+
+  /// Detail under the desktop stats per active day figure.
+  ///
+  /// In en, this message translates to:
+  /// **'Days with no music left out'**
+  String get desktopStatsPerDayDetail;
+
+  /// Shown on the desktop stats page while the play log is being summarised.
+  ///
+  /// In en, this message translates to:
+  /// **'Reading your listening history'**
+  String get desktopStatsLoading;
+
+  /// Title on the desktop stats page when nothing has been played.
+  ///
+  /// In en, this message translates to:
+  /// **'No listening history yet'**
+  String get desktopStatsEmptyTitle;
+
+  /// Message on the desktop stats page when nothing has been played.
+  ///
+  /// In en, this message translates to:
+  /// **'Play something and your listening habits will show up here.'**
+  String get desktopStatsEmpty;
+
+  /// Placeholder in a desktop stats chart or list when the selected range has no plays.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing played in this range'**
+  String get desktopStatsNoListening;
+
+  /// Shown before the error when the desktop stats page fails to read the play log.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load your stats:'**
+  String get desktopInsightsError;
+
+  /// Desktop play count for a ranked track, artist or album; {count} is the number of plays.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} plays'**
+  String desktopPlaysCount(int count);
+
+  /// Desktop play count when there was exactly one play.
+  ///
+  /// In en, this message translates to:
+  /// **'1 play'**
+  String get desktopPlayCountOne;
+
+  /// Compact desktop listening time with hours and minutes.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h {minutes}m'**
+  String desktopDurationHoursMinutes(int hours, int minutes);
+
+  /// Compact desktop listening time in whole hours.
+  ///
+  /// In en, this message translates to:
+  /// **'{hours}h'**
+  String desktopDurationHours(int hours);
+
+  /// Compact desktop listening time under an hour.
+  ///
+  /// In en, this message translates to:
+  /// **'{minutes}m'**
+  String desktopDurationMinutes(int minutes);
+
+  /// Compact desktop listening time under a minute.
+  ///
+  /// In en, this message translates to:
+  /// **'{seconds}s'**
+  String desktopDurationSeconds(int seconds);
+
+  /// Desktop settings category subtitle for Smart Shuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'How shuffle picks what plays next'**
+  String get desktopSettingsShuffleSummary;
+
+  /// Desktop settings category subtitle for lyrics.
+  ///
+  /// In en, this message translates to:
+  /// **'How synced lyrics move'**
+  String get desktopSettingsLyricsSummary;
+
+  /// Desktop settings category subtitle for sidebar and Home visibility.
+  ///
+  /// In en, this message translates to:
+  /// **'What the sidebar and Home show'**
+  String get desktopSettingsLayoutSummary;
+
+  /// Desktop settings category subtitle for the library.
+  ///
+  /// In en, this message translates to:
+  /// **'Folders and song order'**
+  String get desktopSettingsLibrarySummary;
+
+  /// Desktop settings readout when the Smart Shuffle slider leans toward familiar songs.
+  ///
+  /// In en, this message translates to:
+  /// **'Mostly songs you love'**
+  String get desktopShuffleLeanFamiliar;
+
+  /// Desktop settings readout when the Smart Shuffle slider sits in the middle.
+  ///
+  /// In en, this message translates to:
+  /// **'A balanced mix'**
+  String get desktopShuffleBalanced;
+
+  /// Desktop settings readout when the Smart Shuffle slider leans toward discovery.
+  ///
+  /// In en, this message translates to:
+  /// **'Mostly songs you rarely hear'**
+  String get desktopShuffleLeanDiscover;
+
+  /// Desktop settings library summary caption for the number of tracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracks'**
+  String get desktopTracks;
+
+  /// Desktop settings library pane heading over the song order setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Song order'**
+  String get desktopSongOrder;
+
+  /// Desktop settings layout pane heading over the automatic playlist visibility switches.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists'**
+  String get desktopVisibility;
+
   /// Language label shared by the language picker row/sheet and the settings group header
   ///
   /// In en, this message translates to:

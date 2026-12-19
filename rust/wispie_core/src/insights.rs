@@ -2,6 +2,111 @@
 
 use chrono::{Datelike, Duration, NaiveDate};
 use serde::Deserialize;
+
+/// The window a listening summary covers.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum InsightsRange {
+    Week,
+    #[default]
+    Month,
+    Quarter,
+    Year,
+    AllTime,
+}
+
+impl InsightsRange {
+    pub const ALL: [Self; 5] = [
+        Self::Week,
+        Self::Month,
+        Self::Quarter,
+        Self::Year,
+        Self::AllTime,
+    ];
+
+    pub(crate) fn id(self) -> &'static str {
+        match self {
+            Self::Week => "week",
+            Self::Month => "month",
+            Self::Quarter => "quarter",
+            Self::Year => "year",
+            Self::AllTime => "allTime",
+        }
+    }
+}
+
+/// A calendar day in local time.
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct InsightsDate {
+    pub year: i32,
+    pub month: u32,
+    pub day: u32,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct InsightsBucket {
+    pub index: usize,
+    pub plays: usize,
+    pub listened_ms: i64,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct InsightsTrendPoint {
+    pub start: InsightsDate,
+    pub label: String,
+    pub caption: String,
+    pub plays: usize,
+    pub listened_ms: i64,
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct InsightsRanked {
+    pub name: String,
+    pub detail: Option<String>,
+    pub filename: Option<String>,
+    pub plays: usize,
+    pub listened_ms: i64,
+    pub is_favorite: bool,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize)]
+#[serde(default)]
+pub struct InsightsChange {
+    pub current: i64,
+    pub previous: i64,
+}
+
+/// Everything the stats screen shows for one range, folded from the play log.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct ListeningInsights {
+    pub from: InsightsDate,
+    pub to: InsightsDate,
+    pub plays: usize,
+    pub skips: usize,
+    pub listened_ms: i64,
+    pub unique_songs: usize,
+    pub discovered_in_library: usize,
+    pub library_size: usize,
+    pub active_days: usize,
+    pub current_streak: usize,
+    pub longest_streak: usize,
+    pub favorite_plays: usize,
+    pub first_play_ms: Option<i64>,
+    pub last_play_ms: Option<i64>,
+    pub by_hour: Vec<InsightsBucket>,
+    pub by_weekday: Vec<InsightsBucket>,
+    pub trend: Vec<InsightsTrendPoint>,
+    pub top_artists: Vec<InsightsRanked>,
+    pub top_albums: Vec<InsightsRanked>,
+    pub top_songs: Vec<InsightsRanked>,
+    /// Seconds listened in this window and the one before it.
+    pub listened_trend: InsightsChange,
+    pub plays_trend: InsightsChange,
+}
 use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 
@@ -358,7 +463,9 @@ fn build_trend(
     day_plays: &HashMap<NaiveDate, usize>,
     _events: &[Event],
 ) -> Result<Vec<Value>, String> {
-    let monthly = range == "year" || first.is_some_and(|date| (today - date).num_days() > 120);
+    // Only long windows switch to months; a short range stays daily however old the history is.
+    let monthly = range == "year"
+        || (range == "allTime" && first.is_some_and(|date| (today - date).num_days() > 120));
     if !monthly {
         let mut points = Vec::new();
         let mut cursor = start;

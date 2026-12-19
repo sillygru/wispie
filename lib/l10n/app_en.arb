@@ -486,6 +486,313 @@
   "@desktopSortSongsDescription": {
     "description": "Explanation under the desktop settings song order row."
   },
+  "desktopStats": "Stats",
+  "@desktopStats": {
+    "description": "Desktop sidebar navigation label for the listening stats page."
+  },
+  "desktopStatsEyebrow": "Listening stats",
+  "@desktopStatsEyebrow": {
+    "description": "Small uppercase caption above the title of the desktop listening stats page."
+  },
+  "desktopStatsTitle": "Your listening",
+  "@desktopStatsTitle": {
+    "description": "Large title of the desktop listening stats page."
+  },
+  "desktopStatsRangeWeek": "7 days",
+  "@desktopStatsRangeWeek": {
+    "description": "Desktop stats range selector option covering the last 7 days."
+  },
+  "desktopStatsRangeMonth": "30 days",
+  "@desktopStatsRangeMonth": {
+    "description": "Desktop stats range selector option covering the last 30 days."
+  },
+  "desktopStatsRangeQuarter": "3 months",
+  "@desktopStatsRangeQuarter": {
+    "description": "Desktop stats range selector option covering the last 3 months."
+  },
+  "desktopStatsRangeYear": "Year",
+  "@desktopStatsRangeYear": {
+    "description": "Desktop stats range selector option covering the last 365 days."
+  },
+  "desktopStatsRangeAllTime": "All time",
+  "@desktopStatsRangeAllTime": {
+    "description": "Desktop stats range selector option covering every recorded play."
+  },
+  "desktopStatsRangeWeekTitle": "Last 7 days",
+  "@desktopStatsRangeWeekTitle": {
+    "description": "Desktop stats hero caption naming the selected 7 day range."
+  },
+  "desktopStatsRangeMonthTitle": "Last 30 days",
+  "@desktopStatsRangeMonthTitle": {
+    "description": "Desktop stats hero caption naming the selected 30 day range."
+  },
+  "desktopStatsRangeQuarterTitle": "Last 3 months",
+  "@desktopStatsRangeQuarterTitle": {
+    "description": "Desktop stats hero caption naming the selected 3 month range."
+  },
+  "desktopStatsRangeYearTitle": "Last year",
+  "@desktopStatsRangeYearTitle": {
+    "description": "Desktop stats hero caption naming the selected one year range."
+  },
+  "desktopStatsRangeAllTimeTitle": "All time",
+  "@desktopStatsRangeAllTimeTitle": {
+    "description": "Desktop stats hero caption naming the all time range."
+  },
+  "desktopStatsTimeListened": "Time listened",
+  "@desktopStatsTimeListened": {
+    "description": "Caption over the large listening time figure in the desktop stats hero block."
+  },
+  "desktopStatsActiveDays": "{count} days with music on",
+  "@desktopStatsActiveDays": {
+    "description": "Desktop stats hero line; {count} is the number of days in the range with any listening.",
+    "placeholders": {"count": { "type": "int" }}
+  },
+  "desktopStatsActiveDayOne": "1 day with music on",
+  "@desktopStatsActiveDayOne": {
+    "description": "Desktop stats hero line when exactly one day in the range had listening."
+  },
+  "desktopStatsTrendUp": "{percent}% more than the period before",
+  "@desktopStatsTrendUp": {
+    "description": "Desktop stats hero comparison when this range had more listening time than the equally long range before it; {percent} is the increase.",
+    "placeholders": {"percent": { "type": "int" }}
+  },
+  "desktopStatsTrendDown": "{percent}% less than the period before",
+  "@desktopStatsTrendDown": {
+    "description": "Desktop stats hero comparison when this range had less listening time than the equally long range before it; {percent} is the decrease.",
+    "placeholders": {"percent": { "type": "int" }}
+  },
+  "desktopStatsTrendSame": "About the same as the period before",
+  "@desktopStatsTrendSame": {
+    "description": "Desktop stats hero comparison when listening time barely changed from the equally long range before it."
+  },
+  "desktopStatsPlays": "Plays",
+  "@desktopStatsPlays": {
+    "description": "Desktop stats tile caption for the number of plays in the range."
+  },
+  "desktopStatsSkips": "Skips",
+  "@desktopStatsSkips": {
+    "description": "Desktop stats tile caption for the number of tracks skipped in the range."
+  },
+  "desktopStatsSkipRate": "{percent}% of starts",
+  "@desktopStatsSkipRate": {
+    "description": "Detail under the desktop stats skips tile; {percent} is the share of started tracks that were skipped.",
+    "placeholders": {"percent": { "type": "int" }}
+  },
+  "desktopStatsTracks": "Different tracks",
+  "@desktopStatsTracks": {
+    "description": "Desktop stats tile caption for how many distinct tracks were played in the range."
+  },
+  "desktopStatsStreak": "Day streak",
+  "@desktopStatsStreak": {
+    "description": "Desktop stats tile caption for the current run of consecutive days with listening."
+  },
+  "desktopStatsStreakBest": "Best: {count} days",
+  "@desktopStatsStreakBest": {
+    "description": "Detail under the desktop stats streak tile; {count} is the longest run of consecutive listening days ever.",
+    "placeholders": {"count": { "type": "int" }}
+  },
+  "desktopStatsOverTime": "Over time",
+  "@desktopStatsOverTime": {
+    "description": "Desktop stats section heading over the listening time chart."
+  },
+  "desktopStatsWhen": "When you listen",
+  "@desktopStatsWhen": {
+    "description": "Desktop stats section heading over the hour and weekday charts."
+  },
+  "desktopStatsByHour": "By hour of day",
+  "@desktopStatsByHour": {
+    "description": "Desktop stats card title for the chart of listening per hour of the day."
+  },
+  "desktopStatsByWeekday": "By day of week",
+  "@desktopStatsByWeekday": {
+    "description": "Desktop stats card title for the chart of listening per weekday."
+  },
+  "desktopStatsPeak": "Peak: {when}",
+  "@desktopStatsPeak": {
+    "description": "Detail on a desktop stats rhythm card; {when} is the busiest hour or weekday.",
+    "placeholders": {"when": { "type": "String" }}
+  },
+  "desktopStatsHourAm": "{hour} AM",
+  "@desktopStatsHourAm": {
+    "description": "Morning clock hour on the desktop stats charts; {hour} is 1 to 12.",
+    "placeholders": {"hour": { "type": "int" }}
+  },
+  "desktopStatsHourPm": "{hour} PM",
+  "@desktopStatsHourPm": {
+    "description": "Afternoon or evening clock hour on the desktop stats charts; {hour} is 1 to 12.",
+    "placeholders": {"hour": { "type": "int" }}
+  },
+  "desktopStatsMonday": "Mon",
+  "@desktopStatsMonday": {
+    "description": "Short weekday name on the desktop stats weekday chart."
+  },
+  "desktopStatsTuesday": "Tue",
+  "@desktopStatsTuesday": {
+    "description": "Short weekday name on the desktop stats weekday chart."
+  },
+  "desktopStatsWednesday": "Wed",
+  "@desktopStatsWednesday": {
+    "description": "Short weekday name on the desktop stats weekday chart."
+  },
+  "desktopStatsThursday": "Thu",
+  "@desktopStatsThursday": {
+    "description": "Short weekday name on the desktop stats weekday chart."
+  },
+  "desktopStatsFriday": "Fri",
+  "@desktopStatsFriday": {
+    "description": "Short weekday name on the desktop stats weekday chart."
+  },
+  "desktopStatsSaturday": "Sat",
+  "@desktopStatsSaturday": {
+    "description": "Short weekday name on the desktop stats weekday chart."
+  },
+  "desktopStatsSunday": "Sun",
+  "@desktopStatsSunday": {
+    "description": "Short weekday name on the desktop stats weekday chart."
+  },
+  "desktopStatsTop": "Your top",
+  "@desktopStatsTop": {
+    "description": "Desktop stats section heading over the top tracks, artists and albums."
+  },
+  "desktopStatsTopTracks": "Tracks",
+  "@desktopStatsTopTracks": {
+    "description": "Desktop stats tab and list title for the most played tracks."
+  },
+  "desktopStatsTopArtists": "Artists",
+  "@desktopStatsTopArtists": {
+    "description": "Desktop stats tab and list title for the most played artists."
+  },
+  "desktopStatsTopAlbums": "Albums",
+  "@desktopStatsTopAlbums": {
+    "description": "Desktop stats tab and list title for the most played albums."
+  },
+  "desktopStatsHighlights": "Highlights",
+  "@desktopStatsHighlights": {
+    "description": "Desktop stats section heading over the smaller derived figures."
+  },
+  "desktopStatsLibraryExplored": "Library explored",
+  "@desktopStatsLibraryExplored": {
+    "description": "Desktop stats highlight caption for the share of the library played in the range."
+  },
+  "desktopStatsLibraryExploredDetail": "{count} of {total} tracks",
+  "@desktopStatsLibraryExploredDetail": {
+    "description": "Detail under the desktop stats library explored figure; {count} tracks played out of {total} in the library.",
+    "placeholders": {"count": { "type": "int" }, "total": { "type": "int" }}
+  },
+  "desktopStatsFavoriteShare": "From your favorites",
+  "@desktopStatsFavoriteShare": {
+    "description": "Desktop stats highlight caption for the share of plays that were favorited tracks."
+  },
+  "desktopStatsFavoriteShareDetail": "{count} favorite plays",
+  "@desktopStatsFavoriteShareDetail": {
+    "description": "Detail under the desktop stats favorites figure; {count} is how many plays were favorited tracks.",
+    "placeholders": {"count": { "type": "int" }}
+  },
+  "desktopStatsAverageListen": "Average listen",
+  "@desktopStatsAverageListen": {
+    "description": "Desktop stats highlight caption for the average time heard per play."
+  },
+  "desktopStatsAverageListenDetail": "Per play, skips included",
+  "@desktopStatsAverageListenDetail": {
+    "description": "Detail under the desktop stats average listen figure."
+  },
+  "desktopStatsPerDay": "On an active day",
+  "@desktopStatsPerDay": {
+    "description": "Desktop stats highlight caption for the average listening time on days with any listening."
+  },
+  "desktopStatsPerDayDetail": "Days with no music left out",
+  "@desktopStatsPerDayDetail": {
+    "description": "Detail under the desktop stats per active day figure."
+  },
+  "desktopStatsLoading": "Reading your listening history",
+  "@desktopStatsLoading": {
+    "description": "Shown on the desktop stats page while the play log is being summarised."
+  },
+  "desktopStatsEmptyTitle": "No listening history yet",
+  "@desktopStatsEmptyTitle": {
+    "description": "Title on the desktop stats page when nothing has been played."
+  },
+  "desktopStatsEmpty": "Play something and your listening habits will show up here.",
+  "@desktopStatsEmpty": {
+    "description": "Message on the desktop stats page when nothing has been played."
+  },
+  "desktopStatsNoListening": "Nothing played in this range",
+  "@desktopStatsNoListening": {
+    "description": "Placeholder in a desktop stats chart or list when the selected range has no plays."
+  },
+  "desktopInsightsError": "Could not load your stats:",
+  "@desktopInsightsError": {
+    "description": "Shown before the error when the desktop stats page fails to read the play log."
+  },
+  "desktopPlaysCount": "{count} plays",
+  "@desktopPlaysCount": {
+    "description": "Desktop play count for a ranked track, artist or album; {count} is the number of plays.",
+    "placeholders": {"count": { "type": "int" }}
+  },
+  "desktopPlayCountOne": "1 play",
+  "@desktopPlayCountOne": {
+    "description": "Desktop play count when there was exactly one play."
+  },
+  "desktopDurationHoursMinutes": "{hours}h {minutes}m",
+  "@desktopDurationHoursMinutes": {
+    "description": "Compact desktop listening time with hours and minutes.",
+    "placeholders": {"hours": { "type": "int" }, "minutes": { "type": "int" }}
+  },
+  "desktopDurationHours": "{hours}h",
+  "@desktopDurationHours": {
+    "description": "Compact desktop listening time in whole hours.",
+    "placeholders": {"hours": { "type": "int" }}
+  },
+  "desktopDurationMinutes": "{minutes}m",
+  "@desktopDurationMinutes": {
+    "description": "Compact desktop listening time under an hour.",
+    "placeholders": {"minutes": { "type": "int" }}
+  },
+  "desktopDurationSeconds": "{seconds}s",
+  "@desktopDurationSeconds": {
+    "description": "Compact desktop listening time under a minute.",
+    "placeholders": {"seconds": { "type": "int" }}
+  },
+  "desktopSettingsShuffleSummary": "How shuffle picks what plays next",
+  "@desktopSettingsShuffleSummary": {
+    "description": "Desktop settings category subtitle for Smart Shuffle."
+  },
+  "desktopSettingsLyricsSummary": "How synced lyrics move",
+  "@desktopSettingsLyricsSummary": {
+    "description": "Desktop settings category subtitle for lyrics."
+  },
+  "desktopSettingsLayoutSummary": "What the sidebar and Home show",
+  "@desktopSettingsLayoutSummary": {
+    "description": "Desktop settings category subtitle for sidebar and Home visibility."
+  },
+  "desktopSettingsLibrarySummary": "Folders and song order",
+  "@desktopSettingsLibrarySummary": {
+    "description": "Desktop settings category subtitle for the library."
+  },
+  "desktopShuffleLeanFamiliar": "Mostly songs you love",
+  "@desktopShuffleLeanFamiliar": {
+    "description": "Desktop settings readout when the Smart Shuffle slider leans toward familiar songs."
+  },
+  "desktopShuffleBalanced": "A balanced mix",
+  "@desktopShuffleBalanced": {
+    "description": "Desktop settings readout when the Smart Shuffle slider sits in the middle."
+  },
+  "desktopShuffleLeanDiscover": "Mostly songs you rarely hear",
+  "@desktopShuffleLeanDiscover": {
+    "description": "Desktop settings readout when the Smart Shuffle slider leans toward discovery."
+  },
+  "desktopTracks": "Tracks",
+  "@desktopTracks": {
+    "description": "Desktop settings library summary caption for the number of tracks."
+  },
+  "desktopSongOrder": "Song order",
+  "@desktopSongOrder": {
+    "description": "Desktop settings library pane heading over the song order setting."
+  },
+  "desktopVisibility": "Playlists",
+  "@desktopVisibility": {
+    "description": "Desktop settings layout pane heading over the automatic playlist visibility switches."
+  },
   "settingsLanguageTitle": "Language",
   "@settingsLanguageTitle": {
     "description": "Language label shared by the language picker row/sheet and the settings group header"

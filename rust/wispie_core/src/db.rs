@@ -13,6 +13,7 @@
 
 pub(crate) mod files;
 mod identity;
+mod insights;
 mod maintenance;
 pub(crate) mod playback;
 mod restore;

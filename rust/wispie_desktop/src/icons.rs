@@ -67,4 +67,12 @@ icons! {
     Shuffle => "icons/shuffle.svg",
     Sort => "icons/sort.svg",
     SortAscending => "icons/sort-ascending.svg",
+    Stats => "icons/stats.svg",
+    Clock => "icons/clock.svg",
+    Streak => "icons/streak.svg",
+    Calendar => "icons/calendar.svg",
+    Layout => "icons/layout.svg",
+    Plays => "icons/plays.svg",
+    Skip => "icons/skip.svg",
+    Discover => "icons/discover.svg",
 }
