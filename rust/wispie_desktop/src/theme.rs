@@ -200,6 +200,8 @@ pub mod motion {
     pub const SWAP: Duration = Duration::from_millis(200);
     pub const COVER: Duration = Duration::from_millis(420);
     pub const STAGE: Duration = Duration::from_millis(340);
+    /// The now-playing card growing into the full cover, or folding back into a row.
+    pub const MORPH: Duration = Duration::from_millis(560);
     // Unequal periods keep the now-playing bars from moving in lockstep.
     pub const EQUALIZER: [Duration; 3] = [
         Duration::from_millis(760),
@@ -208,4 +210,47 @@ pub mod motion {
     ];
     /// Distance a page or panel rises while it fades in.
     pub const RISE: f32 = 10.0;
+
+    /// Big moves: a quick launch that spends most of its time settling.
+    pub fn emphasized(t: f32) -> f32 {
+        cubic_bezier(0.2, 0.0, 0.0, 1.0, t)
+    }
+
+    /// CSS-style cubic bezier from (0,0) to (1,1); solves x for t, then returns y.
+    fn cubic_bezier(x1: f32, y1: f32, x2: f32, y2: f32, x: f32) -> f32 {
+        let x = x.clamp(0.0, 1.0);
+        let curve = |a: f32, b: f32, s: f32| {
+            let inverse = 1.0 - s;
+            3.0 * inverse * inverse * s * a + 3.0 * inverse * s * s * b + s * s * s
+        };
+        let slope = |a: f32, b: f32, s: f32| {
+            let inverse = 1.0 - s;
+            3.0 * inverse * inverse * a + 6.0 * inverse * s * (b - a) + 3.0 * s * s * (1.0 - b)
+        };
+        let mut s = x;
+        for _ in 0..8 {
+            let error = curve(x1, x2, s) - x;
+            if error.abs() < 1e-5 {
+                break;
+            }
+            let d = slope(x1, x2, s);
+            if d.abs() < 1e-6 {
+                break;
+            }
+            s = (s - error / d).clamp(0.0, 1.0);
+        }
+        // Newton stalls on flat stretches; bisection always lands.
+        if (curve(x1, x2, s) - x).abs() > 1e-3 {
+            let (mut low, mut high) = (0.0, 1.0);
+            for _ in 0..24 {
+                s = (low + high) / 2.0;
+                if curve(x1, x2, s) < x {
+                    low = s;
+                } else {
+                    high = s;
+                }
+            }
+        }
+        curve(y1, y2, s)
+    }
 }

@@ -645,6 +645,168 @@ abstract class AppLocalizations {
   /// **'{count} min'**
   String desktopMinutes(int count);
 
+  /// Desktop settings section heading for choosing what the sidebar and home screen list.
+  ///
+  /// In en, this message translates to:
+  /// **'Sidebar and Home'**
+  String get desktopSidebarAndHome;
+
+  /// Desktop settings column caption above the switches that show an automatic playlist in the sidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Sidebar'**
+  String get desktopSidebar;
+
+  /// Desktop settings switch title that shows or hides the music folders section in the sidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Music folders in sidebar'**
+  String get desktopShowMusicFolders;
+
+  /// Explanation under the desktop settings switch for the sidebar music folders section.
+  ///
+  /// In en, this message translates to:
+  /// **'List your music folders under the playlists in the sidebar.'**
+  String get desktopShowMusicFoldersDescription;
+
+  /// Desktop settings row title above the list of generated playlists (Quick Picks, Top Hits, and so on) that can be hidden one by one.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic playlists'**
+  String get desktopAutoPlaylists;
+
+  /// Explanation under the desktop settings automatic playlists title; each playlist row has a sidebar switch and a home switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose where each generated playlist appears.'**
+  String get desktopAutoPlaylistsDescription;
+
+  /// Shown in desktop settings in place of the automatic playlists explanation when the library has no generated playlists.
+  ///
+  /// In en, this message translates to:
+  /// **'No automatic playlists yet.'**
+  String get desktopNoAutoPlaylists;
+
+  /// Tooltip on the desktop button that opens the song order menu on track lists.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get desktopSort;
+
+  /// Desktop song order menu item that sorts songs by title.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get desktopSortTitle;
+
+  /// Desktop song order menu item that sorts songs by artist, then title.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist'**
+  String get desktopSortArtist;
+
+  /// Desktop song order menu item that sorts songs by album.
+  ///
+  /// In en, this message translates to:
+  /// **'Album'**
+  String get desktopSortAlbum;
+
+  /// Heading over the sort keys in the desktop song order menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort by'**
+  String get desktopSortBy;
+
+  /// Heading over the ascending and descending choices in the desktop song order menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Order'**
+  String get desktopSortOrder;
+
+  /// Desktop song order menu item that sorts songs by when they joined the library.
+  ///
+  /// In en, this message translates to:
+  /// **'Date added'**
+  String get desktopSortDateAdded;
+
+  /// Desktop song order menu item that sorts songs by their release date; undated songs go last.
+  ///
+  /// In en, this message translates to:
+  /// **'Release date'**
+  String get desktopSortReleaseDate;
+
+  /// Desktop song order menu item that sorts songs by how often they were played.
+  ///
+  /// In en, this message translates to:
+  /// **'Play count'**
+  String get desktopSortPlayCount;
+
+  /// Desktop song order menu item that sorts songs by when they were last played.
+  ///
+  /// In en, this message translates to:
+  /// **'Last played'**
+  String get desktopSortLastPlayed;
+
+  /// Desktop song order menu item that ranks songs by the listener's taste, the same model Smart Shuffle uses. Has no direction.
+  ///
+  /// In en, this message translates to:
+  /// **'Recommended'**
+  String get desktopSortRecommended;
+
+  /// Desktop song order menu direction for title, artist and album sorts, alphabetical.
+  ///
+  /// In en, this message translates to:
+  /// **'A to Z'**
+  String get desktopSortAToZ;
+
+  /// Desktop song order menu direction for title, artist and album sorts, reverse alphabetical.
+  ///
+  /// In en, this message translates to:
+  /// **'Z to A'**
+  String get desktopSortZToA;
+
+  /// Desktop song order menu direction for date sorts (date added, release date, last played).
+  ///
+  /// In en, this message translates to:
+  /// **'Oldest first'**
+  String get desktopSortOldest;
+
+  /// Desktop song order menu direction for date sorts (date added, release date, last played).
+  ///
+  /// In en, this message translates to:
+  /// **'Newest first'**
+  String get desktopSortNewest;
+
+  /// Desktop song order menu direction for the play count sort, least played first.
+  ///
+  /// In en, this message translates to:
+  /// **'Fewest plays first'**
+  String get desktopSortFewestPlays;
+
+  /// Desktop song order menu direction for the play count sort, most played first.
+  ///
+  /// In en, this message translates to:
+  /// **'Most plays first'**
+  String get desktopSortMostPlays;
+
+  /// Printed before the error when the desktop app fails to sort a song list; the list stays in its previous order.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not sort songs:'**
+  String get desktopSortError;
+
+  /// Desktop settings row title for the song order used on every track list.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort songs by'**
+  String get desktopSortSongs;
+
+  /// Explanation under the desktop settings song order row.
+  ///
+  /// In en, this message translates to:
+  /// **'Applies to every song list except playlists and albums, which keep their own order. Search results stay ranked by relevance.'**
+  String get desktopSortSongsDescription;
+
   /// Language label shared by the language picker row/sheet and the settings group header
   ///
   /// In en, this message translates to:

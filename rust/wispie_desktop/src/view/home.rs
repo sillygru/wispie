@@ -55,7 +55,7 @@ pub fn render(
         .saved
         .playlists
         .iter()
-        .filter(|playlist| !playlist.tracks.is_empty())
+        .filter(|playlist| !playlist.tracks.is_empty() && !app.home_hidden.contains(&playlist.id))
         .take(per_row)
         .map(|playlist| {
             (

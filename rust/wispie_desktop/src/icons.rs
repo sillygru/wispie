@@ -65,4 +65,6 @@ icons! {
     Artist => "icons/artist.svg",
     Remove => "icons/remove.svg",
     Shuffle => "icons/shuffle.svg",
+    Sort => "icons/sort.svg",
+    SortAscending => "icons/sort-ascending.svg",
 }

@@ -1,10 +1,11 @@
 use std::{
+    collections::HashSet,
     path::{Path, PathBuf},
     sync::Mutex,
 };
 
 use serde_json::{Map, Value, json};
-use wispie_core::SmartShuffleSettings;
+use wispie_core::{SmartShuffleSettings, TrackOrder};
 
 pub const APP_ID: &str = "com.sillygru.wispie";
 const MUSIC_FOLDERS: &str = "flutter.music_folders_list";
@@ -17,6 +18,11 @@ const VOLUME: &str = "flutter.desktop_volume";
 const DEVICE_ID: &str = "flutter.sync_device_id";
 const SMART_SHUFFLE: &str = "flutter.desktop_smart_shuffle";
 const SIMULATE_WORD_LYRICS: &str = "flutter.desktop_simulate_word_lyrics";
+const SIDEBAR_HIDDEN_PLAYLISTS: &str = "flutter.desktop_sidebar_hidden_playlists";
+const HOME_HIDDEN_PLAYLISTS: &str = "flutter.desktop_home_hidden_playlists";
+const SIDEBAR_MUSIC_FOLDERS: &str = "flutter.desktop_sidebar_music_folders";
+const TRACK_SORT: &str = "flutter.desktop_track_sort";
+const TRACK_SORT_DESCENDING: &str = "flutter.desktop_track_sort_descending";
 
 #[cfg(target_os = "macos")]
 const KEYS: &[&str] = &[
@@ -30,6 +36,11 @@ const KEYS: &[&str] = &[
     DEVICE_ID,
     SMART_SHUFFLE,
     SIMULATE_WORD_LYRICS,
+    SIDEBAR_HIDDEN_PLAYLISTS,
+    HOME_HIDDEN_PLAYLISTS,
+    SIDEBAR_MUSIC_FOLDERS,
+    TRACK_SORT,
+    TRACK_SORT_DESCENDING,
 ];
 
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
@@ -88,6 +99,57 @@ impl Settings {
 
     pub fn save_simulate_word_lyrics(enabled: bool) -> Result<(), String> {
         Self::update(|_| Map::from_iter([(SIMULATE_WORD_LYRICS.to_owned(), json!(enabled))]))
+    }
+
+    pub fn hidden_playlists(&self, place: PlaylistPlace) -> HashSet<String> {
+        self.strings(place.key())
+            .into_iter()
+            .map(str::to_owned)
+            .collect()
+    }
+
+    pub fn save_hidden_playlists(
+        place: PlaylistPlace,
+        hidden: &HashSet<String>,
+    ) -> Result<(), String> {
+        let mut ids: Vec<_> = hidden.iter().cloned().collect();
+        ids.sort();
+        Self::update(|_| Map::from_iter([(place.key().to_owned(), json!(ids))]))
+    }
+
+    pub fn sidebar_music_folders(&self) -> bool {
+        self.0
+            .get(SIDEBAR_MUSIC_FOLDERS)
+            .and_then(Value::as_bool)
+            .unwrap_or(true)
+    }
+
+    pub fn save_sidebar_music_folders(shown: bool) -> Result<(), String> {
+        Self::update(|_| Map::from_iter([(SIDEBAR_MUSIC_FOLDERS.to_owned(), json!(shown))]))
+    }
+
+    pub fn track_sort(&self) -> TrackSort {
+        let key = self
+            .0
+            .get(TRACK_SORT)
+            .and_then(Value::as_str)
+            .and_then(TrackSortKey::from_id)
+            .unwrap_or_default();
+        let descending = self
+            .0
+            .get(TRACK_SORT_DESCENDING)
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        TrackSort { key, descending }
+    }
+
+    pub fn save_track_sort(sort: TrackSort) -> Result<(), String> {
+        Self::update(|_| {
+            Map::from_iter([
+                (TRACK_SORT.to_owned(), json!(sort.key.id())),
+                (TRACK_SORT_DESCENDING.to_owned(), json!(sort.descending)),
+            ])
+        })
     }
 
     pub fn ensure_device_id(&self) -> Result<String, String> {
@@ -224,6 +286,106 @@ impl Settings {
             return Ok(());
         }
         platform::save(current.0, changes)
+    }
+}
+
+/// Where an automatic playlist can be listed, each hidden on its own.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum PlaylistPlace {
+    Sidebar,
+    Home,
+}
+
+impl PlaylistPlace {
+    fn key(self) -> &'static str {
+        match self {
+            Self::Sidebar => SIDEBAR_HIDDEN_PLAYLISTS,
+            Self::Home => HOME_HIDDEN_PLAYLISTS,
+        }
+    }
+}
+
+/// The Flutter app's song orders. Direction is chosen separately, except for
+/// Recommended, which only reads best match first.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub enum TrackSortKey {
+    #[default]
+    Title,
+    Artist,
+    Album,
+    DateAdded,
+    ReleaseDate,
+    PlayCount,
+    RecentlyPlayed,
+    Recommended,
+}
+
+impl TrackSortKey {
+    pub const ALL: [Self; 8] = [
+        Self::Title,
+        Self::Artist,
+        Self::Album,
+        Self::DateAdded,
+        Self::ReleaseDate,
+        Self::PlayCount,
+        Self::RecentlyPlayed,
+        Self::Recommended,
+    ];
+
+    fn id(self) -> &'static str {
+        match self {
+            Self::Title => "title",
+            Self::Artist => "artist",
+            Self::Album => "album",
+            Self::DateAdded => "date_added",
+            Self::ReleaseDate => "release_date",
+            Self::PlayCount => "play_count",
+            Self::RecentlyPlayed => "recently_played",
+            Self::Recommended => "recommended",
+        }
+    }
+
+    fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|key| key.id() == id)
+    }
+
+    /// Dates and counts read newest or most first, names from A.
+    pub fn natural_descending(self) -> bool {
+        matches!(
+            self,
+            Self::DateAdded | Self::ReleaseDate | Self::PlayCount | Self::RecentlyPlayed
+        )
+    }
+
+    pub fn has_direction(self) -> bool {
+        self != Self::Recommended
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub struct TrackSort {
+    pub key: TrackSortKey,
+    pub descending: bool,
+}
+
+impl TrackSort {
+    /// The core rule to run, and whether its result is read backwards.
+    pub fn core_order(self) -> (TrackOrder, bool) {
+        let order = match self.key {
+            TrackSortKey::Title => TrackOrder::Title,
+            TrackSortKey::Artist => TrackOrder::Artist,
+            TrackSortKey::Album => TrackOrder::Album,
+            TrackSortKey::DateAdded => TrackOrder::DateAdded,
+            // Both directions exist in the core, and both keep undated songs last.
+            TrackSortKey::ReleaseDate if self.descending => {
+                return (TrackOrder::ReleaseNewest, false);
+            }
+            TrackSortKey::ReleaseDate => return (TrackOrder::ReleaseOldest, false),
+            TrackSortKey::PlayCount => TrackOrder::PlayCount,
+            TrackSortKey::RecentlyPlayed => TrackOrder::RecentlyPlayed,
+            TrackSortKey::Recommended => return (TrackOrder::Recommended, false),
+        };
+        (order, self.descending != self.key.natural_descending())
     }
 }
 

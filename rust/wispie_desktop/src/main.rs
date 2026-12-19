@@ -44,7 +44,7 @@ use crate::{
     audio::Audio,
     library::{Catalog, MusicFolder, local_path},
     lyrics::{LyricsLayout, LyricsPane, SeekLyric},
-    settings::Settings,
+    settings::{PlaylistPlace, Settings, TrackSort},
     shuffle::Shuffle,
     stats::{ListenStart, Stats},
 };
@@ -89,6 +89,35 @@ enum PanelTab {
     #[default]
     Lyrics,
     Queue,
+}
+
+/// Where each part of the now-playing card is between the lyrics layout (0) and the
+/// up-next layout (1). The pill trails the cover slightly so the switch reads as the
+/// card leading and the control following.
+#[derive(Clone, Copy, PartialEq)]
+struct PanelMorph {
+    cover: f32,
+    pill: f32,
+}
+
+impl PanelMorph {
+    fn at(value: f32) -> Self {
+        Self {
+            cover: value,
+            pill: value,
+        }
+    }
+
+    /// `t` is linear time through the morph.
+    fn toward(from: Self, target: f32, t: f32) -> Self {
+        use theme::motion::emphasized;
+        let window = |start: f32, end: f32| ((t - start) / (end - start)).clamp(0.0, 1.0);
+        let step = |from: f32, eased: f32| from + (target - from) * eased;
+        Self {
+            cover: step(from.cover, emphasized(t)),
+            pill: step(from.pill, emphasized(window(0.04, 0.82))),
+        }
+    }
 }
 
 enum FolderChange {
@@ -274,6 +303,7 @@ struct Desktop {
     search_members: Arc<[bool]>,
     search_filter: SearchFilter,
     search_task: Option<Task<()>>,
+    sort_task: Option<Task<()>>,
     scroll: UniformListScrollHandle,
     playback: Playback,
     shuffle: Shuffle,
@@ -284,6 +314,12 @@ struct Desktop {
     lyrics_open: bool,
     panel_tab: PanelTab,
     simulate_word_lyrics: bool,
+    /// Where the panel card was when the last tab switch started, and when it started.
+    panel_morph: Option<(PanelMorph, Instant)>,
+    sidebar_hidden: HashSet<String>,
+    home_hidden: HashSet<String>,
+    sidebar_folders: bool,
+    track_sort: TrackSort,
     panel_override: Option<bool>,
     queue_scroll: UniformListScrollHandle,
     settings_scroll: ScrollHandle,
@@ -426,6 +462,7 @@ impl Desktop {
             search_members: Arc::default(),
             search_filter: SearchFilter::default(),
             search_task: None,
+            sort_task: None,
             scroll: UniformListScrollHandle::new(),
             playback,
             shuffle,
@@ -436,6 +473,11 @@ impl Desktop {
             lyrics_open: false,
             panel_tab: PanelTab::default(),
             simulate_word_lyrics,
+            panel_morph: None,
+            sidebar_hidden: settings.hidden_playlists(PlaylistPlace::Sidebar),
+            home_hidden: settings.hidden_playlists(PlaylistPlace::Home),
+            sidebar_folders: settings.sidebar_music_folders(),
+            track_sort: settings.track_sort(),
             panel_override: None,
             queue_scroll: UniformListScrollHandle::new(),
             settings_scroll: ScrollHandle::new(),
@@ -693,7 +735,50 @@ impl Desktop {
         }
         self.search_members = members.into();
         self.visible.clear();
-        self.search_visible(cx);
+        self.sort_task = None;
+        if self.page_sorts() && self.search_scope.len() > 1 {
+            self.sort_scope(cx);
+        } else {
+            self.search_visible(cx);
+        }
+    }
+
+    /// Playlists and albums keep their own order; every other song list follows the sort.
+    fn page_sorts(&self) -> bool {
+        !matches!(self.page, Page::Playlist(_) | Page::Album(_))
+    }
+
+    fn sort_scope(&mut self, cx: &mut Context<Self>) {
+        let scope = self.search_scope.clone();
+        let catalog = self.catalog();
+        let tracks: Vec<LibraryTrack> = scope
+            .iter()
+            .map(|&index| catalog.tracks[index].clone())
+            .collect();
+        let directory = self.saved_directory.clone();
+        let familiarity = 1.0 - self.shuffle.settings.discovery_level;
+        let (order, reverse) = self.track_sort.core_order();
+        let sorted = cx.background_spawn(async move {
+            shuffle::open_library(directory)?.sort_tracks(&tracks, order, familiarity)
+        });
+        self.search_task = None;
+        self.sort_task = Some(cx.spawn(async move |this, cx| {
+            let result = sorted.await;
+            let _ = this.update(cx, |this, cx| {
+                this.sort_task = None;
+                match result {
+                    Ok(mut positions) => {
+                        if reverse {
+                            positions.reverse();
+                        }
+                        this.search_scope = positions.into_iter().map(|at| scope[at]).collect();
+                    }
+                    Err(error) => eprintln!("{} {error}", labels::SORT_ERROR),
+                }
+                this.search_visible(cx);
+            });
+        }));
+        cx.notify();
     }
 
     fn search_visible(&mut self, cx: &mut Context<Self>) {
@@ -1088,8 +1173,72 @@ impl Desktop {
     }
 
     fn set_panel_tab(&mut self, tab: PanelTab, window: &Window, cx: &mut Context<Self>) {
+        if tab != self.panel_tab {
+            let now = Instant::now();
+            self.panel_morph = Some((self.panel_morph_state(now).0, now));
+        }
         self.panel_tab = tab;
         self.show_lyrics(window, cx);
+    }
+
+    /// The card's parts now, and whether they are still moving.
+    fn panel_morph_state(&self, now: Instant) -> (PanelMorph, bool) {
+        let target = match self.panel_tab {
+            PanelTab::Lyrics => 0.0,
+            PanelTab::Queue => 1.0,
+        };
+        let Some((from, start)) = self.panel_morph else {
+            return (PanelMorph::at(target), false);
+        };
+        let elapsed = now.saturating_duration_since(start).as_secs_f32();
+        let t = elapsed / theme::motion::MORPH.as_secs_f32();
+        if t >= 1.0 {
+            return (PanelMorph::at(target), false);
+        }
+        (PanelMorph::toward(from, target, t), true)
+    }
+
+    fn set_playlist_shown(
+        &mut self,
+        place: PlaylistPlace,
+        id: &str,
+        shown: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let hidden = match place {
+            PlaylistPlace::Sidebar => &mut self.sidebar_hidden,
+            PlaylistPlace::Home => &mut self.home_hidden,
+        };
+        if shown {
+            hidden.remove(id);
+        } else {
+            hidden.insert(id.to_owned());
+        }
+        self.settings_error = Settings::save_hidden_playlists(place, hidden)
+            .err()
+            .map(|error| format!("{} {error}", labels::SETTINGS_ERROR));
+        cx.notify();
+    }
+
+    fn set_sidebar_folders(&mut self, shown: bool, cx: &mut Context<Self>) {
+        self.sidebar_folders = shown;
+        self.settings_error = Settings::save_sidebar_music_folders(shown)
+            .err()
+            .map(|error| format!("{} {error}", labels::SETTINGS_ERROR));
+        cx.notify();
+    }
+
+    fn set_track_sort(&mut self, sort: TrackSort, cx: &mut Context<Self>) {
+        self.track_sort = sort;
+        self.settings_error = Settings::save_track_sort(sort)
+            .err()
+            .map(|error| format!("{} {error}", labels::SETTINGS_ERROR));
+        // The old order stays up until the new one lands, rather than blanking the list.
+        let shown = std::mem::take(&mut self.visible);
+        self.update_visible(cx);
+        if self.sort_task.is_some() {
+            self.visible = shown;
+        }
     }
 
     fn toggle_panel(&mut self, window: &Window, cx: &mut Context<Self>) {

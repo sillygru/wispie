@@ -193,7 +193,7 @@ impl Library {
         }).collect()
     }
 
-    fn shuffle_metadata(&self) -> Result<HashMap<String, TrackInfo>, String> {
+    pub(super) fn shuffle_metadata(&self) -> Result<HashMap<String, TrackInfo>, String> {
         let rows = read_rows(
             &self.data,
             "SELECT filename, artist, genres, created_epoch_sec, play_count FROM song
@@ -220,7 +220,7 @@ impl Library {
             .collect())
     }
 
-    fn shuffle_taste(
+    pub(super) fn shuffle_taste(
         &self,
         now: f64,
         metadata: &HashMap<String, TrackInfo>,
@@ -280,9 +280,9 @@ impl Library {
 }
 
 #[derive(Default)]
-struct TrackInfo {
-    artist: String,
-    genres: Vec<String>,
-    added: Option<f64>,
-    play_count: i64,
+pub(super) struct TrackInfo {
+    pub(super) artist: String,
+    pub(super) genres: Vec<String>,
+    pub(super) added: Option<f64>,
+    pub(super) play_count: i64,
 }

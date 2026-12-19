@@ -20,8 +20,10 @@ pub(crate) mod search_index;
 mod smart_queue;
 mod song_files;
 mod sync_store;
+mod track_sort;
 pub use smart_queue::SmartShuffleSettings;
 pub use sync_store::SyncApplyResult;
+pub use track_sort::TrackOrder;
 
 use std::collections::HashMap;
 use std::path::Path;

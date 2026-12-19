@@ -308,6 +308,90 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String get desktopSidebarAndHome => 'Sidebar and Home';
+
+  @override
+  String get desktopSidebar => 'Sidebar';
+
+  @override
+  String get desktopShowMusicFolders => 'Music folders in sidebar';
+
+  @override
+  String get desktopShowMusicFoldersDescription =>
+      'List your music folders under the playlists in the sidebar.';
+
+  @override
+  String get desktopAutoPlaylists => 'Automatic playlists';
+
+  @override
+  String get desktopAutoPlaylistsDescription =>
+      'Choose where each generated playlist appears.';
+
+  @override
+  String get desktopNoAutoPlaylists => 'No automatic playlists yet.';
+
+  @override
+  String get desktopSort => 'Sort';
+
+  @override
+  String get desktopSortTitle => 'Title';
+
+  @override
+  String get desktopSortArtist => 'Artist';
+
+  @override
+  String get desktopSortAlbum => 'Album';
+
+  @override
+  String get desktopSortBy => 'Sort by';
+
+  @override
+  String get desktopSortOrder => 'Order';
+
+  @override
+  String get desktopSortDateAdded => 'Date added';
+
+  @override
+  String get desktopSortReleaseDate => 'Release date';
+
+  @override
+  String get desktopSortPlayCount => 'Play count';
+
+  @override
+  String get desktopSortLastPlayed => 'Last played';
+
+  @override
+  String get desktopSortRecommended => 'Recommended';
+
+  @override
+  String get desktopSortAToZ => 'A to Z';
+
+  @override
+  String get desktopSortZToA => 'Z to A';
+
+  @override
+  String get desktopSortOldest => 'Oldest first';
+
+  @override
+  String get desktopSortNewest => 'Newest first';
+
+  @override
+  String get desktopSortFewestPlays => 'Fewest plays first';
+
+  @override
+  String get desktopSortMostPlays => 'Most plays first';
+
+  @override
+  String get desktopSortError => 'Could not sort songs:';
+
+  @override
+  String get desktopSortSongs => 'Sort songs by';
+
+  @override
+  String get desktopSortSongsDescription =>
+      'Applies to every song list except playlists and albums, which keep their own order. Search results stay ranked by relevance.';
+
+  @override
   String get settingsLanguageTitle => 'Sprache';
 
   @override

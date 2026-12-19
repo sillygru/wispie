@@ -76,7 +76,7 @@ pub mod youtube_stream;
 pub use cover_thumbnail::{load_cover_thumbnail, prune_cover_thumbnails};
 pub use db::{
     Library, LibraryList, LibraryPlaylist, LibraryPlaylistSong, LibraryTrack, SmartShuffleSettings,
-    SyncApplyResult, LIBRARY_DATA_FILE, LIBRARY_STATS_FILE,
+    SyncApplyResult, TrackOrder, LIBRARY_DATA_FILE, LIBRARY_STATS_FILE,
 };
 pub use palette::cover_accent;
 pub use recommendations::{

@@ -214,6 +214,6 @@ impl Desktop {
     }
 }
 
-fn open_library(directory: Option<PathBuf>) -> Result<Library, String> {
+pub(crate) fn open_library(directory: Option<PathBuf>) -> Result<Library, String> {
     Library::open_local(&directory.map_or_else(library_directory, Ok)?)
 }

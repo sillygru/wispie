@@ -13,7 +13,7 @@ use super::{
     Desktop, Glyph, PLAYER_WIDTH, artwork, backdrop, color, eyebrow, icon_button, labels,
     panel_empty, track_count,
 };
-use crate::{PanelTab, library::title, theme::motion};
+use crate::{PanelMorph, PanelTab, library::title, theme::motion};
 
 // Fully faded by the tabs, so the lyrics edge fade (drawn in the panel colour) never shows as a band.
 const BACKDROP_HEIGHT: f32 = 220.0;
@@ -24,21 +24,27 @@ const QUEUE_ROW_HEIGHT: f32 = 56.0;
 const QUEUE_ROW: &str = "queue-row";
 const COMPACT_COVER: f32 = 72.0;
 const COMPACT_TEXT_WIDTH: f32 = CONTENT_WIDTH - COMPACT_COVER - 12.0;
+const CARD_GAP: f32 = 16.0;
+/// Taller than any two-line title plus artist, so the cap only bites mid-morph.
+const FULL_TEXT_MAX: f32 = 120.0;
 
+/// `morph` places each part of the card between lyrics (cover as a row) and up next
+/// (full cover); `morphing` is false once everything has settled.
 pub fn render(
     app: &Desktop,
     cover: Option<Arc<RenderImage>>,
     ambient: Option<Arc<RenderImage>>,
+    morph: PanelMorph,
+    morphing: bool,
     cx: &Context<Desktop>,
 ) -> impl IntoElement {
     // Keyed on the track and whether its cover has arrived, so a late cover still fades in.
     let cover_key = SharedString::from(format!(
-        "cover-{}-{}-{}",
+        "cover-{}-{}",
         app.playback
             .current()
             .map_or("", |track| track.path.as_str()),
         cover.is_some(),
-        app.panel_tab as usize,
     ));
     div()
         .relative()
@@ -78,18 +84,15 @@ pub fn render(
                 .child(
                     div()
                         .flex_none()
-                        .map(|slot| match app.panel_tab {
-                            // Lyrics need the height, so the cover shrinks to a row while they show.
-                            PanelTab::Lyrics => slot.child(compact_card(app, cover)),
-                            PanelTab::Queue => slot.child(track_card(app, cover)),
-                        })
+                        // Lyrics need the height, so the cover shrinks to a row while they show.
+                        .child(card(app, cover, morph, morphing))
                         .with_animation(
                             cover_key,
                             Animation::new(motion::COVER).with_easing(ease_out_quint()),
                             |slot, delta| slot.opacity(0.35 + 0.65 * delta),
                         ),
                 )
-                .child(tabs(app, cx)),
+                .child(tabs(app, morph.pill, cx)),
         )
         .child(
             div()
@@ -111,19 +114,32 @@ pub fn render(
         )
 }
 
-/// Two equal halves, so the control reads as one switch rather than two chips.
-fn tabs(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
-    let half = (CONTENT_WIDTH - 8.0) / 2.0;
+/// Two equal halves, so the control reads as one switch rather than two chips. The
+/// selection slides between them in step with the card.
+fn tabs(app: &Desktop, pill: f32, cx: &Context<Desktop>) -> gpui::Div {
+    const INSET: f32 = 4.0;
+    let half = (CONTENT_WIDTH - INSET * 2.0) / 2.0;
     div()
+        .relative()
         .w(px(CONTENT_WIDTH))
         .flex_none()
         .flex()
-        .p_1()
+        .p(px(INSET))
         .rounded_full()
         .bg(gpui::Rgba {
             a: 0.7,
             ..rgb(color::frame())
         })
+        .child(
+            div()
+                .absolute()
+                .top(px(INSET))
+                .left(px(INSET + half * pill))
+                .w(px(half))
+                .h(px(TAB_HEIGHT))
+                .rounded_full()
+                .bg(rgb(color::surface())),
+        )
         .children(
             [
                 ("panel-lyrics", labels::LYRICS, PanelTab::Lyrics),
@@ -146,7 +162,7 @@ fn tabs(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
                     .child(label)
                     .map(|chip| {
                         if selected {
-                            chip.bg(rgb(color::surface())).text_color(rgb(color::TEXT))
+                            chip.text_color(rgb(color::TEXT))
                         } else {
                             chip.text_color(rgb(color::MUTED))
                                 .hover(|chip| chip.text_color(rgb(color::TEXT)))
@@ -159,83 +175,156 @@ fn tabs(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
         )
 }
 
-fn compact_card(app: &Desktop, cover: Option<Arc<RenderImage>>) -> gpui::Div {
-    let track = app.playback.current();
+fn card(
+    app: &Desktop,
+    cover: Option<Arc<RenderImage>>,
+    morph: PanelMorph,
+    morphing: bool,
+) -> gpui::Div {
+    if !morphing && app.panel_tab == PanelTab::Lyrics {
+        return div()
+            .w(px(CONTENT_WIDTH))
+            .flex_none()
+            .flex()
+            .items_center()
+            .gap_3()
+            .child(artwork(cover, COMPACT_COVER, Glyph::Album))
+            .child(track_text(app, TextPose::compact()));
+    }
+    if !morphing {
+        return div()
+            .w(px(CONTENT_WIDTH))
+            .flex_none()
+            .flex()
+            .flex_col()
+            .gap(px(CARD_GAP))
+            .child(artwork(cover, CONTENT_WIDTH, Glyph::Album).shadow_xl())
+            .child(track_text(app, TextPose::full()));
+    }
+    // One title travels with the cover instead of two crossfading. It drops clear of the
+    // growing cover first, then slides under it, so it never crosses the art; going back
+    // it retraces the path. An invisible copy holds the final height so the panel below
+    // moves exactly as it does at rest.
+    let grow = morph.cover;
+    let edge = COMPACT_COVER + (CONTENT_WIDTH - COMPACT_COVER) * grow;
+    let drop = smoothstep(grow / 0.4);
+    let slide = smoothstep((grow - 0.3) / 0.7);
+    let height = compact_text_height(app);
+    let beside = ((edge + 12.0), (edge - height) / 2.0);
+    let below = (0.0, edge + CARD_GAP * grow);
+    let y = beside.1 + (below.1 - beside.1) * drop;
+    let x = beside.0 + (below.0 - beside.0) * slide;
+    let pose = TextPose {
+        width: CONTENT_WIDTH - x,
+        title_size: COMPACT_TITLE + (FULL_TITLE - COMPACT_TITLE) * grow,
+        gap: COMPACT_GAP + (FULL_GAP - COMPACT_GAP) * grow,
+        // Wraps only once it has the column's width, so the ellipsis never jumps mid-row.
+        lines: if slide > 0.5 { 2 } else { 1 },
+    };
     div()
-        .w(px(CONTENT_WIDTH))
-        .flex_none()
-        .flex()
-        .items_center()
-        .gap_3()
-        .child(artwork(cover, COMPACT_COVER, Glyph::Album))
-        .child(
-            div()
-                .w(px(COMPACT_TEXT_WIDTH))
-                .flex()
-                .flex_col()
-                .gap_0p5()
-                .child(
-                    div()
-                        .w(px(COMPACT_TEXT_WIDTH))
-                        .truncate()
-                        .text_lg()
-                        .font_weight(FontWeight::BOLD)
-                        .child(track.map_or(labels::NOTHING_PLAYING, title).to_owned()),
-                )
-                .when_some(track, |text, track| {
-                    text.child(
-                        div()
-                            .w(px(COMPACT_TEXT_WIDTH))
-                            .truncate()
-                            .text_sm()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(rgb(color::TEXT))
-                            .opacity(0.72)
-                            .child(track.artist.clone()),
-                    )
-                }),
-        )
-}
-
-// Text gets fixed widths: in this column it would otherwise be measured at almost none.
-fn track_card(app: &Desktop, cover: Option<Arc<RenderImage>>) -> gpui::Div {
-    let track = app.playback.current();
-    div()
+        .relative()
         .w(px(CONTENT_WIDTH))
         .flex_none()
         .flex()
         .flex_col()
-        .gap_4()
-        .child(artwork(cover, CONTENT_WIDTH, Glyph::Album).shadow_xl())
+        .child(artwork(cover, edge, Glyph::Album).when(grow > 0.5, |art| art.shadow_xl()))
         .child(
             div()
-                .w(px(CONTENT_WIDTH))
-                .flex()
-                .flex_col()
-                .gap_1()
-                .child(
-                    div()
-                        .w(px(CONTENT_WIDTH))
-                        .line_clamp(2)
-                        .text_ellipsis()
-                        .text_xl()
-                        .line_height(gpui::relative(1.2))
-                        .font_weight(FontWeight::BOLD)
-                        .child(track.map_or(labels::NOTHING_PLAYING, title).to_owned()),
-                )
-                .when_some(track, |text, track| {
-                    text.child(
-                        div()
-                            .w(px(CONTENT_WIDTH))
-                            .truncate()
-                            .text_sm()
-                            .font_weight(FontWeight::MEDIUM)
-                            .text_color(rgb(color::TEXT))
-                            .opacity(0.72)
-                            .child(track.artist.clone()),
-                    )
-                }),
+                .mt(px(CARD_GAP * grow))
+                .max_h(px(FULL_TEXT_MAX * grow))
+                .overflow_hidden()
+                .invisible()
+                .child(track_text(app, TextPose::full())),
         )
+        .child(track_text(app, pose).absolute().left(px(x)).top(px(y)))
+}
+
+const COMPACT_TITLE: f32 = 18.0;
+const FULL_TITLE: f32 = 20.0;
+// Fixed line boxes, so the travelling title lands on the exact pixels of the rest layouts.
+const TITLE_LINE: f32 = 24.0;
+const ARTIST_LINE: f32 = 20.0;
+const COMPACT_GAP: f32 = 2.0;
+const FULL_GAP: f32 = 4.0;
+
+#[derive(Clone, Copy)]
+struct TextPose {
+    width: f32,
+    title_size: f32,
+    gap: f32,
+    lines: usize,
+}
+
+impl TextPose {
+    fn compact() -> Self {
+        Self {
+            width: COMPACT_TEXT_WIDTH,
+            title_size: COMPACT_TITLE,
+            gap: COMPACT_GAP,
+            lines: 1,
+        }
+    }
+
+    fn full() -> Self {
+        Self {
+            width: CONTENT_WIDTH,
+            title_size: FULL_TITLE,
+            gap: FULL_GAP,
+            lines: 2,
+        }
+    }
+}
+
+fn compact_text_height(app: &Desktop) -> f32 {
+    match app.playback.current() {
+        Some(_) => TITLE_LINE + COMPACT_GAP + ARTIST_LINE,
+        None => TITLE_LINE,
+    }
+}
+
+fn smoothstep(t: f32) -> f32 {
+    let t = t.clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
+
+// Text gets fixed widths: in this column it would otherwise be measured at almost none.
+fn track_text(app: &Desktop, pose: TextPose) -> gpui::Div {
+    let track = app.playback.current();
+    let width = px(pose.width.max(0.0));
+    div()
+        .w(width)
+        .flex_none()
+        .flex()
+        .flex_col()
+        .gap(px(pose.gap))
+        .child(
+            div()
+                .w(width)
+                .map(|text| {
+                    if pose.lines > 1 {
+                        text.line_clamp(pose.lines).text_ellipsis()
+                    } else {
+                        text.truncate()
+                    }
+                })
+                .text_size(px(pose.title_size))
+                .line_height(px(TITLE_LINE))
+                .font_weight(FontWeight::BOLD)
+                .child(track.map_or(labels::NOTHING_PLAYING, title).to_owned()),
+        )
+        .when_some(track, |text, track| {
+            text.child(
+                div()
+                    .w(width)
+                    .truncate()
+                    .text_sm()
+                    .line_height(px(ARTIST_LINE))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(rgb(color::TEXT))
+                    .opacity(0.72)
+                    .child(track.artist.clone()),
+            )
+        })
 }
 
 fn queue_list(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {

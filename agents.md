@@ -182,6 +182,11 @@ Use a recent stable Rust toolchain. macOS uses Xcode and its command-line tools.
 Linux needs the GPUI Wayland or X11 build dependencies and the ALSA development
 library. Windows uses the MSVC toolchain.
 
+When the desktop needs a rule `wispie_core` already implements (sorting, grouping,
+ranking, shuffle, search, anything Flutter also reaches through the core), call the core,
+adding a typed API there if only a JSON command exists. Don't write a second copy in the
+desktop crate; keep only GPUI and desktop audio code there.
+
 The desktop client uses `wispie_core::Library::open_local` to open
 `wispie_data.db` and `wispie_stats.db` in Flutter's existing Documents-based
 `wispie/` directory. On macOS, prefer the existing

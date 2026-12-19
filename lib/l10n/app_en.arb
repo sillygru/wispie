@@ -378,6 +378,114 @@
     "description": "Total running time in minutes on a desktop album or playlist header; {count} is the number of minutes.",
     "placeholders": { "count": { "type": "int" } }
   },
+  "desktopSidebarAndHome": "Sidebar and Home",
+  "@desktopSidebarAndHome": {
+    "description": "Desktop settings section heading for choosing what the sidebar and home screen list."
+  },
+  "desktopSidebar": "Sidebar",
+  "@desktopSidebar": {
+    "description": "Desktop settings column caption above the switches that show an automatic playlist in the sidebar."
+  },
+  "desktopShowMusicFolders": "Music folders in sidebar",
+  "@desktopShowMusicFolders": {
+    "description": "Desktop settings switch title that shows or hides the music folders section in the sidebar."
+  },
+  "desktopShowMusicFoldersDescription": "List your music folders under the playlists in the sidebar.",
+  "@desktopShowMusicFoldersDescription": {
+    "description": "Explanation under the desktop settings switch for the sidebar music folders section."
+  },
+  "desktopAutoPlaylists": "Automatic playlists",
+  "@desktopAutoPlaylists": {
+    "description": "Desktop settings row title above the list of generated playlists (Quick Picks, Top Hits, and so on) that can be hidden one by one."
+  },
+  "desktopAutoPlaylistsDescription": "Choose where each generated playlist appears.",
+  "@desktopAutoPlaylistsDescription": {
+    "description": "Explanation under the desktop settings automatic playlists title; each playlist row has a sidebar switch and a home switch."
+  },
+  "desktopNoAutoPlaylists": "No automatic playlists yet.",
+  "@desktopNoAutoPlaylists": {
+    "description": "Shown in desktop settings in place of the automatic playlists explanation when the library has no generated playlists."
+  },
+  "desktopSort": "Sort",
+  "@desktopSort": {
+    "description": "Tooltip on the desktop button that opens the song order menu on track lists."
+  },
+  "desktopSortTitle": "Title",
+  "@desktopSortTitle": {
+    "description": "Desktop song order menu item that sorts songs by title."
+  },
+  "desktopSortArtist": "Artist",
+  "@desktopSortArtist": {
+    "description": "Desktop song order menu item that sorts songs by artist, then title."
+  },
+  "desktopSortAlbum": "Album",
+  "@desktopSortAlbum": {
+    "description": "Desktop song order menu item that sorts songs by album."
+  },
+  "desktopSortBy": "Sort by",
+  "@desktopSortBy": {
+    "description": "Heading over the sort keys in the desktop song order menu."
+  },
+  "desktopSortOrder": "Order",
+  "@desktopSortOrder": {
+    "description": "Heading over the ascending and descending choices in the desktop song order menu."
+  },
+  "desktopSortDateAdded": "Date added",
+  "@desktopSortDateAdded": {
+    "description": "Desktop song order menu item that sorts songs by when they joined the library."
+  },
+  "desktopSortReleaseDate": "Release date",
+  "@desktopSortReleaseDate": {
+    "description": "Desktop song order menu item that sorts songs by their release date; undated songs go last."
+  },
+  "desktopSortPlayCount": "Play count",
+  "@desktopSortPlayCount": {
+    "description": "Desktop song order menu item that sorts songs by how often they were played."
+  },
+  "desktopSortLastPlayed": "Last played",
+  "@desktopSortLastPlayed": {
+    "description": "Desktop song order menu item that sorts songs by when they were last played."
+  },
+  "desktopSortRecommended": "Recommended",
+  "@desktopSortRecommended": {
+    "description": "Desktop song order menu item that ranks songs by the listener's taste, the same model Smart Shuffle uses. Has no direction."
+  },
+  "desktopSortAToZ": "A to Z",
+  "@desktopSortAToZ": {
+    "description": "Desktop song order menu direction for title, artist and album sorts, alphabetical."
+  },
+  "desktopSortZToA": "Z to A",
+  "@desktopSortZToA": {
+    "description": "Desktop song order menu direction for title, artist and album sorts, reverse alphabetical."
+  },
+  "desktopSortOldest": "Oldest first",
+  "@desktopSortOldest": {
+    "description": "Desktop song order menu direction for date sorts (date added, release date, last played)."
+  },
+  "desktopSortNewest": "Newest first",
+  "@desktopSortNewest": {
+    "description": "Desktop song order menu direction for date sorts (date added, release date, last played)."
+  },
+  "desktopSortFewestPlays": "Fewest plays first",
+  "@desktopSortFewestPlays": {
+    "description": "Desktop song order menu direction for the play count sort, least played first."
+  },
+  "desktopSortMostPlays": "Most plays first",
+  "@desktopSortMostPlays": {
+    "description": "Desktop song order menu direction for the play count sort, most played first."
+  },
+  "desktopSortError": "Could not sort songs:",
+  "@desktopSortError": {
+    "description": "Printed before the error when the desktop app fails to sort a song list; the list stays in its previous order."
+  },
+  "desktopSortSongs": "Sort songs by",
+  "@desktopSortSongs": {
+    "description": "Desktop settings row title for the song order used on every track list."
+  },
+  "desktopSortSongsDescription": "Applies to every song list except playlists and albums, which keep their own order. Search results stay ranked by relevance.",
+  "@desktopSortSongsDescription": {
+    "description": "Explanation under the desktop settings song order row."
+  },
   "settingsLanguageTitle": "Language",
   "@settingsLanguageTitle": {
     "description": "Language label shared by the language picker row/sheet and the settings group header"

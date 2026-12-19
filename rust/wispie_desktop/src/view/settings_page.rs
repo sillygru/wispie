@@ -7,11 +7,13 @@ use super::{
     DISPLAY_SIZE, Desktop, Glyph, PAGE_PAD, color, glyph, icon_button, labels, page_title,
     pill_button, section_title,
 };
-use crate::shuffle::DISCOVERY_DIVISIONS;
+use crate::{settings::PlaylistPlace, shuffle::DISCOVERY_DIVISIONS};
 
 const SETTINGS_MAX_WIDTH: f32 = 760.0;
 const ROW_GAP: f32 = 2.0;
 const FOLDER_TILE: f32 = 36.0;
+/// One column per place a playlist can show, so the switches line up under their captions.
+const PLACE_COLUMN: f32 = 72.0;
 
 pub fn render(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
     div()
@@ -41,6 +43,7 @@ pub fn render(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                         })
                         .child(section(labels::SMART_SHUFFLE, shuffle_rows(app, cx)))
                         .child(section(labels::LYRICS, vec![lyrics_row(app, cx)]))
+                        .child(section(labels::SIDEBAR_AND_HOME, visibility_rows(app, cx)))
                         .child(section(labels::LIBRARY, library_rows(app, cx))),
                 ),
         )
@@ -157,9 +160,116 @@ fn lyrics_row(app: &Desktop, cx: &Context<Desktop>) -> AnyElement {
     )
 }
 
+fn visibility_rows(app: &Desktop, cx: &Context<Desktop>) -> Vec<AnyElement> {
+    let mut rows = vec![setting(
+        labels::SHOW_MUSIC_FOLDERS,
+        labels::SHOW_MUSIC_FOLDERS_DESCRIPTION,
+        Switch::new("sidebar-music-folders")
+            .checked(app.sidebar_folders)
+            .on_click(cx.listener(|app, checked: &bool, _, cx| {
+                app.set_sidebar_folders(*checked, cx);
+            })),
+    )];
+    let automatic: Vec<_> = app
+        .saved
+        .playlists
+        .iter()
+        .filter(|playlist| !playlist.editable)
+        .collect();
+    let column = || {
+        div()
+            .w(px(PLACE_COLUMN))
+            .flex_none()
+            .flex()
+            .justify_center()
+    };
+    let caption = |text: &'static str| {
+        column()
+            .child(text)
+            .text_xs()
+            .font_weight(FontWeight::BOLD)
+            .text_color(rgb(color::DIM))
+    };
+    rows.push(
+        row()
+            .flex()
+            .items_center()
+            .gap_4()
+            .child(
+                div()
+                    .flex_1()
+                    .min_w_0()
+                    .flex()
+                    .flex_col()
+                    .gap_1()
+                    .child(
+                        div()
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .child(labels::AUTO_PLAYLISTS),
+                    )
+                    .child(div().text_sm().text_color(rgb(color::MUTED)).child(
+                        if automatic.is_empty() {
+                            labels::NO_AUTO_PLAYLISTS
+                        } else {
+                            labels::AUTO_PLAYLISTS_DESCRIPTION
+                        },
+                    )),
+            )
+            .when(!automatic.is_empty(), |row| {
+                row.child(caption(labels::SIDEBAR))
+                    .child(caption(labels::HOME))
+            })
+            .into_any_element(),
+    );
+    for playlist in automatic {
+        let switch = |place: PlaylistPlace, hidden: bool| {
+            let id = playlist.id.clone();
+            let element = match place {
+                PlaylistPlace::Sidebar => format!("sidebar-playlist-{id}"),
+                PlaylistPlace::Home => format!("home-playlist-{id}"),
+            };
+            column().child(
+                Switch::new(SharedString::from(element))
+                    .checked(!hidden)
+                    .on_click(cx.listener(move |app, checked: &bool, _, cx| {
+                        app.set_playlist_shown(place, &id, *checked, cx);
+                    })),
+            )
+        };
+        rows.push(
+            row()
+                .flex()
+                .items_center()
+                .gap_4()
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .font_weight(FontWeight::MEDIUM)
+                        .child(playlist.name.clone()),
+                )
+                .child(switch(
+                    PlaylistPlace::Sidebar,
+                    app.sidebar_hidden.contains(&playlist.id),
+                ))
+                .child(switch(
+                    PlaylistPlace::Home,
+                    app.home_hidden.contains(&playlist.id),
+                ))
+                .into_any_element(),
+        );
+    }
+    rows
+}
+
 fn library_rows(app: &Desktop, cx: &Context<Desktop>) -> Vec<AnyElement> {
     let busy = app.loading_library || app.loading_folder;
-    let mut rows: Vec<AnyElement> = Vec::new();
+    let mut rows: Vec<AnyElement> = vec![setting(
+        labels::SORT_SONGS,
+        labels::SORT_SONGS_DESCRIPTION,
+        super::tracks_page::sort_menu(app, "settings-sort", cx),
+    )];
     if app.saved.folder_roots.is_empty() {
         rows.push(
             row()

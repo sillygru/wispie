@@ -9,8 +9,8 @@ use gpui::{
 };
 use gpui_component::{
     Disableable,
-    button::{Button, ButtonVariants},
-    menu::ContextMenuExt,
+    button::{Button, ButtonCustomVariant, ButtonRounded, ButtonVariants},
+    menu::{ContextMenuExt, DropdownMenu, PopupMenuItem},
     scroll::ScrollableElement,
     tooltip::Tooltip,
 };
@@ -22,7 +22,12 @@ use super::{
     meta_line, minutes, page_title, panel_empty, pill_button, play_button, portrait, song_menu,
     time_label, track_count,
 };
-use crate::{Page, artwork::Size, library::title};
+use crate::{
+    Page,
+    artwork::Size,
+    library::title,
+    settings::{TrackSort, TrackSortKey},
+};
 
 const ROW_HEIGHT: f32 = 52.0;
 const HEADER_HEIGHT: f32 = 32.0;
@@ -63,6 +68,7 @@ pub fn render(
     let empty = if (app.page == Page::Folder && app.loading_folder)
         || (app.page != Page::Folder && app.loading_library)
         || app.search_task.is_some()
+        || app.sort_task.is_some()
     {
         labels::LOADING
     } else if app.page == Page::Library && app.saved.tracks.is_empty() {
@@ -107,7 +113,15 @@ pub fn render(
                     )
                 })
                 .child(div().flex_1())
-                .when(searching, |row| row.child(search_filters(app, cx))),
+                .map(|row| {
+                    if searching {
+                        row.child(search_filters(app, cx))
+                    } else if !app.visible.is_empty() && app.page_sorts() {
+                        row.child(sort_menu(app, "track-sort", cx))
+                    } else {
+                        row
+                    }
+                }),
         )
         .when_some(error, |page, error| {
             page.child(div().px(px(PAGE_PAD)).pb_3().child(banner(error)))
@@ -430,6 +444,101 @@ fn hero_row(art: gpui::Div, text: gpui::Div) -> AnyElement {
         .child(art)
         .child(text)
         .into_any_element()
+}
+
+fn sort_label(key: TrackSortKey) -> &'static str {
+    match key {
+        TrackSortKey::Title => labels::SORT_TITLE,
+        TrackSortKey::Artist => labels::SORT_ARTIST,
+        TrackSortKey::Album => labels::SORT_ALBUM,
+        TrackSortKey::DateAdded => labels::SORT_DATE_ADDED,
+        TrackSortKey::ReleaseDate => labels::SORT_RELEASE_DATE,
+        TrackSortKey::PlayCount => labels::SORT_PLAY_COUNT,
+        TrackSortKey::RecentlyPlayed => labels::SORT_LAST_PLAYED,
+        TrackSortKey::Recommended => labels::SORT_RECOMMENDED,
+    }
+}
+
+/// Ascending then descending, worded for what the key measures.
+fn direction_labels(key: TrackSortKey) -> [&'static str; 2] {
+    match key {
+        TrackSortKey::Title | TrackSortKey::Artist | TrackSortKey::Album => {
+            [labels::SORT_A_TO_Z, labels::SORT_Z_TO_A]
+        }
+        TrackSortKey::PlayCount => [labels::SORT_FEWEST_PLAYS, labels::SORT_MOST_PLAYS],
+        _ => [labels::SORT_OLDEST, labels::SORT_NEWEST],
+    }
+}
+
+/// The song order every sortable list shares: a key, then a direction, as two groups.
+pub(crate) fn sort_menu(
+    app: &Desktop,
+    id: &'static str,
+    cx: &Context<Desktop>,
+) -> impl IntoElement + use<> {
+    let sort = app.track_sort;
+    let style = ButtonCustomVariant::new(cx)
+        .color(rgb(color::surface()).into())
+        .foreground(rgb(color::TEXT).into())
+        .hover(rgb(color::raised()).into())
+        .active(rgb(color::raised()).into());
+    let entity = cx.entity().downgrade();
+    Button::new(id)
+        .custom(style)
+        .rounded(ButtonRounded::Size(px(PILL_HEIGHT)))
+        .icon(glyph(if sort.key.has_direction() && !sort.descending {
+            Glyph::SortAscending
+        } else {
+            Glyph::Sort
+        }))
+        .label(sort_label(sort.key))
+        .tooltip(labels::SORT)
+        .dropdown_caret(true)
+        .dropdown_menu_with_anchor(gpui::Corner::TopRight, move |menu, _, _| {
+            let mut menu = menu.label(labels::SORT_BY);
+            for key in TrackSortKey::ALL {
+                let entity = entity.clone();
+                menu = menu.item(
+                    PopupMenuItem::new(sort_label(key))
+                        .checked(sort.key == key)
+                        .on_click(move |_, _, cx| {
+                            let _ = entity.update(cx, |app, cx| {
+                                // A new key starts from the direction it reads best in.
+                                let descending = key.natural_descending();
+                                app.set_track_sort(TrackSort { key, descending }, cx)
+                            });
+                        }),
+                );
+            }
+            if !sort.key.has_direction() {
+                return menu;
+            }
+            menu = menu.separator().label(labels::SORT_ORDER);
+            let [ascending, descending] = direction_labels(sort.key);
+            for (label, icon, down) in [
+                (ascending, Glyph::SortAscending, false),
+                (descending, Glyph::Sort, true),
+            ] {
+                let entity = entity.clone();
+                menu = menu.item(
+                    PopupMenuItem::new(label)
+                        .icon(glyph(icon))
+                        .checked(sort.descending == down)
+                        .on_click(move |_, _, cx| {
+                            let _ = entity.update(cx, |app, cx| {
+                                app.set_track_sort(
+                                    TrackSort {
+                                        descending: down,
+                                        ..sort
+                                    },
+                                    cx,
+                                )
+                            });
+                        }),
+                );
+            }
+            menu
+        })
 }
 
 fn search_filters(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {

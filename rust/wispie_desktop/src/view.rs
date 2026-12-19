@@ -164,6 +164,10 @@ pub fn render(
         _ => None,
     };
 
+    let (morph, morphing) = app.panel_morph_state(std::time::Instant::now());
+    if player_visible && morphing {
+        window.request_animation_frame();
+    }
     let body = if app.lyrics_open {
         let wide = width >= lyrics_stage::WIDE;
         lyrics_stage::render(app, cover.clone(), wide, cx).into_any_element()
@@ -204,6 +208,8 @@ pub fn render(
                     app,
                     cover.clone(),
                     playing_ambient.clone(),
+                    morph,
+                    morphing,
                     cx,
                 ))
             })
@@ -464,6 +470,7 @@ fn sidebar_navigation(
         .saved
         .playlists
         .iter()
+        .filter(|playlist| !app.sidebar_hidden.contains(&playlist.id))
         .map(|playlist| {
             (
                 playlist.id.clone(),
@@ -504,26 +511,28 @@ fn sidebar_navigation(
             list.child(section_label(labels::PLAYLISTS))
         })
         .children(playlists)
-        .child(
-            div()
-                .w(px(NAV_WIDTH))
-                .flex()
-                .items_end()
-                .child(section_label(labels::MUSIC_FOLDERS).flex_1())
-                .child(
-                    icon_button("open-folder", Glyph::FolderAdd, labels::OPEN_FOLDER)
-                        .small()
-                        .disabled(busy)
-                        .on_click(cx.listener(|app, _, _, cx| app.open_folder(cx))),
-                )
-                .child(
-                    icon_button("refresh", Glyph::Refresh, labels::RELOAD)
-                        .small()
-                        .disabled(busy)
-                        .on_click(cx.listener(|app, _, _, cx| app.refresh(cx))),
-                ),
-        )
-        .children(roots.iter().map(|path| folder_branch(app, path, 0.0, cx)))
+        .when(app.sidebar_folders, |list| {
+            list.child(
+                div()
+                    .w(px(NAV_WIDTH))
+                    .flex()
+                    .items_end()
+                    .child(section_label(labels::MUSIC_FOLDERS).flex_1())
+                    .child(
+                        icon_button("open-folder", Glyph::FolderAdd, labels::OPEN_FOLDER)
+                            .small()
+                            .disabled(busy)
+                            .on_click(cx.listener(|app, _, _, cx| app.open_folder(cx))),
+                    )
+                    .child(
+                        icon_button("refresh", Glyph::Refresh, labels::RELOAD)
+                            .small()
+                            .disabled(busy)
+                            .on_click(cx.listener(|app, _, _, cx| app.refresh(cx))),
+                    ),
+            )
+            .children(roots.iter().map(|path| folder_branch(app, path, 0.0, cx)))
+        })
 }
 
 fn folder_branch(app: &Desktop, path: &Path, indent: f32, cx: &Context<Desktop>) -> AnyElement {
