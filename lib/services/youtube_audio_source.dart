@@ -39,6 +39,10 @@ class YouTubeAudioSource extends StreamAudioSource {
   final String artist;
 
   static const Duration _headTimeout = Duration(seconds: 12);
+
+  /// Download growth between progress reports: often enough for the waveform
+  /// to follow the download, rarely enough to stay off the hot path.
+  static const int _progressStep = 96 * 1024;
   static final Set<String> _cacheWriters = {};
 
   YouTubeAudioStream? _stream;
@@ -233,12 +237,22 @@ class YouTubeAudioSource extends StreamAudioSource {
     var offset = from;
     var responseEnded = false;
 
+    final cache = OnlineAudioCache.instance;
+    final partialPath = _partial?.path;
+    var reported = _writtenBytes;
+
     Future<void> cacheChunk(List<int> chunk) async {
       final end = offset + chunk.length;
       if (end > _writtenBytes && _writtenBytes < total) {
         final writeEnd = end > total ? total : end;
         await sink.writeFrom(chunk, _writtenBytes - offset, writeEnd - offset);
         _writtenBytes = writeEnd;
+        if (partialPath != null &&
+            (_writtenBytes - reported >= _progressStep ||
+                _writtenBytes == total)) {
+          reported = _writtenBytes;
+          cache.reportProgress(videoId, partialPath, _writtenBytes, total);
+        }
       }
       offset = end;
     }
@@ -272,6 +286,7 @@ class YouTubeAudioSource extends StreamAudioSource {
           debugPrint('YouTube: could not close the cache for $videoId: $error');
         } finally {
           _cacheWriters.remove(videoId);
+          cache.clearProgress(videoId);
         }
       }
     }

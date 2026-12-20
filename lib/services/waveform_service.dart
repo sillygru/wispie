@@ -1,13 +1,11 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:isolate';
 
 import 'package:flutter/foundation.dart';
 
 import '../domain/services/cache_policy.dart';
-import '../domain/services/native_accel.dart';
+import 'track_analysis_service.dart';
 import 'wispie_cache.dart';
-import 'media_decode_gate.dart';
 
 class WaveformService {
   final WispieCache _cacheService;
@@ -61,26 +59,47 @@ class WaveformService {
   /// Playback calls this so the seek bar already has its bars the first time
   /// the player is opened, instead of decoding while the user watches. Errors
   /// are swallowed: a waveform is decoration, never a reason to fail a play.
-  Future<void> warm(String filename, String path, {Duration? duration}) async {
-    if (filename.isEmpty || path.isEmpty) return;
+  /// [youtubeId] follows a streamed track's download instead of a file.
+  Future<void> warm(
+    String filename,
+    String path, {
+    Duration? duration,
+    String? youtubeId,
+  }) async {
+    if (filename.isEmpty || (path.isEmpty && youtubeId == null)) return;
     try {
-      await getWaveformProgressive(filename, path, duration ?? Duration.zero)
-          .last;
+      await getWaveformProgressive(
+        filename,
+        path,
+        duration ?? Duration.zero,
+        youtubeId: youtubeId,
+      ).drain<void>();
     } on Object catch (error) {
       debugPrint('WaveformService: warm failed for $filename: $error');
     }
   }
 
-  Future<List<double>> getWaveform(String filename, String path) =>
-      getWaveformProgressive(filename, path, Duration.zero).last;
+  Future<List<double>> getWaveform(String filename, String path) async {
+    List<double> latest = const [];
+    await for (final bars
+        in getWaveformProgressive(filename, path, Duration.zero)) {
+      latest = bars;
+    }
+    return latest;
+  }
 
   /// Emits the waveform for [filename] as it is produced: a cached song yields
   /// its full list once, an uncached one yields partial lists then the whole.
+  ///
+  /// A partial list holds the bars decoded so far, each at its final place, so
+  /// the bar can draw what is known of the song without waiting for the rest.
+  /// With [youtubeId] the bars follow the track's download as it arrives.
   Stream<List<double>> getWaveformProgressive(
     String filename,
     String path,
-    Duration total,
-  ) {
+    Duration total, {
+    String? youtubeId,
+  }) {
     final cached = _memoryCache[filename];
     if (cached != null) return Stream.value(cached);
 
@@ -91,7 +110,7 @@ class WaveformService {
     _progressive[filename] = state;
     unawaited(() async {
       try {
-        await _runProgressive(filename, path, total, state);
+        await _runProgressive(filename, path, total, state, youtubeId);
       } on Object catch (error, stack) {
         // A stream that closes without an event leaves the bar drawing a flat
         // line for the whole session, so a failure is forwarded.
@@ -113,8 +132,10 @@ class WaveformService {
     String path,
     Duration total,
     _ProgressiveWaveform state,
+    String? youtubeId,
   ) async {
-    if (path.isEmpty || path.startsWith('http')) {
+    final streamed = youtubeId != null && youtubeId.isNotEmpty;
+    if (!streamed && (path.isEmpty || path.startsWith('http'))) {
       state.add(const []);
       return;
     }
@@ -127,53 +148,30 @@ class WaveformService {
       return;
     }
 
-    final samples = await MediaDecodeGate.run(
-      () => _decodeWaveform(path, total, state.add),
-      priority: MediaDecodePriority.high,
-    );
-    state.add(samples);
-    if (samples.isEmpty) return;
-    _memoryCache[filename] = samples;
-
-    if (!await _isolateWriteWaveformCache(cacheFile.path, samples)) {
-      debugPrint('WaveformService: could not cache $filename');
+    final analysis = TrackAnalysisService.instance;
+    final updates = streamed
+        ? analysis.analyzeStreamed(filename, youtubeId, total: total)
+        : analysis.analyzeFile(filename, path, total: total);
+    await for (final update in updates) {
+      final bars = update.bars;
+      if (bars == null) continue;
+      state.add(bars);
+      if (update.barsComplete && bars.length >= targetWaveformSamples) {
+        _memoryCache[filename] = bars;
+      }
     }
-  }
+    if (_memoryCache.containsKey(filename)) return;
 
-  Future<List<double>> _decodeWaveform(
-    String path,
-    Duration total,
-    void Function(List<double>) onPartial,
-  ) async {
-    if (total <= Duration.zero) {
-      return NativeAccel.decodeWaveformInBackground(
-        path,
-        targetSamples: targetWaveformSamples,
-        duration: total,
-      );
-    }
-    final port = ReceivePort();
-    final subscription = port.listen((message) {
-      if (message is List) onPartial(message.cast<double>());
-    });
-    try {
-      return await NativeAccel.decodeWaveformInBackground(
-        path,
-        targetSamples: targetWaveformSamples,
-        duration: total,
-        partial: port.sendPort,
-      );
-    } finally {
-      await subscription.cancel();
-      port.close();
+    // The shared analysis skips a waveform it finds cached, and another caller
+    // may have written it meanwhile.
+    final written = _readCache(cacheFile);
+    if (written != null) {
+      _memoryCache[filename] = written;
+      state.add(written);
     }
   }
 
   void dispose() {}
-}
-
-Future<bool> _isolateWriteWaveformCache(String path, List<double> samples) {
-  return Isolate.run(() => writeWaveformCacheFile(path, samples));
 }
 
 /// One in-flight progressive decode, shared by everyone drawing the song. A late

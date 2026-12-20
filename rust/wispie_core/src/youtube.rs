@@ -228,6 +228,12 @@ pub fn run(payload: &Value, emitter: &Emitter) -> Result<(), String> {
                 payload.get("artist_hint").and_then(|value| value.as_str()),
             )
         }),
+        "radio_tracks" => json!({
+            "items": radio_tracks(
+                payload.get("json"),
+                payload.get("seed").and_then(|value| value.as_str()),
+            )
+        }),
         "music_containers" => json!({
             "containers": music_containers(
                 payload.get("json"),
@@ -1370,6 +1376,44 @@ fn music_tracks(json: Option<&Value>, artist_hint: Option<&str>) -> Vec<Item> {
         let position = result.len();
         seen.push(item.video_id.clone());
         item.position = position;
+        result.push(item);
+    });
+    result
+}
+
+/// The up-next list of a song radio (`next` with an `RDAMVM<id>` playlist), in
+/// the order YouTube ranked it. The seed itself leads that list and is dropped.
+fn radio_tracks(json: Option<&Value>, seed: Option<&str>) -> Vec<Item> {
+    let Some(json) = json else {
+        return Vec::new();
+    };
+    let mut result: Vec<Item> = Vec::new();
+    let mut seen: Vec<String> = seed.map(|id| vec![id.to_string()]).unwrap_or_default();
+    walk(json, &mut |node| {
+        let Some(Value::Object(renderer)) = node.get("playlistPanelVideoRenderer") else {
+            return;
+        };
+        if matches!(renderer.get("unplayableText"), Some(Value::Object(_))) {
+            return;
+        }
+        let id = renderer.get("videoId").map(stringify).unwrap_or_default();
+        let title = text_of(renderer.get("title"));
+        if id.is_empty() || !is_playable_title(title.as_deref()) || seen.contains(&id) {
+            return;
+        }
+        let byline = music_byline(first_present(
+            renderer.get("longBylineText"),
+            renderer.get("shortBylineText"),
+        ));
+        let mut item = Item::new(id.clone(), title.unwrap_or_default(), byline.artist);
+        item.duration_ms = text_of(renderer.get("lengthText"))
+            .and_then(|text| parse_clock(&text))
+            .map(|seconds| seconds * 1000)
+            .or(byline.duration_ms);
+        item.view_count_text = byline.view_count_text;
+        item.thumbnail_url = large_thumbnail(renderer.get("thumbnail"));
+        item.position = result.len();
+        seen.push(id);
         result.push(item);
     });
     result

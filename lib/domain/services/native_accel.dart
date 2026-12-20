@@ -309,6 +309,10 @@ class NativeAccel {
     }));
   }
 
+  /// A beat map as the core's analyzer reports it.
+  static BeatMap beatMapFromJson(Map<String, dynamic> decoded) =>
+      _beatMap(decoded);
+
   static BeatMap _beatMap(Map<String, dynamic> decoded) {
     return BeatMap(
       version: BeatMap.currentVersion,
@@ -587,6 +591,46 @@ class NativeAccel {
 
   static Future<Uint8List> decodePcmInBackground(String path, int sampleRate) =>
       Isolate.run(() => decodePcm(path, sampleRate));
+
+  /// One decode of [path] for the waveform and the beat map, run off the main
+  /// isolate. Each partial and final result is sent to [events] as the core's
+  /// JSON map (`kind` is `waveform` or `beats`), followed by a null once the
+  /// decode has ended. Throws when nothing decodes.
+  static Future<void> analyzeMediaInBackground(
+    String path, {
+    required SendPort events,
+    int? waveformBars,
+    bool beats = false,
+    Duration duration = Duration.zero,
+    bool partial = false,
+  }) =>
+      Isolate.run(() {
+        String? error;
+        final code = WispieCore.run(
+          {
+            'command': 'media_analyze',
+            'path': path,
+            if (waveformBars != null) 'waveformBars': waveformBars,
+            'beats': beats,
+            'durationMs': duration.inMilliseconds,
+            'partial': partial,
+          },
+          onEvent: (kind, payload) {
+            if (kind == WispieCore.eventError) {
+              error = (jsonDecode(payload) as Map<String, dynamic>)['message']
+                  as String?;
+            } else if (kind == WispieCore.eventItems) {
+              events.send(jsonDecode(payload));
+            }
+          },
+        );
+        // Marks the end of the events, on the same port that carried them.
+        events.send(null);
+        if (code != 0) {
+          throw NativeCommandException(
+              error ?? 'media analyze exited with $code');
+        }
+      });
 
   static Future<List<double>> decodeWaveformInBackground(
     String path, {

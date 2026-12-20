@@ -28,6 +28,10 @@ class ReactiveWaveformProgressBar extends ConsumerStatefulWidget {
   final Function(Duration) onSeek;
   final Stream<Duration>? positionStream;
 
+  /// Set for a streamed track: the bars then follow its download, and [path]
+  /// may be empty until the download completes.
+  final String? youtubeId;
+
   const ReactiveWaveformProgressBar({
     super.key,
     required this.filename,
@@ -36,6 +40,7 @@ class ReactiveWaveformProgressBar extends ConsumerStatefulWidget {
     required this.total,
     required this.onSeek,
     this.positionStream,
+    this.youtubeId,
   });
 
   @override
@@ -200,8 +205,12 @@ class _ReactiveWaveformProgressBarState
     }
   }
 
+  bool get _hasSource =>
+      widget.filename.isNotEmpty &&
+      (widget.path.isNotEmpty || (widget.youtubeId?.isNotEmpty ?? false));
+
   Future<void> _scheduleWaveformLoad() async {
-    if (widget.filename.isEmpty || widget.path.isEmpty) return;
+    if (!_hasSource) return;
 
     final currentFilename = widget.filename;
     final token = ++_loadToken;
@@ -230,7 +239,7 @@ class _ReactiveWaveformProgressBarState
   }
 
   Future<void> _loadWaveform({required bool isCached}) async {
-    if (widget.filename.isEmpty || widget.path.isEmpty) return;
+    if (!_hasSource) return;
 
     final token = _loadToken;
     final currentFilename = widget.filename;
@@ -238,7 +247,12 @@ class _ReactiveWaveformProgressBarState
 
     _waveformSubscription?.cancel();
     _waveformSubscription = waveformService
-        .getWaveformProgressive(widget.filename, widget.path, widget.total)
+        .getWaveformProgressive(
+      widget.filename,
+      widget.path,
+      widget.total,
+      youtubeId: widget.youtubeId,
+    )
         .listen((peaks) {
       if (!mounted ||
           widget.filename != currentFilename ||

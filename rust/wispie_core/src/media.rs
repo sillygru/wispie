@@ -6,6 +6,7 @@
 
 use std::fs::File;
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
 use symphonia::core::codecs::audio::{AudioDecoder, AudioDecoderOptions};
@@ -18,13 +19,10 @@ use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use symphonia_opus::OpusDecoder;
 
+use crate::beat;
 use crate::emitter::{Emit, Emitter};
 use crate::waveform;
 
-/// Decoded PCM accumulated before a progressive peak event is sent. One event
-/// per this much audio reveals the bar while a long track decodes without
-/// flooding the port.
-const PROGRESS_BYTES: usize = 1 << 20;
 const WAVEFORM_SAMPLE_RATE: u32 = 4_000;
 
 fn media_path(payload: &Value) -> Result<&str, String> {
@@ -129,14 +127,55 @@ fn decode_to_mono(
     peak_targets: Option<(usize, usize)>,
     emitter: &Emitter,
 ) -> Result<Vec<i16>, String> {
+    let mut resampler = Resampler::new(dst_rate);
+    let mut samples: Vec<i16> = Vec::new();
+    let mut last_emit = 0usize;
+    // One event per ~3% of the track: a coarser step made a whole song decode
+    // before the first bars appeared.
+    let step = peak_targets.map_or(usize::MAX, |(_, expected)| (expected / 32).max(16_000));
+
+    decode_packets(path, false, |interleaved, channels, rate| {
+        resampler.set_source_rate(rate);
+        for frame in interleaved.chunks(channels) {
+            resampler.push(mono(frame), &mut samples);
+        }
+        if let Some((targets, expected)) = peak_targets {
+            if samples.len() * 2 - last_emit >= step {
+                last_emit = samples.len() * 2;
+                emitter.emit(Emit::Json(json!({
+                    "bytes": last_emit,
+                    "bars": waveform::peaks(&samples, targets, expected),
+                })));
+            }
+        }
+    })?;
+
+    resampler.flush(&mut samples);
+    if samples.is_empty() {
+        return Err("media decode produced no audio".to_string());
+    }
+    Ok(samples)
+}
+
+fn mono(frame: &[i16]) -> f32 {
+    let sum: i32 = frame.iter().map(|sample| i32::from(*sample)).sum();
+    sum as f32 / frame.len().max(1) as f32 / 32768.0
+}
+
+/// Feeds every decoded packet of `path` to `on_packet` as interleaved s16,
+/// with its channel count and sample rate.
+///
+/// A `growing` file is still being downloaded: its tail is a cut-off packet, so
+/// any read or decode failure there ends the audio instead of failing it.
+fn decode_packets(
+    path: &str,
+    growing: bool,
+    mut on_packet: impl FnMut(&[i16], usize, u32),
+) -> Result<(), String> {
     let file = File::open(path).map_err(|error| format!("open media: {error}"))?;
     let mut format = probe_audio(Path::new(path), file)?;
     let (track_id, mut decoder) = audio_decoder(format.as_ref())?;
-
-    let mut resampler = Resampler::new(dst_rate);
-    let mut samples: Vec<i16> = Vec::new();
     let mut interleaved: Vec<i16> = Vec::new();
-    let mut last_emit = 0usize;
 
     loop {
         let packet = match format.next_packet() {
@@ -144,6 +183,7 @@ fn decode_to_mono(
             Ok(None) | Err(SymphoniaError::IoError(_)) | Err(SymphoniaError::ResetRequired) => {
                 break
             }
+            Err(_) if growing => break,
             Err(error) => return Err(format!("read media: {error}")),
         };
         if packet.track_id != track_id {
@@ -155,36 +195,151 @@ fn decode_to_mono(
             // One corrupt packet must not discard every beat after it.
             Err(SymphoniaError::DecodeError(_)) => continue,
             Err(SymphoniaError::IoError(_)) => break,
+            Err(_) if growing => break,
             Err(error) => return Err(format!("decode media: {error}")),
         };
 
         let channels = decoded.spec().channels().count().max(1);
-        resampler.set_source_rate(decoded.spec().rate());
         interleaved.clear();
         interleaved.resize(decoded.samples_interleaved(), 0);
         decoded.copy_to_slice_interleaved::<i16, _>(&mut interleaved[..]);
+        on_packet(&interleaved, channels, decoded.spec().rate());
+    }
+    Ok(())
+}
 
+/// Decoded audio between progressive waveform events, and the shortest wall
+/// time between them.
+const WAVE_STEP_SAMPLES: usize = WAVEFORM_SAMPLE_RATE as usize * 2;
+const WAVE_EMIT_INTERVAL: Duration = Duration::from_millis(90);
+/// The first partial beat map waits for this much audio; later ones for the
+/// decoded length to grow by half, so the total analysis stays linear.
+const BEAT_FIRST_SECONDS: usize = 4;
+const BEAT_EMIT_INTERVAL: Duration = Duration::from_millis(180);
+
+/// One decode for both the seek-bar waveform and the beat map, sending each as
+/// it becomes known.
+///
+/// Waveform events place bars by `durationMs`, so the first seconds of audio
+/// paint the first bars at once. Beat events re-analyse the decoded prefix as
+/// it grows, so the visualiser locks on within the first seconds of a track
+/// instead of after the whole file. `partial` marks a file still being
+/// downloaded: its final events are flagged incomplete and are not cached.
+pub fn run_analyze(payload: &Value, emitter: &Emitter) -> Result<(), String> {
+    let path = media_path(payload)?;
+    let bars = payload
+        .get("waveformBars")
+        .and_then(Value::as_u64)
+        .and_then(|value| usize::try_from(value).ok())
+        .filter(|targets| (1..=8192).contains(targets));
+    let beats = payload
+        .get("beats")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    let growing = payload
+        .get("partial")
+        .and_then(Value::as_bool)
+        .unwrap_or(false);
+    if bars.is_none() && !beats {
+        return Err("media analyze needs an output".to_string());
+    }
+    let expected_wave = usize::try_from(
+        payload
+            .get("durationMs")
+            .and_then(Value::as_u64)
+            .unwrap_or(0)
+            .saturating_mul(u64::from(WAVEFORM_SAMPLE_RATE))
+            / 1_000,
+    )
+    .unwrap_or(0);
+
+    let mut wave_resampler = Resampler::new(WAVEFORM_SAMPLE_RATE);
+    let mut wave: Vec<i16> = Vec::new();
+    let mut beat_resampler = Resampler::new(beat::SAMPLE_RATE as u32);
+    let mut beat_pcm: Vec<i16> = Vec::new();
+    let mut wave_sent = 0usize;
+    let mut wave_at: Option<Instant> = None;
+    let mut beat_next = BEAT_FIRST_SECONDS * beat::SAMPLE_RATE;
+    let mut beat_at: Option<Instant> = None;
+
+    decode_packets(path, growing, |interleaved, channels, rate| {
+        wave_resampler.set_source_rate(rate);
+        beat_resampler.set_source_rate(rate);
         for frame in interleaved.chunks(channels) {
-            let sum: i32 = frame.iter().map(|sample| i32::from(*sample)).sum();
-            resampler.push(sum as f32 / channels as f32 / 32768.0, &mut samples);
+            let sample = mono(frame);
+            if bars.is_some() {
+                wave_resampler.push(sample, &mut wave);
+            }
+            if beats {
+                beat_resampler.push(sample, &mut beat_pcm);
+            }
         }
 
-        if let Some((targets, expected)) = peak_targets {
-            if samples.len() * 2 - last_emit >= PROGRESS_BYTES {
-                last_emit = samples.len() * 2;
+        if let Some(targets) = bars {
+            if expected_wave > 0
+                && wave.len() >= wave_sent + WAVE_STEP_SAMPLES
+                && wave_at.is_none_or(|at| at.elapsed() >= WAVE_EMIT_INTERVAL)
+            {
+                wave_sent = wave.len();
+                wave_at = Some(Instant::now());
                 emitter.emit(Emit::Json(json!({
-                    "bytes": last_emit,
-                    "bars": waveform::peaks(&samples, targets, expected),
+                    "kind": "waveform",
+                    "bars": waveform::partial_peaks(&wave, targets, expected_wave),
+                    "complete": false,
                 })));
             }
         }
-    }
+        if beats
+            && beat_pcm.len() >= beat_next
+            && beat_at.is_none_or(|at| at.elapsed() >= BEAT_EMIT_INTERVAL)
+        {
+            beat_next = beat_pcm.len() + beat_pcm.len() / 2;
+            beat_at = Some(Instant::now());
+            emitter.emit(Emit::Json(json!({
+                "kind": "beats",
+                "map": beat::analyze(&to_unit(&beat_pcm)),
+                "complete": false,
+            })));
+        }
+    })?;
 
-    resampler.flush(&mut samples);
-    if samples.is_empty() {
+    wave_resampler.flush(&mut wave);
+    beat_resampler.flush(&mut beat_pcm);
+    if wave.is_empty() && beat_pcm.is_empty() {
         return Err("media decode produced no audio".to_string());
     }
-    Ok(samples)
+
+    if let Some(targets) = bars {
+        let final_bars = if !growing {
+            Some(waveform::peaks(&wave, targets, 0))
+        } else if expected_wave > 0 {
+            Some(waveform::partial_peaks(&wave, targets, expected_wave))
+        } else {
+            None
+        };
+        if let Some(final_bars) = final_bars {
+            emitter.emit(Emit::Json(json!({
+                "kind": "waveform",
+                "bars": final_bars,
+                "complete": !growing,
+            })));
+        }
+    }
+    if beats && !beat_pcm.is_empty() {
+        emitter.emit(Emit::Json(json!({
+            "kind": "beats",
+            "map": beat::analyze(&to_unit(&beat_pcm)),
+            "complete": !growing,
+        })));
+    }
+    Ok(())
+}
+
+fn to_unit(samples: &[i16]) -> Vec<f32> {
+    samples
+        .iter()
+        .map(|sample| f32::from(*sample) / 32768.0)
+        .collect()
 }
 
 fn to_bytes(samples: &[i16]) -> Vec<u8> {

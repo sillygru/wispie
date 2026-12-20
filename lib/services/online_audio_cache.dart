@@ -16,6 +16,22 @@ class OnlineCacheStats {
   const OnlineCacheStats({required this.bytes, required this.tracks});
 }
 
+/// How far the download of one streamed track has got.
+class OnlineAudioProgress {
+  /// The `.part` file being written, readable while it grows.
+  final String path;
+  final int written;
+  final int total;
+
+  const OnlineAudioProgress({
+    required this.path,
+    required this.written,
+    required this.total,
+  });
+
+  double get fraction => total <= 0 ? 0 : (written / total).clamp(0.0, 1.0);
+}
+
 /// Connects the player and download notifications to the native audio cache.
 class OnlineAudioCache {
   OnlineAudioCache._();
@@ -28,8 +44,27 @@ class OnlineAudioCache {
   Future<void>? _sweepInFlight;
   Future<void>? _sessionSweep;
   final _completed = StreamController<String>.broadcast();
+  final _progressUpdates = StreamController<String>.broadcast();
+  final Map<String, OnlineAudioProgress> _progress = {};
 
   Stream<String> get completions => _completed.stream;
+
+  /// Video ids whose download just grew, so the waveform and beat analysis can
+  /// read what has arrived instead of waiting for the whole track.
+  Stream<String> get progressUpdates => _progressUpdates.stream;
+
+  /// The download in progress for [id], or null when none is being written.
+  OnlineAudioProgress? progressFor(String id) => _progress[id];
+
+  void reportProgress(String id, String path, int written, int total) {
+    _progress[id] =
+        OnlineAudioProgress(path: path, written: written, total: total);
+    _progressUpdates.add(id);
+  }
+
+  void clearProgress(String id) {
+    if (_progress.remove(id) != null) _progressUpdates.add(id);
+  }
 
   Future<Directory> directory() {
     return _directory ??= () async {

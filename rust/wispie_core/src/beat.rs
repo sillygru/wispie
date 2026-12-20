@@ -5,7 +5,7 @@ use serde::Serialize;
 use serde_json::json;
 use std::fs;
 
-const SAMPLE_RATE: usize = 22_050;
+pub(crate) const SAMPLE_RATE: usize = 22_050;
 const FFT_SIZE: usize = 2_048;
 const HOP: usize = 512;
 const FPS: f64 = SAMPLE_RATE as f64 / HOP as f64;
@@ -55,7 +55,7 @@ struct BeatResult {
     bands: Vec<u8>,
 }
 
-fn analyze(samples: &[f32]) -> serde_json::Value {
+pub(crate) fn analyze(samples: &[f32]) -> serde_json::Value {
     let duration_ms = (samples.len() as f64 / SAMPLE_RATE as f64 * 1000.0).round() as i64;
     let frame_count = 1 + samples.len() / HOP;
     if frame_count < (FPS * 2.0) as usize {

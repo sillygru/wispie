@@ -61,6 +61,42 @@ fn peaks_for_bytes(
             *value = 10.0 * mean.ln() / std::f64::consts::LN_10;
         }
     }
+    normalize(&db)
+}
+
+/// Bars at their true place in a track still being decoded: bar `i` covers
+/// the same span of time it will in the finished waveform, so a partial result
+/// is the left part of the final one rather than a squeezed copy of it.
+pub fn partial_peaks(pcm: &[i16], target_samples: usize, expected_samples: usize) -> Vec<f64> {
+    if target_samples == 0 || target_samples > 8192 || expected_samples == 0 {
+        return Vec::new();
+    }
+    let span = expected_samples as f64 / target_samples as f64;
+    let filled = ((pcm.len() as f64 / span).floor() as usize).min(target_samples);
+    let mut db = vec![f64::NEG_INFINITY; filled];
+    for (i, value) in db.iter_mut().enumerate() {
+        let start = (i as f64 * span) as usize;
+        if start >= pcm.len() {
+            break;
+        }
+        let end = (((i + 1) as f64 * span) as usize).clamp(start + 1, pcm.len());
+        let sum = pcm[start..end]
+            .iter()
+            .map(|sample| {
+                let normalized = *sample as f64 / 32768.0;
+                normalized * normalized
+            })
+            .sum::<f64>();
+        let mean = sum / (end - start) as f64;
+        if mean > 0.0 {
+            *value = 10.0 * mean.ln() / std::f64::consts::LN_10;
+        }
+    }
+    normalize(&db)
+}
+
+fn normalize(db: &[f64]) -> Vec<f64> {
+    let filled = db.len();
     let mut audible: Vec<f64> = db
         .iter()
         .copied()

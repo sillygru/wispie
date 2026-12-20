@@ -1807,18 +1807,26 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     if (!ref.read(settingsProvider).showWaveform) return;
     final service = ref.read(waveformServiceProvider);
 
-    void warmSong(Song? song) {
+    void warmSong(Song? song, {required bool playing}) {
       if (song == null) return;
       if (song.isLocal) {
         unawaited(
             service.warm(song.filename, song.url, duration: song.duration));
         return;
       }
-      // A streamed track has no file of its own. Its download only becomes
-      // decodable once the whole track is cached, so the replay path warms from
-      // there; the first play is covered by the seek bar's own retry.
       final id = song.remoteId;
       if (!song.isYoutube || id == null || id.isEmpty) return;
+      // The playing track's download is arriving now, so its bars follow it.
+      // A look-ahead track has no download yet and only warms once cached.
+      if (playing) {
+        unawaited(service.warm(
+          song.filename,
+          '',
+          duration: song.duration,
+          youtubeId: id,
+        ));
+        return;
+      }
       unawaited(() async {
         final file = await OnlineAudioCache.instance.completeFile(
           OnlineAudioCache.providerYouTube,
@@ -1829,13 +1837,13 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       }());
     }
 
-    warmSong(current);
+    warmSong(current, playing: true);
 
     final index = _player.currentIndex;
     if (index == null || _effectiveQueue.isEmpty) return;
     final next = index + 1;
     if (next >= _effectiveQueue.length) return;
-    warmSong(_effectiveQueue[next].song);
+    warmSong(_effectiveQueue[next].song, playing: false);
   }
 
   void _warmThemePalette(String? coverUrl) {

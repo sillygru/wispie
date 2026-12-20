@@ -380,6 +380,7 @@ class YouTubeLibraryApi {
     String query, {
     int maxPages = 1,
     String? artistHint,
+    Duration cacheFor = const Duration(minutes: 30),
   }) async {
     final normalized = query.trim();
     if (normalized.isEmpty) return const [];
@@ -391,7 +392,7 @@ class YouTubeLibraryApi {
       {'query': normalized},
       client: _ApiClient.music,
       maxPages: maxPages,
-      cacheFor: const Duration(minutes: 30),
+      cacheFor: cacheFor,
     )) {
       for (final item in parseMusicTracks(json, artistHint: artistHint)) {
         if (!seen.add(item.videoId)) continue;
@@ -409,6 +410,29 @@ class YouTubeLibraryApi {
       }
     }
     return items;
+  }
+
+  /// YouTube Music's song radio for [videoId]: the related tracks its own
+  /// up-next queue would play after it, best match first, without the seed.
+  Future<List<YouTubePlaylistItem>> musicRadio(
+    String videoId, {
+    Duration cacheFor = const Duration(hours: 6),
+  }) async {
+    final id = videoId.trim();
+    if (id.isEmpty) return const [];
+    final json = await _post(
+      'next',
+      {
+        'videoId': id,
+        'playlistId': 'RDAMVM$id',
+        'isAudioOnly': true,
+        'enablePersistentPlaylistPanel': true,
+        'tunerSettingValue': 'AUTOMIX_SETTING_NORMAL',
+      },
+      client: _ApiClient.music,
+      cacheFor: cacheFor,
+    );
+    return parseRadioTracks(json, seed: id);
   }
 
   /// Search, keeping the albums, playlists and artists the page offered.
@@ -1081,6 +1105,12 @@ List<YouTubePlaylistItem> parseMusicTracks(Object? json,
       'json': json,
       'artist_hint': artistHint,
     })['items']);
+
+/// The up-next rows of a song radio response, in YouTube's order, without
+/// [seed].
+List<YouTubePlaylistItem> parseRadioTracks(Object? json, {String? seed}) =>
+    _itemsFromCore(
+        _parse('radio_tracks', {'json': json, 'seed': seed})['items']);
 
 /// Container rows (albums, playlists, artists) from a music search or browse
 /// page, in page order.

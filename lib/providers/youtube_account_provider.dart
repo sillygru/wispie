@@ -371,8 +371,14 @@ class YouTubeFeedNotifier extends AsyncNotifier<List<OnlineTrack>> {
   /// A snapshot older than this is refreshed behind the list already shown.
   static const Duration refreshAfter = Duration(minutes: 30);
 
-  /// Searches per feed. Each is a round trip, issued alongside the home page.
+  /// Artist searches when no seed track could be found, the fallback pool.
   static const int _seedArtists = 4;
+
+  /// Song radios per feed. Each costs a radio request, plus one search the first
+  /// time a local track is matched to the catalogue (cached for a week after).
+  static const int _seedTracks = 6;
+
+  static const int _feedLength = 24;
 
   /// YouTube answers a burst less kindly than a trickle, so the pools share a
   /// small budget instead of firing all at once.
@@ -407,7 +413,11 @@ class YouTubeFeedNotifier extends AsyncNotifier<List<OnlineTrack>> {
   /// Rebuilds the feed from the network. Never clears what is on screen: a
   /// failed refresh leaves the previous feed in place.
   Future<void> refresh() async {
-    final inputs = await _readInputs(await ref.read(songsProvider.future));
+    // A pull to refresh should open different radios, not replay the same ones.
+    final inputs = await _readInputs(
+      await ref.read(songsProvider.future),
+      rotation: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+    );
     await _refresh(inputs);
   }
 
@@ -452,14 +462,22 @@ class YouTubeFeedNotifier extends AsyncNotifier<List<OnlineTrack>> {
       }
     }
 
+    final seeds = taste.seeds.take(_seedTracks).toList();
+    final seedIds = List<String?>.filled(seeds.length, null);
+
     // The music home answers with or without an account; signed in it follows
     // the account's own music history, signed out it is charts and popular
-    // picks. Each seeded artist returns only songs and music videos, so the
-    // pool cannot produce a trailer.
+    // picks. The seed radios are YouTube Music's own song-to-song matches for
+    // tracks played here, which is what makes the feed personal.
     final pools = <Future<List<YouTubePlaylistItem>> Function()>[
       () => pool(() => api.musicHomeFeed(maxPages: 2)),
-      for (final artist in taste.topArtists.take(_seedArtists))
-        () => pool(() => api.musicSearch(artist, artistHint: artist)),
+      for (var i = 0; i < seeds.length; i++)
+        () => pool(() async {
+              final id = await _resolveSeed(api, seeds[i]);
+              if (id == null) return const [];
+              seedIds[i] = id;
+              return api.musicRadio(id);
+            }),
     ];
     final results = await _runPools(pools);
 
@@ -469,18 +487,50 @@ class YouTubeFeedNotifier extends AsyncNotifier<List<OnlineTrack>> {
           item: normalizeMusicTrack(item),
           source: YouTubeFeedSource.accountFeed,
         ),
-      for (final items in results.skip(1))
-        for (final item in items)
+      for (var i = 0; i < seeds.length; i++)
+        for (final item in results[i + 1])
           YouTubeFeedCandidate(
             item: normalizeMusicTrack(item),
-            source: YouTubeFeedSource.libraryArtist,
+            source: YouTubeFeedSource.radio,
+            seed: i,
+            seedWeight: seeds[i].weight,
           ),
     ];
+
+    // No radio answered (a library with no matchable tracks, or every radio
+    // refused): fall back to the listener's top artists' catalogue.
+    if (results.skip(1).every((items) => items.isEmpty)) {
+      final fallback = await _runPools([
+        for (final artist in taste.topArtists.take(_seedArtists))
+          () => pool(() => api.musicSearch(artist, artistHint: artist)),
+      ]);
+      for (final items in fallback) {
+        for (final item in items) {
+          candidates.add(YouTubeFeedCandidate(
+            item: normalizeMusicTrack(item),
+            source: YouTubeFeedSource.libraryArtist,
+          ));
+        }
+      }
+    }
 
     final failure = firstError;
     if (candidates.isEmpty && failure != null) throw failure;
 
-    final ranked = rankYouTubeMusicFeed(taste: taste, candidates: candidates);
+    final discovery = ref
+        .read(audioPlayerManagerProvider)
+        .shuffleStateNotifier
+        .value
+        .config
+        .discoveryLevel;
+    final ranked = rankYouTubeMusicFeed(
+      // A seed is the listener's own song and must not come back as a pick.
+      taste: taste.excluding(seedIds.whereType<String>()),
+      candidates: candidates,
+      limit: _feedLength,
+      discovery: discovery,
+    );
+    if (ranked.isEmpty && failure != null) throw failure;
     final tracks = List<OnlineTrack>.unmodifiable([
       for (final item in ranked)
         OnlineTrack(
@@ -501,6 +551,35 @@ class YouTubeFeedNotifier extends AsyncNotifier<List<OnlineTrack>> {
       ),
     );
     return tracks;
+  }
+
+  /// The catalogue video for [seed]: its own id when it is a YouTube track,
+  /// otherwise the best search hit by the same artist. The search is cached for
+  /// a week, so a seed costs a lookup once rather than on every refresh.
+  Future<String?> _resolveSeed(
+    YouTubeLibraryApi api,
+    YouTubeFeedSeed seed,
+  ) async {
+    final own = seed.videoId;
+    if (own != null && own.isNotEmpty) return own;
+    if (seed.title.isEmpty) return null;
+    final hits = await api.musicSearch(
+      '${seed.artist} ${seed.title}',
+      artistHint: seed.artist,
+      cacheFor: const Duration(days: 7),
+    );
+    if (hits.isEmpty) return null;
+    final wantArtist = artistKey(seed.artist);
+    final wantTitle = titleKey(seed.title);
+    YouTubePlaylistItem? sameArtist;
+    for (final hit in hits.take(8)) {
+      if (artistKey(hit.artist) != wantArtist) continue;
+      if (titleKey(hit.title) == wantTitle) return hit.videoId;
+      sameArtist ??= hit;
+    }
+    // A hit by someone else is a different song, and its radio would recommend
+    // around a stranger, so an unmatched seed is skipped.
+    return sameArtist?.videoId;
   }
 
   /// Runs [tasks] with at most [_maxConcurrentPools] in flight, keeping their
@@ -524,7 +603,7 @@ class YouTubeFeedNotifier extends AsyncNotifier<List<OnlineTrack>> {
   }
 
   /// Everything the feed is built from, plus a coarse signature of it.
-  Future<_FeedInputs> _readInputs(List<Song> songs) async {
+  Future<_FeedInputs> _readInputs(List<Song> songs, {int? rotation}) async {
     final userData = ref.read(userDataProvider);
     final lastPlayed = await ref.read(lastPlayedTimestampsProvider.future);
     // A taste model that is not ready yet is not a feed failure: the library
@@ -580,7 +659,14 @@ class YouTubeFeedNotifier extends AsyncNotifier<List<OnlineTrack>> {
       }
     }
 
-    final taste = buildYouTubeTasteProfile(signals, artistTaste: artistTaste);
+    final taste = buildYouTubeTasteProfile(
+      signals,
+      artistTaste: artistTaste,
+      seedCount: _seedTracks,
+      // Each refresh window opens a different set of rotating seeds.
+      rotation: rotation ??
+          DateTime.now().millisecondsSinceEpoch ~/ refreshAfter.inMilliseconds,
+    );
     final signedIn =
         ref.read(youtubeAccountProvider).asData?.value.signedIn ?? false;
 

@@ -285,6 +285,7 @@ fn dispatch(
         "audio_share" => media_share::run(payload, emitter),
         "media_decode" => media::run(&payload, emitter),
         "media_waveform" => media::run_waveform(&payload, emitter),
+        "media_analyze" => media::run_analyze(&payload, emitter),
         "db" => db::run(&payload, emitter),
         "youtube" => youtube::run(&payload, emitter),
         "youtube_session" => {

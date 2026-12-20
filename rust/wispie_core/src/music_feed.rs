@@ -6,7 +6,7 @@
 //! rather than classification: it drops the stray podcast row, the Short and the
 //! full programme.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
 use regex::{Regex, RegexBuilder};
@@ -92,27 +92,51 @@ const CONTAINER_ARTISTS: &[&str] = &[
 enum Source {
     AccountFeed,
     LibraryArtist,
+    /// The up-next list of a song radio seeded with a track the listener plays.
+    Radio,
 }
 
 impl Source {
     fn from_wire(raw: Option<&Value>) -> Source {
         match raw.and_then(|value| value.as_str()) {
             Some("library_artist") => Source::LibraryArtist,
+            Some("radio") => Source::Radio,
             _ => Source::AccountFeed,
         }
     }
 
     fn prior(self) -> f64 {
         match self {
-            Source::LibraryArtist => 1.0,
+            Source::LibraryArtist | Source::Radio => 1.0,
             Source::AccountFeed => 0.35,
+        }
+    }
+
+    /// Relevance one appearance lends a track. A radio row is YouTube's own
+    /// song-to-song match for something played here, so it counts most, and
+    /// its first rows are the closest matches.
+    fn support(self, position: usize, seed_weight: f64) -> f64 {
+        let position = position as f64;
+        match self {
+            Source::Radio => seed_weight / (1.0 + position / 10.0),
+            Source::AccountFeed => 0.4 / (1.0 + position / 20.0),
+            Source::LibraryArtist => 0.3 / (1.0 + position / 5.0),
         }
     }
 }
 
+/// Song radios requested per feed, and how many of them always come from the
+/// strongest tracks rather than the rotating tail.
+const DEFAULT_SEED_COUNT: usize = 6;
+/// Strongest tracks the rotating seeds are drawn from.
+const SEED_POOL: usize = 24;
+/// Below this artist weight a candidate counts as a discovery.
+const FAMILIAR_FLOOR: f64 = 0.05;
+
 struct TasteProfile {
     artist_weights: Vec<(String, f64)>,
     top_artists: Vec<String>,
+    seed_tracks: Vec<Value>,
     known_video_ids: Vec<String>,
     known_track_keys: Vec<String>,
 }
@@ -578,14 +602,6 @@ fn normalized(values: &[(String, f64)]) -> Vec<(String, f64)> {
         .collect()
 }
 
-fn insert_or_add(values: &mut Vec<(String, f64)>, key: &str, weight: f64) {
-    if let Some(entry) = values.iter_mut().find(|(candidate, _)| candidate == key) {
-        entry.1 += weight;
-    } else {
-        values.push((key.to_string(), weight));
-    }
-}
-
 fn insert_or_replace(values: &mut Vec<(String, f64)>, key: &str, weight: f64) {
     if let Some(entry) = values.iter_mut().find(|(candidate, _)| candidate == key) {
         entry.1 = weight;
@@ -604,6 +620,15 @@ fn taste_profile(payload: &Value) -> Value {
         .get("max_artists")
         .and_then(|value| value.as_u64())
         .unwrap_or(4) as usize;
+    let seed_count = payload
+        .get("seed_count")
+        .and_then(|value| value.as_u64())
+        .map_or(DEFAULT_SEED_COUNT, |value| value as usize)
+        .min(SEED_POOL);
+    let rotation = payload
+        .get("rotation")
+        .and_then(|value| value.as_u64())
+        .unwrap_or(0);
     let artist_taste: Vec<(String, f64)> = payload
         .get("artist_taste")
         .and_then(|value| value.as_object())
@@ -615,10 +640,13 @@ fn taste_profile(payload: &Value) -> Value {
         })
         .unwrap_or_default();
 
-    let mut raw: Vec<(String, f64)> = Vec::new();
-    let mut display: Vec<(String, String)> = Vec::new();
+    let mut raw: HashMap<String, f64> = HashMap::new();
+    let mut raw_order: Vec<String> = Vec::new();
+    let mut display: HashMap<String, String> = HashMap::new();
     let mut known_video_ids: Vec<String> = Vec::new();
+    let mut seen_video_ids: HashSet<String> = HashSet::new();
     let mut known_track_keys: Vec<String> = Vec::new();
+    let mut seen_track_keys: HashSet<String> = HashSet::new();
 
     for signal in &signals {
         let key = artist_key(&signal.artist);
@@ -630,25 +658,36 @@ fn taste_profile(payload: &Value) -> Value {
             let weight = 1.0
                 + signal.play_count as f64 * recency(signal)
                 + if signal.favorite { 6.0 } else { 0.0 };
-            insert_or_add(&mut raw, &key, weight);
-            if !display.iter().any(|(candidate, _)| candidate == &key) {
-                display.push((key.clone(), display_artist(&signal.artist)));
+            match raw.get_mut(&key) {
+                Some(total) => *total += weight,
+                None => {
+                    raw.insert(key.clone(), weight);
+                    raw_order.push(key.clone());
+                }
             }
+            display
+                .entry(key.clone())
+                .or_insert_with(|| display_artist(&signal.artist));
         }
         if let Some(video_id) = &signal.video_id {
-            if !known_video_ids.contains(video_id) {
+            if seen_video_ids.insert(video_id.clone()) {
                 known_video_ids.push(video_id.clone());
             }
         }
         if !title_key(&signal.title).is_empty() {
             let track = track_key(&signal.artist, &signal.title);
-            if !known_track_keys.contains(&track) {
+            if seen_track_keys.insert(track.clone()) {
                 known_track_keys.push(track);
             }
         }
     }
 
-    let library = normalized(&raw);
+    let library = normalized(
+        &raw_order
+            .iter()
+            .map(|key| (key.clone(), raw[key]))
+            .collect::<Vec<_>>(),
+    );
     let mut taste_values: Vec<(String, f64)> = Vec::new();
     for (name, value) in &artist_taste {
         if *value > 0.0 {
@@ -660,8 +699,8 @@ fn taste_profile(payload: &Value) -> Value {
     for (name, _) in &artist_taste {
         let key = artist_key(name);
         let trimmed = name.trim();
-        if !key.is_empty() && !trimmed.is_empty() && !display.iter().any(|(c, _)| c == &key) {
-            display.push((key, trimmed.to_string()));
+        if !key.is_empty() && !trimmed.is_empty() {
+            display.entry(key).or_insert_with(|| trimmed.to_string());
         }
     }
 
@@ -669,20 +708,26 @@ fn taste_profile(payload: &Value) -> Value {
         return profile_json(TasteProfile {
             artist_weights: Vec::new(),
             top_artists: Vec::new(),
+            seed_tracks: Vec::new(),
             known_video_ids,
             known_track_keys,
         });
     }
 
+    let library_map: HashMap<&str, f64> = library.iter().map(|(k, v)| (k.as_str(), *v)).collect();
+    let taste_map: HashMap<&str, f64> = taste.iter().map(|(k, v)| (k.as_str(), *v)).collect();
     let mut blended: Vec<(String, f64)> = Vec::new();
+    let mut blended_keys: HashSet<&str> = HashSet::new();
     for (key, _) in library.iter().chain(taste.iter()) {
-        if blended.iter().any(|(candidate, _)| candidate == key) {
+        if !blended_keys.insert(key.as_str()) {
             continue;
         }
+        let from_library = library_map.get(key.as_str()).copied().unwrap_or(0.0);
         let weight = if taste.is_empty() {
-            lookup(&library, key)
+            from_library
         } else {
-            (1.0 - LIBRARY_SHARE) * lookup(&taste, key) + LIBRARY_SHARE * lookup(&library, key)
+            (1.0 - LIBRARY_SHARE) * taste_map.get(key.as_str()).copied().unwrap_or(0.0)
+                + LIBRARY_SHARE * from_library
         };
         // An artist the listener has not touched in months sinks here rather
         // than borrowing a slot the top four artists should own.
@@ -698,20 +743,91 @@ fn taste_profile(payload: &Value) -> Value {
     let top_artists: Vec<String> = ordered
         .iter()
         .take(max_artists)
-        .filter_map(|(key, _)| {
-            display
-                .iter()
-                .find(|(candidate, _)| candidate == key)
-                .map(|(_, name)| name.clone())
-        })
+        .filter_map(|(key, _)| display.get(key).cloned())
         .collect();
+    let weight_map: HashMap<&str, f64> = weights.iter().map(|(k, v)| (k.as_str(), *v)).collect();
+    let seed_tracks = seed_tracks(&signals, &weight_map, seed_count, rotation);
 
     profile_json(TasteProfile {
         artist_weights: weights,
         top_artists,
+        seed_tracks,
         known_video_ids,
         known_track_keys,
     })
+}
+
+/// The tracks whose song radios feed the recommendations: what this device
+/// actually plays, one per artist so a single artist cannot own the feed.
+///
+/// Half the seeds are always the strongest tracks; the rest rotate through the
+/// next ones with [rotation], so each refresh opens a different corner of the
+/// listener's taste instead of the same six radios.
+fn seed_tracks(
+    signals: &[Signal],
+    artist_weights: &HashMap<&str, f64>,
+    count: usize,
+    rotation: u64,
+) -> Vec<Value> {
+    if count == 0 {
+        return Vec::new();
+    }
+    let mut scored: Vec<(f64, usize)> = Vec::new();
+    for (index, signal) in signals.iter().enumerate() {
+        if !is_plausible_artist(&signal.artist) || title_key(&signal.title).is_empty() {
+            continue;
+        }
+        let key = artist_key(&signal.artist);
+        let artist = artist_weights.get(key.as_str()).copied().unwrap_or(0.0);
+        // Owned but unplayed rows still qualify, so a fresh library seeds too.
+        let track = 0.1
+            + signal.play_count.max(0) as f64 * recency(signal)
+            + if signal.favorite { 3.0 } else { 0.0 };
+        scored.push((track * (0.35 + 0.65 * artist), index));
+    }
+    scored.sort_by(|a, b| {
+        b.0.partial_cmp(&a.0)
+            .unwrap_or(std::cmp::Ordering::Equal)
+            .then(a.1.cmp(&b.1))
+    });
+
+    let mut pool: Vec<(f64, usize)> = Vec::new();
+    let mut artists: HashSet<String> = HashSet::new();
+    for entry in scored {
+        if pool.len() >= SEED_POOL {
+            break;
+        }
+        if artists.insert(artist_key(&signals[entry.1].artist)) {
+            pool.push(entry);
+        }
+    }
+    if pool.is_empty() {
+        return Vec::new();
+    }
+
+    let anchors = count.div_ceil(2).min(pool.len());
+    let mut chosen: Vec<(f64, usize)> = pool[..anchors].to_vec();
+    let mut rest: Vec<(f64, usize)> = pool[anchors..].to_vec();
+    if !rest.is_empty() {
+        let shift = (rotation % rest.len() as u64) as usize;
+        rest.rotate_left(shift);
+        chosen.extend(rest.into_iter().take(count - anchors));
+    }
+
+    let strongest = chosen.iter().fold(0.0f64, |max, (w, _)| max.max(*w));
+    chosen
+        .into_iter()
+        .map(|(weight, index)| {
+            let signal = &signals[index];
+            json!({
+                "artist": display_artist(&signal.artist),
+                "title": clean_music_title(&signal.title),
+                "video_id": signal.video_id,
+                // Rotated seeds still matter, just less than the anchors.
+                "weight": if strongest > 0.0 { (0.5 + 0.5 * weight / strongest).min(1.0) } else { 1.0 },
+            })
+        })
+        .collect()
 }
 
 fn profile_json(profile: TasteProfile) -> Value {
@@ -722,6 +838,7 @@ fn profile_json(profile: TasteProfile) -> Value {
     json!({
         "artist_weights": weights,
         "top_artists": profile.top_artists,
+        "seed_tracks": profile.seed_tracks,
         "known_video_ids": profile.known_video_ids,
         "known_track_keys": profile.known_track_keys,
     })
@@ -756,11 +873,47 @@ fn taste_from_wire(value: Option<&Value>) -> TasteProfile {
     TasteProfile {
         artist_weights: weights,
         top_artists: Vec::new(),
+        seed_tracks: Vec::new(),
         known_video_ids: strings("known_video_ids"),
         known_track_keys: strings("known_track_keys"),
     }
 }
 
+struct Pooled {
+    item: Item,
+    order: usize,
+    support: f64,
+    seeds: HashSet<i64>,
+    affinity: f64,
+    score: f64,
+}
+
+/// The next entry of [iter] not yet taken whose artist is still under [cap].
+fn next_open<'a>(
+    iter: &mut std::slice::Iter<'a, Pooled>,
+    taken: &HashSet<String>,
+    per_artist: &HashMap<String, usize>,
+    cap: usize,
+) -> Option<(&'a Pooled, String)> {
+    for entry in iter.by_ref() {
+        if taken.contains(&entry.item.video_id) {
+            continue;
+        }
+        let artist = artist_key(&entry.item.artist);
+        if per_artist.get(&artist).copied().unwrap_or(0) < cap {
+            return Some((entry, artist));
+        }
+    }
+    None
+}
+
+/// Ranks the pooled candidates into the feed.
+///
+/// Relevance comes from agreement: a track that several of the listener's own
+/// songs lead to, near the top of their radios, is the strongest suggestion
+/// there is. Artist taste only nudges, and [discovery] (0 familiar, 1 new)
+/// decides how many slots go to artists the listener has never played, so the
+/// feed widens taste instead of replaying the library's top artists.
 fn rank(payload: &Value) -> Result<Value, String> {
     let taste = taste_from_wire(payload.get("taste"));
     let candidates = payload
@@ -774,58 +927,166 @@ fn rank(payload: &Value) -> Result<Value, String> {
     let max_per_artist = payload
         .get("max_per_artist")
         .and_then(|value| value.as_u64())
-        .unwrap_or(2) as usize;
+        .unwrap_or(2)
+        .max(1) as usize;
+    let discovery = payload
+        .get("discovery")
+        .and_then(|value| value.as_f64())
+        .unwrap_or(0.5)
+        .clamp(0.0, 1.0);
 
-    let mut scored: Vec<(Item, f64, usize)> = Vec::new();
-    let mut seen_videos: Vec<String> = Vec::new();
-    let mut seen_tracks: Vec<String> = Vec::new();
+    let known_videos: HashSet<&str> = taste.known_video_ids.iter().map(String::as_str).collect();
+    let known_tracks: HashSet<&str> = taste.known_track_keys.iter().map(String::as_str).collect();
+    let weights: HashMap<&str, f64> = taste
+        .artist_weights
+        .iter()
+        .map(|(key, weight)| (key.as_str(), *weight))
+        .collect();
+
+    let mut pooled: Vec<Pooled> = Vec::new();
+    let mut by_track: HashMap<String, usize> = HashMap::new();
+    let mut by_video: HashMap<String, usize> = HashMap::new();
+    let mut rejected: HashSet<String> = HashSet::new();
 
     for candidate in candidates {
         let source = Source::from_wire(candidate.get("source"));
         let Some(item) = item_from_wire(candidate.get("item").unwrap_or(&Value::Null)) else {
             continue;
         };
-        if item.video_id.is_empty() || taste.known_video_ids.contains(&item.video_id) {
+        if item.video_id.is_empty()
+            || known_videos.contains(item.video_id.as_str())
+            || rejected.contains(&item.video_id)
+        {
             continue;
         }
-        if seen_videos.contains(&item.video_id) {
+        let seed_weight = candidate
+            .get("seed_weight")
+            .and_then(|value| value.as_f64())
+            .unwrap_or(1.0)
+            .clamp(0.0, 1.0);
+        let seed = candidate.get("seed").and_then(|value| value.as_i64());
+        let support = source.support(item.position, seed_weight);
+
+        let existing = by_video
+            .get(&item.video_id)
+            .copied()
+            .or_else(|| by_track.get(&track_key(&item.artist, &item.title)).copied());
+        if let Some(index) = existing {
+            let entry = &mut pooled[index];
+            entry.support += support;
+            if let Some(seed) = seed {
+                entry.seeds.insert(seed);
+            }
+            if entry.item.thumbnail_url.is_none() && item.thumbnail_url.is_some() {
+                entry.item.thumbnail_url = item.thumbnail_url.clone();
+            }
+            if entry.item.duration_ms.is_none() {
+                entry.item.duration_ms = item.duration_ms;
+            }
+            by_video.insert(item.video_id.clone(), index);
             continue;
         }
-        seen_videos.push(item.video_id.clone());
+
         let key = track_key(&item.artist, &item.title);
-        if taste.known_track_keys.contains(&key) || seen_tracks.contains(&key) {
+        if known_tracks.contains(key.as_str()) || !judge(&item).accepted {
+            rejected.insert(item.video_id.clone());
             continue;
         }
-        seen_tracks.push(key);
-        if !judge(&item).accepted {
-            continue;
-        }
-        let score = score(&item, source, &taste);
-        let order = scored.len();
-        scored.push((item, score, order));
+        let affinity = weights
+            .get(artist_key(&item.artist).as_str())
+            .copied()
+            .unwrap_or(0.0);
+        let index = pooled.len();
+        by_track.insert(key, index);
+        by_video.insert(item.video_id.clone(), index);
+        pooled.push(Pooled {
+            item,
+            order: index,
+            support,
+            seeds: seed.into_iter().collect(),
+            affinity,
+            score: 0.0,
+        });
     }
 
-    scored.sort_by(|a, b| {
-        b.1.partial_cmp(&a.1)
+    for entry in &mut pooled {
+        let relevance = 1.0 - (-1.2 * entry.support).exp();
+        let agreement = (entry.seeds.len().saturating_sub(1)).min(3) as f64 / 3.0;
+        entry.score = 0.55 * relevance
+            + 0.15 * agreement
+            + 0.15 * music_evidence(&entry.item)
+            + 0.15 * entry.affinity;
+    }
+    pooled.sort_by(|a, b| {
+        b.score
+            .partial_cmp(&a.score)
             .unwrap_or(std::cmp::Ordering::Equal)
             // Ties keep catalogue order, so the same pool always produces the
             // same feed.
-            .then(a.2.cmp(&b.2))
+            .then(a.order.cmp(&b.order))
     });
 
+    let (fresh, familiar): (Vec<Pooled>, Vec<Pooled>) = pooled
+        .into_iter()
+        .partition(|entry| entry.affinity < FAMILIAR_FLOOR);
+    let fresh_share = 0.25 + 0.5 * discovery;
+
     let mut per_artist: HashMap<String, usize> = HashMap::new();
+    let mut taken: HashSet<String> = HashSet::new();
     let mut result: Vec<Item> = Vec::new();
-    for (item, _, _) in scored {
+    // First pass: one track per artist, so the feed spans as many artists as the
+    // pool allows. Second pass fills what is left up to the per-artist cap.
+    for cap in [1, max_per_artist] {
+        let mut fresh_iter = fresh.iter();
+        let mut familiar_iter = familiar.iter();
+        let mut fresh_taken = result
+            .iter()
+            .filter(|item| {
+                weights
+                    .get(artist_key(&item.artist).as_str())
+                    .copied()
+                    .unwrap_or(0.0)
+                    < FAMILIAR_FLOOR
+            })
+            .count();
+        while result.len() < limit {
+            let want_fresh = (fresh_taken as f64) < fresh_share * (result.len() + 1) as f64;
+            // The one-per-artist pass never borrows from the other group, or a
+            // short familiar list would hand every slot to new artists before
+            // the full-cap pass could restore the share.
+            let spread = cap < max_per_artist;
+            let picked = if want_fresh {
+                next_open(&mut fresh_iter, &taken, &per_artist, cap)
+                    .map(|found| (found, true))
+                    .or_else(|| {
+                        (!spread)
+                            .then(|| next_open(&mut familiar_iter, &taken, &per_artist, cap))
+                            .flatten()
+                            .map(|found| (found, false))
+                    })
+            } else {
+                next_open(&mut familiar_iter, &taken, &per_artist, cap)
+                    .map(|found| (found, false))
+                    .or_else(|| {
+                        (!spread)
+                            .then(|| next_open(&mut fresh_iter, &taken, &per_artist, cap))
+                            .flatten()
+                            .map(|found| (found, true))
+                    })
+            };
+            let Some(((entry, artist), is_fresh)) = picked else {
+                break;
+            };
+            *per_artist.entry(artist).or_insert(0) += 1;
+            taken.insert(entry.item.video_id.clone());
+            if is_fresh {
+                fresh_taken += 1;
+            }
+            result.push(entry.item.clone());
+        }
         if result.len() >= limit {
             break;
         }
-        let artist = artist_key(&item.artist);
-        let count = per_artist.get(&artist).copied().unwrap_or(0);
-        if count >= max_per_artist {
-            continue;
-        }
-        per_artist.insert(artist, count + 1);
-        result.push(item);
     }
     Ok(json!({ "items": result }))
 }
