@@ -317,6 +317,8 @@ struct Desktop {
     theme: theme::Theme,
     lyrics: Entity<LyricsPane>,
     lyrics_frame_pending: bool,
+    /// Sleeps until the lyrics next change, so a plain line costs no frames while it is sung.
+    lyrics_wake: Option<Task<()>>,
     lyrics_open: bool,
     panel_tab: PanelTab,
     simulate_word_lyrics: bool,
@@ -493,6 +495,7 @@ impl Desktop {
             theme: theme::Theme::default(),
             lyrics,
             lyrics_frame_pending: false,
+            lyrics_wake: None,
             lyrics_open: false,
             panel_tab: PanelTab::default(),
             simulate_word_lyrics,
@@ -532,7 +535,7 @@ impl Desktop {
                 gpui::Timer::after(transport_interval).await;
                 let update = this.update_in(cx, |this, window, cx| {
                     this.tick(window, cx);
-                    this.queue_lyrics_frame(window, cx);
+                    this.wake_lyrics(window, cx);
                 });
                 if update.is_err() {
                     break;
@@ -1316,7 +1319,10 @@ impl Desktop {
         cx.notify();
     }
 
-    fn sync_lyrics(&self, jump: bool, cx: &mut Context<Self>) -> bool {
+    /// Returns how long the lyrics can wait before the next sync, if they need one.
+    fn sync_lyrics(&mut self, jump: bool, cx: &mut Context<Self>) -> Option<Duration> {
+        // Whatever the last sync scheduled is stale once the lyrics are synced again.
+        self.lyrics_wake = None;
         let path = self.playback.current().map(|track| track.path.as_str());
         let scrub = self.scrub_target(cx);
         let position = scrub.unwrap_or_else(|| self.playback.position());
@@ -1333,7 +1339,7 @@ impl Desktop {
     }
 
     fn queue_lyrics_frame(&mut self, window: &Window, cx: &Context<Self>) {
-        if self.lyrics_frame_pending || !self.lyrics_visible(window) {
+        if self.lyrics_frame_pending || self.lyrics_wake.is_some() || !self.lyrics_visible(window) {
             return;
         }
         self.lyrics_frame_pending = true;
@@ -1341,11 +1347,34 @@ impl Desktop {
         window.on_next_frame(move |window, cx| {
             let _ = desktop.update(cx, |app, cx| {
                 app.lyrics_frame_pending = false;
-                if app.lyrics_visible(window) && app.sync_lyrics(false, cx) {
-                    app.queue_lyrics_frame(window, cx);
+                if app.lyrics_visible(window) {
+                    let wait = app.sync_lyrics(false, cx);
+                    app.schedule_lyrics(wait, window, cx);
                 }
             });
         });
+    }
+
+    fn schedule_lyrics(&mut self, wait: Option<Duration>, window: &Window, cx: &Context<Self>) {
+        match wait {
+            None => {}
+            Some(wait) if wait.is_zero() => self.queue_lyrics_frame(window, cx),
+            Some(wait) => {
+                self.lyrics_wake = Some(cx.spawn_in(window, async move |this, cx| {
+                    gpui::Timer::after(wait).await;
+                    let _ = this.update_in(cx, |this, window, cx| {
+                        this.lyrics_wake = None;
+                        this.queue_lyrics_frame(window, cx);
+                    });
+                }));
+            }
+        }
+    }
+
+    /// Syncs on the next frame even if a wake is pending, for changes the lyrics cannot predict.
+    fn wake_lyrics(&mut self, window: &Window, cx: &Context<Self>) {
+        self.lyrics_wake = None;
+        self.queue_lyrics_frame(window, cx);
     }
 
     fn toggle_lyrics(&mut self, window: &Window, cx: &mut Context<Self>) {

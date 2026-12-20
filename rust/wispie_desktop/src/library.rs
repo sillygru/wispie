@@ -79,9 +79,12 @@ impl Catalog {
                 continue;
             }
             let mut directories = Vec::new();
-            let result = browse_audio_folder_with_directories(&root, &excluded, |path| {
-                directories.push(path.to_path_buf());
-            });
+            let result = browse_audio_folder_with_directories(
+                &root,
+                &excluded,
+                |path| directories.push(path.to_path_buf()),
+                |path| track_paths.contains(path),
+            );
             let folder = folders.entry(root.clone()).or_default();
             roots.push(root);
             match result {
@@ -98,11 +101,17 @@ impl Catalog {
         }
         let complete = !roots.is_empty() && folders.values().all(|folder| folder.error.is_none());
         let mut files = HashMap::new();
+        let mut missing = HashSet::new();
         for track in &tracks {
-            if let Some(path) = local_path(&track.path).filter(|path| path.is_file()) {
+            let Some(path) = local_path(&track.path) else {
+                continue;
+            };
+            if path.is_file() {
                 files
                     .entry(track.filename.clone())
                     .or_insert_with(|| path.to_string_lossy().into_owned());
+            } else {
+                missing.insert(track.path.clone());
             }
         }
         library.reconcile_song_identity(files.into_iter().collect(), complete)?;
@@ -110,10 +119,7 @@ impl Catalog {
             .filenames(LibraryList::Hidden)?
             .into_iter()
             .collect();
-        tracks.retain(|track| {
-            !hidden.contains(&track.filename)
-                && local_path(&track.path).is_none_or(|path| path.is_file())
-        });
+        tracks.retain(|track| !hidden.contains(&track.filename) && !missing.contains(&track.path));
         let mut catalog = Self::from_tracks(tracks, Some(directory));
         catalog.favorites = library
             .filenames(LibraryList::Favorites)?

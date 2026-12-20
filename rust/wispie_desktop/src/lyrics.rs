@@ -16,6 +16,8 @@ use crate::{icons::Glyph, labels, library::local_path, view};
 const FOLLOW_PAUSE: Duration = Duration::from_secs(4);
 const SCROLL_EPSILON: f32 = 0.5;
 const LINE_FADE: Duration = Duration::from_millis(420);
+// A word sweep reads smoothly at ~60 fps; the display's 120 Hz would redraw the window twice as often.
+const SWEEP_FRAME: Duration = Duration::from_millis(12);
 const MAX_CLOCK_DRIFT_US: i64 = 32_000;
 const CLOCK_SETTLE_US: f32 = 150_000.0;
 const CLOCK_JUMP_US: i64 = 180_000;
@@ -255,7 +257,7 @@ impl LyricsPane {
         playing: bool,
         mut jump: bool,
         cx: &mut Context<Self>,
-    ) -> bool {
+    ) -> Option<Duration> {
         if self.source.as_deref() != source {
             self.invalidate(cx);
             self.source = source.map(str::to_owned);
@@ -333,26 +335,43 @@ impl LyricsPane {
         let resumed = !self.is_manual_paused() && self.manual_scroll_until.take().is_some();
         let scrolled = self.follow_active(now);
         let waving = !self.waves.is_empty();
-        if scrolled
-            || resumed
-            || line_changed
-            || fading
-            || waving
-            || (active.is_some() && position_changed)
+        // Between line changes a plain line looks the same at every playhead position.
+        let sweeping = self.active_sweeps();
+        if scrolled || resumed || line_changed || fading || waving || (sweeping && position_changed)
         {
             cx.notify();
         }
-        let timed = self.lyrics.as_ref().is_some_and(|lyrics| {
-            lyrics
-                .lines
-                .first()
-                .is_some_and(|line| line.start_us.is_some())
-        });
-        (playing && timed)
-            || scrolled
-            || waving
-            || self.fade.is_some()
-            || (self.source.is_some() && self.lyrics.is_none())
+        if scrolled || waving || self.fade.is_some() {
+            return Some(Duration::ZERO);
+        }
+        let lyrics = self.lyrics.as_ref()?;
+        let timed = lyrics
+            .lines
+            .first()
+            .is_some_and(|line| line.start_us.is_some());
+        if !playing || !timed {
+            return None;
+        }
+        if sweeping {
+            return Some(SWEEP_FRAME);
+        }
+        let position_us = self.frame.as_ref().map_or(0, |frame| frame.position_us);
+        let next = lyrics.lines[active.map_or(0, |line| line + 1)..]
+            .iter()
+            .filter_map(|line| line.start_us)
+            .find(|&start| start > position_us)?;
+        // A millisecond past the boundary so the cursor has already moved on.
+        Some(Duration::from_micros((next - position_us) as u64 + 1_000))
+    }
+
+    /// Whether the active line changes from frame to frame: a word sweep or a break's dots.
+    fn active_sweeps(&self) -> bool {
+        let (Some(lyrics), Some(active)) = (&self.lyrics, self.active) else {
+            return false;
+        };
+        lyrics.lines.get(active).is_some_and(|line| {
+            !line.words.is_empty() || (line.text.trim().is_empty() && line.start_us.is_some())
+        })
     }
 
     fn is_manual_paused(&self) -> bool {

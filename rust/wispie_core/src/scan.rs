@@ -42,7 +42,7 @@ enum Piece {
 }
 
 pub fn run(request: ScanRequest, emitter: &Emitter) -> Result<(), String> {
-    scan(request, |_| {}, |event| emitter.emit(event))
+    scan(request, |_| {}, |_| false, |event| emitter.emit(event))
 }
 
 pub fn browse_audio_folder(root: &Path) -> Result<Vec<LibraryTrack>, String> {
@@ -53,17 +53,21 @@ pub fn browse_audio_folder_excluding(
     root: &Path,
     excluded_folders: &[String],
 ) -> Result<Vec<LibraryTrack>, String> {
-    let mut tracks = browse_audio_folder_with_directories(root, excluded_folders, |_| {})?;
+    let mut tracks =
+        browse_audio_folder_with_directories(root, excluded_folders, |_| {}, |_| false)?;
     // The shared library identifies tracks by filename.
     let mut seen = std::collections::HashSet::new();
     tracks.retain(|track| seen.insert(track.filename.clone()));
     Ok(tracks)
 }
 
+/// Files for which `known` answers true are walked but never opened, so a caller that
+/// already has their rows pays no tag reads for them.
 pub fn browse_audio_folder_with_directories(
     root: &Path,
     excluded_folders: &[String],
     visit_directory: impl FnMut(&Path),
+    known: impl Fn(&Path) -> bool,
 ) -> Result<Vec<LibraryTrack>, String> {
     let mut tracks = Vec::new();
     let mut unreachable = Vec::new();
@@ -74,6 +78,7 @@ pub fn browse_audio_folder_with_directories(
             ..Default::default()
         },
         visit_directory,
+        known,
         |event| match event {
             Emit::Songs(songs) => tracks.extend(songs.into_iter().map(|song| LibraryTrack {
                 filename: song.filename,
@@ -102,6 +107,7 @@ pub fn browse_audio_folder_with_directories(
 fn scan(
     request: ScanRequest,
     visit_directory: impl FnMut(&Path),
+    known: impl Fn(&Path) -> bool,
     mut emit: impl FnMut(Emit),
 ) -> Result<(), String> {
     let covers_dir = PathBuf::from(&request.covers_dir);
@@ -113,13 +119,14 @@ fn scan(
 
     // Lyric files come out of the same walk as the songs, plus whatever the
     // configured lyrics folders hold, so linking costs no second pass.
-    let (files, unreachable, lyric_files) = collect(
+    let (mut files, unreachable, lyric_files) = collect(
         &request.roots,
         &request.excluded_folders,
         request.include_videos,
         true,
         visit_directory,
     );
+    files.retain(|path| !known(path));
     let mut lyrics = lyrics_files::index_paths(lyric_files);
     lyrics_files::merge(
         &mut lyrics,
