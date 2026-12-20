@@ -43,7 +43,7 @@ use crate::{
     artwork::Artwork,
     audio::Audio,
     library::{Catalog, MusicFolder, local_path},
-    lyrics::{LyricsLayout, LyricsPane, SeekLyric},
+    lyrics::{LyricsLayout, LyricsLoaded, LyricsPane, SeekLyric},
     settings::{PlaylistPlace, Settings, TrackSort},
     shuffle::Shuffle,
     stats::{ListenStart, Stats},
@@ -284,7 +284,7 @@ struct Desktop {
     search: Entity<InputState>,
     seek: Entity<SliderState>,
     volume: Entity<SliderState>,
-    _subscriptions: [Subscription; 9],
+    _subscriptions: [Subscription; 10],
     saved: Catalog,
     folder: Option<(PathBuf, Catalog)>,
     saved_directory: Option<PathBuf>,
@@ -302,6 +302,18 @@ struct Desktop {
     grid_scroll: UniformListScrollHandle,
     /// Bumped on every navigation so the new page plays its entrance.
     page_epoch: usize,
+    /// The cover card under the pointer, so its play button can animate in.
+    hovered_card: Option<gpui::ElementId>,
+    /// The card the pointer last left, with an epoch that replays its fade out.
+    card_leaving: Option<(gpui::ElementId, usize)>,
+    card_hover_epoch: usize,
+    /// Presses of previous and next, so each one replays its nudge.
+    skip_pulse: [usize; 2],
+    /// The track whose heart was last pressed, and how many presses so far, to replay its pop.
+    favorite_pop: Option<(String, usize)>,
+    /// The popover menu on screen, if any.
+    menu: Option<view::OpenMenu>,
+    menu_epoch: usize,
     expanded_folders: HashSet<PathBuf>,
     sidebar_scroll: ScrollHandle,
     visible: Vec<LibrarySearchHit>,
@@ -414,6 +426,11 @@ impl Desktop {
             cx.subscribe_in(&lyrics, window, |this, _, event: &SeekLyric, window, cx| {
                 this.seek_to(event.0, window, cx);
             }),
+            cx.subscribe(&lyrics, |this, _, _: &LyricsLoaded, cx| {
+                if this.lyrics_open {
+                    cx.notify();
+                }
+            }),
             cx.observe_window_bounds(window, |this, window, _| {
                 let size = window.window_bounds().get_bounds().size;
                 let maximized = window.is_maximized() || window.is_fullscreen();
@@ -480,6 +497,13 @@ impl Desktop {
             home_scroll: ScrollHandle::new(),
             grid_scroll: UniformListScrollHandle::new(),
             page_epoch: 0,
+            hovered_card: None,
+            card_leaving: None,
+            card_hover_epoch: 0,
+            skip_pulse: [0; 2],
+            favorite_pop: None,
+            menu: None,
+            menu_epoch: 0,
             expanded_folders: HashSet::new(),
             sidebar_scroll: ScrollHandle::new(),
             visible: Vec::new(),
@@ -1646,6 +1670,7 @@ fn main() {
             colors.popover_foreground = rgb(view::color::TEXT).into();
             colors.muted_foreground = rgb(view::color::MUTED).into();
             colors.slider_thumb = rgb(view::color::TEXT).into();
+            Theme::global_mut(cx).radius = px(view::MENU_RADIUS);
 
             cx.on_action(|_: &Quit, cx| cx.quit());
             cx.set_menus(vec![Menu {

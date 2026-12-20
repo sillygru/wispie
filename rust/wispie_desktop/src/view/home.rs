@@ -75,10 +75,12 @@ pub fn render(
             collections::card_shell(
                 ("playlist-card", position),
                 artwork(cover, width, Glyph::Playlist).shadow_lg(),
-                name,
-                count,
+                collections::CardText {
+                    title: name,
+                    byline: count,
+                    round: false,
+                },
                 width,
-                false,
                 Some(super::play_button(
                     ("playlist-play", position),
                     44.0,
@@ -88,6 +90,8 @@ pub fn render(
                         app.play_library(&tracks, window, cx);
                     }),
                 )),
+                app,
+                cx,
             )
             .on_click(cx.listener(move |app, _, window, cx| {
                 app.navigate(Page::Playlist(id.clone()), window, cx)

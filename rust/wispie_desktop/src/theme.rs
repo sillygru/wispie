@@ -89,6 +89,8 @@ pub mod color {
     pub const TEXT: u32 = 0xf7f4ef;
     pub const MUTED: u32 = 0xa3a5b0;
     pub const DIM: u32 = 0x666874;
+    /// Destructive actions, such as deleting a file.
+    pub const DANGER: u32 = 0xff6b78;
 
     pub fn accent() -> u32 {
         CURRENT[0].load(Relaxed)
@@ -188,6 +190,8 @@ impl Theme {
             colors.slider_bar = rgb(color::TEXT).into();
             colors.background = rgb(color::canvas()).into();
             colors.popover = rgb(color::surface()).into();
+            // Popovers and dialogs separate by fill and shadow, never an outline.
+            colors.border = rgb(color::surface()).into();
             colors.caret = rgb(color::accent()).into();
             colors.selection = rgb(color::selected()).into();
             colors.scrollbar_thumb = rgb(color::raised()).into();
@@ -203,6 +207,16 @@ pub mod motion {
 
     pub const ENTER: Duration = Duration::from_millis(280);
     pub const SWAP: Duration = Duration::from_millis(200);
+    /// A popover menu settling into place.
+    pub const MENU: Duration = Duration::from_millis(170);
+    /// A popover menu fading away; quicker than it opens, so dismissal never lags.
+    pub const MENU_OUT: Duration = Duration::from_millis(120);
+    /// A hover pose easing back once the pointer leaves.
+    pub const HOVER_OUT: Duration = Duration::from_millis(180);
+    /// A control's quick acknowledgement of a press, out and back.
+    pub const NUDGE: Duration = Duration::from_millis(260);
+    /// A heart's pop when a track is favourited.
+    pub const HEART: Duration = Duration::from_millis(420);
     pub const COVER: Duration = Duration::from_millis(420);
     pub const STAGE: Duration = Duration::from_millis(340);
     /// The now-playing card growing into the full cover, or folding back into a row.

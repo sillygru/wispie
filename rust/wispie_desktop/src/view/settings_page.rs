@@ -1,8 +1,8 @@
 //! Settings: a category rail beside one pane at a time, each led by a colour block.
 
 use gpui::{
-    AnyElement, Context, FontWeight, IntoElement, SharedString, Window, canvas, div, prelude::*,
-    px, rgb,
+    Animation, AnimationExt, AnyElement, Context, FontWeight, IntoElement, SharedString, Window,
+    canvas, div, ease_out_quint, prelude::*, px, rgb,
 };
 use gpui_component::{Disableable, scroll::ScrollableElement, slider::Slider, switch::Switch};
 
@@ -10,7 +10,7 @@ use super::{
     DISPLAY_SIZE, Desktop, Glyph, Layout, PAGE_PAD, artwork, color, enter, glyph, icon_button,
     labels, page_title, pill_button, track_count,
 };
-use crate::{artwork::Size, settings::PlaylistPlace, shuffle::DISCOVERY_DIVISIONS};
+use crate::{artwork::Size, settings::PlaylistPlace, shuffle::DISCOVERY_DIVISIONS, theme::motion};
 
 const PANE_MAX_WIDTH: f32 = 680.0;
 const RAIL_WIDTH: f32 = 264.0;
@@ -22,6 +22,7 @@ const HERO_TITLE: f32 = 30.0;
 const READOUT_SIZE: f32 = 24.0;
 const STAT_SIZE: f32 = 32.0;
 const ROW_GAP: f32 = 2.0;
+const GROUP_RADIUS: f32 = 12.0;
 const FOLDER_TILE: f32 = 40.0;
 const PLAYLIST_THUMB: f32 = 36.0;
 /// One column per place a playlist can show, so the switches line up under their captions.
@@ -156,7 +157,7 @@ fn rail(app: &Desktop, stacked: bool, cx: &Context<Desktop>) -> gpui::Div {
             } else {
                 color::MUTED
             })));
-        div()
+        let item = div()
             .id(tab.id())
             .flex()
             .items_center()
@@ -170,12 +171,8 @@ fn rail(app: &Desktop, stacked: bool, cx: &Context<Desktop>) -> gpui::Div {
                     item.p_2p5()
                 }
             })
-            .map(|item| {
-                if selected {
-                    item.bg(rgb(color::surface()))
-                } else {
-                    item.hover(|item| item.bg(rgb(color::hover())))
-                }
+            .when(!selected, |item| {
+                item.hover(|item| item.bg(rgb(color::hover())))
             })
             .child(tile)
             .child(
@@ -207,7 +204,22 @@ fn rail(app: &Desktop, stacked: bool, cx: &Context<Desktop>) -> gpui::Div {
                         .set_offset(gpui::point(px(0.0), px(0.0)));
                     cx.notify();
                 }
-            }))
+            }));
+        if !selected {
+            return item.into_any_element();
+        }
+        // A fresh key per selection replays the fill, so the highlight settles onto the new tab.
+        item.with_animation(
+            ("settings-rail-selected", tab as usize),
+            Animation::new(motion::SWAP).with_easing(ease_out_quint()),
+            |item, delta| {
+                item.bg(gpui::Rgba {
+                    a: delta,
+                    ..rgb(color::surface())
+                })
+            },
+        )
+        .into_any_element()
     });
     div()
         .flex()
@@ -271,15 +283,18 @@ fn hero(tab: SettingsTab) -> gpui::Div {
 
 /// Rows that read as one block; the hairline gaps between them are the canvas showing
 /// through, not drawn lines.
-fn group(rows: Vec<AnyElement>) -> AnyElement {
-    // Clipping drops a block's minimum height, so without flex_none the pane squeezes it.
+fn group<E: Styled + IntoElement>(rows: Vec<E>) -> AnyElement {
+    let last = rows.len().saturating_sub(1);
+    // GPUI clips to rectangles, so the outer rows carry the block's corners themselves.
+    let rows = rows.into_iter().enumerate().map(|(index, row)| {
+        row.when(index == 0, |row| row.rounded_t(px(GROUP_RADIUS)))
+            .when(index == last, |row| row.rounded_b(px(GROUP_RADIUS)))
+    });
     div()
         .flex_none()
         .flex()
         .flex_col()
         .gap(px(ROW_GAP))
-        .rounded_xl()
-        .overflow_hidden()
         .children(rows)
         .into_any_element()
 }
@@ -317,11 +332,7 @@ fn row() -> gpui::Div {
 }
 
 /// A setting's name and explanation on the left, its control on the right.
-fn setting(
-    title: &'static str,
-    description: &'static str,
-    control: impl IntoElement,
-) -> AnyElement {
+fn setting(title: &'static str, description: &'static str, control: impl IntoElement) -> gpui::Div {
     row()
         .flex()
         .items_center()
@@ -342,7 +353,6 @@ fn setting(
                 ),
         )
         .child(div().flex_none().child(control))
-        .into_any_element()
 }
 
 fn shuffle_pane(app: &Desktop, cx: &Context<Desktop>) -> Vec<AnyElement> {
@@ -513,8 +523,7 @@ fn layout_pane(
             .when(!automatic.is_empty(), |row| {
                 row.child(caption(labels::SIDEBAR))
                     .child(caption(labels::HOME))
-            })
-            .into_any_element(),
+            }),
     ];
     for (id, name, count, first) in automatic {
         let cover = first.and_then(|track| app.artwork.sized(&track, Size::Thumb, window, cx));
@@ -557,8 +566,7 @@ fn layout_pane(
                     PlaylistPlace::Sidebar,
                     app.sidebar_hidden.contains(&id),
                 ))
-                .child(switch(PlaylistPlace::Home, app.home_hidden.contains(&id)))
-                .into_any_element(),
+                .child(switch(PlaylistPlace::Home, app.home_hidden.contains(&id))),
         );
     }
     vec![
@@ -582,50 +590,53 @@ fn library_pane(app: &Desktop, cx: &Context<Desktop>) -> Vec<AnyElement> {
         (labels::PLAYLISTS, playlists),
     ];
     // The first figure is the one solid accent block; the rest sit on the sidebar tone.
-    let summary = div()
-        .flex_none()
-        .flex()
-        .gap(px(ROW_GAP))
-        .rounded_xl()
-        .overflow_hidden()
-        .children(
-            figures
-                .into_iter()
-                .enumerate()
-                .map(|(position, (label, value))| {
-                    let lead = position == 0;
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .px_5()
-                        .pt_5()
-                        .pb_4()
-                        .flex()
-                        .flex_col()
-                        .gap_1()
-                        .bg(rgb(if lead {
-                            color::accent()
-                        } else {
-                            color::sidebar()
-                        }))
-                        .child(
-                            div()
-                                .text_size(px(STAT_SIZE))
-                                .line_height(gpui::relative(1.0))
-                                .font_weight(FontWeight::EXTRA_BOLD)
-                                .text_color(rgb(if lead { color::ink() } else { color::TEXT }))
-                                .child(value.to_string()),
-                        )
-                        .child(
-                            div()
-                                .truncate()
-                                .text_sm()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(rgb(if lead { color::ink() } else { color::MUTED }))
-                                .child(label),
-                        )
-                }),
-        );
+    let summary =
+        div()
+            .flex_none()
+            .flex()
+            .gap(px(ROW_GAP))
+            .children(
+                figures
+                    .into_iter()
+                    .enumerate()
+                    .map(|(position, (label, value))| {
+                        let lead = position == 0;
+                        div()
+                            .when(lead, |tile| tile.rounded_l(px(GROUP_RADIUS)))
+                            .when(position == figures.len() - 1, |tile| {
+                                tile.rounded_r(px(GROUP_RADIUS))
+                            })
+                            .flex_1()
+                            .min_w_0()
+                            .px_5()
+                            .pt_5()
+                            .pb_4()
+                            .flex()
+                            .flex_col()
+                            .gap_1()
+                            .bg(rgb(if lead {
+                                color::accent()
+                            } else {
+                                color::sidebar()
+                            }))
+                            .child(
+                                div()
+                                    .text_size(px(STAT_SIZE))
+                                    .line_height(gpui::relative(1.0))
+                                    .font_weight(FontWeight::EXTRA_BOLD)
+                                    .text_color(rgb(if lead { color::ink() } else { color::TEXT }))
+                                    .child(value.to_string()),
+                            )
+                            .child(
+                                div()
+                                    .truncate()
+                                    .text_sm()
+                                    .font_weight(FontWeight::SEMIBOLD)
+                                    .text_color(rgb(if lead { color::ink() } else { color::MUTED }))
+                                    .child(label),
+                            )
+                    }),
+            );
 
     let actions = pill_button("settings-refresh", Glyph::Refresh, labels::RELOAD, false)
         .when(busy, |button| button.opacity(0.5))
@@ -634,10 +645,11 @@ fn library_pane(app: &Desktop, cx: &Context<Desktop>) -> Vec<AnyElement> {
         })
         .into_any_element();
 
-    let mut folders: Vec<AnyElement> = Vec::new();
+    let mut folders = Vec::new();
     if app.saved.folder_roots.is_empty() {
         folders.push(
             row()
+                .id("settings-no-folders")
                 .py_6()
                 .flex()
                 .items_center()
@@ -645,8 +657,7 @@ fn library_pane(app: &Desktop, cx: &Context<Desktop>) -> Vec<AnyElement> {
                 .text_sm()
                 .text_color(rgb(color::MUTED))
                 .child(folder_tile())
-                .child(labels::NO_MUSIC_FOLDERS)
-                .into_any_element(),
+                .child(labels::NO_MUSIC_FOLDERS),
         );
     }
     for path in &app.saved.folder_roots {
@@ -709,8 +720,7 @@ fn library_pane(app: &Desktop, cx: &Context<Desktop>) -> Vec<AnyElement> {
                         .on_click(
                             cx.listener(move |app, _, _, cx| app.remove_folder(remove.clone(), cx)),
                         ),
-                )
-                .into_any_element(),
+                ),
         );
     }
 
@@ -746,8 +756,7 @@ fn library_pane(app: &Desktop, cx: &Context<Desktop>) -> Vec<AnyElement> {
                         .hover(|item| item.bg(rgb(color::hover())))
                         .on_click(cx.listener(|app, _, _, cx| app.open_folder(cx)))
                 }
-            })
-            .into_any_element(),
+            }),
     );
 
     vec![

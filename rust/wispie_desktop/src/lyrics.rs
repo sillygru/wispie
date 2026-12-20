@@ -187,6 +187,11 @@ pub struct LyricsPane {
 
 impl EventEmitter<SeekLyric> for LyricsPane {}
 
+/// A track's lyrics finished loading, so the stage can pick its layout.
+pub struct LyricsLoaded;
+
+impl EventEmitter<LyricsLoaded> for LyricsPane {}
+
 impl LyricsPane {
     pub fn new(simulate_words: bool) -> Self {
         Self {
@@ -243,6 +248,15 @@ impl LyricsPane {
         cx.notify();
     }
 
+    /// The track has loaded and has nothing to show.
+    pub fn missing(&self) -> bool {
+        self.source.is_some()
+            && self
+                .lyrics
+                .as_ref()
+                .is_some_and(|lyrics| lyrics.lines.is_empty())
+    }
+
     pub fn set_simulate_words(&mut self, enabled: bool, cx: &mut Context<Self>) {
         if self.simulate_words != enabled {
             self.simulate_words = enabled;
@@ -282,6 +296,7 @@ impl LyricsPane {
                             .map(|line| line.text.clone().into())
                             .collect();
                         pane.lyrics = Some(Arc::new(lyrics));
+                        cx.emit(LyricsLoaded);
                         cx.notify();
                     });
                 }));

@@ -5,7 +5,7 @@ use gpui_component::Icon;
 
 // Hugeicons stroke-rounded paths used by Flutter's AppIcons.
 macro_rules! icons {
-    ($($icon:ident => $path:literal),+ $(,)?) => {
+    ($($icon:ident => $path:literal),+ $(,)?; $($served:literal),* $(,)?) => {
         #[derive(Clone, Copy)]
         pub enum Glyph { $($icon),+ }
 
@@ -19,12 +19,13 @@ macro_rules! icons {
             fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
                 Ok(match path {
                     $($path => Some(Cow::Borrowed(include_bytes!(concat!("../", $path)))),)+
+                    $($served => Some(Cow::Borrowed(include_bytes!(concat!("../", $served)))),)*
                     _ => None,
                 })
             }
 
             fn list(&self, prefix: &str) -> Result<Vec<SharedString>> {
-                Ok([$($path),+].into_iter()
+                Ok([$($path),+ $(, $served)*].into_iter()
                     .filter(|path| path.starts_with(prefix))
                     .map(SharedString::from)
                     .collect())
@@ -72,4 +73,13 @@ icons! {
     Calendar => "icons/calendar.svg",
     Layout => "icons/layout.svg",
     Discover => "icons/discover.svg",
+    Delete => "icons/delete.svg",
+    Add => "icons/plus.svg",
+    Check => "icons/check.svg",
+    ChevronRight => "icons/chevron-right.svg",
+    Hide => "icons/hide.svg",
+    BrokenHeart => "icons/broken-heart.svg";
+    // Paths gpui-component loads by name: the dropdown caret and the dialog close.
+    "icons/chevron-down.svg",
+    "icons/close.svg",
 }

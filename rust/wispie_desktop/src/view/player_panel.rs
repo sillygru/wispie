@@ -1,14 +1,13 @@
 use std::{ops::Range, sync::Arc};
 
 use gpui::{
-    Animation, AnimationExt, AppContext, Context, FontWeight, IntoElement, Render, RenderImage,
-    SharedString, Window, div, ease_out_quint, prelude::*, px, rgb, uniform_list,
+    Animation, AnimationExt, AppContext, Context, FontWeight, IntoElement, MouseButton,
+    MouseDownEvent, Render, RenderImage, SharedString, Window, div, ease_out_quint, prelude::*, px,
+    rgb, uniform_list,
 };
-use gpui_component::{
-    menu::{ContextMenuExt, PopupMenuItem},
-    scroll::ScrollableElement,
-};
+use gpui_component::scroll::ScrollableElement;
 
+use super::menu::{self, Entry, Host, Mark};
 use super::{
     Desktop, Glyph, PLAYER_WIDTH, artwork, backdrop, color, eyebrow, icon_button, labels,
     panel_empty, track_count,
@@ -390,7 +389,6 @@ fn queue_row(
         index,
         title: title(track).to_owned().into(),
     };
-    let menu_app = cx.entity().downgrade();
     Some(
         div()
             .id(index)
@@ -463,20 +461,26 @@ fn queue_row(
             .on_click(
                 cx.listener(move |app, _, window, cx| app.jump_to_queue_track(index, window, cx)),
             )
-            .context_menu(move |menu, _, _| {
-                let top = menu_app.clone();
-                let remove = menu_app.clone();
-                menu.item(
-                    PopupMenuItem::new(labels::MOVE_TO_TOP).on_click(move |_, _, cx| {
-                        let _ = top.update(cx, |app, cx| app.move_queue_track_to_top(index, cx));
-                    }),
-                )
-                .item(
-                    PopupMenuItem::new(labels::REMOVE_FROM_QUEUE).on_click(move |_, _, cx| {
-                        let _ = remove.update(cx, |app, cx| app.remove_queue_track(index, cx));
-                    }),
-                )
-            }),
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |app, event: &MouseDownEvent, _, cx| {
+                    let entries = vec![
+                        Entry::item(
+                            labels::MOVE_TO_TOP,
+                            Some(Glyph::ArrowUp),
+                            Mark::default(),
+                            move |app, _, cx| app.move_queue_track_to_top(index, cx),
+                        ),
+                        Entry::item(
+                            labels::REMOVE_FROM_QUEUE,
+                            Some(Glyph::Remove),
+                            Mark::default(),
+                            move |app, _, cx| app.remove_queue_track(index, cx),
+                        ),
+                    ];
+                    app.open_menu(Host::Pointer(event.position), menu::WIDTH, entries, cx);
+                }),
+            ),
     )
 }
 

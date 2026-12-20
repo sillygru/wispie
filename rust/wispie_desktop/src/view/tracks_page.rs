@@ -4,18 +4,17 @@
 use std::{ops::Range, time::Duration};
 
 use gpui::{
-    AnyElement, Context, FontWeight, IntoElement, SharedString, Window, div, prelude::*, px, rgb,
-    uniform_list,
+    AnyElement, Context, FontWeight, IntoElement, MouseButton, MouseDownEvent, SharedString,
+    Window, div, prelude::*, px, rgb, uniform_list,
 };
 use gpui_component::{
-    Disableable,
     button::{Button, ButtonCustomVariant, ButtonRounded, ButtonVariants},
-    menu::{ContextMenuExt, DropdownMenu, PopupMenuItem},
     scroll::ScrollableElement,
     tooltip::Tooltip,
 };
-use wispie_core::{LibraryList, SearchFilter};
+use wispie_core::SearchFilter;
 
+use super::menu::{self, Entry, Host, Mark};
 use super::{
     Columns, DISPLAY_SIZE, Desktop, Glyph, HERO_TITLE_SIZE, Layout, PAGE_PAD, PILL_HEIGHT,
     PLAY_BUTTON, album_count, artwork, banner, color, equalizer, eyebrow, glyph, labels, link,
@@ -30,6 +29,8 @@ use crate::{
 };
 
 const ROW_HEIGHT: f32 = 52.0;
+const FAVORITE_BUTTON: f32 = 28.0;
+const SORT_MENU_WIDTH: f32 = 220.0;
 const HEADER_HEIGHT: f32 = 32.0;
 const THUMB_SIZE: f32 = 36.0;
 const INDEX_WIDTH: f32 = 28.0;
@@ -477,13 +478,20 @@ pub(crate) fn sort_menu(
     cx: &Context<Desktop>,
 ) -> impl IntoElement + use<> {
     let sort = app.track_sort;
+    let open = app.menu_open_at(id);
     let style = ButtonCustomVariant::new(cx)
-        .color(rgb(color::surface()).into())
+        .color(
+            rgb(if open {
+                color::raised()
+            } else {
+                color::surface()
+            })
+            .into(),
+        )
         .foreground(rgb(color::TEXT).into())
         .hover(rgb(color::raised()).into())
         .active(rgb(color::raised()).into());
-    let entity = cx.entity().downgrade();
-    Button::new(id)
+    let button = Button::new(id)
         .custom(style)
         .rounded(ButtonRounded::Size(px(PILL_HEIGHT)))
         .icon(glyph(if sort.key.has_direction() && !sort.descending {
@@ -492,53 +500,59 @@ pub(crate) fn sort_menu(
             Glyph::Sort
         }))
         .label(sort_label(sort.key))
-        .tooltip(labels::SORT)
+        .when(!open, |button| button.tooltip(labels::SORT))
         .dropdown_caret(true)
-        .dropdown_menu_with_anchor(gpui::Corner::TopRight, move |menu, _, _| {
-            let mut menu = menu.label(labels::SORT_BY);
-            for key in TrackSortKey::ALL {
-                let entity = entity.clone();
-                menu = menu.item(
-                    PopupMenuItem::new(sort_label(key))
-                        .checked(sort.key == key)
-                        .on_click(move |_, _, cx| {
-                            let _ = entity.update(cx, |app, cx| {
-                                // A new key starts from the direction it reads best in.
-                                let descending = key.natural_descending();
-                                app.set_track_sort(TrackSort { key, descending }, cx)
-                            });
-                        }),
-                );
+        .on_click(cx.listener(move |app, _, _, cx| {
+            if !app.close_menu(cx) {
+                app.open_menu(Host::Anchor(id), SORT_MENU_WIDTH, sort_entries(app), cx);
             }
-            if !sort.key.has_direction() {
-                return menu;
-            }
-            menu = menu.separator().label(labels::SORT_ORDER);
-            let [ascending, descending] = direction_labels(sort.key);
-            for (label, icon, down) in [
-                (ascending, Glyph::SortAscending, false),
-                (descending, Glyph::Sort, true),
-            ] {
-                let entity = entity.clone();
-                menu = menu.item(
-                    PopupMenuItem::new(label)
-                        .icon(glyph(icon))
-                        .checked(sort.descending == down)
-                        .on_click(move |_, _, cx| {
-                            let _ = entity.update(cx, |app, cx| {
-                                app.set_track_sort(
-                                    TrackSort {
-                                        descending: down,
-                                        ..sort
-                                    },
-                                    cx,
-                                )
-                            });
-                        }),
-                );
-            }
-            menu
-        })
+        }));
+    div()
+        .relative()
+        .flex_none()
+        .child(button)
+        .children(menu::dropdown(app, id, cx))
+}
+
+fn sort_entries(app: &Desktop) -> Vec<Entry> {
+    let sort = app.track_sort;
+    let mut entries = vec![Entry::Caption(labels::SORT_BY)];
+    entries.extend(TrackSortKey::ALL.into_iter().map(|key| {
+        Entry::item(
+            sort_label(key),
+            None,
+            Mark::checked(sort.key == key),
+            move |app, _, cx| {
+                // A new key starts from the direction it reads best in.
+                let descending = key.natural_descending();
+                app.set_track_sort(TrackSort { key, descending }, cx)
+            },
+        )
+    }));
+    if sort.key.has_direction() {
+        entries.push(Entry::Gap);
+        entries.push(Entry::Caption(labels::SORT_ORDER));
+        let [ascending, descending] = direction_labels(sort.key);
+        entries.extend([(ascending, false), (descending, true)].into_iter().map(
+            |(label, down)| {
+                Entry::item(
+                    label,
+                    None,
+                    Mark::checked(sort.descending == down),
+                    move |app, _, cx| {
+                        app.set_track_sort(
+                            TrackSort {
+                                descending: down,
+                                ..app.track_sort
+                            },
+                            cx,
+                        )
+                    },
+                )
+            },
+        ));
+    }
+    entries
 }
 
 fn search_filters(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
@@ -666,10 +680,10 @@ fn track_row(
         .then(|| app.artwork.get(&track, false, window, cx))
         .flatten();
     let favorite = app.saved.favorites.contains(&track.filename);
+    // A suggest-less track keeps its broken heart in view, like a favourite's heart.
+    let marked = favorite || app.saved.suggest_less.contains(&track.filename);
     let favorite_filename = track.filename.clone();
     let menu_track = track.clone();
-    let menu_app = cx.entity().downgrade();
-    let scroll = app.scroll.clone();
     let playing = app
         .playback
         .current()
@@ -797,34 +811,18 @@ fn track_row(
                     .flex_none()
                     .flex()
                     .justify_end()
-                    .when(!favorite, |cell| {
+                    .when(!marked, |cell| {
                         cell.opacity(0.0)
                             .group_hover("track-row", |cell| cell.opacity(1.0))
                     })
                     .child(
-                        Button::new("favorite")
-                            .ghost()
-                            .compact()
-                            .icon(if favorite {
-                                glyph(Glyph::FavoriteFilled).text_color(rgb(color::accent()))
-                            } else {
-                                glyph(Glyph::Favorite).text_color(rgb(color::MUTED))
-                            })
-                            .tooltip(if favorite {
-                                labels::UNFAVORITE
-                            } else {
-                                labels::FAVORITE
-                            })
-                            .disabled(!app.can_edit_library())
-                            .on_click(cx.listener(move |app, _, _, cx| {
-                                cx.stop_propagation();
-                                app.update_song_list(
-                                    LibraryList::Favorites,
-                                    favorite_filename.clone(),
-                                    !favorite,
-                                    cx,
-                                );
-                            })),
+                        super::heart(app, "favorite", &favorite_filename, FAVORITE_BUTTON, true)
+                            .when(app.can_edit_library(), |button| {
+                                button.on_click(cx.listener(move |app, _, _, cx| {
+                                    cx.stop_propagation();
+                                    app.press_heart(favorite_filename.clone(), true, cx);
+                                }))
+                            }),
                     ),
             )
         })
@@ -843,18 +841,11 @@ fn track_row(
         .hover(|row| row.bg(rgb(color::surface())))
         .active(|row| row.bg(rgb(color::raised())))
         .on_click(cx.listener(move |app, _, window, cx| app.play_visible(index, window, cx)));
-    div()
-        .id(("song-menu", track_index))
-        .child(row.context_menu(move |menu, window, cx| {
-            if !scroll
-                .0
-                .borrow()
-                .base_handle
-                .bounds()
-                .contains(&window.mouse_position())
-            {
-                return menu;
-            }
-            song_menu::render(menu, menu_app.clone(), &menu_track, external, window, cx)
-        }))
+    row.on_mouse_down(
+        MouseButton::Right,
+        cx.listener(move |app, event: &MouseDownEvent, _, cx| {
+            let entries = song_menu::entries(app, &menu_track, external);
+            app.open_menu(Host::Pointer(event.position), menu::WIDTH, entries, cx);
+        }),
+    )
 }

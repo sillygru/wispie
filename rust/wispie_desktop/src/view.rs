@@ -1,6 +1,7 @@
 mod collections;
 mod home;
 mod lyrics_stage;
+mod menu;
 mod player_panel;
 mod settings_page;
 mod song_menu;
@@ -22,19 +23,19 @@ use crate::{
 };
 use gpui::{
     Animation, AnimationExt, AnyElement, ClickEvent, Context, ElementId, Focusable, FontWeight,
-    IntoElement, ObjectFit, RenderImage, SharedString, Window, div, ease_out_quint, img,
-    linear_color_stop, linear_gradient, prelude::*, px, rgb,
+    IntoElement, MouseButton, MouseDownEvent, ObjectFit, RenderImage, SharedString, Window, div,
+    ease_out_quint, img, linear_color_stop, linear_gradient, prelude::*, px, rgb,
 };
 use gpui_component::{
     Root,
     button::{Button, ButtonVariants},
     input::Input,
-    menu::{ContextMenuExt, PopupMenuItem},
     scroll::ScrollableElement,
     tooltip::Tooltip,
 };
 
 pub(crate) use crate::theme::color;
+pub(crate) use menu::OpenMenu;
 pub(crate) use settings_page::SettingsTab;
 pub(crate) use stats_page::{StatsModel, StatsView, TopList};
 
@@ -43,6 +44,7 @@ pub(crate) const PLAYER_WIDTH: f32 = 340.0;
 /// Horizontal inset of everything in the main column.
 pub(crate) const PAGE_PAD: f32 = 32.0;
 const TOP_BAR_HEIGHT: f32 = 60.0;
+const SCROLL_EDGE: f32 = 18.0;
 const PLAYER_BREAKPOINT: f32 = 1100.0;
 const SCROLLBAR_ALLOWANCE: f32 = 12.0;
 const BACKDROP_HEIGHT: f32 = 400.0;
@@ -52,8 +54,13 @@ pub(crate) const DISPLAY_SIZE: f32 = 44.0;
 pub(crate) const HERO_TITLE_SIZE: f32 = 48.0;
 pub(crate) const SECTION_SIZE: f32 = 20.0;
 pub(crate) const CAPTION_SIZE: f32 = 11.0;
+/// Corner of popovers and dialogs drawn by gpui-component.
+pub(crate) const MENU_RADIUS: f32 = 12.0;
 
 const ICON_SIZE: f32 = 18.0;
+/// How far a heart grows when filled, and shrinks when cleared, as a share of its size.
+const HEART_POP: f32 = 0.35;
+const HEART_DIP: f32 = 0.2;
 const SEARCH_WIDTH: f32 = 340.0;
 const CONTROL_HEIGHT: f32 = 36.0;
 pub(crate) const PLAY_BUTTON: f32 = 52.0;
@@ -174,8 +181,8 @@ pub fn render(
         window.request_animation_frame();
     }
     let body = if app.lyrics_open {
-        let wide = width >= lyrics_stage::WIDE;
-        lyrics_stage::render(app, cover.clone(), wide, cx).into_any_element()
+        let height = f32::from(window.viewport_size().height);
+        lyrics_stage::render(app, cover.clone(), width, height, cx).into_any_element()
     } else {
         let page = match &app.page {
             Page::Settings => settings_page::render(app, layout, window, cx).into_any_element(),
@@ -207,7 +214,8 @@ pub fn render(
                     .child(enter(
                         ("page", app.page_epoch),
                         div().flex().flex_1().min_h_0().child(page),
-                    )),
+                    ))
+                    .when(page_scrolled(app), |column| column.child(scroll_edge())),
             )
             .when(player_visible, |layout| {
                 layout.child(player_panel::render(
@@ -226,8 +234,14 @@ pub fn render(
         .key_context("WispiePlayer")
         .track_focus(&app.focus)
         .on_action(cx.listener(|app, _: &TogglePlayback, window, cx| app.toggle(window, cx)))
-        .on_action(cx.listener(|app, _: &NextTrack, window, cx| app.next(window, cx)))
-        .on_action(cx.listener(|app, _: &PreviousTrack, window, cx| app.previous(window, cx)))
+        .on_action(cx.listener(|app, _: &NextTrack, window, cx| {
+            app.skip_pulse[1] += 1;
+            app.next(window, cx)
+        }))
+        .on_action(cx.listener(|app, _: &PreviousTrack, window, cx| {
+            app.skip_pulse[0] += 1;
+            app.previous(window, cx)
+        }))
         .on_action(cx.listener(|app, _: &FocusSearch, window, cx| {
             if matches!(app.page, Page::Settings | Page::Stats) {
                 app.navigate(Page::Library, window, cx);
@@ -242,6 +256,9 @@ pub fn render(
         .on_action(cx.listener(|app, _: &OpenFolder, _, cx| app.open_folder(cx)))
         .on_action(cx.listener(|app, _: &Refresh, _, cx| app.refresh(cx)))
         .on_action(cx.listener(|app, _: &CloseLyrics, window, cx| {
+            if app.close_menu(cx) {
+                return;
+            }
             if app.lyrics_open {
                 app.toggle_lyrics(window, cx);
             }
@@ -258,9 +275,15 @@ pub fn render(
                 .error
                 .clone()
                 .or_else(|| app.settings_error.clone()),
-            |layout, error| layout.child(banner(error).mx(px(PAGE_PAD)).my_2()),
+            |layout, error| {
+                layout.child(enter(
+                    "window-banner",
+                    banner(error).mx(px(PAGE_PAD)).my_2(),
+                ))
+            },
         )
         .child(transport::render(app, thumb, panel_shown, width, cx))
+        .children(menu::overlay(app, window, cx))
         .children(Root::render_dialog_layer(window, cx))
 }
 
@@ -315,6 +338,38 @@ fn top_bar(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                     ),
             )
         })
+}
+
+fn page_scrolled(app: &Desktop) -> bool {
+    let offset = match app.page {
+        Page::Home => app.home_scroll.offset(),
+        Page::Settings => app.settings_scroll.offset(),
+        Page::Stats => app.stats_scroll.offset(),
+        // Lists and grids keep the hard cut; only the open, card-led pages get the shade.
+        _ => return false,
+    };
+    offset.y < px(0.0)
+}
+
+/// Softens the cut where scrolled content meets the top bar; shown only once the page moves.
+fn scroll_edge() -> impl IntoElement {
+    let shade = rgb(color::frame());
+    div()
+        .absolute()
+        .top(px(TOP_BAR_HEIGHT))
+        .left_0()
+        .w_full()
+        .h(px(SCROLL_EDGE))
+        .bg(linear_gradient(
+            180.0,
+            linear_color_stop(gpui::Rgba { a: 0.55, ..shade }, 0.0),
+            linear_color_stop(gpui::Rgba { a: 0.0, ..shade }, 1.0),
+        ))
+        .with_animation(
+            "scroll-edge",
+            Animation::new(motion::SWAP).with_easing(ease_out_quint()),
+            |edge, delta| edge.opacity(delta),
+        )
 }
 
 /// A full-height block of the window, such as the lyrics stage.
@@ -610,29 +665,29 @@ fn folder_branch(app: &Desktop, path: &Path, indent: f32, cx: &Context<Desktop>)
 
     let remove_path = path.to_path_buf();
     let disabled = app.loading_library || app.loading_folder;
-    let app_handle = cx.entity().downgrade();
-    let sidebar_scroll = app.sidebar_scroll.clone();
     div()
         .id(SharedString::from(path.to_string_lossy().into_owned()))
         .flex()
         .flex_col()
         .flex_none()
-        .child(row.context_menu(move |menu, window, _| {
-            if !sidebar_scroll.bounds().contains(&window.mouse_position()) {
-                return menu;
-            }
-            let app_handle = app_handle.clone();
-            let remove_path = remove_path.clone();
-            menu.item(
-                PopupMenuItem::new(labels::REMOVE_FROM_LIBRARY)
-                    .disabled(disabled)
-                    .on_click(move |_, _, cx| {
-                        let _ = app_handle.update(cx, |app, cx| {
-                            app.remove_folder(remove_path.clone(), cx);
-                        });
-                    }),
-            )
-        }))
+        .child(row.on_mouse_down(
+            MouseButton::Right,
+            cx.listener(move |app, event: &MouseDownEvent, _, cx| {
+                let remove = remove_path.clone();
+                let entries = vec![menu::Entry::item(
+                    labels::REMOVE_FROM_LIBRARY,
+                    Some(Glyph::Hide),
+                    menu::Mark::disabled(disabled),
+                    move |app, _, cx| app.remove_folder(remove.clone(), cx),
+                )];
+                app.open_menu(
+                    menu::Host::Pointer(event.position),
+                    menu::WIDTH,
+                    entries,
+                    cx,
+                );
+            }),
+        ))
         .when(expanded, |branch| {
             let indent = (indent + FOLDER_INDENT).min(FOLDER_MAX_INDENT);
             branch.children(
@@ -702,14 +757,27 @@ fn nav_row_with(
         .flex()
         .items_center()
         .gap_3()
+        .relative()
         .rounded_lg()
         .cursor_pointer()
         .text_sm()
         .map(|row| {
             if selected {
-                row.bg(rgb(color::surface()))
-                    .text_color(rgb(color::TEXT))
-                    .font_weight(FontWeight::SEMIBOLD)
+                // Drawn as its own layer so the fill can fade onto a newly chosen row.
+                row.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .rounded_lg()
+                        .bg(rgb(color::surface()))
+                        .with_animation(
+                            "nav-fill",
+                            Animation::new(motion::SWAP).with_easing(ease_out_quint()),
+                            |fill, delta| fill.opacity(delta),
+                        ),
+                )
+                .text_color(rgb(color::TEXT))
+                .font_weight(FontWeight::SEMIBOLD)
             } else {
                 row.text_color(rgb(color::MUTED))
                     .font_weight(FontWeight::MEDIUM)
@@ -802,6 +870,100 @@ pub(crate) fn icon_button(id: &'static str, icon: Glyph, tooltip: &'static str) 
         .compact()
         .icon(glyph(icon))
         .tooltip(tooltip)
+}
+
+impl Desktop {
+    /// Flips a favourite from one of its hearts and replays that heart's pop. With
+    /// `mark_less`, a suggest-less track's press only lifts suggest less.
+    pub(crate) fn press_heart(
+        &mut self,
+        filename: String,
+        mark_less: bool,
+        cx: &mut Context<Desktop>,
+    ) {
+        let presses = self
+            .favorite_pop
+            .as_ref()
+            .map_or(0, |(_, presses)| *presses);
+        self.favorite_pop = Some((filename.clone(), presses + 1));
+        if mark_less && self.saved.suggest_less.contains(&filename) {
+            self.update_song_list(wispie_core::LibraryList::SuggestLess, filename, false, cx);
+            return;
+        }
+        let favorite = self.saved.favorites.contains(&filename);
+        self.update_song_list(wispie_core::LibraryList::Favorites, filename, !favorite, cx);
+    }
+}
+
+/// A heart toggle. It pops when filled and dips when cleared, only after its own press, so
+/// moving between tracks never sets it off.
+/// With `mark_less`, a suggest-less track shows a broken heart instead.
+pub(crate) fn heart(
+    app: &Desktop,
+    id: impl Into<ElementId>,
+    filename: &str,
+    edge: f32,
+    mark_less: bool,
+) -> gpui::Stateful<gpui::Div> {
+    let favorite = app.saved.favorites.contains(filename);
+    let less = mark_less && app.saved.suggest_less.contains(filename);
+    let enabled = app.can_edit_library();
+    let presses = app
+        .favorite_pop
+        .as_ref()
+        .filter(|(pressed, _)| pressed == filename)
+        .map(|(_, presses)| *presses);
+    let icon = (if less {
+        Glyph::BrokenHeart
+    } else if favorite {
+        Glyph::FavoriteFilled
+    } else {
+        Glyph::Favorite
+    })
+    .icon()
+    .size(px(ICON_SIZE))
+    .text_color(rgb(if favorite && !less {
+        color::accent_text()
+    } else if enabled {
+        color::MUTED
+    } else {
+        color::DIM
+    }));
+    let tooltip = if less {
+        labels::SUGGEST_MORE
+    } else if favorite {
+        labels::UNFAVORITE
+    } else {
+        labels::FAVORITE
+    };
+    div()
+        .id(id)
+        .size(px(edge))
+        .flex_none()
+        .rounded_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .tooltip(move |window, cx| Tooltip::new(tooltip).build(window, cx))
+        .when(enabled, |button| {
+            button
+                .cursor_pointer()
+                .hover(|button| button.bg(rgb(color::hover())))
+        })
+        .map(|button| match presses {
+            None => button.child(icon),
+            Some(presses) => {
+                let swing = if favorite { HEART_POP } else { -HEART_DIP };
+                button.child(icon.with_animation(
+                    ("heart", presses),
+                    Animation::new(motion::HEART).with_easing(ease_out_quint()),
+                    move |icon, delta| {
+                        let scale = 1.0 + swing * (delta * std::f32::consts::PI).sin();
+                        icon.size(px(ICON_SIZE * scale))
+                    },
+                ))
+            }
+        })
 }
 
 /// The accent play button every collection header leads with.
@@ -920,13 +1082,17 @@ pub(crate) fn section_title(title: &'static str) -> gpui::Div {
 }
 
 pub(crate) fn artwork(cover: Option<Arc<RenderImage>>, edge: f32, placeholder: Glyph) -> gpui::Div {
-    // Images ignore their parent's clip, so the corner goes on both.
-    let radius = px((edge * 0.06).clamp(4.0, 10.0));
-    cover_frame(cover, edge, radius, placeholder)
+    cover_frame(cover, edge, art_radius(edge), placeholder)
+}
+
+/// Corner of square artwork; overlays on a cover reuse it so their corners line up.
+pub(crate) fn art_radius(edge: f32) -> gpui::Pixels {
+    px((edge * 0.06).clamp(4.0, 10.0))
 }
 
 /// Artists are drawn round, so a glance tells them apart from albums.
 pub(crate) fn portrait(cover: Option<Arc<RenderImage>>, edge: f32) -> gpui::Div {
+    // Images ignore their parent's clip, so the corner goes on both the frame and the image.
     cover_frame(cover, edge, px(edge / 2.0), Glyph::Artist)
 }
 

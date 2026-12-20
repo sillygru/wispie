@@ -183,6 +183,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get desktopSuggestLess => 'Suggest less';
 
   @override
+  String get desktopSuggestMore => 'Suggest more';
+
+  @override
   String get desktopDeleteTrack => 'Delete';
 
   @override

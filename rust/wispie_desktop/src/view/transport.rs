@@ -1,17 +1,23 @@
-use gpui::{Context, FontWeight, IntoElement, MouseButton, RenderImage, div, prelude::*, px, rgb};
-use gpui_component::{Disableable, Sizable, button::Button, slider::Slider, tooltip::Tooltip};
+use gpui::{
+    Animation, AnimationExt, Context, FontWeight, IntoElement, MouseButton, RenderImage, div,
+    ease_out_quint, prelude::*, px, rgb,
+};
+use gpui_component::{button::Button, slider::Slider, tooltip::Tooltip};
 use std::sync::Arc;
 
-use wispie_core::LibraryList;
-
-use super::{Desktop, Glyph, artwork, color, icon_button, labels, link, time_label};
-use crate::{Page, library::title};
+use super::{Desktop, Glyph, artwork, color, heart, icon_button, labels, link, time_label};
+use crate::{Page, library::title, theme::motion};
 
 const TRANSPORT_THUMB: f32 = 56.0;
-const TRANSPORT_HEIGHT: f32 = 88.0;
+pub(super) const TRANSPORT_HEIGHT: f32 = 88.0;
 const PLAY_SIZE: f32 = 44.0;
 const PLAY_ICON: f32 = 20.0;
 const SKIP_SIZE: f32 = 36.0;
+const SKIP_ICON: f32 = 18.0;
+/// How far a skip arrow travels on a press.
+const SKIP_NUDGE: f32 = 4.0;
+/// Size the play glyph starts from when it swaps, as a share of its rest size.
+const PLAY_POP: f32 = 0.6;
 const TIME_WIDTH: f32 = 44.0;
 const SEEK_MAX_WIDTH: f32 = 620.0;
 const VOLUME_WIDTH: f32 = 104.0;
@@ -76,23 +82,18 @@ pub fn render(
                                 .text_sm()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(rgb(color::TEXT))
-                                .map(|line| {
-                                    let name =
-                                        current.map_or(labels::NOTHING_PLAYING, title).to_owned();
-                                    match album_key {
-                                        Some(key) => {
-                                            line.child(link("transport-title", name).on_click(
-                                                cx.listener(move |app, _, window, cx| {
-                                                    app.navigate(
-                                                        Page::Album(key.clone()),
-                                                        window,
-                                                        cx,
-                                                    )
-                                                }),
-                                            ))
-                                        }
-                                        None => line.child(name),
-                                    }
+                                .map(|line| match current {
+                                    Some(track) => line.child(
+                                        link("transport-title", title(track).to_owned())
+                                            .tooltip(|window, cx| {
+                                                Tooltip::new(labels::FULL_SCREEN_LYRICS)
+                                                    .build(window, cx)
+                                            })
+                                            .on_click(cx.listener(|app, _, window, cx| {
+                                                app.toggle_lyrics(window, cx)
+                                            })),
+                                    ),
+                                    None => line.child(labels::NOTHING_PLAYING),
                                 }),
                         )
                         .when_some(current, |label, track| {
@@ -184,43 +185,115 @@ pub fn render(
 fn playback_controls(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
     let playback = &app.playback;
     let playing = playback.playing();
+    let can_play = playback.current().is_some() || !app.visible.is_empty();
+    let shade = rgb(color::TEXT);
+    let play = div()
+        .id("play-pause")
+        .size(px(PLAY_SIZE))
+        .flex_none()
+        .rounded_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .bg(shade)
+        .tooltip(move |window, cx| {
+            Tooltip::new(if playing { labels::PAUSE } else { labels::PLAY }).build(window, cx)
+        })
+        .map(|button| {
+            if can_play {
+                button
+                    .cursor_pointer()
+                    .hover(|button| button.bg(gpui::Rgba { a: 0.88, ..shade }))
+                    .active(|button| button.bg(gpui::Rgba { a: 0.72, ..shade }))
+                    .on_click(cx.listener(|app, _, window, cx| app.toggle(window, cx)))
+            } else {
+                button.opacity(0.4)
+            }
+        })
+        .child(
+            (if playing { Glyph::Pause } else { Glyph::Play })
+                .icon()
+                .size(px(PLAY_ICON))
+                .text_color(rgb(color::frame()))
+                // Keyed on the state, so each switch pops the new glyph in.
+                .with_animation(
+                    ("play-glyph", playing as usize),
+                    Animation::new(motion::SWAP).with_easing(ease_out_quint()),
+                    |icon, delta| {
+                        icon.opacity(delta)
+                            .size(px(PLAY_ICON * (PLAY_POP + (1.0 - PLAY_POP) * delta)))
+                    },
+                ),
+        );
+    let can_previous = playback.current.is_some_and(|index| index > 0);
+    let can_next = playback
+        .current
+        .is_some_and(|index| index + 1 < playback.queue.len());
     div()
         .flex()
         .items_center()
         .gap_6()
         .child(
-            icon_button("previous", Glyph::Previous, labels::PREVIOUS)
-                .with_size(px(SKIP_SIZE))
-                .rounded_full()
-                .disabled(!playback.current.is_some_and(|index| index > 0))
-                .on_click(cx.listener(|app, _, window, cx| app.previous(window, cx))),
+            skip_button(app, false, can_previous).when(can_previous, |button| {
+                button.on_click(cx.listener(|app, _, window, cx| {
+                    app.skip_pulse[0] += 1;
+                    app.previous(window, cx)
+                }))
+            }),
         )
-        .child(
-            Button::new("play-pause")
-                .with_size(px(PLAY_SIZE))
-                .rounded_full()
-                .bg(rgb(color::TEXT))
-                .text_color(rgb(color::frame()))
-                .icon(
-                    (if playing { Glyph::Pause } else { Glyph::Play })
-                        .icon()
-                        .size(px(PLAY_ICON)),
-                )
-                .tooltip(if playing { labels::PAUSE } else { labels::PLAY })
-                .disabled(playback.current().is_none() && app.visible.is_empty())
-                .on_click(cx.listener(|app, _, window, cx| app.toggle(window, cx))),
-        )
-        .child(
-            icon_button("next", Glyph::Next, labels::NEXT)
-                .with_size(px(SKIP_SIZE))
-                .rounded_full()
-                .disabled(
-                    !playback
-                        .current
-                        .is_some_and(|index| index + 1 < playback.queue.len()),
-                )
-                .on_click(cx.listener(|app, _, window, cx| app.next(window, cx))),
-        )
+        .child(play)
+        .child(skip_button(app, true, can_next).when(can_next, |button| {
+            button.on_click(cx.listener(|app, _, window, cx| {
+                app.skip_pulse[1] += 1;
+                app.next(window, cx)
+            }))
+        }))
+}
+
+/// Previous or next; the arrow nudges the way it skips on every press.
+fn skip_button(app: &Desktop, next: bool, enabled: bool) -> gpui::Stateful<gpui::Div> {
+    let (id, glyph, tooltip) = if next {
+        ("next", Glyph::Next, labels::NEXT)
+    } else {
+        ("previous", Glyph::Previous, labels::PREVIOUS)
+    };
+    let presses = app.skip_pulse[next as usize];
+    let direction = if next { 1.0 } else { -1.0 };
+    let icon = glyph
+        .icon()
+        .size(px(SKIP_ICON))
+        .relative()
+        .text_color(rgb(if enabled { color::TEXT } else { color::DIM }));
+    div()
+        .id(id)
+        .size(px(SKIP_SIZE))
+        .flex_none()
+        .rounded_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .tooltip(move |window, cx| Tooltip::new(tooltip).build(window, cx))
+        .when(enabled, |button| {
+            button
+                .cursor_pointer()
+                .hover(|button| button.bg(rgb(color::hover())))
+                .active(|button| button.bg(rgb(color::raised())))
+        })
+        .map(|button| {
+            // Nothing animates until the first press, so launch draws the arrows at rest.
+            if presses == 0 {
+                button.child(icon)
+            } else {
+                button.child(icon.with_animation(
+                    (id, presses),
+                    Animation::new(motion::NUDGE).with_easing(ease_out_quint()),
+                    move |icon, delta| {
+                        let travel = (delta * std::f32::consts::PI).sin();
+                        icon.left(px(direction * SKIP_NUDGE * travel))
+                    },
+                ))
+            }
+        })
 }
 
 fn timeline(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
@@ -290,34 +363,20 @@ fn mute_button(app: &Desktop, cx: &Context<Desktop>) -> Button {
 }
 
 /// Heart for the playing track; tracks from a browsed folder are not in the library.
-fn favorite_button(app: &Desktop, cx: &Context<Desktop>) -> Option<Button> {
+fn favorite_button(app: &Desktop, cx: &Context<Desktop>) -> Option<gpui::Stateful<gpui::Div>> {
     let track = app
         .playback
         .current()
         .filter(|_| !app.playback.external_queue)?;
-    let favorite = app.saved.favorites.contains(&track.filename);
     let filename = track.filename.clone();
     Some(
-        icon_button(
-            "now-playing-favorite",
-            if favorite {
-                Glyph::FavoriteFilled
-            } else {
-                Glyph::Favorite
+        heart(app, "now-playing-favorite", &filename, FAVORITE_SLOT, false).when(
+            app.can_edit_library(),
+            |button| {
+                button.on_click(
+                    cx.listener(move |app, _, _, cx| app.press_heart(filename.clone(), false, cx)),
+                )
             },
-            if favorite {
-                labels::UNFAVORITE
-            } else {
-                labels::FAVORITE
-            },
-        )
-        .flex_none()
-        .when(favorite, |button| {
-            button.text_color(rgb(color::accent_text()))
-        })
-        .disabled(!app.can_edit_library())
-        .on_click(cx.listener(move |app, _, _, cx| {
-            app.update_song_list(LibraryList::Favorites, filename.clone(), !favorite, cx);
-        })),
+        ),
     )
 }

@@ -228,6 +228,10 @@
   "@desktopSuggestLess": {
     "description": "Desktop song menu toggle that reduces a track’s weight in Smart Shuffle."
   },
+  "desktopSuggestMore": "Suggest more",
+  "@desktopSuggestMore": {
+    "description": "Tooltip on the broken heart in a desktop song row for a suggest-less track; clicking it returns the track to its normal Smart Shuffle weight."
+  },
   "desktopDeleteTrack": "Delete",
   "@desktopDeleteTrack": {
     "description": "Desktop song menu and confirmation action that permanently deletes the selected music file."

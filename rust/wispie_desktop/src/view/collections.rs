@@ -3,7 +3,8 @@
 use std::{ops::Range, rc::Rc};
 
 use gpui::{
-    AnyElement, Context, FontWeight, IntoElement, Window, div, prelude::*, px, rgb, uniform_list,
+    Animation, AnimationExt, AnyElement, Context, FontWeight, IntoElement, Window, div, prelude::*,
+    px, rgb, uniform_list,
 };
 use gpui_component::scroll::ScrollableElement;
 
@@ -11,11 +12,22 @@ use super::{
     DISPLAY_SIZE, Desktop, GRID_GAP, Glyph, Layout, PAGE_PAD, album_count, artwork, color, labels,
     page_title, panel_empty, play_button, portrait, track_count,
 };
-use crate::{Page, artwork::Size};
+use crate::{Page, artwork::Size, theme::motion};
 
 /// Title and byline under a card's cover.
 const CARD_TEXT: f32 = 46.0;
 const CARD_PLAY: f32 = 44.0;
+/// Where the hover play button rests above the cover's bottom edge, and how far it rises.
+const PLAY_REST: f32 = 8.0;
+const PLAY_RISE: f32 = 6.0;
+
+fn ease_out(t: f32) -> f32 {
+    1.0 - (1.0 - t).powi(5)
+}
+
+fn ease_in_out(t: f32) -> f32 {
+    t * t * (3.0 - 2.0 * t)
+}
 
 pub fn albums(app: &mut Desktop, layout: Layout, cx: &mut Context<Desktop>) -> AnyElement {
     let query = app.search.read(cx).value().trim().to_lowercase();
@@ -176,10 +188,12 @@ pub(crate) fn album_card(
     card_shell(
         ("album-card", position),
         artwork(cover, width, Glyph::Album).shadow_lg(),
-        title,
-        artist,
+        CardText {
+            title,
+            byline: artist,
+            round: false,
+        },
         width,
-        false,
         Some(play_button(
             ("album-play", position),
             CARD_PLAY,
@@ -189,6 +203,8 @@ pub(crate) fn album_card(
                 app.play_library(&tracks, window, cx);
             }),
         )),
+        app,
+        cx,
     )
     .on_click(
         cx.listener(move |app, _, window, cx| app.navigate(Page::Album(key.clone()), window, cx)),
@@ -216,11 +232,15 @@ pub(crate) fn artist_card(
     card_shell(
         ("artist-card", position),
         portrait(cover, width).shadow_lg(),
-        name,
-        meta,
+        CardText {
+            title: name,
+            byline: meta,
+            round: true,
+        },
         width,
-        true,
         None,
+        app,
+        cx,
     )
     .on_click(
         cx.listener(move |app, _, window, cx| app.navigate(Page::Artist(key.clone()), window, cx)),
@@ -228,21 +248,53 @@ pub(crate) fn artist_card(
     .into_any_element()
 }
 
+/// What a card prints under its cover; `round` marks an artist portrait.
+pub(crate) struct CardText {
+    pub title: String,
+    pub byline: String,
+    pub round: bool,
+}
+
 pub(crate) fn card_shell(
     id: impl Into<gpui::ElementId>,
     art: gpui::Div,
-    title: String,
-    byline: String,
+    text: CardText,
     width: f32,
-    centered: bool,
     play: Option<gpui::Stateful<gpui::Div>>,
+    app: &Desktop,
+    cx: &Context<Desktop>,
 ) -> gpui::Stateful<gpui::Div> {
+    let CardText {
+        title,
+        byline,
+        round: centered,
+    } = text;
     let line = move |text: String| {
         div()
             .w(px(width))
             .truncate()
             .when(centered, |line| line.text_center())
             .child(text)
+    };
+    let id = id.into();
+    let hovered = app.hovered_card.as_ref() == Some(&id);
+    // A card the pointer just left plays its hover pose backwards; the epoch replays it.
+    let leaving = app
+        .card_leaving
+        .as_ref()
+        .filter(|(left, _)| !hovered && *left == id)
+        .map(|(_, epoch)| *epoch);
+    let hover_id = id.clone();
+    let radius = if centered {
+        px(width / 2.0)
+    } else {
+        super::art_radius(width)
+    };
+    let shade = rgb(color::frame());
+    let pose = match (hovered, leaving) {
+        (true, _) => Some(("card-veil", "card-play", 0, false)),
+        (false, Some(epoch)) => Some(("card-veil-out", "card-play-out", epoch, true)),
+        (false, None) => None,
     };
     div()
         .id(id)
@@ -251,43 +303,64 @@ pub(crate) fn card_shell(
         .flex()
         .flex_col()
         .gap_2p5()
-        .group("card")
         .cursor_pointer()
-        .child(
-            div()
-                .relative()
-                .child(art)
+        // Only the cards entering or leaving hover re-render into a new pose.
+        .on_hover(cx.listener(move |app, hovered: &bool, _, cx| {
+            if *hovered {
+                if app.hovered_card.as_ref() != Some(&hover_id) {
+                    app.hovered_card = Some(hover_id.clone());
+                    cx.notify();
+                }
+            } else if app.hovered_card.as_ref() == Some(&hover_id) {
+                app.hovered_card = None;
+                app.card_hover_epoch = app.card_hover_epoch.wrapping_add(1);
+                app.card_leaving = Some((hover_id.clone(), app.card_hover_epoch));
+                cx.notify();
+            }
+        }))
+        .child(div().relative().child(art).when_some(
+            pose,
+            |art, (veil_id, play_id, epoch, out)| {
+                let (duration, easing): (_, fn(f32) -> f32) = if out {
+                    (motion::HOVER_OUT, ease_in_out)
+                } else {
+                    (motion::SWAP, ease_out)
+                };
+                let shown = move |delta: f32| if out { 1.0 - delta } else { delta };
                 // Lifts slightly on hover by dimming everything else instead of moving.
-                .child(
+                art.child(
                     div()
                         .absolute()
                         .top_0()
                         .left_0()
                         .size_full()
-                        .rounded_lg()
-                        .bg(gpui::Rgba {
-                            a: 0.0,
-                            ..rgb(color::frame())
-                        })
-                        .group_hover("card", |veil| {
-                            veil.bg(gpui::Rgba {
-                                a: 0.18,
-                                ..rgb(color::frame())
-                            })
-                        }),
+                        .rounded(radius)
+                        .bg(gpui::Rgba { a: 0.18, ..shade })
+                        .with_animation(
+                            (veil_id, epoch),
+                            Animation::new(duration).with_easing(easing),
+                            move |veil, delta| veil.opacity(shown(delta)),
+                        ),
                 )
                 .when_some(play, |art, play| {
                     art.child(
                         div()
                             .absolute()
                             .right_2()
-                            .bottom_2()
-                            .invisible()
-                            .group_hover("card", |slot| slot.visible())
-                            .child(play.shadow_lg()),
+                            .child(play.shadow_lg())
+                            .with_animation(
+                                (play_id, epoch),
+                                Animation::new(duration).with_easing(easing),
+                                move |slot, delta| {
+                                    let shown = shown(delta);
+                                    slot.opacity(shown)
+                                        .bottom(px(PLAY_REST - PLAY_RISE * (1.0 - shown)))
+                                },
+                            ),
                     )
-                }),
-        )
+                })
+            },
+        ))
         .child(
             div()
                 .flex()

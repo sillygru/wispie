@@ -441,6 +441,12 @@ abstract class AppLocalizations {
   /// **'Suggest less'**
   String get desktopSuggestLess;
 
+  /// Tooltip on the broken heart in a desktop song row for a suggest-less track; clicking it returns the track to its normal Smart Shuffle weight.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggest more'**
+  String get desktopSuggestMore;
+
   /// Desktop song menu and confirmation action that permanently deletes the selected music file.
   ///
   /// In en, this message translates to:
