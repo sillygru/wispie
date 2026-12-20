@@ -7040,5 +7040,33 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get recommendationMixArtistMixDescription =>
-      'A collection of tracks from your favorite artist.';
+      'An artist you love, plus the ones you play alongside them.';
+
+  @override
+  String get recommendationMixOnRepeat => 'On Repeat';
+
+  @override
+  String get recommendationMixOnRepeatDescription =>
+      'The songs you keep coming back to lately.';
+
+  @override
+  String get recommendationMixDeepCuts => 'Deep Cuts';
+
+  @override
+  String get recommendationMixDeepCutsDescription =>
+      'Songs you haven\'t played yet that fit your taste.';
+
+  @override
+  String get recommendationMixRightNow => 'Right Now';
+
+  @override
+  String get recommendationMixRightNowDescription =>
+      'Picked for what you usually play at this time of day.';
+
+  @override
+  String get recommendationMixKeepGoing => 'Keep Going';
+
+  @override
+  String get recommendationMixKeepGoingDescription =>
+      'More like what you played last.';
 }

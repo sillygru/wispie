@@ -8995,8 +8995,40 @@
   "@recommendationMixArtistMix": {
     "description": "Name a generated Artist Mix mix is saved under when it is first created; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name."
   },
-  "recommendationMixArtistMixDescription": "A collection of tracks from your favorite artist.",
+  "recommendationMixArtistMixDescription": "An artist you love, plus the ones you play alongside them.",
   "@recommendationMixArtistMixDescription": {
-    "description": "Description saved with a new Artist Mix mix, shown under its name on Home."
+    "description": "Description saved with a new Artist Mix mix, shown under its name on Home. The mix centers on one artist and mixes in related artists."
+  },
+  "recommendationMixOnRepeat": "On Repeat",
+  "@recommendationMixOnRepeat": {
+    "description": "Name a generated On Repeat mix (the songs played most over the last few weeks) is saved under; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name."
+  },
+  "recommendationMixOnRepeatDescription": "The songs you keep coming back to lately.",
+  "@recommendationMixOnRepeatDescription": {
+    "description": "Description saved with the On Repeat mix, shown under its name on Home."
+  },
+  "recommendationMixDeepCuts": "Deep Cuts",
+  "@recommendationMixDeepCuts": {
+    "description": "Name a generated Deep Cuts mix (library songs never played that sit close to the listener's taste) is saved under; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name."
+  },
+  "recommendationMixDeepCutsDescription": "Songs you haven't played yet that fit your taste.",
+  "@recommendationMixDeepCutsDescription": {
+    "description": "Description saved with the Deep Cuts mix, shown under its name on Home."
+  },
+  "recommendationMixRightNow": "Right Now",
+  "@recommendationMixRightNow": {
+    "description": "Name a generated Right Now mix (songs the listener tends to play at the current time of day; rebuilt as the day moves on) is saved under; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name."
+  },
+  "recommendationMixRightNowDescription": "Picked for what you usually play at this time of day.",
+  "@recommendationMixRightNowDescription": {
+    "description": "Description saved with the Right Now mix, shown under its name on Home."
+  },
+  "recommendationMixKeepGoing": "Keep Going",
+  "@recommendationMixKeepGoing": {
+    "description": "Name a generated Keep Going mix (songs similar to the listener's latest listening session) is saved under; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name."
+  },
+  "recommendationMixKeepGoingDescription": "More like what you played last.",
+  "@recommendationMixKeepGoingDescription": {
+    "description": "Description saved with the Keep Going mix, shown under its name on Home."
   }
 }

@@ -170,7 +170,7 @@ impl Library {
             .collect();
         // Only its presence matters once a taste snapshot is supplied.
         request["weights"] = json!({});
-        request["taste"] = self.shuffle_taste(now, &metadata)?;
+        request["taste"] = self.shuffle_taste(now, &metadata, false)?;
         request["familiarity"] = json!(familiarity.clamp(0.0, 1.0));
         request["favoriteMultiplier"] = json!(1.2);
         request["suggestLessMultiplier"] = json!(0.2);

@@ -359,6 +359,18 @@ fn mix_labels() -> HashMap<String, MixLabel> {
                 Recommendation::ArtistMix => {
                     (labels::MIX_ARTIST_MIX, labels::MIX_ARTIST_MIX_DESCRIPTION)
                 }
+                Recommendation::OnRepeat => {
+                    (labels::MIX_ON_REPEAT, labels::MIX_ON_REPEAT_DESCRIPTION)
+                }
+                Recommendation::DeepCuts => {
+                    (labels::MIX_DEEP_CUTS, labels::MIX_DEEP_CUTS_DESCRIPTION)
+                }
+                Recommendation::RightNow => {
+                    (labels::MIX_RIGHT_NOW, labels::MIX_RIGHT_NOW_DESCRIPTION)
+                }
+                Recommendation::KeepGoing => {
+                    (labels::MIX_KEEP_GOING, labels::MIX_KEEP_GOING_DESCRIPTION)
+                }
             };
             (
                 kind.id().to_owned(),

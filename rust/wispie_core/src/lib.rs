@@ -84,9 +84,7 @@ pub use insights::{
     InsightsTrendPoint, ListeningInsights,
 };
 pub use palette::cover_accent;
-pub use recommendations::{
-    Recommendation, RecommendationListen, RecommendationRefresh, RecommendationTrack,
-};
+pub use recommendations::{Recommendation, RecommendationRefresh};
 
 pub use scan::{
     browse_audio_folder, browse_audio_folder_excluding, browse_audio_folder_with_directories,
@@ -103,7 +101,7 @@ use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Bumped only when an existing request field or event key changes meaning.
-pub const ABI_VERSION: u32 = 10;
+pub const ABI_VERSION: u32 = 11;
 
 pub static CANCEL: AtomicBool = AtomicBool::new(false);
 
@@ -519,9 +517,6 @@ fn dispatch(
         }
         "sync_checkpoint" => {
             sync_checkpoint::run(payload).map(|result| emitter.emit(Emit::Json(result)))
-        }
-        "recommendations" => {
-            recommendations::run(payload).map(|result| emitter.emit(Emit::Json(result)))
         }
         "remembered_order" => {
             emitter.emit(Emit::Json(remembered_order::reorder(&payload)));

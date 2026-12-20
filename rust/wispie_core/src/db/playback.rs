@@ -8,7 +8,7 @@ use crate::listening::known_artist;
 pub(super) const TASTE_SQL: &str =
     "SELECT song_filename, timestamp, play_ratio, duration_played, total_length,
             session_id, source, origin, entry, exit, start_position, end_position,
-            track_length, seek_count, seek_forward, seek_back, pause_count, tz_offset
+            track_length, seek_count, seek_forward, seek_back, pause_count, tz_offset, artist
      FROM playevent WHERE timestamp >= ? ORDER BY session_id, timestamp";
 
 pub(super) fn run(payload: &Value) -> Result<Value, String> {

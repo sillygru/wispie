@@ -104,7 +104,7 @@ impl Library {
                     ..TrackInfo::default()
                 });
         }
-        let snapshot = self.shuffle_taste(now, &metadata)?;
+        let snapshot = self.shuffle_taste(now, &metadata, false)?;
         let history_limit = if settings.anti_repeat_enabled { 200 } else { 0 };
         let history = if history_limit > 0 {
             let latest = read_rows(
@@ -224,6 +224,7 @@ impl Library {
         &self,
         now: f64,
         metadata: &HashMap<String, TrackInfo>,
+        columnar: bool,
     ) -> Result<Value, String> {
         let mut files = HashMap::new();
         let mut sessions = HashMap::new();
@@ -257,10 +258,14 @@ impl Library {
             };
             let file = *files.entry(filename.to_owned()).or_insert_with(|| {
                 inputs.filenames.push(filename.to_owned());
+                // A song no longer in the library still knows its artist from the play
+                // itself, so a removed or renamed file keeps teaching artist taste.
                 inputs.artists.push(
                     metadata
                         .get(filename)
                         .map(|track| track.artist.clone())
+                        .filter(|artist| !artist.trim().is_empty())
+                        .or_else(|| row["artist"].as_str().map(str::to_owned))
                         .unwrap_or_default(),
                 );
                 inputs.filenames.len() - 1
@@ -275,7 +280,7 @@ impl Library {
                 .events
                 .push(Event::from_row(&row, file, session, timestamp));
         }
-        Ok(taste::build(inputs, false))
+        Ok(taste::build(inputs, columnar))
     }
 }
 

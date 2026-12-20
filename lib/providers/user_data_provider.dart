@@ -1145,6 +1145,10 @@ class UserDataNotifier extends Notifier<UserDataState> {
     'forgotten_favorites',
     'quick_refresh',
     'artist_mix',
+    'on_repeat',
+    'deep_cuts',
+    'right_now',
+    'keep_going',
   };
 
   /// Names and descriptions a mix is first saved with, in the app's language.
@@ -1180,6 +1184,22 @@ class UserDataNotifier extends Notifier<UserDataState> {
       'artist_mix': (
         title: l10n.recommendationMixArtistMix,
         description: l10n.recommendationMixArtistMixDescription,
+      ),
+      'on_repeat': (
+        title: l10n.recommendationMixOnRepeat,
+        description: l10n.recommendationMixOnRepeatDescription,
+      ),
+      'deep_cuts': (
+        title: l10n.recommendationMixDeepCuts,
+        description: l10n.recommendationMixDeepCutsDescription,
+      ),
+      'right_now': (
+        title: l10n.recommendationMixRightNow,
+        description: l10n.recommendationMixRightNowDescription,
+      ),
+      'keep_going': (
+        title: l10n.recommendationMixKeepGoing,
+        description: l10n.recommendationMixKeepGoingDescription,
       ),
     };
   }

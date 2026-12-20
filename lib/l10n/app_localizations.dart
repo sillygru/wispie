@@ -11626,11 +11626,59 @@ abstract class AppLocalizations {
   /// **'Artist Mix'**
   String get recommendationMixArtistMix;
 
-  /// Description saved with a new Artist Mix mix, shown under its name on Home.
+  /// Description saved with a new Artist Mix mix, shown under its name on Home. The mix centers on one artist and mixes in related artists.
   ///
   /// In en, this message translates to:
-  /// **'A collection of tracks from your favorite artist.'**
+  /// **'An artist you love, plus the ones you play alongside them.'**
   String get recommendationMixArtistMixDescription;
+
+  /// Name a generated On Repeat mix (the songs played most over the last few weeks) is saved under; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name.
+  ///
+  /// In en, this message translates to:
+  /// **'On Repeat'**
+  String get recommendationMixOnRepeat;
+
+  /// Description saved with the On Repeat mix, shown under its name on Home.
+  ///
+  /// In en, this message translates to:
+  /// **'The songs you keep coming back to lately.'**
+  String get recommendationMixOnRepeatDescription;
+
+  /// Name a generated Deep Cuts mix (library songs never played that sit close to the listener's taste) is saved under; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name.
+  ///
+  /// In en, this message translates to:
+  /// **'Deep Cuts'**
+  String get recommendationMixDeepCuts;
+
+  /// Description saved with the Deep Cuts mix, shown under its name on Home.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs you haven\'t played yet that fit your taste.'**
+  String get recommendationMixDeepCutsDescription;
+
+  /// Name a generated Right Now mix (songs the listener tends to play at the current time of day; rebuilt as the day moves on) is saved under; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name.
+  ///
+  /// In en, this message translates to:
+  /// **'Right Now'**
+  String get recommendationMixRightNow;
+
+  /// Description saved with the Right Now mix, shown under its name on Home.
+  ///
+  /// In en, this message translates to:
+  /// **'Picked for what you usually play at this time of day.'**
+  String get recommendationMixRightNowDescription;
+
+  /// Name a generated Keep Going mix (songs similar to the listener's latest listening session) is saved under; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name.
+  ///
+  /// In en, this message translates to:
+  /// **'Keep Going'**
+  String get recommendationMixKeepGoing;
+
+  /// Description saved with the Keep Going mix, shown under its name on Home.
+  ///
+  /// In en, this message translates to:
+  /// **'More like what you played last.'**
+  String get recommendationMixKeepGoingDescription;
 }
 
 class _AppLocalizationsDelegate
