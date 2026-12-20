@@ -13,14 +13,14 @@ use super::{
 use crate::{artwork::Size, settings::PlaylistPlace, shuffle::DISCOVERY_DIVISIONS};
 
 const PANE_MAX_WIDTH: f32 = 680.0;
-const RAIL_WIDTH: f32 = 248.0;
+const RAIL_WIDTH: f32 = 264.0;
 /// Below this content width the rail folds into a row of chips above the pane.
 const STACK_BREAKPOINT: f32 = 820.0;
 const RAIL_TILE: f32 = 36.0;
 const HERO_TILE: f32 = 64.0;
 const HERO_TITLE: f32 = 30.0;
 const READOUT_SIZE: f32 = 24.0;
-const STAT_SIZE: f32 = 30.0;
+const STAT_SIZE: f32 = 32.0;
 const ROW_GAP: f32 = 2.0;
 const FOLDER_TILE: f32 = 40.0;
 const PLAYLIST_THUMB: f32 = 36.0;
@@ -272,7 +272,9 @@ fn hero(tab: SettingsTab) -> gpui::Div {
 /// Rows that read as one block; the hairline gaps between them are the canvas showing
 /// through, not drawn lines.
 fn group(rows: Vec<AnyElement>) -> AnyElement {
+    // Clipping drops a block's minimum height, so without flex_none the pane squeezes it.
     div()
+        .flex_none()
         .flex()
         .flex_col()
         .gap(px(ROW_GAP))
@@ -581,6 +583,7 @@ fn library_pane(app: &Desktop, cx: &Context<Desktop>) -> Vec<AnyElement> {
     ];
     // The first figure is the one solid accent block; the rest sit on the sidebar tone.
     let summary = div()
+        .flex_none()
         .flex()
         .gap(px(ROW_GAP))
         .rounded_xl()
@@ -595,10 +598,11 @@ fn library_pane(app: &Desktop, cx: &Context<Desktop>) -> Vec<AnyElement> {
                         .flex_1()
                         .min_w_0()
                         .px_5()
-                        .py_4()
+                        .pt_5()
+                        .pb_4()
                         .flex()
                         .flex_col()
-                        .gap_0p5()
+                        .gap_1()
                         .bg(rgb(if lead {
                             color::accent()
                         } else {
@@ -607,13 +611,15 @@ fn library_pane(app: &Desktop, cx: &Context<Desktop>) -> Vec<AnyElement> {
                         .child(
                             div()
                                 .text_size(px(STAT_SIZE))
+                                .line_height(gpui::relative(1.0))
                                 .font_weight(FontWeight::EXTRA_BOLD)
                                 .text_color(rgb(if lead { color::ink() } else { color::TEXT }))
                                 .child(value.to_string()),
                         )
                         .child(
                             div()
-                                .text_xs()
+                                .truncate()
+                                .text_sm()
                                 .font_weight(FontWeight::SEMIBOLD)
                                 .text_color(rgb(if lead { color::ink() } else { color::MUTED }))
                                 .child(label),
@@ -621,28 +627,11 @@ fn library_pane(app: &Desktop, cx: &Context<Desktop>) -> Vec<AnyElement> {
                 }),
         );
 
-    let actions = div()
-        .flex()
-        .gap_2()
-        .child(
-            pill_button(
-                "settings-open-folder",
-                Glyph::FolderAdd,
-                labels::OPEN_FOLDER,
-                true,
-            )
-            .when(busy, |button| button.opacity(0.5))
-            .when(!busy, |button| {
-                button.on_click(cx.listener(|app, _, _, cx| app.open_folder(cx)))
-            }),
-        )
-        .child(
-            pill_button("settings-refresh", Glyph::Refresh, labels::RELOAD, false)
-                .when(busy, |button| button.opacity(0.5))
-                .when(!busy, |button| {
-                    button.on_click(cx.listener(|app, _, _, cx| app.refresh(cx)))
-                }),
-        )
+    let actions = pill_button("settings-refresh", Glyph::Refresh, labels::RELOAD, false)
+        .when(busy, |button| button.opacity(0.5))
+        .when(!busy, |button| {
+            button.on_click(cx.listener(|app, _, _, cx| app.refresh(cx)))
+        })
         .into_any_element();
 
     let mut folders: Vec<AnyElement> = Vec::new();
@@ -724,6 +713,42 @@ fn library_pane(app: &Desktop, cx: &Context<Desktop>) -> Vec<AnyElement> {
                 .into_any_element(),
         );
     }
+
+    // Adding a folder closes the list it adds to, so it reads as the list's next row.
+    folders.push(
+        row()
+            .id("settings-open-folder")
+            .py_3()
+            .flex()
+            .items_center()
+            .gap_4()
+            .child(
+                div()
+                    .size(px(FOLDER_TILE))
+                    .flex_none()
+                    .rounded_lg()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .bg(rgb(color::accent()))
+                    .child(glyph(Glyph::FolderAdd).text_color(rgb(color::ink()))),
+            )
+            .child(
+                div()
+                    .font_weight(FontWeight::SEMIBOLD)
+                    .child(labels::OPEN_FOLDER),
+            )
+            .map(|item| {
+                if busy {
+                    item.opacity(0.5)
+                } else {
+                    item.cursor_pointer()
+                        .hover(|item| item.bg(rgb(color::hover())))
+                        .on_click(cx.listener(|app, _, _, cx| app.open_folder(cx)))
+                }
+            })
+            .into_any_element(),
+    );
 
     vec![
         summary.into_any_element(),
