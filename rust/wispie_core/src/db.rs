@@ -15,6 +15,7 @@ pub(crate) mod files;
 mod identity;
 mod insights;
 mod maintenance;
+mod mixes;
 pub(crate) mod playback;
 mod restore;
 pub(crate) mod search_index;
@@ -22,6 +23,7 @@ mod smart_queue;
 mod song_files;
 mod sync_store;
 mod track_sort;
+pub use mixes::{MixLabel, MixOutcome, MixRequest};
 pub use smart_queue::SmartShuffleSettings;
 pub use sync_store::SyncApplyResult;
 pub use track_sort::TrackOrder;
@@ -440,6 +442,7 @@ pub fn run(payload: &Value, emitter: &Emitter) -> Result<(), String> {
         "youtube_link_op" => youtube_link_op(payload)?,
         "merged_op" => merged_op(payload)?,
         "recommendation_op" => recommendation_op(payload)?,
+        "recommendation_mixes" => recommendation_mixes(payload)?,
         "translated_lyrics_op" => translated_lyrics_op(payload)?,
         "queue_snapshot_op" => queue_snapshot_op(payload)?,
         "song_op" => song_op(payload)?,
@@ -474,6 +477,37 @@ fn sync_databases(action: &str, payload: &Value) -> Result<Value, String> {
         _ => serde_json::to_value(sync_store::apply_payload(data, stats, payload)?)
             .map_err(|error| error.to_string()),
     }
+}
+
+/// Runs the mix refresh on the caller's own pair of connections. The connection lock is held
+/// throughout, as for sync, so nothing else reaches either file mid-refresh.
+fn recommendation_mixes(payload: &Value) -> Result<Value, String> {
+    let id = connection_id(payload)?;
+    let stats_id = payload["stats_id"]
+        .as_u64()
+        .ok_or("missing stats connection")?;
+    if id == stats_id {
+        return Err("mixes need distinct library and stats connections".into());
+    }
+    let request: mixes::MixRequest =
+        serde_json::from_value(payload.clone()).map_err(|error| error.to_string())?;
+    let mut connections = lock();
+    let Some(data) = connections.remove(&id) else {
+        return Err("mix database connection is closed".into());
+    };
+    let Some(stats) = connections.remove(&stats_id) else {
+        connections.insert(id, data);
+        return Err("mix database connection is closed".into());
+    };
+    let mut library = Library { data, stats };
+    // The connections go back even if the refresh panics, or every later call would fail.
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        library.refresh_mixes(&request)
+    }));
+    connections.insert(id, library.data);
+    connections.insert(stats_id, library.stats);
+    let outcome = result.map_err(|_| "mix refresh panicked".to_owned())??;
+    serde_json::to_value(outcome).map_err(|error| error.to_string())
 }
 
 fn rename_library_files(payload: &Value) -> Result<Value, String> {

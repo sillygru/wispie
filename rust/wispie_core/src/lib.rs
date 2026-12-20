@@ -75,8 +75,9 @@ pub mod youtube_stream;
 
 pub use cover_thumbnail::{load_cover_thumbnail, prune_cover_thumbnails};
 pub use db::{
-    Library, LibraryList, LibraryPlaylist, LibraryPlaylistSong, LibraryTrack, SmartShuffleSettings,
-    SyncApplyResult, TrackOrder, LIBRARY_DATA_FILE, LIBRARY_STATS_FILE,
+    Library, LibraryList, LibraryPlaylist, LibraryPlaylistSong, LibraryTrack, MixLabel, MixOutcome,
+    MixRequest, SmartShuffleSettings, SyncApplyResult, TrackOrder, LIBRARY_DATA_FILE,
+    LIBRARY_STATS_FILE,
 };
 pub use insights::{
     InsightsBucket, InsightsChange, InsightsDate, InsightsRange, InsightsRanked,

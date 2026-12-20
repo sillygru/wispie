@@ -24,6 +24,8 @@ fn main() {
             "playbackShuffleRecentSubtitle" => "ShuffleRecentDescription",
             "playbackShuffleSpacingTitle" => "ShuffleSpacing",
             "playbackShuffleSpacingSubtitle" => "ShuffleSpacingDescription",
+            // Mix names are saved into the shared database, so both clients use one string.
+            mix if mix.starts_with("recommendationMix") => &mix["recommendation".len()..],
             _ => match key.strip_prefix("desktop") {
                 Some(key) => key,
                 None => continue,

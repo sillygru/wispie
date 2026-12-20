@@ -1,22 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show basicLocaleListResolution;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:uuid/uuid.dart';
 
-import '../data/rust/native_command.dart';
 import '../domain/value_objects/filename.dart';
+import '../l10n/app_localizations.dart';
+import 'locale_provider.dart';
 import 'providers.dart';
-import 'session_history_provider.dart';
 import '../services/database_service.dart';
-import '../services/library_logic.dart';
 import '../services/online_metadata_service.dart';
 import '../domain/models/online_search_result.dart';
-import '../domain/services/taste_model.dart';
 import '../models/playlist.dart';
-import '../models/shuffle_config.dart';
 import '../models/song.dart';
-import '../domain/models/play_session.dart';
 
 class UserDataState {
   final List<String> favorites;
@@ -1141,58 +1138,54 @@ class UserDataNotifier extends Notifier<UserDataState> {
 
   // --- Recommendation Playlist Logic ---
 
-  Future<List<Song>> _generateSongsForRecommendation(
-    String id,
-    List<Song> allSongs,
-    Map<String, int> playCounts,
-    List<PlaySession> sessions, {
-    TasteSnapshot? taste,
-    ShuffleConfig? config,
-  }) async {
-    if (id == 'quick_picks' && taste != null && config != null) {
-      final sorted = await LibraryLogic.sortSongsInBackground(
-        allSongs,
-        SongSortOrder.recommended,
-        userData: state,
-        shuffleConfig: config,
-        tasteSnapshot: taste,
-      );
-      return sorted.take(10).toList();
-    }
+  static const _mixIds = {
+    'quick_picks',
+    'top_hits',
+    'fresh_finds',
+    'forgotten_favorites',
+    'quick_refresh',
+    'artist_mix',
+  };
 
-    final songs = [
-      for (final song in allSongs)
-        {
-          'filename': song.filename,
-          'artist': song.artist,
-          'added': song.createdEpochSec,
-          'plays': playCounts[song.filename] ?? 0,
-          'favorite': state.isFavorite(song.filename),
-          'suggest_less': state.isSuggestLess(song.filename),
-        },
-    ];
-    final history = [
-      for (final session in sessions.take(10))
-        [
-          for (final event in session.events ?? [])
-            {'filename': event.songFilename, 'artist': event.song?.artist},
-        ],
-    ];
-    final filenames = await compute(
-      (request) => (runCoreCommand('recommendations', request)['filenames']
-              as List<dynamic>)
-          .cast<String>(),
-      <String, Object?>{
-        'op': 'tracks',
-        'kind': id,
-        'songs': songs,
-        'sessions': history,
-      },
+  /// Names and descriptions a mix is first saved with, in the app's language.
+  Map<String, ({String title, String description})> _mixLabels() {
+    final l10n = lookupAppLocalizations(
+      ref.read(localeProvider) ??
+          basicLocaleListResolution(
+            PlatformDispatcher.instance.locales,
+            AppLocalizations.supportedLocales,
+          ),
     );
-    final byFilename = {for (final song in allSongs) song.filename: song};
-    return [for (final filename in filenames) byFilename[filename]!];
+    return {
+      'quick_picks': (
+        title: l10n.recommendationMixQuickPicks,
+        description: l10n.recommendationMixQuickPicksDescription,
+      ),
+      'top_hits': (
+        title: l10n.recommendationMixTopHits,
+        description: l10n.recommendationMixTopHitsDescription,
+      ),
+      'fresh_finds': (
+        title: l10n.recommendationMixFreshFinds,
+        description: l10n.recommendationMixFreshFindsDescription,
+      ),
+      'forgotten_favorites': (
+        title: l10n.recommendationMixForgottenFavorites,
+        description: l10n.recommendationMixForgottenFavoritesDescription,
+      ),
+      'quick_refresh': (
+        title: l10n.recommendationMixQuickRefresh,
+        description: l10n.recommendationMixQuickRefreshDescription,
+      ),
+      'artist_mix': (
+        title: l10n.recommendationMixArtistMix,
+        description: l10n.recommendationMixArtistMixDescription,
+      ),
+    };
   }
 
+  /// The core decides which mixes are due, fills them and saves them; this only
+  /// supplies what lives in the app (the pool, the playing playlist, the slider).
   Future<void> updateRecommendationPlaylists({
     bool force = false,
     List<Song>? allSongs,
@@ -1201,104 +1194,23 @@ class UserDataNotifier extends Notifier<UserDataState> {
     if (songs == null || songs.isEmpty) return;
     _latestSongs = songs;
 
-    final playCounts = await DatabaseService.instance.getPlayCounts();
-    if (!ref.mounted) return;
-    final sessions = await ref.read(sessionHistoryProvider.future);
-    if (!ref.mounted) return;
-
-    final now = DateTime.now().millisecondsSinceEpoch / 1000.0;
     final audioManager = ref.read(audioPlayerManagerProvider);
-    final currentPlaylistId = audioManager.currentPlaylistId;
-    final taste = await audioManager.tasteSnapshot();
+    final config = audioManager.shuffleStateNotifier.value.config;
+    final changed = await DatabaseService.instance.refreshRecommendationMixes(
+      force: force,
+      playing: audioManager.currentPlaylistId,
+      familiarity: 1 - config.discoveryLevel,
+      pool: [for (final song in songs) song.filename],
+      labels: _mixLabels(),
+    );
+    if (!changed || !ref.mounted) return;
+    final saved = await DatabaseService.instance.getPlaylists();
     if (!ref.mounted) return;
-    final shuffleConfig = audioManager.shuffleStateNotifier.value.config;
-
-    final recommendationTypes = [
-      (
-        id: 'quick_picks',
-        title: 'Quick Picks',
-        desc: 'Personalized for you right now.'
-      ),
-      (id: 'top_hits', title: 'Top Hits', desc: 'Your all-time favorites.'),
-      (
-        id: 'fresh_finds',
-        title: 'Fresh Finds',
-        desc: 'Newly added to your library.'
-      ),
-      (
-        id: 'forgotten_favorites',
-        title: 'Forgotten Favorites',
-        desc: 'Songs you haven\'t heard in a while.'
-      ),
-      (
-        id: 'quick_refresh',
-        title: 'Quick Refresh',
-        desc: 'Give these tracks another spin.'
-      ),
-      (
-        id: 'artist_mix',
-        title: 'Artist Mix',
-        desc: 'A collection of tracks from your favorite artist.'
-      ),
-    ];
-
-    final updatedPlaylists = List<Playlist>.from(state.playlists);
-    bool changed = false;
-
-    for (final type in recommendationTypes) {
-      final existing =
-          updatedPlaylists.where((p) => p.id == type.id).firstOrNull;
-      final pref = state.recommendationPreferences[type.id];
-      final shouldUpdate = runCoreCommand('recommendations', {
-        'op': 'refresh',
-        'now': now,
-        'updated': existing?.updatedAt,
-        'empty': existing?.songs.isEmpty ?? true,
-        'force': force,
-        'pinned': pref?.isPinned ?? false,
-        'playing': type.id == currentPlaylistId,
-        'removed': state.removedRecommendations.contains(type.id),
-      })['refresh'] as bool;
-
-      if (shouldUpdate) {
-        final recomSongs = await _generateSongsForRecommendation(
-          type.id,
-          songs,
-          playCounts,
-          sessions,
-          taste: taste,
-          config: shuffleConfig,
-        );
-        if (!ref.mounted) return;
-        if (recomSongs.isNotEmpty) {
-          final playlist = Playlist(
-            id: type.id,
-            name: pref?.customTitle ?? (existing?.name ?? type.title),
-            description: existing?.description ?? type.desc,
-            isRecommendation: true,
-            createdAt: existing?.createdAt ?? now,
-            updatedAt: now,
-            songs: recomSongs
-                .map(
-                    (s) => PlaylistSong(songFilename: s.filename, addedAt: now))
-                .toList(),
-          );
-
-          await DatabaseService.instance.savePlaylist(playlist);
-          updatedPlaylists.removeWhere((p) => p.id == type.id);
-          updatedPlaylists.add(playlist);
-          changed = true;
-        } else if (existing != null) {
-          // Remove recommendation playlists that no longer have qualifying songs
-          await DatabaseService.instance.deletePlaylist(type.id);
-          updatedPlaylists.removeWhere((p) => p.id == type.id);
-          changed = true;
-        }
-      }
-    }
-
-    if (changed) {
-      state = state.copyWith(playlists: updatedPlaylists);
-    }
+    state = state.copyWith(playlists: [
+      for (final playlist in state.playlists)
+        if (!_mixIds.contains(playlist.id)) playlist,
+      for (final playlist in saved)
+        if (_mixIds.contains(playlist.id)) playlist,
+    ]);
   }
 }

@@ -476,7 +476,11 @@ fn sidebar_navigation(
         .saved
         .playlists
         .iter()
-        .filter(|playlist| !app.sidebar_hidden.contains(&playlist.id))
+        // An empty mix has nothing to open, as on Home.
+        .filter(|playlist| {
+            !app.sidebar_hidden.contains(&playlist.id)
+                && (playlist.editable || !playlist.tracks.is_empty())
+        })
         .map(|playlist| {
             (
                 playlist.id.clone(),

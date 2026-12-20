@@ -8950,5 +8950,53 @@
     "placeholders": {
       "path": {"type":"String"}
     }
+  },
+  "recommendationMixQuickPicks": "Quick Picks",
+  "@recommendationMixQuickPicks": {
+    "description": "Name a generated Quick Picks mix is saved under when it is first created; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name."
+  },
+  "recommendationMixQuickPicksDescription": "Personalized for you right now.",
+  "@recommendationMixQuickPicksDescription": {
+    "description": "Description saved with a new Quick Picks mix, shown under its name on Home."
+  },
+  "recommendationMixTopHits": "Top Hits",
+  "@recommendationMixTopHits": {
+    "description": "Name a generated Top Hits mix is saved under when it is first created; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name."
+  },
+  "recommendationMixTopHitsDescription": "Your all-time favorites.",
+  "@recommendationMixTopHitsDescription": {
+    "description": "Description saved with a new Top Hits mix, shown under its name on Home."
+  },
+  "recommendationMixFreshFinds": "Fresh Finds",
+  "@recommendationMixFreshFinds": {
+    "description": "Name a generated Fresh Finds mix is saved under when it is first created; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name."
+  },
+  "recommendationMixFreshFindsDescription": "Newly added to your library.",
+  "@recommendationMixFreshFindsDescription": {
+    "description": "Description saved with a new Fresh Finds mix, shown under its name on Home."
+  },
+  "recommendationMixForgottenFavorites": "Forgotten Favorites",
+  "@recommendationMixForgottenFavorites": {
+    "description": "Name a generated Forgotten Favorites mix is saved under when it is first created; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name."
+  },
+  "recommendationMixForgottenFavoritesDescription": "Songs you haven't heard in a while.",
+  "@recommendationMixForgottenFavoritesDescription": {
+    "description": "Description saved with a new Forgotten Favorites mix, shown under its name on Home."
+  },
+  "recommendationMixQuickRefresh": "Quick Refresh",
+  "@recommendationMixQuickRefresh": {
+    "description": "Name a generated Quick Refresh mix is saved under when it is first created; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name."
+  },
+  "recommendationMixQuickRefreshDescription": "Give these tracks another spin.",
+  "@recommendationMixQuickRefreshDescription": {
+    "description": "Description saved with a new Quick Refresh mix, shown under its name on Home."
+  },
+  "recommendationMixArtistMix": "Artist Mix",
+  "@recommendationMixArtistMix": {
+    "description": "Name a generated Artist Mix mix is saved under when it is first created; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name."
+  },
+  "recommendationMixArtistMixDescription": "A collection of tracks from your favorite artist.",
+  "@recommendationMixArtistMixDescription": {
+    "description": "Description saved with a new Artist Mix mix, shown under its name on Home."
   }
 }

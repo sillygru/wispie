@@ -7004,4 +7004,45 @@ class AppLocalizationsFr extends AppLocalizations {
   String storageBackupsLocation(String path) {
     return 'Enregistré dans $path';
   }
+
+  @override
+  String get recommendationMixQuickPicks => 'Quick Picks';
+
+  @override
+  String get recommendationMixQuickPicksDescription =>
+      'Personalized for you right now.';
+
+  @override
+  String get recommendationMixTopHits => 'Top Hits';
+
+  @override
+  String get recommendationMixTopHitsDescription => 'Your all-time favorites.';
+
+  @override
+  String get recommendationMixFreshFinds => 'Fresh Finds';
+
+  @override
+  String get recommendationMixFreshFindsDescription =>
+      'Newly added to your library.';
+
+  @override
+  String get recommendationMixForgottenFavorites => 'Forgotten Favorites';
+
+  @override
+  String get recommendationMixForgottenFavoritesDescription =>
+      'Songs you haven\'t heard in a while.';
+
+  @override
+  String get recommendationMixQuickRefresh => 'Quick Refresh';
+
+  @override
+  String get recommendationMixQuickRefreshDescription =>
+      'Give these tracks another spin.';
+
+  @override
+  String get recommendationMixArtistMix => 'Artist Mix';
+
+  @override
+  String get recommendationMixArtistMixDescription =>
+      'A collection of tracks from your favorite artist.';
 }

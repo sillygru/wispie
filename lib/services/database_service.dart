@@ -946,6 +946,40 @@ class DatabaseService {
   // Deep validation of all recommendation playlist DB entries.
   // Re-reads every row and every song entry using the same casts as getPlaylists().
   // Returns false if even one field fails to parse correctly, triggering a regeneration.
+  /// Rebuilds whichever recommendation mixes are due. The core owns the rules, reads every
+  /// input from both databases and writes the playlists; returns whether any changed.
+  Future<bool> refreshRecommendationMixes({
+    required bool force,
+    required String? playing,
+    required double familiarity,
+    required List<String> pool,
+    required Map<String, ({String title, String description})> labels,
+  }) async {
+    await _ensureInitialized();
+    final data = _userDataDatabase;
+    final stats = _statsDatabase;
+    if (data == null || stats == null) return false;
+    final reply = await data.refreshRecommendationMixes(stats, {
+      'now': DateTime.now().millisecondsSinceEpoch / 1000.0,
+      'force': force,
+      'playing': playing,
+      'familiarity': familiarity,
+      'pool': pool,
+      'labels': {
+        for (final entry in labels.entries)
+          entry.key: {
+            'title': entry.value.title,
+            'description': entry.value.description,
+          },
+      },
+      'hlc': Hlc.instance.now(),
+    });
+    if (reply['changed'] != true) return false;
+    Hlc.instance.observe((reply['hlc'] as num).toInt());
+    SyncService.instance.notifyLocalWrite();
+    return true;
+  }
+
   Future<bool> validateRecommendationPlaylists() async {
     await _ensureInitialized();
     if (_userDataDatabase == null) return false;

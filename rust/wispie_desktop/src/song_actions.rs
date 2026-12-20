@@ -1,11 +1,12 @@
 use std::{
+    collections::HashMap,
     path::{Path, PathBuf},
-    time::{Duration, Instant},
+    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
 use gpui::{AppContext, Context, ScrollStrategy, Window};
 use wispie_core::{
-    Library, LibraryList, LibraryTrack,
+    Library, LibraryList, LibraryTrack, MixLabel, MixRequest, Recommendation,
     playback_session::{
         RestoredQueue, clear_local_upcoming, jump_local_track, move_local_track,
         move_local_track_to_top, queue_local_track, remove_local_track,
@@ -256,6 +257,51 @@ impl Desktop {
         !self.loading_library && !self.loading_folder && self.saved_directory.is_some()
     }
 
+    /// Builds any recommendation mix that is due, then re-reads every playlist, without the
+    /// loading state. The Flutter app writes the same rows, so this also runs on focus.
+    pub fn refresh_playlists(&mut self, cx: &mut Context<Self>) {
+        if self.loading_library || self.playlists_refresh.is_some() {
+            return;
+        }
+        let Some(directory) = self.saved_directory.clone() else {
+            return;
+        };
+        let familiarity = 1.0 - self.shuffle.settings.discovery_level;
+        let read = cx.background_spawn(async move {
+            let mut library = Library::open_local(&directory)?;
+            // A failed refresh still leaves the saved mixes worth showing.
+            let _ = library.refresh_mixes(&MixRequest {
+                now: SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .unwrap_or_default()
+                    .as_secs_f64(),
+                force: false,
+                playing: None,
+                familiarity,
+                pool: None,
+                labels: mix_labels(),
+                hlc: None,
+            });
+            library.playlists()
+        });
+        self.playlists_refresh = Some(cx.spawn(async move |entity, cx| {
+            let result = read.await;
+            let _ = entity.update(cx, |app, cx| {
+                app.playlists_refresh = None;
+                // A full reload that started meanwhile brings its own copy.
+                let Ok(playlists) = result else { return };
+                if app.loading_library {
+                    return;
+                }
+                app.saved.set_playlists(playlists);
+                if matches!(app.page, crate::Page::Playlist(_)) {
+                    app.update_visible(cx);
+                }
+                cx.notify();
+            });
+        }));
+    }
+
     fn write_library<T: Send + 'static>(
         &mut self,
         error_label: &'static str,
@@ -288,4 +334,39 @@ impl Desktop {
         .detach();
         true
     }
+}
+
+fn mix_labels() -> HashMap<String, MixLabel> {
+    Recommendation::ALL
+        .into_iter()
+        .map(|kind| {
+            let (title, description) = match kind {
+                Recommendation::QuickPicks => {
+                    (labels::MIX_QUICK_PICKS, labels::MIX_QUICK_PICKS_DESCRIPTION)
+                }
+                Recommendation::TopHits => (labels::MIX_TOP_HITS, labels::MIX_TOP_HITS_DESCRIPTION),
+                Recommendation::FreshFinds => {
+                    (labels::MIX_FRESH_FINDS, labels::MIX_FRESH_FINDS_DESCRIPTION)
+                }
+                Recommendation::ForgottenFavorites => (
+                    labels::MIX_FORGOTTEN_FAVORITES,
+                    labels::MIX_FORGOTTEN_FAVORITES_DESCRIPTION,
+                ),
+                Recommendation::QuickRefresh => (
+                    labels::MIX_QUICK_REFRESH,
+                    labels::MIX_QUICK_REFRESH_DESCRIPTION,
+                ),
+                Recommendation::ArtistMix => {
+                    (labels::MIX_ARTIST_MIX, labels::MIX_ARTIST_MIX_DESCRIPTION)
+                }
+            };
+            (
+                kind.id().to_owned(),
+                MixLabel {
+                    title: title.to_owned(),
+                    description: description.to_owned(),
+                },
+            )
+        })
+        .collect()
 }

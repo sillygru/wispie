@@ -11559,6 +11559,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Saved in {path}'**
   String storageBackupsLocation(String path);
+
+  /// Name a generated Quick Picks mix is saved under when it is first created; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Picks'**
+  String get recommendationMixQuickPicks;
+
+  /// Description saved with a new Quick Picks mix, shown under its name on Home.
+  ///
+  /// In en, this message translates to:
+  /// **'Personalized for you right now.'**
+  String get recommendationMixQuickPicksDescription;
+
+  /// Name a generated Top Hits mix is saved under when it is first created; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name.
+  ///
+  /// In en, this message translates to:
+  /// **'Top Hits'**
+  String get recommendationMixTopHits;
+
+  /// Description saved with a new Top Hits mix, shown under its name on Home.
+  ///
+  /// In en, this message translates to:
+  /// **'Your all-time favorites.'**
+  String get recommendationMixTopHitsDescription;
+
+  /// Name a generated Fresh Finds mix is saved under when it is first created; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name.
+  ///
+  /// In en, this message translates to:
+  /// **'Fresh Finds'**
+  String get recommendationMixFreshFinds;
+
+  /// Description saved with a new Fresh Finds mix, shown under its name on Home.
+  ///
+  /// In en, this message translates to:
+  /// **'Newly added to your library.'**
+  String get recommendationMixFreshFindsDescription;
+
+  /// Name a generated Forgotten Favorites mix is saved under when it is first created; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name.
+  ///
+  /// In en, this message translates to:
+  /// **'Forgotten Favorites'**
+  String get recommendationMixForgottenFavorites;
+
+  /// Description saved with a new Forgotten Favorites mix, shown under its name on Home.
+  ///
+  /// In en, this message translates to:
+  /// **'Songs you haven\'t heard in a while.'**
+  String get recommendationMixForgottenFavoritesDescription;
+
+  /// Name a generated Quick Refresh mix is saved under when it is first created; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Refresh'**
+  String get recommendationMixQuickRefresh;
+
+  /// Description saved with a new Quick Refresh mix, shown under its name on Home.
+  ///
+  /// In en, this message translates to:
+  /// **'Give these tracks another spin.'**
+  String get recommendationMixQuickRefreshDescription;
+
+  /// Name a generated Artist Mix mix is saved under when it is first created; Flutter and the desktop client both pass it to the core. A renamed mix keeps its own name.
+  ///
+  /// In en, this message translates to:
+  /// **'Artist Mix'**
+  String get recommendationMixArtistMix;
+
+  /// Description saved with a new Artist Mix mix, shown under its name on Home.
+  ///
+  /// In en, this message translates to:
+  /// **'A collection of tracks from your favorite artist.'**
+  String get recommendationMixArtistMixDescription;
 }
 
 class _AppLocalizationsDelegate

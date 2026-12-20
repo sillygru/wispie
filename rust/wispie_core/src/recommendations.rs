@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-#[derive(Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Recommendation {
     QuickPicks,
@@ -64,6 +64,28 @@ impl RecommendationRefresh {
 }
 
 impl Recommendation {
+    /// Every mix, in the order they are refreshed and first saved.
+    pub const ALL: [Self; 6] = [
+        Self::QuickPicks,
+        Self::TopHits,
+        Self::FreshFinds,
+        Self::ForgottenFavorites,
+        Self::QuickRefresh,
+        Self::ArtistMix,
+    ];
+
+    /// The playlist id the mix is stored under.
+    pub fn id(self) -> &'static str {
+        match self {
+            Self::QuickPicks => "quick_picks",
+            Self::TopHits => "top_hits",
+            Self::FreshFinds => "fresh_finds",
+            Self::ForgottenFavorites => "forgotten_favorites",
+            Self::QuickRefresh => "quick_refresh",
+            Self::ArtistMix => "artist_mix",
+        }
+    }
+
     pub fn tracks<'a>(
         &self,
         tracks: &'a [RecommendationTrack],

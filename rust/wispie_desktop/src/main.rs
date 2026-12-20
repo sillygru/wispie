@@ -416,6 +416,9 @@ impl Desktop {
                 if let Some(stats) = &mut this.playback.stats {
                     stats.set_foreground(active);
                 }
+                if active {
+                    this.refresh_playlists(cx);
+                }
                 if !active && this.playback.scrub_changed.take().is_some() {
                     this.sync_seek(window, cx);
                     cx.notify();
@@ -501,6 +504,7 @@ impl Desktop {
             stats_top: view::TopList::default(),
             insights: None,
             insights_task: None,
+            playlists_refresh: None,
             restore_pending: true,
             seek_needs_sync: false,
             checkpoint_at: None,
@@ -629,6 +633,8 @@ impl Desktop {
                     }
                 }
                 this.update_visible(cx);
+                // Mixes are drawn from the library just loaded.
+                this.refresh_playlists(cx);
             });
         })
         .detach();

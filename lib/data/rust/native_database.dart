@@ -85,6 +85,12 @@ class Database {
   ) =>
       _acrossLibraryAndStats(stats, 'rename_library_files', fields);
 
+  Future<Map<String, Object?>> refreshRecommendationMixes(
+    Database stats,
+    Map<String, Object?> fields,
+  ) =>
+      _acrossLibraryAndStats(stats, 'recommendation_mixes', fields);
+
   Future<Map<String, Object?>> reconcileSongIdentity(
     Database stats,
     Map<String, Object?> fields,
