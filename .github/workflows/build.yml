@@ -24,6 +24,13 @@ on:
 permissions:
   contents: read
 
+# Release binaries get the strongest Cargo optimizations; local builds keep the
+# faster thin LTO from rust/Cargo.toml. Gradle and CMake inherit these too.
+env:
+  CARGO_PROFILE_RELEASE_OPT_LEVEL: '3'
+  CARGO_PROFILE_RELEASE_LTO: 'fat'
+  CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '1'
+
 jobs:
   android:
     strategy:
