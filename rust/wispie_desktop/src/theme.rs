@@ -160,6 +160,11 @@ impl Theme {
         }
     }
 
+    /// The palette most recently published, so cached views can tell when to repaint.
+    pub fn applied(&self) -> Option<Palette> {
+        self.applied
+    }
+
     /// Publishes this frame's colours. Returns true while a fade is still running.
     pub fn apply(&mut self, cx: &mut App) -> bool {
         let t = (self.started.elapsed().as_secs_f32() / FADE.as_secs_f32()).min(1.0);

@@ -34,8 +34,7 @@ use gpui_component::{
     slider::{SliderEvent, SliderState, SliderValue},
 };
 use wispie_core::{
-    InsightsRange, LIBRARY_DATA_FILE, Library, LibrarySearchHit, LibraryTrack, ListeningInsights,
-    SearchFilter,
+    InsightsRange, LIBRARY_DATA_FILE, Library, LibrarySearchHit, LibraryTrack, SearchFilter,
     playback_session::{RestoredQueue, queue_local_track, restore_local_queue, save_local_queue},
     prune_cover_thumbnails,
 };
@@ -334,9 +333,16 @@ struct Desktop {
     stats_scroll: ScrollHandle,
     stats_range: InsightsRange,
     stats_top: view::TopList,
-    /// The last summary that landed; it stays up while a new range loads.
-    insights: Option<Result<Arc<ListeningInsights>, String>>,
+    /// Drawn as its own cached view so per-frame redraws elsewhere skip the whole page.
+    stats_view: Option<Entity<view::StatsView>>,
+    /// The summary on screen and the range it covers; it stays up while another range loads.
+    insights: Option<(InsightsRange, Result<Arc<view::StatsModel>, String>)>,
+    /// Ranges already summarised since the page opened, so switching back is instant.
+    insights_cache: [Option<Arc<view::StatsModel>>; InsightsRange::ALL.len()],
     insights_task: Option<Task<()>>,
+    insights_prefetch: Option<Task<()>>,
+    insights_generation: u64,
+    playlists_refresh: Option<Task<()>>,
     restore_pending: bool,
     seek_needs_sync: bool,
     checkpoint_at: Option<Instant>,
@@ -502,8 +508,12 @@ impl Desktop {
             stats_scroll: ScrollHandle::new(),
             stats_range: InsightsRange::default(),
             stats_top: view::TopList::default(),
+            stats_view: None,
             insights: None,
+            insights_cache: Default::default(),
             insights_task: None,
+            insights_prefetch: None,
+            insights_generation: 0,
             playlists_refresh: None,
             restore_pending: true,
             seek_needs_sync: false,
@@ -906,20 +916,35 @@ impl Desktop {
     }
 
     fn set_stats_range(&mut self, range: InsightsRange, cx: &mut Context<Self>) {
-        if range != self.stats_range {
-            self.stats_range = range;
-            self.load_insights(cx);
+        if range == self.stats_range {
+            return;
+        }
+        self.stats_range = range;
+        if let Some(model) = self.insights_cache[range as usize].clone() {
+            self.insights = Some((range, Ok(model)));
+            self.insights_task = None;
+            cx.notify();
+        } else {
+            self.request_insights(range, cx);
         }
     }
 
-    /// Summarises the play log off the main thread; a newer request drops the older one.
+    /// Forgets every summarised range and reads the play log again for the one on screen.
     fn load_insights(&mut self, cx: &mut Context<Self>) {
+        self.insights_generation = self.insights_generation.wrapping_add(1);
+        self.insights_cache = Default::default();
+        self.insights_prefetch = None;
+        self.request_insights(self.stats_range, cx);
+    }
+
+    /// Summarises one range off the main thread; a newer request drops the older one.
+    fn request_insights(&mut self, range: InsightsRange, cx: &mut Context<Self>) {
         let Some(directory) = self.saved_directory.clone() else {
             return;
         };
         let tracks = self.saved.tracks.clone();
         let favorites = self.saved.favorites.clone();
-        let range = self.stats_range;
+        let generation = self.insights_generation;
         let load = cx.background_spawn(async move {
             Library::open_local(&directory)?
                 .listening_insights(&tracks, &favorites, range, TOP_COUNT)
@@ -927,16 +952,79 @@ impl Desktop {
         self.insights_task = Some(cx.spawn(async move |this, cx| {
             let result = load.await;
             let _ = this.update(cx, |this, cx| {
-                this.insights = Some(
-                    result
-                        .map(Arc::new)
-                        .map_err(|error| format!("{} {error}", labels::INSIGHTS_ERROR)),
-                );
                 this.insights_task = None;
+                if generation != this.insights_generation {
+                    return;
+                }
+                let result = result
+                    .map(|insights| {
+                        let model = Arc::new(view::StatsModel::new(this, insights));
+                        this.insights_cache[range as usize] = Some(model.clone());
+                        model
+                    })
+                    .map_err(|error| format!("{} {error}", labels::INSIGHTS_ERROR));
+                if this.stats_range == range {
+                    this.insights = Some((range, result));
+                }
+                this.prefetch_insights(cx);
                 cx.notify();
             });
         }));
         cx.notify();
+    }
+
+    /// Summarises the ranges not yet seen in one background pass, so the range tabs never wait.
+    fn prefetch_insights(&mut self, cx: &mut Context<Self>) {
+        if self.insights_prefetch.is_some() {
+            return;
+        }
+        let missing: Vec<InsightsRange> = InsightsRange::ALL
+            .into_iter()
+            .filter(|range| self.insights_cache[*range as usize].is_none())
+            .collect();
+        let Some(directory) = self.saved_directory.clone() else {
+            return;
+        };
+        if missing.is_empty() {
+            return;
+        }
+        let tracks = self.saved.tracks.clone();
+        let favorites = self.saved.favorites.clone();
+        let generation = self.insights_generation;
+        let load = cx.background_spawn(async move {
+            let Ok(library) = Library::open_local(&directory) else {
+                return Vec::new();
+            };
+            missing
+                .into_iter()
+                .filter_map(|range| {
+                    library
+                        .listening_insights(&tracks, &favorites, range, TOP_COUNT)
+                        .ok()
+                        .map(|insights| (range, insights))
+                })
+                .collect::<Vec<_>>()
+        });
+        self.insights_prefetch = Some(cx.spawn(async move |this, cx| {
+            let results = load.await;
+            let _ = this.update(cx, |this, cx| {
+                this.insights_prefetch = None;
+                if generation != this.insights_generation {
+                    return;
+                }
+                for (range, insights) in results {
+                    let model = Arc::new(view::StatsModel::new(this, insights));
+                    if this.stats_range == range
+                        && !matches!(&this.insights, Some((shown, Ok(_))) if *shown == range)
+                    {
+                        this.insights = Some((range, Ok(model.clone())));
+                        this.insights_task = None;
+                        cx.notify();
+                    }
+                    this.insights_cache[range as usize] = Some(model);
+                }
+            });
+        }));
     }
 
     /// Plays the stats page's top tracks, starting from the one clicked.

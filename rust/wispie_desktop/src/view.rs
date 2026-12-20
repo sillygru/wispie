@@ -36,7 +36,7 @@ use gpui_component::{
 
 pub(crate) use crate::theme::color;
 pub(crate) use settings_page::SettingsTab;
-pub(crate) use stats_page::TopList;
+pub(crate) use stats_page::{StatsModel, StatsView, TopList};
 
 const SIDEBAR_WIDTH: f32 = 240.0;
 pub(crate) const PLAYER_WIDTH: f32 = 340.0;
@@ -179,7 +179,7 @@ pub fn render(
     } else {
         let page = match &app.page {
             Page::Settings => settings_page::render(app, layout, window, cx).into_any_element(),
-            Page::Stats => stats_page::render(app, layout, window, cx),
+            Page::Stats => stats_page::cached(app, layout, cx),
             Page::Home => home::render(app, layout, window, cx),
             Page::Albums => collections::albums(app, layout, cx),
             Page::Artists => collections::artists(app, layout, cx),
