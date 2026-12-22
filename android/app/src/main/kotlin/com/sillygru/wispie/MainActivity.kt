@@ -737,6 +737,20 @@ class MainActivity : AudioServiceActivity() {
         return current
     }
 
+    private fun findOrCreateDirectory(root: DocumentFile, relativePath: String): DocumentFile? {
+        val clean = relativePath.trim('/').takeIf { it.isNotEmpty() } ?: return root
+        var current: DocumentFile? = root
+        for (segment in clean.split('/')) {
+            var next = current?.findFile(segment)
+            if (next == null) {
+                next = current?.createDirectory(segment)
+            }
+            if (next == null) return null
+            current = next
+        }
+        return current
+    }
+
     private fun guessMimeType(fileName: String): String {
         val extension = fileName.substringAfterLast('.', "").lowercase()
         val mimeType = MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
