@@ -150,50 +150,17 @@ pub fn run(payload: &Value, emitter: &Emitter) -> Result<(), String> {
         "taste_profile" => taste_profile(payload),
         "rank" => rank(payload)?,
         "artist_key" => json!({ "value": artist_key(text(payload, "value")) }),
-        "display_artist" => json!({ "value": display_artist(text(payload, "value")) }),
         "title_key" => json!({ "value": title_key(text(payload, "value")) }),
-        "track_key" => json!({
-            "value": track_key(text(payload, "artist"), text(payload, "title")),
-        }),
-        "clean_title" => json!({ "value": clean_music_title(text(payload, "value")) }),
-        "plausible_artist" => json!({
-            "plausible": is_plausible_artist(text(payload, "value")),
-        }),
-        "evidence" => {
-            let item = item_from_wire(payload.get("item").unwrap_or(&Value::Null));
-            json!({
-                "evidence": item.map(|item| music_evidence(&item)).unwrap_or_default(),
-            })
-        }
-        "judge" => {
-            let item = item_from_wire(payload.get("item").unwrap_or(&Value::Null));
-            let verdict = match item {
-                Some(item) => judge(&item),
-                None => Verdict {
-                    accepted: false,
-                    reason: "no-artist".to_string(),
-                },
-            };
-            json!({ "accepted": verdict.accepted, "reason": verdict.reason })
-        }
         "score" => {
             let item = item_from_wire(payload.get("item").unwrap_or(&Value::Null));
             let taste = taste_from_wire(payload.get("taste"));
             let source = Source::from_wire(payload.get("source"));
             json!({ "score": item.map(|item| score(&item, source, &taste)).unwrap_or_default() })
         }
-        "split" => match item_from_wire(payload.get("item").unwrap_or(&Value::Null)) {
-            Some(item) => {
-                let (artist, title) = split_title_and_artist(&item);
-                json!({ "artist": artist, "title": title })
-            }
-            None => json!({ "artist": "", "title": "" }),
-        },
         "normalize_track" => match item_from_wire(payload.get("item").unwrap_or(&Value::Null)) {
             Some(item) => json!({ "item": normalize_track(&item) }),
             None => json!({ "item": null }),
         },
-        "clock_text" => json!({ "clock": is_clock_text(text(payload, "value")) }),
         other => return Err(format!("unknown music_feed action {other}")),
     };
     emitter.emit(Emit::Json(reply));
@@ -368,19 +335,9 @@ fn music_marker() -> &'static Regex {
     })
 }
 
-fn clock_text() -> &'static Regex {
-    static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^\d{1,2}:\d{2}(?::\d{2})?$").expect("clock"))
-}
-
 fn split_pattern() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
     RE.get_or_init(|| Regex::new(r"^(.{2,60}?)\s+[-–]\s+(.+)$").expect("split"))
-}
-
-/// True when `text` looks like a clock (`3:52`).
-fn is_clock_text(text: &str) -> bool {
-    clock_text().is_match(text.trim())
 }
 
 /// How much a title reads like a music upload, 0..1.
@@ -413,48 +370,20 @@ fn music_evidence(item: &Item) -> f64 {
     score.clamp(0.0, 1.0)
 }
 
-struct Verdict {
-    accepted: bool,
-    /// Kept for the probe, so the marker is part of the verdict.
-    reason: String,
-}
-
-fn judge(item: &Item) -> Verdict {
+/// Whether a candidate looks like a song rather than some other video.
+fn is_music(item: &Item) -> bool {
     let title = item.title.to_lowercase();
     let byline = item.artist.to_lowercase();
-    for marker in VIDEO_NOISE {
-        if title.contains(marker) || byline.contains(marker) {
-            return Verdict {
-                accepted: false,
-                reason: format!("noise:{marker}"),
-            };
-        }
+    if VIDEO_NOISE
+        .iter()
+        .any(|marker| title.contains(marker) || byline.contains(marker))
+    {
+        return false;
     }
-    if !is_plausible_artist(&item.artist) {
-        return Verdict {
-            accepted: false,
-            reason: "no-artist".to_string(),
-        };
-    }
-    if let Some(millis) = item.duration_ms {
-        let seconds = millis / 1000;
-        if seconds < 55 {
-            return Verdict {
-                accepted: false,
-                reason: "too-short".to_string(),
-            };
-        }
-        if seconds > 15 * 60 {
-            return Verdict {
-                accepted: false,
-                reason: "too-long".to_string(),
-            };
-        }
-    }
-    Verdict {
-        accepted: true,
-        reason: "music".to_string(),
-    }
+    is_plausible_artist(&item.artist)
+        && item
+            .duration_ms
+            .is_none_or(|millis| (55..=15 * 60).contains(&(millis / 1000)))
 }
 
 fn score(candidate_item: &Item, source: Source, taste: &TasteProfile) -> f64 {
@@ -988,7 +917,7 @@ fn rank(payload: &Value) -> Result<Value, String> {
         }
 
         let key = track_key(&item.artist, &item.title);
-        if known_tracks.contains(key.as_str()) || !judge(&item).accepted {
+        if known_tracks.contains(key.as_str()) || !is_music(&item) {
             rejected.insert(item.video_id.clone());
             continue;
         }

@@ -14,11 +14,6 @@ class SongRepository {
 
   SongRepository();
 
-  @Deprecated('Songs are managed by the scanner service, not this repository')
-  Future<List<Song>> getSongs() async {
-    throw UnsupportedError('Songs are managed by the scanner service');
-  }
-
   final Map<String, Future<String?>> _inFlightLyrics = {};
 
   // One source of truth for every lyrics view (sidebar, player screen), so a
@@ -84,30 +79,6 @@ class SongRepository {
         _inFlightLyrics.remove(song.filename);
       }
     });
-  }
-
-  /// Checks if a song has lyrics using cached data first, then the sidecar
-  /// files and FFmpeg if needed.
-  Future<bool> hasLyrics(Song song) async {
-    final choice = await getLyricsChoice(song);
-    if (choice != null) return choice.text.trim().isNotEmpty;
-    final cacheEntry = await _readLyricsCache(song);
-    if (cacheEntry != null && cacheEntry.hasLyrics) return true;
-
-    if (song.hasLyrics) {
-      await _writeLyricsCache(song, null, hasLyricsOverride: true);
-      return true;
-    }
-
-    // The row's flag is only as fresh as the last scan, so a sidecar dropped in
-    // since then is still found here.
-    final sidecars = await LyricsFilesService.instance.linksFor([song]);
-    if (sidecars.containsKey(song.filename)) return true;
-
-    if (cacheEntry != null) return false;
-
-    final lyrics = await getLyrics(song);
-    return lyrics != null && lyrics.isNotEmpty;
   }
 
   /// Checks if a lyrics cache entry exists for this song (regardless of whether it has lyrics or not).

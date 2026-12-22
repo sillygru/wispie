@@ -350,7 +350,6 @@ class _AlbumArtImageState extends State<AlbumArtImage> {
 
 class StaticAlbumArtImage extends StatelessWidget {
   final String url;
-  final String? filename;
   final double? width;
   final double? height;
   final BoxFit fit;
@@ -361,7 +360,6 @@ class StaticAlbumArtImage extends StatelessWidget {
   const StaticAlbumArtImage({
     super.key,
     required this.url,
-    this.filename,
     this.width,
     this.height,
     this.fit = BoxFit.cover,

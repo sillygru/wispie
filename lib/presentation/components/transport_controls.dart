@@ -13,25 +13,6 @@ import '../tokens/player_tokens.dart';
 import 'pressable.dart';
 import 'track_swipe_switcher.dart';
 
-/// Tag for a transport control shared between the dock and the player.
-///
-/// The panel drives those two surfaces with one progress value, so the control
-/// morphs without a Hero flight: a flight would need its own route and would
-/// race the surface it is supposed to sit on.
-class TransportHero extends StatelessWidget {
-  static const String prev = 'transport_prev';
-  static const String play = 'transport_play';
-  static const String next = 'transport_next';
-
-  final String tag;
-  final Widget child;
-
-  const TransportHero({super.key, required this.tag, required this.child});
-
-  @override
-  Widget build(BuildContext context) => child;
-}
-
 /// Play glyph that morphs into pause (and back) instead of swapping, with a
 /// small squash at the midpoint so the change reads as a press response.
 class PlayPauseMorphIcon extends StatefulWidget {
@@ -121,64 +102,61 @@ class PlayPauseDisc extends StatelessWidget {
     return Pressable(
       onTap: audioManager.togglePlayPause,
       pressedScale: 0.88,
-      child: TransportHero(
-        tag: TransportHero.play,
-        child: PlayerMorphAnchor(
-          slot: PlayerMorphSlot.play,
-          surface: PlayerMorphSurface.panel,
-          child: Container(
-            width: size,
-            height: size,
-            decoration: BoxDecoration(
-              color: accent,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: accent.withValues(alpha: 0.45),
-                  blurRadius: 22,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: StreamBuilder<PlayerState>(
-              stream: audioManager.player.playerStateStream,
-              initialData: audioManager.player.playerState,
-              builder: (context, snapshot) {
-                final bool buffering =
-                    snapshot.data?.processingState == ProcessingState.buffering;
-                return ValueListenableBuilder<bool>(
-                  valueListenable: audioManager.playingNotifier,
-                  builder: (context, playing, _) {
-                    return Stack(
-                      alignment: Alignment.center,
-                      children: [
-                        PlayPauseMorphIcon(
-                          playing: playing,
-                          size: iconSize,
-                          color: onAccent,
+      child: PlayerMorphAnchor(
+        slot: PlayerMorphSlot.play,
+        surface: PlayerMorphSurface.panel,
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+            color: accent,
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: accent.withValues(alpha: 0.45),
+                blurRadius: 22,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: StreamBuilder<PlayerState>(
+            stream: audioManager.player.playerStateStream,
+            initialData: audioManager.player.playerState,
+            builder: (context, snapshot) {
+              final bool buffering =
+                  snapshot.data?.processingState == ProcessingState.buffering;
+              return ValueListenableBuilder<bool>(
+                valueListenable: audioManager.playingNotifier,
+                builder: (context, playing, _) {
+                  return Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      PlayPauseMorphIcon(
+                        playing: playing,
+                        size: iconSize,
+                        color: onAccent,
+                      ),
+                      // Ring orbits the glyph instead of replacing it, so a
+                      // brief buffer doesn't make the button flicker.
+                      AnimatedOpacity(
+                        opacity: buffering ? 1 : 0,
+                        duration: PlayerTokens.dFast,
+                        child: SizedBox(
+                          width: size - PlayerTokens.s3,
+                          height: size - PlayerTokens.s3,
+                          child: buffering
+                              ? CircularProgressIndicator(
+                                  strokeWidth: 2.4,
+                                  color: onAccent,
+                                )
+                              : null,
                         ),
-                        // Ring orbits the glyph instead of replacing it, so a
-                        // brief buffer doesn't make the button flicker.
-                        AnimatedOpacity(
-                          opacity: buffering ? 1 : 0,
-                          duration: PlayerTokens.dFast,
-                          child: SizedBox(
-                            width: size - PlayerTokens.s3,
-                            height: size - PlayerTokens.s3,
-                            child: buffering
-                                ? CircularProgressIndicator(
-                                    strokeWidth: 2.4,
-                                    color: onAccent,
-                                  )
-                                : null,
-                          ),
-                        ),
-                      ],
-                    );
-                  },
-                );
-              },
-            ),
+                      ),
+                    ],
+                  );
+                },
+              );
+            },
           ),
         ),
       ),
@@ -246,49 +224,46 @@ class _SkipButtonState extends State<SkipButton>
       pressedScale: 0.86,
       child: Padding(
         padding: const EdgeInsets.all(PlayerTokens.s3),
-        child: TransportHero(
-          tag: widget.direction < 0 ? TransportHero.prev : TransportHero.next,
-          child: SizedBox(
-            width: s,
-            height: s,
-            child: ClipRect(
-              child: AnimatedBuilder(
-                animation: _controller,
-                builder: (context, _) {
-                  final double t =
-                      MotionTokens.inOutCurve.transform(_controller.value);
-                  final Widget glyph =
-                      Icon(widget.icon, size: s, color: widget.color);
-                  if (t == 0 || t == 1) {
-                    return AnimatedSwitcher(
-                      duration: PlayerTokens.dBase,
-                      switchInCurve: PlayerTokens.cSpring,
-                      switchOutCurve: PlayerTokens.cStandard,
-                      transitionBuilder: (child, anim) => ScaleTransition(
-                        scale: anim,
-                        child: FadeTransition(opacity: anim, child: child),
-                      ),
-                      child: KeyedSubtree(
-                        key: ValueKey<IconData>(widget.icon),
-                        child: glyph,
-                      ),
-                    );
-                  }
-                  final double dx = widget.direction * s * 0.9;
-                  return Stack(
-                    children: [
-                      Transform.translate(
-                        offset: Offset(dx * t, 0),
-                        child: Opacity(opacity: 1 - t, child: glyph),
-                      ),
-                      Transform.translate(
-                        offset: Offset(dx * (t - 1), 0),
-                        child: Opacity(opacity: t, child: glyph),
-                      ),
-                    ],
+        child: SizedBox(
+          width: s,
+          height: s,
+          child: ClipRect(
+            child: AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                final double t =
+                    MotionTokens.inOutCurve.transform(_controller.value);
+                final Widget glyph =
+                    Icon(widget.icon, size: s, color: widget.color);
+                if (t == 0 || t == 1) {
+                  return AnimatedSwitcher(
+                    duration: PlayerTokens.dBase,
+                    switchInCurve: PlayerTokens.cSpring,
+                    switchOutCurve: PlayerTokens.cStandard,
+                    transitionBuilder: (child, anim) => ScaleTransition(
+                      scale: anim,
+                      child: FadeTransition(opacity: anim, child: child),
+                    ),
+                    child: KeyedSubtree(
+                      key: ValueKey<IconData>(widget.icon),
+                      child: glyph,
+                    ),
                   );
-                },
-              ),
+                }
+                final double dx = widget.direction * s * 0.9;
+                return Stack(
+                  children: [
+                    Transform.translate(
+                      offset: Offset(dx * t, 0),
+                      child: Opacity(opacity: 1 - t, child: glyph),
+                    ),
+                    Transform.translate(
+                      offset: Offset(dx * (t - 1), 0),
+                      child: Opacity(opacity: t, child: glyph),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),

@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'dart:ui';
 
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,9 +14,7 @@ import '../../providers/settings_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/audio_player_manager.dart';
 import '../../services/color_extraction_service.dart';
-import '../../domain/services/cover_path.dart';
 import '../../services/library_logic.dart';
-import '../../services/online_metadata_service.dart';
 import '../../services/passive_art_fetcher_service.dart';
 import '../../l10n/app_localizations.dart';
 import '../components/app_dialog.dart';
@@ -340,15 +337,16 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
     final bool canFetchCover =
         widget.playlistId == null && !widget.fromCatalogue;
     void handleFetchCover() {
-      if (effectiveIsArtist) {
-        _showChangeArtistArtworkDialog(
-            context, ref, effectiveArtistName, sortedSongs);
-      } else if (effectiveIsAlbum) {
-        _showChangeAlbumArtworkDialog(
-            context, ref, effectiveAlbumName, effectiveArtistName, sortedSongs);
-      } else {
-        _showChangeArtistArtworkDialog(context, ref, widget.title, sortedSongs);
-      }
+      changeCollectionArtwork(
+        context,
+        ref,
+        artist: effectiveIsArtist || effectiveIsAlbum
+            ? effectiveArtistName
+            : widget.title,
+        album:
+            effectiveIsAlbum && !effectiveIsArtist ? effectiveAlbumName : null,
+        songs: sortedSongs,
+      );
     }
 
     // Immersive background: blurred header artwork so the whole page feels
@@ -527,7 +525,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
       title: (photoHero && !isWide) ? null : widget.title,
       artistLine: artistLine,
       visibleSongs: visibleSongs,
-      sortedSongs: sortedSongs,
       playlistId: widget.playlistId,
       origin: _playOrigin,
       albumCount: showAlbumGroups ? albumGroups.length : 0,
@@ -673,6 +670,7 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
               left: 0,
               right: 0,
               child: _FloatingTopBar(
+                sortedSongs: sortedSongs,
                 title: widget.title,
                 scroll: _scrollOffset,
                 revealOffset: isWide ? 1e9 : titleRevealOffset,
@@ -682,8 +680,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
                 effectiveIsArtist: effectiveIsArtist,
                 effectiveIsAlbum: effectiveIsAlbum,
                 playlistId: widget.playlistId,
-                sortedSongs: sortedSongs,
-                visibleSongs: visibleSongs,
                 onLocalSort: (order) => setState(() => _localSort = order),
                 onFetchCover: handleFetchCover,
                 onPlaylistOptions: () => _showPlaylistOptions(context, ref),
@@ -799,189 +795,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
           }
         }
       }
-    }
-  }
-
-  Future<String?> _pickCollectionArtwork(
-    BuildContext context,
-    String name,
-    List<Song> songs,
-    Future<List<Map<String, String>>> Function() searchOnline,
-  ) {
-    final streamed = songs.isNotEmpty && songs.every((song) => song.isRemote);
-    final songCovers = OnlineMetadataService.songCoverCandidates(songs);
-    return showDialog<String>(
-      context: context,
-      builder: (_) => CollectionArtworkPicker(
-        name: name,
-        songCovers: songCovers,
-        searchOnline: streamed ? null : searchOnline,
-      ),
-    );
-  }
-
-  Future<void> _showChangeArtistArtworkDialog(
-    BuildContext context,
-    WidgetRef ref,
-    String artist,
-    List<Song> songs,
-  ) async {
-    final onlineService = OnlineMetadataService.instance;
-    final String? selected = await _pickCollectionArtwork(
-      context,
-      artist,
-      songs,
-      () => onlineService.searchArtistImageCandidates(artist),
-    );
-    if (selected == null || !context.mounted) return;
-    if (selected == 'reset') {
-      await ref.read(artistAlbumArtProvider.notifier).removeArtistArt(artist);
-      if (context.mounted) {
-        appSnack(context,
-            AppLocalizations.of(context).songListDefaultArtworkRestored);
-      }
-      return;
-    }
-    if (selected == 'custom') {
-      final picked = await FilePicker.pickFile(type: FileType.image);
-      final String? localPath = picked?.path;
-      if (localPath != null) {
-        await ref.read(artistAlbumArtProvider.notifier).setArtistArt(
-              artistName: artist,
-              localPath: localPath,
-              source: 'custom',
-            );
-        if (context.mounted) {
-          appSnack(context,
-              AppLocalizations.of(context).songListArtworkUpdated(artist));
-        }
-      }
-      return;
-    }
-    // A cover taken from one of the songs is already a file.
-    final String? songCover = CoverPath.toLocalPath(selected);
-    if (songCover != null) {
-      await ref.read(artistAlbumArtProvider.notifier).setArtistArt(
-            artistName: artist,
-            localPath: songCover,
-            source: 'song',
-          );
-      if (context.mounted) {
-        appSnack(context,
-            AppLocalizations.of(context).songListArtworkUpdated(artist));
-      }
-      return;
-    }
-
-    if (context.mounted) {
-      appSnack(
-          context, AppLocalizations.of(context).songListDownloadingArtwork);
-    }
-    final String? localPath = await onlineService.downloadAndCacheCover(
-      selected,
-      'artist_$artist',
-    );
-    if (localPath != null && context.mounted) {
-      await ref.read(artistAlbumArtProvider.notifier).setArtistArt(
-            artistName: artist,
-            localPath: localPath,
-            imageUrl: selected,
-            source: 'online',
-          );
-      if (context.mounted) {
-        appSnack(context,
-            AppLocalizations.of(context).songListArtworkUpdated(artist));
-      }
-    } else if (context.mounted) {
-      appSnack(
-          context, AppLocalizations.of(context).songListArtworkDownloadFailed);
-    }
-  }
-
-  Future<void> _showChangeAlbumArtworkDialog(
-    BuildContext context,
-    WidgetRef ref,
-    String album,
-    String artist,
-    List<Song> songs,
-  ) async {
-    final onlineService = OnlineMetadataService.instance;
-    final String compositeKey = artist.isNotEmpty ? '$artist|$album' : album;
-    final String? selected = await _pickCollectionArtwork(
-      context,
-      album,
-      songs,
-      () => onlineService.searchAlbumImageCandidates(album, artistName: artist),
-    );
-    if (selected == null || !context.mounted) return;
-    if (selected == 'reset') {
-      await ref
-          .read(artistAlbumArtProvider.notifier)
-          .removeAlbumArt(compositeKey);
-      if (context.mounted) {
-        appSnack(context,
-            AppLocalizations.of(context).songListDefaultArtworkRestored);
-      }
-      return;
-    }
-    if (selected == 'custom') {
-      final picked = await FilePicker.pickFile(type: FileType.image);
-      final String? localPath = picked?.path;
-      if (localPath != null) {
-        await ref.read(artistAlbumArtProvider.notifier).setAlbumArt(
-              albumKey: compositeKey,
-              albumName: album,
-              artistName: artist.isNotEmpty ? artist : null,
-              localPath: localPath,
-              source: 'custom',
-            );
-        if (context.mounted) {
-          appSnack(context,
-              AppLocalizations.of(context).songListArtworkUpdated(album));
-        }
-      }
-      return;
-    }
-    final String? songCover = CoverPath.toLocalPath(selected);
-    if (songCover != null) {
-      await ref.read(artistAlbumArtProvider.notifier).setAlbumArt(
-            albumKey: compositeKey,
-            albumName: album,
-            artistName: artist.isNotEmpty ? artist : null,
-            localPath: songCover,
-            source: 'song',
-          );
-      if (context.mounted) {
-        appSnack(context,
-            AppLocalizations.of(context).songListArtworkUpdated(album));
-      }
-      return;
-    }
-
-    if (context.mounted) {
-      appSnack(
-          context, AppLocalizations.of(context).songListDownloadingArtwork);
-    }
-    final String? localPath = await onlineService.downloadAndCacheCover(
-      selected,
-      'album_$compositeKey',
-    );
-    if (localPath != null && context.mounted) {
-      await ref.read(artistAlbumArtProvider.notifier).setAlbumArt(
-            albumKey: compositeKey,
-            albumName: album,
-            artistName: artist.isNotEmpty ? artist : null,
-            localPath: localPath,
-            imageUrl: selected,
-            source: 'online',
-          );
-      if (context.mounted) {
-        appSnack(context,
-            AppLocalizations.of(context).songListArtworkUpdated(album));
-      }
-    } else if (context.mounted) {
-      appSnack(
-          context, AppLocalizations.of(context).songListArtworkDownloadFailed);
     }
   }
 }
@@ -1214,7 +1027,6 @@ class _DetailInfo extends ConsumerWidget {
   final String? title;
   final String? artistLine;
   final List<Song> visibleSongs;
-  final List<Song> sortedSongs;
   final String? playlistId;
   final PlayOrigin origin;
   final int albumCount;
@@ -1224,7 +1036,6 @@ class _DetailInfo extends ConsumerWidget {
     required this.title,
     required this.artistLine,
     required this.visibleSongs,
-    required this.sortedSongs,
     required this.playlistId,
     required this.origin,
     required this.albumCount,
@@ -1703,6 +1514,7 @@ class _GradientSongRow extends ConsumerWidget {
 // ---------------------------------------------------------------------------
 
 class _FloatingTopBar extends StatelessWidget {
+  final List<Song> sortedSongs;
   final String title;
   final ValueListenable<double> scroll;
   final double revealOffset;
@@ -1712,14 +1524,13 @@ class _FloatingTopBar extends StatelessWidget {
   final bool effectiveIsArtist;
   final bool effectiveIsAlbum;
   final String? playlistId;
-  final List<Song> sortedSongs;
-  final List<Song> visibleSongs;
   final ValueChanged<SongSortOrder> onLocalSort;
   final VoidCallback onFetchCover;
   final VoidCallback onPlaylistOptions;
   final VoidCallback onMerge;
 
   const _FloatingTopBar({
+    required this.sortedSongs,
     required this.title,
     required this.scroll,
     required this.revealOffset,
@@ -1729,8 +1540,6 @@ class _FloatingTopBar extends StatelessWidget {
     required this.effectiveIsArtist,
     required this.effectiveIsAlbum,
     required this.playlistId,
-    required this.sortedSongs,
-    required this.visibleSongs,
     required this.onLocalSort,
     required this.onFetchCover,
     required this.onPlaylistOptions,

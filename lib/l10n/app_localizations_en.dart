@@ -1183,43 +1183,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get songMenuTitle => 'Song Options';
 
   @override
-  String get songMenuPlaybackHint => 'Queue, playlist, and share actions';
-
-  @override
-  String get songMenuLibraryHint => 'Move song and edit metadata';
-
-  @override
-  String get songMenuPersonalize => 'Personalize';
-
-  @override
-  String get songMenuPersonalizeHint => 'Favorite and recommendation settings';
-
-  @override
-  String get songMenuDanger => 'Danger Zone';
-
-  @override
-  String get songMenuDangerHint => 'Remove from playlist or delete song';
-
-  @override
   String get songMenuPlayNext => 'Play Next';
-
-  @override
-  String get songMenuPlayNextHint =>
-      'Add song to play immediately after current track';
 
   @override
   String get songMenuAddToPlaylist => 'Add to Playlist';
 
   @override
-  String get songMenuAddToPlaylistHint =>
-      'Quick add to your most recent playlist';
-
-  @override
   String get songMenuAddToNewPlaylist => 'Add to New Playlist';
-
-  @override
-  String get songMenuAddToNewPlaylistHint =>
-      'Create a playlist and add this song';
 
   @override
   String get audioShareLargeTitle => 'Send a smaller copy?';
@@ -1260,9 +1230,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get audioShareOriginal => 'Share original';
-
-  @override
-  String get audioShareConvert => 'Convert to MP3 and share…';
 
   @override
   String get audioShareConverting => 'Converting to MP3';
@@ -1316,32 +1283,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get songMenuShare => 'Share';
 
   @override
-  String get songMenuShareHint => 'Share the audio file externally';
-
-  @override
   String get songMenuFetchCover => 'Fetch Missing Cover';
-
-  @override
-  String get songMenuFetchCoverHint =>
-      'Try searching Last.fm, Deezer and iTunes for cover art';
 
   @override
   String get songMenuMoveToFolder => 'Move to Folder';
 
   @override
-  String get songMenuMoveToFolderHint => 'Move this file to another folder';
-
-  @override
-  String get songMenuManagePlaylists => 'Manage Playlists';
-
-  @override
-  String get songMenuManagePlaylistsHint => 'Add or remove from playlists';
-
-  @override
   String get songMenuEditMetadata => 'Edit Metadata';
-
-  @override
-  String get songMenuEditMetadataHint => 'Open metadata editor';
 
   @override
   String get songMenuRemoveFavorite => 'Remove from Favorites';
@@ -1350,34 +1298,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get songMenuAddFavorite => 'Add to Favorites';
 
   @override
-  String get songMenuFavoritesHint => 'Tune your favorite songs list';
-
-  @override
   String get songMenuSuggestMore => 'Suggest More';
 
   @override
   String get songMenuSuggestLess => 'Suggest Less';
 
   @override
-  String get songMenuSuggestHint =>
-      'Adjust how often this song appears in suggestions';
-
-  @override
   String get songMenuRemoveFromPlaylist => 'Remove from Current Playlist';
 
   @override
-  String get songMenuRemoveFromPlaylistHint =>
-      'Keep file, remove playlist mapping';
-
-  @override
   String get songMenuRemoveFromLibrary => 'Remove from Library';
-
-  @override
-  String get songMenuRemoveFromLibraryHint =>
-      'Keep file but hide from the library';
-
-  @override
-  String get songMenuDeleteHint => 'Delete the file from the device';
 
   @override
   String songAddedToQueue(String title) {
@@ -1520,19 +1450,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get bulkDeleteTitle => 'Delete Files';
-
-  @override
   String get bulkDeleteChoiceTitle => 'Delete Songs';
 
   @override
   String bulkDeleteChoiceMessage(int count) {
     return 'What would you like to do with $count selected songs? Removing keeps the files on your device.';
-  }
-
-  @override
-  String bulkDeleteMessage(int count) {
-    return 'Permanently delete $count files from storage? This cannot be undone.';
   }
 
   @override
@@ -2452,9 +2374,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get metadataCoverUpdated => 'Cover updated successfully';
-
-  @override
   String metadataPickImageError(Object error) {
     return 'Error picking image: $error';
   }
@@ -2468,9 +2387,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get metadataRemoveUpper => 'REMOVE';
-
-  @override
-  String get metadataCoverRemoved => 'Cover removed';
 
   @override
   String metadataRemoveCoverError(Object error) {
@@ -2499,9 +2415,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get metadataFixApply => 'Apply';
-
-  @override
-  String get metadataFixSuccess => 'Thumbnail fixed successfully';
 
   @override
   String metadataFixError(Object error) {
@@ -2590,9 +2503,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get metadataDeleteItUpper => 'DELETE IT';
-
-  @override
-  String get metadataSaved => 'Metadata updated successfully';
 
   @override
   String metadataSaveError(Object error) {
@@ -2874,9 +2784,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageLibraryCacheTitle => 'Library Cache';
 
   @override
-  String get storageLibraryCacheSubtitle => 'Cached song library data';
-
-  @override
   String get storageSearchIndexTitle => 'Search Index';
 
   @override
@@ -2917,28 +2824,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Streamed tracks kept on disk for instant, offline replay';
 
   @override
-  String get storageClearOnlineAudioTitle => 'Clear online audio cache?';
-
-  @override
-  String get storageClearOnlineAudioBody =>
-      'Downloaded tracks will stream from the internet again. Your library, playlists and favorites are untouched.';
-
-  @override
-  String get storageClearOnlineAudioSuccess => 'Online audio cache cleared';
-
-  @override
-  String storageClearOnlineAudioError(Object error) {
-    return 'Error clearing online audio cache: $error';
-  }
-
-  @override
   String get storageBlurredCacheTitle => 'Blurred Cache';
 
   @override
   String get storageBlurredCacheSubtitle => 'Pre-generated blurred backgrounds';
-
-  @override
-  String get storageClearCache => 'Clear Cache';
 
   @override
   String get storageClearDatabaseTitle => 'Clear Database?';
@@ -2956,24 +2845,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get storageClearCoversTitle => 'Clear Cover Cache?';
-
-  @override
-  String get storageClearCoversBody =>
-      'This will delete all cached album artwork.\n\nThe covers will be re-extracted from your music files the next time you browse your library.';
-
-  @override
-  String get storageClearCoversAction => 'Clear Covers';
-
-  @override
-  String get storageClearCoversSuccess => 'Cover cache cleared successfully';
-
-  @override
-  String storageClearCoversError(Object error) {
-    return 'Error clearing covers: $error';
-  }
-
-  @override
   String get storageClearBackupsTitle => 'Clear Backups?';
 
   @override
@@ -2987,26 +2858,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageClearBackupsSuccess => 'Backups cleared successfully';
 
   @override
-  String storageClearBackupsError(Object error) {
-    return 'Error clearing backups: $error';
-  }
-
-  @override
-  String get storageClearLibraryTitle => 'Clear Library Cache?';
-
-  @override
-  String get storageClearLibraryBody =>
-      'This will clear the library cache.\n\nYour music library will be rescanned the next time you open the app.';
-
-  @override
-  String get storageClearLibrarySuccess => 'Library cache cleared successfully';
-
-  @override
-  String storageClearLibraryError(Object error) {
-    return 'Error clearing library cache: $error';
-  }
-
-  @override
   String get storageClearSearchTitle => 'Clear Search Index?';
 
   @override
@@ -3018,89 +2869,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get storageClearSearchSuccess => 'Search index cleared successfully';
-
-  @override
-  String storageClearSearchError(Object error) {
-    return 'Error clearing search index: $error';
-  }
-
-  @override
-  String get storageClearWaveformTitle => 'Clear Waveform Cache?';
-
-  @override
-  String get storageClearWaveformBody =>
-      'This will delete all cached song waveforms.\n\nWaveforms will be regenerated the next time you view song details.';
-
-  @override
-  String get storageClearWaveformSuccess =>
-      'Waveform cache cleared successfully';
-
-  @override
-  String storageClearWaveformError(Object error) {
-    return 'Error clearing waveform cache: $error';
-  }
-
-  @override
-  String get storageClearBeatTitle => 'Clear Beat Analysis?';
-
-  @override
-  String get storageClearBeatBody =>
-      'This will delete the cached beat maps used by the beat-reactive player.\n\nThey are rebuilt automatically the next time each song plays.';
-
-  @override
-  String get storageClearBeatSuccess =>
-      'Beat analysis cache cleared successfully';
-
-  @override
-  String storageClearBeatError(Object error) {
-    return 'Error clearing beat analysis cache: $error';
-  }
-
-  @override
-  String get storageClearColorTitle => 'Clear Color Cache?';
-
-  @override
-  String get storageClearColorBody =>
-      'This will delete all cached theme colors.\n\nColors will be re-extracted from album art the next time songs are played.';
-
-  @override
-  String get storageClearColorSuccess => 'Color cache cleared successfully';
-
-  @override
-  String storageClearColorError(Object error) {
-    return 'Error clearing color cache: $error';
-  }
-
-  @override
-  String get storageClearLyricsTitle => 'Clear Lyrics Cache?';
-
-  @override
-  String get storageClearLyricsBody =>
-      'This will remove cached lyrics lookups.\n\nLyrics will be re-read from song metadata when needed.';
-
-  @override
-  String get storageClearLyricsSuccess => 'Lyrics cache cleared successfully';
-
-  @override
-  String storageClearLyricsError(Object error) {
-    return 'Error clearing lyrics cache: $error';
-  }
-
-  @override
-  String get storageClearBlurredTitle => 'Clear Blurred Background Cache?';
-
-  @override
-  String get storageClearBlurredBody =>
-      'This will delete all pre-generated blurred backgrounds.\n\nThey will be re-generated the next time you trigger a rebuild in the Indexer.';
-
-  @override
-  String get storageClearBlurredSuccess =>
-      'Blurred background cache cleared successfully';
-
-  @override
-  String storageClearBlurredError(Object error) {
-    return 'Error clearing blurred cache: $error';
-  }
 
   @override
   String get storageClearAllTitle => 'Clear All App Data?';
@@ -4167,22 +3935,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncResetDefault => 'Reset to default';
 
   @override
-  String get autoBackupRunningTitle => 'Backing Up';
-
-  @override
   String get autoBackupRunningSubtitle => 'Creating backup...';
 
   @override
   String get autoBackupCompleteTitle => 'Auto-Backup Complete';
 
   @override
-  String get autoBackupSaved => 'Backup saved';
-
-  @override
   String get autoBackupFailedTitle => 'Auto-Backup Failed';
-
-  @override
-  String get autoBackupPermissionTitle => 'Permission Required';
 
   @override
   String get autoBackupPermissionSubtitle => 'Auto-backup needs storage access';
@@ -4312,11 +4071,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get indexerDoIt => 'Do It';
 
   @override
-  String indexerOptimizing(String name) {
-    return 'Optimizing $name...';
-  }
-
-  @override
   String get indexerDoNotClose => 'Please do not close the app';
 
   @override
@@ -4337,14 +4091,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get indexerCouldNotProcess =>
       'The following items could not be processed:';
-
-  @override
-  String indexerWarningsTitle(String name) {
-    return '$name Warnings';
-  }
-
-  @override
-  String get indexerOk => 'OK';
 
   @override
   String get indexerJustMissing => 'Just Missing';
@@ -5198,12 +4944,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsLocalFileSection => 'On this device';
 
   @override
-  String get lyricsLocalFileBadge => 'File';
-
-  @override
-  String get lyricsLocalFileDefaultBadge => 'Default';
-
-  @override
   String get lyricsFileUnreadable => 'This lyrics file could not be read.';
 
   @override
@@ -5462,9 +5202,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get foldersSubtitle => 'Select folders containing your music files';
-
-  @override
-  String get foldersEmptyTitle => 'No folders added yet';
 
   @override
   String get foldersEmptyMessage => 'Add a folder to build your library.';
@@ -6008,9 +5745,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onlineSearchHint => 'Search YouTube';
 
   @override
-  String get onlineSearchPrompt => 'Search YouTube for tracks';
-
-  @override
   String get onlineLoading => 'Searching YouTube...';
 
   @override
@@ -6070,10 +5804,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get songMenuLibrarySaveHint =>
-      'Keep this streamed track in your library';
-
-  @override
   String get searchEmptyTitle => 'Search your music collection';
 
   @override
@@ -6116,18 +5846,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$artist · $_temp0';
   }
-
-  @override
-  String get quickActionSuggestMore => 'Suggest more often';
-
-  @override
-  String get quickActionSuggestLess => 'Suggest less often';
-
-  @override
-  String get quickActionGoToAlbum => 'Go to album';
-
-  @override
-  String get quickActionGoToArtist => 'Go to artist';
 
   @override
   String get aboutChecking => 'Checking for updates…';
@@ -6392,9 +6110,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsMatchPrefix => 'contains \"';
 
   @override
-  String get lyricsMatchAvailable => 'Lyrics available';
-
-  @override
   String get lyricsResumeSync => 'Resume Sync';
 
   @override
@@ -6435,9 +6150,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickActionsTitle => 'Quick Actions';
 
   @override
-  String get quickActionsResetDone => 'Reset to defaults';
-
-  @override
   String quickActionsEnabledHeader(int count) {
     return 'ENABLED ($count)';
   }
@@ -6471,9 +6183,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get externalOpenAddToLibrary => 'Add to library';
-
-  @override
-  String get externalOpenDismiss => 'Dismiss';
 
   @override
   String get wideTrackTime => 'Time';
@@ -6676,16 +6385,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get youtubeSearchAlbums => 'Albums';
 
   @override
-  String get youtubeSearchPlaylists => 'Playlists';
-
-  @override
   String get youtubeSearchArtists => 'Artists';
-
-  @override
-  String get youtubeArtistSongsTitle => 'Top songs';
-
-  @override
-  String get youtubeArtistAlbumsTitle => 'Albums & singles';
 
   @override
   String get youtubeCollectionEmpty => 'Nothing to play in here.';
@@ -6848,9 +6548,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playlistSyncFromYoutube => 'Sync from YouTube';
-
-  @override
-  String get playlistYoutubeBadge => 'YouTube';
 
   @override
   String get batchReplaceTitle => 'Batch Replace';
@@ -7113,11 +6810,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String storageClearBucketSuccess(String name) {
     return 'Cleared $name';
-  }
-
-  @override
-  String storageClearBucketError(String name, String error) {
-    return 'Error clearing $name: $error';
   }
 
   @override

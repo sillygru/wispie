@@ -35,22 +35,6 @@ class BackupOptions {
   bool get includeUserData => contentTypes.contains(BackupContentType.userData);
   bool get includeUserSettings =>
       contentTypes.contains(BackupContentType.userSettings);
-  bool get includeCoverCache =>
-      contentTypes.contains(BackupContentType.coverCache);
-  bool get includeLibraryCache =>
-      contentTypes.contains(BackupContentType.libraryCache);
-  bool get includeSearchIndex =>
-      contentTypes.contains(BackupContentType.searchIndex);
-  bool get includeWaveformCache =>
-      contentTypes.contains(BackupContentType.waveformCache);
-  bool get includeColorCache =>
-      contentTypes.contains(BackupContentType.colorCache);
-  bool get includeLyricsCache =>
-      contentTypes.contains(BackupContentType.lyricsCache);
-  bool get includeArtistArtCache =>
-      contentTypes.contains(BackupContentType.artistArtCache);
-  bool get includeAlbumArtCache =>
-      contentTypes.contains(BackupContentType.albumArtCache);
 }
 
 class BackupDiff {
@@ -801,17 +785,6 @@ class BackupService {
       if (await tempDir.exists()) {
         await tempDir.delete(recursive: true);
       }
-    }
-  }
-
-  Future<void> exportBackup(BackupInfo backupInfo, String exportPath) async {
-    try {
-      if (await backupInfo.file.exists()) {
-        await backupInfo.file.copy(exportPath);
-      }
-    } catch (e) {
-      debugPrint('Error exporting backup: $e');
-      rethrow;
     }
   }
 }

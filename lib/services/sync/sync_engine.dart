@@ -100,20 +100,6 @@ class PrefsSyncKv implements SyncKv {
   }
 }
 
-class MemorySyncKv implements SyncKv {
-  final Map<String, Object?> values = {};
-  @override
-  Object? get(String key) => values[key];
-  @override
-  Future<void> set(String key, Object? value) async {
-    if (value == null) {
-      values.remove(key);
-    } else {
-      values[key] = value;
-    }
-  }
-}
-
 /// Orchestrates the cycle of plan_sync.md section 1.9 against one account.
 /// Single-flight is the caller's job ([SyncService]).
 class SyncEngine {
@@ -147,9 +133,7 @@ class SyncEngine {
   final bool Function() _preferCloudQueue;
   final void Function(Map<String, dynamic> queue)? _onQueueApplied;
   final int Function() _nowMs;
-  ProgressSink? _onProgress;
-
-  set onProgress(ProgressSink? p) => _onProgress = p;
+  final ProgressSink? _onProgress;
 
   static const kEpoch = 'sync_epoch';
   static const kCursor = 'sync_cursor_seq';
@@ -629,10 +613,6 @@ class SyncEngine {
       // Compaction is an optimisation; the next sync retries.
     }
   }
-
-  @visibleForTesting
-  Future<Uint8List> testEncodeSnapshot(ChangesetBatch snap) =>
-      _encodeSnapshot(snap, _epoch);
 
   Future<Uint8List> _encodeSnapshot(ChangesetBatch snap, int epoch) async {
     _emit(SyncPhase.encrypting, message: 'Encrypting');

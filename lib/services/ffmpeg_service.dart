@@ -130,16 +130,6 @@ class FFmpegService {
     }
   }
 
-  Future<Process?> startFFmpeg(List<String> args) async {
-    if (!await isFFmpegAvailable()) return null;
-    try {
-      return await Process.start('ffmpeg', args);
-    } catch (e) {
-      if (kDebugMode) debugPrint('FFmpegService: Failed to start ffmpeg: $e');
-      return null;
-    }
-  }
-
   Future<void> _ensurePlatformSupported() async {
     if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
       return;

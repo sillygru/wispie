@@ -56,16 +56,6 @@ class SecureSecretStore implements SecretStore {
   Future<void> delete(String key) => _guard(() => _s.delete(key: key));
 }
 
-class MemorySecretStore implements SecretStore {
-  final Map<String, String> data = {};
-  @override
-  Future<String?> read(String key) async => data[key];
-  @override
-  Future<void> write(String key, String value) async => data[key] = value;
-  @override
-  Future<void> delete(String key) async => data.remove(key);
-}
-
 class PasswordPolicy {
   PasswordPolicy._();
 

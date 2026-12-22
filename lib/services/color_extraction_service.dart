@@ -62,13 +62,6 @@ class ExtractedPalette {
     return hash;
   }
 
-  ExtractedPalette.single(Color color)
-      : used = null,
-        accent = color,
-        isNeutral = false,
-        mixedColor = color,
-        palette = [color];
-
   factory ExtractedPalette.create(
       {Color? used, required NativePalette source}) {
     return ExtractedPalette(
@@ -362,11 +355,6 @@ class ColorExtractionService {
     }
   }
 
-  static Future<Color?> extractColor(String? imagePath) async {
-    final palette = await extractPalette(imagePath);
-    return palette?.color;
-  }
-
   static Future<bool> hasCachedPalette(String? imagePath) async {
     if (imagePath == null || imagePath.isEmpty) return false;
     await init();
@@ -417,42 +405,6 @@ class ColorExtractionService {
     if (_cacheFile != null && await _cacheFile!.exists()) {
       await _cacheFile!.delete();
     }
-  }
-
-  static int _batchProgress = 0;
-  static int _batchTotal = 0;
-  static bool _batchCancelled = false;
-
-  static double? get batchProgress =>
-      _batchTotal > 0 ? _batchProgress / _batchTotal : null;
-
-  static Future<void> extractAllPalettes(
-    List<String> imagePaths, {
-    void Function(int progress, int total)? onProgress,
-  }) async {
-    await init();
-    _batchProgress = 0;
-    _batchTotal = imagePaths.length;
-    _batchCancelled = false;
-
-    for (int i = 0; i < imagePaths.length; i++) {
-      if (_batchCancelled) break;
-
-      final path = imagePaths[i];
-      if (!_paletteCache.containsKey(path)) {
-        await extractPalette(path);
-      }
-
-      _batchProgress = i + 1;
-      onProgress?.call(_batchProgress, _batchTotal);
-    }
-
-    _batchProgress = 0;
-    _batchTotal = 0;
-  }
-
-  static void cancelBatchExtraction() {
-    _batchCancelled = true;
   }
 }
 

@@ -16,18 +16,6 @@ List<LrclibResult> rankLrclibResults(
   return [for (final index in order) results[index]];
 }
 
-/// Returns the ranking score used to order an LRCLIB candidate.
-double scoreLrclibResult(
-  LrclibResult result,
-  Song song, {
-  bool preferPlain = false,
-}) =>
-    NativeAccel.scoreLrclibResult(
-      _resultPayload(result),
-      _songPayload(song),
-      preferPlain: preferPlain,
-    );
-
 Map<String, Object?> _resultPayload(LrclibResult result) => {
       'trackName': result.trackName,
       'artistName': result.artistName,

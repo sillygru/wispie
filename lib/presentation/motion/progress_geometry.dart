@@ -39,12 +39,6 @@ abstract class ProgressGeometry extends ChangeNotifier {
   /// Recomputes now, after an input field changed or a silent jump.
   void refresh() => _onTick();
 
-  /// Recomputes and notifies leaves after an input change.
-  void notifyInputsChanged() {
-    updateInputs();
-    notifyListeners();
-  }
-
   void _onTick() {
     layout(controller.value);
     notifyListeners();

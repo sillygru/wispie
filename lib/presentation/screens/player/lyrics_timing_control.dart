@@ -51,7 +51,6 @@ class LyricsTimingController extends ChangeNotifier {
   LyricsTimingPrecision _precision = LyricsTimingPrecision.fine;
 
   double get seconds => _seconds;
-  LyricsTimingWindow get window => _window;
 
   /// Whole-range window for the long-jump slider: fixed, 1s steps.
   static const LyricsTimingWindow rangeWindow = LyricsTimingWindow(
@@ -62,7 +61,6 @@ class LyricsTimingController extends ChangeNotifier {
 
   /// +-5s window at 10ms for the precise slider, anchored on the offset.
   LyricsTimingWindow get fineWindow => _fineWindow;
-  LyricsTimingPrecision get precision => _precision;
 
   /// Loads the stored offset for a song, returning the rung to coarse.
   ///
@@ -100,29 +98,6 @@ class LyricsTimingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Moves the offset while a slider is being dragged.
-  ///
-  /// The window is left alone: it is the slider's own `min`/`max`, so re-anchoring
-  /// mid-drag would move the track out from under the finger. [commitSlider]
-  /// re-centres once the finger lifts.
-  void drag(double seconds) {
-    final next = quantizeLyricsTimingOffset(seconds, step: _precision.step);
-    if (next == _seconds) return;
-    _seconds = next;
-    onChanged(next);
-    notifyListeners();
-  }
-
-  /// Re-centres the window on the offset after a drag, so the rung the user is
-  /// on still has room to travel in both directions.
-  void commitSlider() {
-    _window = anchorLyricsTimingWindow(
-      currentSeconds: _seconds,
-      precision: _precision,
-    );
-    notifyListeners();
-  }
-
   /// Moves by [steps] grid steps, re-anchoring if the move left the window.
   ///
   /// Without that re-anchor a nudge that walked off the end of the fine window
@@ -134,24 +109,6 @@ class LyricsTimingController extends ChangeNotifier {
     _seconds = next;
     onChanged(next);
     if (!_window.contains(next) || !_fineWindow.contains(next)) _reanchor();
-    notifyListeners();
-  }
-
-  /// Switches rung, keeping the offset.
-  ///
-  /// The value is re-quantized onto the new rung's grid so the slider can always
-  /// represent it exactly — otherwise a +2.35s offset picked up in the fine rung
-  /// would visibly jump to +2.30 or +2.40 the moment coarse was selected.
-  void setPrecision(LyricsTimingPrecision precision) {
-    if (precision == _precision) return;
-    _precision = precision;
-    final next = quantizeLyricsTimingOffset(_seconds, step: precision.step);
-    _seconds = next;
-    _window = anchorLyricsTimingWindow(
-      currentSeconds: next,
-      precision: precision,
-    );
-    onChanged(_seconds);
     notifyListeners();
   }
 
@@ -205,14 +162,12 @@ class LyricsTimingControl extends StatelessWidget {
     super.key,
     required this.controller,
     required this.accent,
-    required this.onOpenSheet,
   });
 
   static const double width = 260;
 
   final LyricsTimingController controller;
   final Color accent;
-  final VoidCallback onOpenSheet;
 
   @override
   Widget build(BuildContext context) {

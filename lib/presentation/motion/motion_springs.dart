@@ -67,22 +67,12 @@ abstract final class MotionSprings {
     ratio: 0.9,
   );
 
-  /// Critically damped: fastest approach that never overshoots.
-  static final SpringDescription critical = SpringDescription.withDampingRatio(
-    mass: 1,
-    stiffness: 520,
-    ratio: 1,
-  );
-
   /// Scroll settle. Ratio is kept above 1 so content never oscillates at rest.
   static final SpringDescription scroll = SpringDescription.withDampingRatio(
     mass: 0.5,
     stiffness: 100,
     ratio: 1.1,
   );
-
-  static final SpringDescription scrollFast =
-      SpringDescription.withDampingRatio(mass: 0.3, stiffness: 75, ratio: 1.3);
 
   /// Springs to [target] from the controller's current value and velocity.
   static void driveTo(

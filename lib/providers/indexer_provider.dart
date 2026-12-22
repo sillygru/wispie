@@ -139,13 +139,11 @@ class IndexerOperation {
 
   bool get isTask => IndexerOps.tasks.contains(id);
   bool get isBlocking => IndexerOps.blocking.contains(id);
-  bool get requiresRestart => id == IndexerOps.optimizeDatabases;
   bool get isRunning =>
       state == IndexerOperationState.running ||
       state == IndexerOperationState.stopping;
   bool get hasSplitArtProgress => id == IndexerOps.artistAlbumArt;
   int get failedCount => failedItems.length;
-  int get pendingCount => math.max(0, totalCount - doneCount);
   bool get isFullyCached =>
       !isTask && countsLoaded && totalCount > 0 && doneCount >= totalCount;
 
@@ -164,8 +162,6 @@ class IndexerState {
   final Map<String, IndexerOperation> operations;
 
   const IndexerState({this.operations = const {}});
-
-  IndexerOperation? getOperation(String id) => operations[id];
 }
 
 class IndexerResult {
@@ -305,8 +301,6 @@ class IndexerNotifier extends Notifier<IndexerState> {
     if (op == null) return;
     state = IndexerState(operations: {...state.operations, id: f(op)});
   }
-
-  bool get anyRunning => state.operations.values.any((o) => o.isRunning);
 
   /// Coalesces concurrent requests so reopening the screen mid-count does not
   /// start a second full pass.

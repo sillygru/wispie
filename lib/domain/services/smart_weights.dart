@@ -10,7 +10,6 @@ library;
 import 'dart:math';
 
 import '../../data/rust/native_command.dart';
-import 'native_accel.dart';
 import 'shuffle_selector.dart' show ShuffleContext, selectSeedWeighted;
 import 'taste_model.dart';
 
@@ -159,22 +158,6 @@ Map<String, Object?> _tasteNative(TasteSnapshot taste) => {
       'genreMass': taste.genreMass,
       'newness': taste.newness,
     };
-
-/// Top [count] candidates by weight, with no artist holding more than
-/// `max(2, ceil(N * P(artist)) + 1)` of them. Overflow fills the remaining
-/// slots in rank order, so the list is always full when the pool allows it.
-List<T> diversifiedTop<T>(
-  List<SmartCandidate<T>> pool,
-  Map<T, double> weights, {
-  required int count,
-}) {
-  final indices = NativeAccel.diversifiedTop(
-    pool: _poolNative(pool),
-    weights: [for (final candidate in pool) weights[candidate.item] ?? 0.0],
-    count: count,
-  );
-  return [for (final index in indices) pool[index].item];
-}
 
 /// Smart play order over [pool]: two-stage weights, adaptive spacing, then the
 /// weighted race. Returns the pool items in play order.

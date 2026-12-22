@@ -43,21 +43,8 @@ class SleepTimerService extends ChangeNotifier {
 
   LoopMode? _originalLoopMode;
 
-  DateTime? _startTime;
-  int? _durationMinutes;
-
   /// Whether a sleep timer is currently active
   bool get isActive => _isActive;
-
-  /// The current timer mode, or null if not active
-  SleepTimerMode? get currentMode => _currentMode;
-
-  /// Remaining minutes for time-based modes
-  int? get remainingMinutes {
-    if (_startTime == null || _durationMinutes == null) return null;
-    final elapsed = DateTime.now().difference(_startTime!).inMinutes;
-    return max(0, _durationMinutes! - elapsed);
-  }
 
   /// Starts a sleep timer with the specified configuration
   void start({
@@ -75,8 +62,6 @@ class SleepTimerService extends ChangeNotifier {
     _currentMode = mode;
     _onComplete = onComplete;
     _audioManager = audioManager;
-    _durationMinutes = minutes;
-    _startTime = DateTime.now();
     _tracksHeard = 0;
     _originalLoopMode = audioManager.player.loopMode;
 
@@ -218,8 +203,6 @@ class SleepTimerService extends ChangeNotifier {
     // the UI reports the timer as finished as soon as it is.
     _isActive = false;
     _currentMode = null;
-    _startTime = null;
-    _durationMinutes = null;
     _isShuttingDown = false;
     notifyListeners();
     _onComplete?.call();
@@ -262,8 +245,6 @@ class SleepTimerService extends ChangeNotifier {
     _currentMode = null;
     _audioManager = null;
     _onComplete = null;
-    _startTime = null;
-    _durationMinutes = null;
     _originalLoopMode = null;
   }
 

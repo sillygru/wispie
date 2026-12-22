@@ -134,11 +134,6 @@ class OnlineMusicService {
 
   static final OnlineMusicService instance = OnlineMusicService._();
 
-  Future<List<OnlineTrack>> search(String query, {int limit = 25}) async {
-    final page = await searchAll(query, limit: limit);
-    return page.tracks;
-  }
-
   /// Tracks plus the albums, playlists and artists the same query named.
   Future<OnlineSearchResults> searchAll(
     String query, {

@@ -64,15 +64,6 @@ class LyricsFilesService {
     );
   }
 
-  /// Renames sidecar files, mapping each existing path to its song's new stem.
-  Future<Map<String, String>> rename(Map<String, String> newStemByPath) async {
-    if (newStemByPath.isEmpty) return const {};
-    return _guard(
-      () => RustLibraryTasks.renameLyrics(newStemByPath),
-      const {},
-    );
-  }
-
   Future<T> _guard<T>(Future<T> Function() action, T fallback) async {
     if (!RustLibraryTasks.isAvailable) return fallback;
     try {

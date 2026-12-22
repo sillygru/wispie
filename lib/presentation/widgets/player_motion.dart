@@ -216,14 +216,6 @@ class MotionIntensitySpec {
     return _lerpSpec(_bold, _max, (t - 0.75) / 0.25);
   }
 
-  /// The same gesture, dialled down for a device the OS says is short on power.
-  ///
-  /// Interpolating toward [_min] rather than swapping in a fixed spec keeps the
-  /// user's own setting audible in the result: a bold player still reads bolder
-  /// than a subtle one in power-save mode, just cheaper. Roughly halves the mote
-  /// count, which is where the per-frame cost lives.
-  MotionIntensitySpec dimmed() => _lerpSpec(this, _min, 0.6);
-
   static MotionIntensitySpec _lerpSpec(
       MotionIntensitySpec a, MotionIntensitySpec b, double t) {
     return MotionIntensitySpec(
@@ -386,11 +378,6 @@ class PlayerMotionController extends ChangeNotifier {
     _positionSub = player.uiPositionStream.listen(_onPosition);
     _stateSub = player.playerStateStream.listen(_onPlayerState);
   }
-
-  /// Detached from any player, for exercising the frame math and the clock
-  /// without a platform audio session.
-  @visibleForTesting
-  PlayerMotionController.forTesting() : _player = null;
 
   BeatFrame get frame => _frame;
   MotionIntensitySpec get coverSpec => _coverSpec;
@@ -602,42 +589,6 @@ class PlayerMotionController extends ChangeNotifier {
       if (!_visualHold) _decorativeRepaint.notifyListeners();
     }
   }
-
-  /// Drives one frame by hand, standing in for the ticker so widget tests can
-  /// step through beats deterministically.
-  @visibleForTesting
-  void debugTick(Duration elapsed, double positionMs) {
-    _elapsedBase = Duration.zero;
-    _elapsed = elapsed;
-    _frame = computeFrame(positionMs);
-    notifyListeners();
-    _decorativeRepaint.notifyListeners();
-  }
-
-  /// Feeds the real ticker path, frame cap included, so a test can drive the
-  /// controller at a display refresh rate and count what actually comes out.
-  /// [debugTick] deliberately bypasses the cap — it stands in for a frame
-  /// rather than for the ticker.
-  @visibleForTesting
-  void debugRawTick(Duration elapsed) => _onTick(elapsed);
-
-  @visibleForTesting
-  void debugSetAnchor(Duration position) => _clock.reset(position);
-
-  @visibleForTesting
-  void debugOnPosition(Duration position) => _onPosition(position);
-
-  /// Stands in for the player's state stream, so the ticker can be started and
-  /// stopped without a platform audio session.
-  @visibleForTesting
-  void debugSetPlaying(bool playing) =>
-      _onPlayerState(PlayerState(playing, ProcessingState.ready));
-
-  @visibleForTesting
-  int debugPredictedMs() => _clock.predicted.inMilliseconds;
-
-  @visibleForTesting
-  double debugVisualPositionMs() => _visualPositionMs();
 
   /// Builds the frame for a given playhead position. Separated from the ticker
   /// so it can be driven deterministically in tests.

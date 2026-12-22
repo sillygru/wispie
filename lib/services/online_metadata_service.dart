@@ -4,7 +4,6 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 
 import '../data/rust/native_command.dart';
@@ -105,15 +104,11 @@ class OnlineMetadataService {
 
   final MusicUtilsApiClient _musicUtils = MusicUtilsApiClient.instance;
 
-  static String? _userAgent;
-
   final Map<String, int> _lastRequests = {};
 
   // In-memory caches for artwork candidates and query resolutions
   final Map<String, List<Map<String, String>>> _artistCandidatesCache = {};
   final Map<String, List<Map<String, String>>> _albumCandidatesCache = {};
-  final Map<String, String> _artistImageCache = {};
-  final Map<String, String> _albumImageCache = {};
 
   static String? cleanTag(String? value) =>
       _core('clean_tag', {'value': value})['value'] as String?;
@@ -200,32 +195,6 @@ class OnlineMetadataService {
     );
   }
 
-  /// Resolves artist artwork through music-utils, then direct providers.
-  Future<String?> searchArtistImage(String artistName) async {
-    final clean = cleanTag(artistName);
-    if (clean == null) return null;
-    final cacheKey = clean.toLowerCase();
-    final cached = _artistImageCache[cacheKey];
-    if (cached != null) return cached;
-
-    final unified = await _musicUtils.getJson('/cover/artist', {
-      'artist_name': clean,
-    });
-    final unifiedUrl = _coverUrlFromResponse(unified);
-    if (unifiedUrl != null) {
-      if (_artistImageCache.length > 200) _artistImageCache.clear();
-      _artistImageCache[cacheKey] = unifiedUrl;
-      return unifiedUrl;
-    }
-
-    final directUrl = await _searchDirectArtistImage(clean);
-    if (directUrl != null) {
-      if (_artistImageCache.length > 200) _artistImageCache.clear();
-      _artistImageCache[cacheKey] = directUrl;
-    }
-    return directUrl;
-  }
-
   /// Search Deezer for artist image (direct-provider fallback).
   Future<String?> searchDeezerArtistImage(String artistName) async {
     final clean = cleanTag(artistName);
@@ -274,43 +243,6 @@ class OnlineMetadataService {
     if (_artistCandidatesCache.length > 200) _artistCandidatesCache.clear();
     _artistCandidatesCache[cacheKey] = candidates;
     return candidates;
-  }
-
-  /// Resolves album artwork through music-utils, then direct providers.
-  Future<String?> searchAlbumImage(
-    String albumName, {
-    String? artistName,
-  }) async {
-    final cleanAlbum = cleanTag(albumName);
-    if (cleanAlbum == null) return null;
-    final cleanArtist = cleanTag(artistName);
-    final cacheKey = cleanArtist != null
-        ? '${cleanArtist.toLowerCase()}|${cleanAlbum.toLowerCase()}'
-        : cleanAlbum.toLowerCase();
-
-    final cached = _albumImageCache[cacheKey];
-    if (cached != null) return cached;
-
-    final unified = await _musicUtils.getJson('/cover/album', {
-      'album_name': cleanAlbum,
-      if (cleanArtist != null) 'artist_name': cleanArtist,
-    });
-    final unifiedUrl = _coverUrlFromResponse(unified);
-    if (unifiedUrl != null) {
-      if (_albumImageCache.length > 200) _albumImageCache.clear();
-      _albumImageCache[cacheKey] = unifiedUrl;
-      return unifiedUrl;
-    }
-
-    final directUrl = await _searchDirectAlbumImage(
-      cleanAlbum,
-      artistName: cleanArtist,
-    );
-    if (directUrl != null) {
-      if (_albumImageCache.length > 200) _albumImageCache.clear();
-      _albumImageCache[cacheKey] = directUrl;
-    }
-    return directUrl;
   }
 
   /// Search Deezer for album image (direct-provider fallback).
@@ -383,42 +315,6 @@ class OnlineMetadataService {
     });
 
     return _core('itunes_image', {'json': decoded})['url'] as String?;
-  }
-
-  Future<String?> _searchDirectArtistImage(String artistName) =>
-      _searchDirectImage(
-        itunes: () => searchITunesArtistImage(artistName),
-        deezer: () => searchDeezerArtistImage(artistName),
-        lastfm: () => searchLastfmArtistImage(artistName),
-      );
-
-  Future<String?> _searchDirectAlbumImage(String albumName,
-          {String? artistName}) =>
-      _searchDirectImage(
-        itunes: () => searchITunesAlbumImage(albumName, artistName: artistName),
-        deezer: () => searchDeezerAlbumImage(albumName, artistName: artistName),
-        lastfm: () => searchLastfmAlbumImage(albumName, artistName: artistName),
-      );
-
-  Future<String?> _searchDirectImage({
-    required Future<String?> Function() itunes,
-    required Future<String?> Function() deezer,
-    required Future<String?> Function() lastfm,
-  }) async {
-    final plan = _core('direct_art_providers', const {});
-    final providers = (plan['providers'] as List).cast<String>();
-    for (final provider in providers) {
-      final image = await switch (provider) {
-        'itunes' => itunes(),
-        'deezer' => deezer(),
-        'lastfm' => lastfm(),
-        _ => throw StateError('Unknown artwork provider: $provider'),
-      };
-      if (image != null && (image.isNotEmpty || provider == providers.last)) {
-        return image;
-      }
-    }
-    return null;
   }
 
   /// Searches artist artwork directly through Last.fm (fallback provider).
@@ -571,11 +467,6 @@ class OnlineMetadataService {
     return CoverLookupResult(candidates, CoverLookupOutcome.found);
   }
 
-  String? _coverUrlFromResponse(Object? decoded) {
-    final candidates = _coverCandidatesFromResponse(decoded);
-    return candidates.isEmpty ? null : candidates.first['url'];
-  }
-
   List<Map<String, String>> _coverCandidatesFromResponse(Object? decoded) {
     final reply = _core('cover_candidates', {'json': decoded});
     return _candidateMaps(reply['candidates']);
@@ -602,29 +493,12 @@ class OnlineMetadataService {
   Future<String?> _searchLastfmPage(String path) async {
     await _pace('lastfm', path: path);
 
-    final client = SharedHttpClient.instance;
     try {
-      final uri = Uri.https(_lastfmHost, path);
-      final request =
-          await SharedHttpClient.openUrl(client, uri, timeout: _timeout);
-      request.headers.set(
-        HttpHeaders.userAgentHeader,
-        await _resolveUserAgent(),
-      );
-
-      final response =
-          await SharedHttpClient.awaitResponse(request, timeout: _timeout);
-      if (response.statusCode != HttpStatus.ok) {
-        await response.drain<void>();
-        return null;
-      }
-
-      final html = await SharedHttpClient.readUtf8(
-        response,
-        request: request,
+      final html = await SharedHttpClient.getText(
+        Uri.https(_lastfmHost, path),
         timeout: _timeout,
       );
-      return _extractLastfmImageUrl(html);
+      return html == null ? null : _extractLastfmImageUrl(html);
     } catch (e) {
       debugPrint('Last.fm scrape error for $path: $e');
       return null;
@@ -661,7 +535,7 @@ class OnlineMetadataService {
           await SharedHttpClient.openUrl(client, uri, timeout: _timeout);
       request.headers.set(
         HttpHeaders.userAgentHeader,
-        await _resolveUserAgent(),
+        await SharedHttpClient.userAgent(),
       );
 
       final response =
@@ -713,47 +587,16 @@ class OnlineMetadataService {
     String path,
     Map<String, String> params,
   ) async {
-    final client = SharedHttpClient.instance;
     try {
-      final uri = Uri.https(host, path, params);
-      final request =
-          await SharedHttpClient.openUrl(client, uri, timeout: _timeout);
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      request.headers.set(
-        HttpHeaders.userAgentHeader,
-        await _resolveUserAgent(),
-      );
-
-      final response =
-          await SharedHttpClient.awaitResponse(request, timeout: _timeout);
-      if (response.statusCode != HttpStatus.ok) {
-        await response.drain<void>();
-        return null;
-      }
-
-      final body = await SharedHttpClient.readUtf8(
-        response,
-        request: request,
+      final body = await SharedHttpClient.getText(
+        Uri.https(host, path, params),
         timeout: _timeout,
+        accept: 'application/json',
       );
-      return jsonDecode(body);
+      return body == null ? null : jsonDecode(body);
     } catch (e) {
       debugPrint('OnlineMetadataService GET $path error: $e');
       return null;
     }
-  }
-
-  static Future<String> _resolveUserAgent() async {
-    final cached = _userAgent;
-    if (cached != null) return cached;
-
-    var version = 'dev';
-    try {
-      final info =
-          await PackageInfo.fromPlatform().timeout(const Duration(seconds: 2));
-      if (info.version.isNotEmpty) version = info.version;
-    } catch (_) {}
-
-    return _userAgent = 'Wispie/$version (https://github.com/sillygru/wispie)';
   }
 }

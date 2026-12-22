@@ -3,7 +3,6 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:permission_handler/permission_handler.dart';
 import '../data/rust/native_command.dart';
 import 'backup_service.dart';
 import 'permission_service.dart';
@@ -167,20 +166,6 @@ class AutoBackupService {
     }
   }
 
-  Future<DateTime?> getLastAutoBackup() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final lastBackupMs = prefs.getInt(_lastAutoBackupKey);
-      if (lastBackupMs == null || lastBackupMs == 0) {
-        return null;
-      }
-      return DateTime.fromMillisecondsSinceEpoch(lastBackupMs);
-    } catch (e) {
-      debugPrint('Error getting last auto-backup time: $e');
-      return null;
-    }
-  }
-
   Future<void> resetLastAutoBackup() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -188,33 +173,6 @@ class AutoBackupService {
       await prefs.remove(_lastAutoBackupFilenameKey);
     } catch (e) {
       debugPrint('Error resetting auto-backup: $e');
-    }
-  }
-
-  Future<String?> getPermissionErrorMessage() async {
-    try {
-      final isGranted = await PermissionService.instance.hasStoragePermission();
-      if (isGranted) {
-        return null;
-      }
-      final isPermanentlyDenied = await PermissionService.instance
-          .isStoragePermissionPermanentlyDenied();
-      if (isPermanentlyDenied) {
-        return 'wispie needs storage access to create backups. Please grant permission in system settings.';
-      } else {
-        return 'Storage permission is required to create backups.';
-      }
-    } catch (e) {
-      debugPrint('Error getting permission status: $e');
-      return null;
-    }
-  }
-
-  Future<void> openSystemAppSettings() async {
-    try {
-      await openAppSettings();
-    } catch (e) {
-      debugPrint('Error opening app settings: $e');
     }
   }
 }

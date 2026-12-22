@@ -75,16 +75,6 @@ class QuickActionConfig {
         actionOrder: defaultOrder,
       );
 
-  QuickActionConfig copyWith({
-    List<QuickAction>? enabledActions,
-    List<QuickAction>? actionOrder,
-  }) {
-    return QuickActionConfig(
-      enabledActions: enabledActions ?? this.enabledActions,
-      actionOrder: actionOrder ?? this.actionOrder,
-    );
-  }
-
   Map<String, dynamic> toJson() => {
         'enabledActions': enabledActions.map((e) => e.index).toList(),
         'actionOrder': actionOrder.map((e) => e.index).toList(),

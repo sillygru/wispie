@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../services/database_service.dart';
 import '../services/sync/api_client.dart' show SyncServerInfo;
-import '../services/sync/changeset.dart';
 import '../services/sync_service.dart';
 import 'providers.dart';
 
@@ -39,8 +38,6 @@ class SyncState {
   bool get freshAccount => SyncService.instance.freshAccount;
   bool get isAuthenticated => status != SyncStatus.loggedOut;
   bool get isSyncing => status == SyncStatus.syncing;
-  bool get isPaused => status == SyncStatus.pausedEpochChanged;
-  bool get needsInitialChoice => status == SyncStatus.needsInitialChoice;
 }
 
 class SyncNotifier extends Notifier<SyncState> {
@@ -110,8 +107,6 @@ class SyncNotifier extends Notifier<SyncState> {
     state = _snapshot();
   }
 
-  Future<void> refreshDeviceBreakdown() => _loadBreakdown();
-
   /// Returns the recovery key to show the user.
   Future<String> register(String serverUrl, String username, String password) =>
       _svc.register(
@@ -144,15 +139,12 @@ class SyncNotifier extends Notifier<SyncState> {
 
   Future<void> setAutoSyncEnabled(bool v) => _svc.setAutoSyncEnabled(v);
   Future<void> setPreferCloudQueue(bool v) => _svc.setPreferCloudQueue(v);
-  Future<void> setCategories(Set<String> c) => _svc.setCategories(c);
 
   Future<void> setCategory(String id, bool on) {
     final next = {..._svc.categories};
     on ? next.add(id) : next.remove(id);
     return _svc.setCategories(next);
   }
-
-  static const allCategories = SyncCategory.all;
 }
 
 final syncProvider = NotifierProvider<SyncNotifier, SyncState>(

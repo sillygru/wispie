@@ -55,22 +55,10 @@ class PlayerTokens {
   static const Duration dSlow = MotionTokens.slow;
   static const Duration dLyricsLine = Duration(milliseconds: 520);
   static const Duration dLyricsLineRipple = Duration(milliseconds: 55);
-  static const Duration dLyricsHighlightIn = Duration(milliseconds: 330);
-  static const Duration dLyricsHighlightOut = Duration(milliseconds: 500);
-  static const Duration dLyricsWordWobble = Duration(seconds: 1);
-  static const Duration dLyricsWordProgress = Duration(milliseconds: 240);
   static const Duration dLyricsScroll = Duration(milliseconds: 650);
   static const Duration dLyricsCascade = Duration(milliseconds: 620);
   static const Duration dLyricsCascadeStagger = Duration(milliseconds: 38);
   static const int lyricsCascadeMaxSteps = 8;
-  static const Duration dLyricsTimingOffset = Duration(milliseconds: 115);
-  static const Duration dLyricsRichSyncTimingOffset =
-      Duration(milliseconds: 150);
-  static const Duration dLyricsScrollTimingOffset = Duration(milliseconds: 500);
-  static const Duration dLyricsSimulatedRichSyncLineHold =
-      Duration(milliseconds: 320);
-  static const Duration dLyricsSimulatedRichSyncMaxOverlap =
-      Duration(milliseconds: 350);
   static const Duration dLyricsLoaderTransition = Duration(milliseconds: 600);
   static const Duration dLyricsInstrumentalFill = Duration(milliseconds: 150);
   static const Duration dLyricsInstrumentalOscillation =
@@ -83,7 +71,6 @@ class PlayerTokens {
   static const Duration dLyricsWordFloat = Duration(milliseconds: 1000);
   static const double lyricsUnsungOpacity = 0.4;
   static const double lyricsWipeFeatherEm = 0.55;
-  static const double lyricsWordWobbleScale = 0.025;
   static const double lyricsWordWobbleShiftEm = 0.05;
   static const double lyricsWordGlowBlur = 14;
 
@@ -104,11 +91,6 @@ class PlayerTokens {
 
   /// Letters lit at once across a sustained word; higher is a softer front.
   static const double lyricsSustainSpread = 2.2;
-  static const double lyricsHighlightLeadRatio = 0.1;
-  static const double lyricsHighlightDurationRatio = 1.6;
-  static const double lyricsHighlightGlowDurationRatio = 1.2;
-  static const Duration lyricsHighlightGlowMinDuration =
-      Duration(milliseconds: 1200);
   static const double lyricsScrollPosRatio = 0.37;
   static const double lyricsActiveOpacity = 1.0;
   static const double lyricsInactiveOpacity = 0.30;
@@ -119,9 +101,6 @@ class PlayerTokens {
   static const double lyricsDistanceFalloff = 0.07;
   static const double lyricsMinOpacity = 0.14;
 
-  /// How long a sung word keeps its glow before settling to plain colour.
-  static const Duration dLyricsWordGlowDecay = Duration(milliseconds: 700);
-
   static const Curve cStandard = MotionTokens.standardCurve;
   static const Curve cEmphasized = MotionTokens.emphasized;
   static const Curve cLyricsScroll = Cubic(0.86, 0.0, 0.2, 1.0);
@@ -129,7 +108,6 @@ class PlayerTokens {
   static const Curve cLyricsLoader = Cubic(0.22, 1.0, 0.36, 1.0);
   static const Curve cLyricsResumeSlide = Cubic(0.5, 1.0, 0.89, 1.0);
   static const Curve cLyricsLine = Cubic(0.22, 1.0, 0.36, 1.0);
-  static const Curve cLyricsHighlight = Curves.ease;
 
   /// Overshoot-and-settle, for small glyphs and badges that should feel sprung.
   static const Curve cSpring = MotionTokens.popCurve;
@@ -182,13 +160,9 @@ class PlayerTokens {
 
   /// How long a removed queue entry can be taken back.
   static const Duration dQueueUndo = Duration(seconds: 4);
-  static const double sheetGestureDeadSpace = 12;
 
   static const Curve cTrackSwitch = MotionTokens.exitCurve;
   static const Curve cPaneSwitch = MotionTokens.enterCurve;
-
-  /// Height of the scroll-reactive fades at the top/bottom of player lists.
-  static const double edgeFadeExtent = 56;
 
   static const double scrollbarThicknessIdle = 5;
   static const double scrollbarThickness = 7;
@@ -244,7 +218,6 @@ class PlayerTokens {
   static const double lyricsTranslationScale = 0.68;
   static const double lyricsActiveScale = 1.0;
   static const double lyricsInactiveScale = 0.93;
-  static const int lyricsLongWordThresholdMs = 1500;
 
   // Transport dock. The compact rung is used below
   // WideLayout.compactBreakpoint so the control row breathes in a narrow
@@ -271,14 +244,6 @@ class PlayerTokens {
     if (scoped != null) return scoped;
     final extracted = ref.watch(themeProvider).extractedColor;
     return extracted ?? Theme.of(context).colorScheme.primary;
-  }
-
-  /// Non-watching variant for callbacks and one-shot reads.
-  static Color readAccent(BuildContext context, WidgetRef ref) {
-    final scoped = CollectionAccentScope.maybeOf(context)?.accent;
-    if (scoped != null) return scoped;
-    return ref.read(themeProvider).extractedColor ??
-        Theme.of(context).colorScheme.primary;
   }
 
   /// Foreground that reads on top of [background] — used for the icon inside
@@ -332,8 +297,4 @@ class PlayerTokens {
         letterSpacing: 1.2,
         color: Colors.white.withValues(alpha: aTertiary),
       );
-
-  /// Hero tag shared with [NowPlayingBar] so the cover flies between the
-  /// mini bar and the player pane. Both sides must produce the same string.
-  static String coverHeroTag(String songId) => 'now_playing_art_$songId';
 }

@@ -100,15 +100,12 @@ pub use sync_checkpoint::{CheckpointGuard, CloudCheckpoint, LocalCheckpoint};
 pub use youtube::{catalogue_request, page_request};
 
 use emitter::{Emit, Emitter, RawCallback};
-use model::{CompactRequest, FactsRequest, ListRequest, ProsodyRequest, ScanRequest, SongsRequest};
+use model::ProsodyRequest;
 use std::ffi::{c_char, c_void, CStr};
 use std::panic::AssertUnwindSafe;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 /// Bumped only when an existing request field or event key changes meaning.
-pub const ABI_VERSION: u32 = 11;
-
-pub static CANCEL: AtomicBool = AtomicBool::new(false);
+pub const ABI_VERSION: u32 = 12;
 
 static VERSION: &[u8] = b"0.1.0\0";
 
@@ -128,11 +125,6 @@ pub extern "C" fn wispie_core_hlc_set(last: i64) {
 }
 
 #[no_mangle]
-pub extern "C" fn wispie_core_hlc_next(wall_millis: i64) -> i64 {
-    hlc::next(wall_millis)
-}
-
-#[no_mangle]
 pub extern "C" fn wispie_core_hlc_now() -> i64 {
     hlc::now()
 }
@@ -140,11 +132,6 @@ pub extern "C" fn wispie_core_hlc_now() -> i64 {
 #[no_mangle]
 pub extern "C" fn wispie_core_version() -> *const c_char {
     VERSION.as_ptr() as *const c_char
-}
-
-#[no_mangle]
-pub extern "C" fn wispie_core_cancel() {
-    CANCEL.store(true, Ordering::SeqCst);
 }
 
 #[no_mangle]
@@ -230,7 +217,6 @@ fn run_payload(
     callback: RawCallback,
     user_data: *mut c_void,
 ) -> i32 {
-    CANCEL.store(false, Ordering::SeqCst);
     let emitter = Emitter::new(callback, user_data);
 
     match std::panic::catch_unwind(AssertUnwindSafe(|| dispatch(payload, bytes, &emitter))) {
@@ -268,7 +254,6 @@ fn dispatch(
         "read_facts" => tasks::read_facts(parse(payload)?, emitter),
         "read_song" => tasks::read_song(parse(payload)?, emitter),
         "list_media" => tasks::list_media(parse(payload)?, emitter),
-        "compact_covers" => tasks::compact_covers(parse(payload)?, emitter),
         "helpers" => helpers::run(payload, bytes, emitter),
         "taste_snapshot" => taste::run(
             &payload,
@@ -288,8 +273,6 @@ fn dispatch(
             sync::Reply::Bytes(out) => emitter.emit(Emit::Bytes(out)),
         }),
         "audio_share" => media_share::run(payload, emitter),
-        "media_decode" => media::run(&payload, emitter),
-        "media_waveform" => media::run_waveform(&payload, emitter),
         "media_analyze" => media::run_analyze(&payload, emitter),
         "db" => db::run(&payload, emitter),
         "youtube" => youtube::run(&payload, emitter),
@@ -298,49 +281,12 @@ fn dispatch(
         }
         "music_feed" => music_feed::run(&payload, emitter),
         "online_meta" => online_meta::run(&payload, emitter),
-        "content_ids" => content_id::emit_probe(&payload, emitter),
-        "identity_prepare" => {
-            emitter.emit(Emit::Json(identity::prepare_json(&payload)));
-            Ok(())
-        }
-        "identity_resolve" => {
-            emitter.emit(Emit::Json(identity::resolve_json(&payload)?));
-            Ok(())
-        }
-        "identity_heals" => {
-            emitter.emit(Emit::Json(identity::heals_json(&payload)?));
-            Ok(())
-        }
         "library_repair" => {
             emitter.emit(Emit::Json(library_repair::plan(&payload)));
             Ok(())
         }
         "library_view" => {
             emitter.emit(Emit::Json(library_view::run(payload)));
-            Ok(())
-        }
-        "search_index_criteria" => {
-            let query = payload
-                .get("query")
-                .and_then(|value| value.as_str())
-                .unwrap_or("");
-            let column = payload
-                .get("column")
-                .and_then(|value| value.as_str())
-                .unwrap_or("");
-            let whole = payload
-                .get("whole")
-                .and_then(|value| value.as_bool())
-                .unwrap_or(false);
-            let (clause, args) = search_index::criteria(query, column, whole);
-            emitter.emit(Emit::Json(serde_json::json!({
-                "where": clause,
-                "args": args,
-            })));
-            Ok(())
-        }
-        "search_index_matches" => {
-            emitter.emit(Emit::Json(search_index::matches_json(&payload)));
             Ok(())
         }
         "search_index_plan" => {
@@ -373,17 +319,6 @@ fn dispatch(
         "rank_search" => search::rank(parse(payload)?, emitter),
         "search_prepare" => search::prepare(parse(payload)?, emitter),
         "fuzzy_search" => search::fuzzy(parse(payload)?, emitter),
-        "beat_analyze" => beat::run_file(
-            payload
-                .get("path")
-                .and_then(|value| value.as_str())
-                .unwrap_or(""),
-            payload
-                .get("maxBytes")
-                .and_then(|value| value.as_u64())
-                .map(|v| v as usize),
-            emitter,
-        ),
         "waveform" => waveform::run(
             bytes.ok_or_else(|| "waveform requires a binary payload".to_string())?,
             payload
@@ -421,16 +356,8 @@ fn dispatch(
             emitter.emit(Emit::Json(shuffle::smart_weights(&payload)));
             Ok(())
         }
-        "smart_spacing" => {
-            emitter.emit(Emit::Json(shuffle::smart_spacing(&payload)));
-            Ok(())
-        }
         "smart_queue_order" => {
             emitter.emit(Emit::Json(shuffle::smart_queue_order(&payload)));
-            Ok(())
-        }
-        "smart_diversified_top" => {
-            emitter.emit(Emit::Json(shuffle::diversified_top(&payload)));
             Ok(())
         }
         "palette" => palette::run(
@@ -444,7 +371,6 @@ fn dispatch(
         "bulk_rename_plan" => bulk_rename::run(payload, emitter),
         "lyrics_link" => lyrics_files::run_link(payload, emitter),
         "lyrics_choice" => lyrics_files::run_choice(payload, emitter),
-        "lyrics_rename" => lyrics_files::run_rename(payload, emitter),
         "merge_candidates" => {
             merge_finder::run(payload).map(|result| emitter.emit(Emit::Json(result)))
         }
@@ -508,7 +434,6 @@ fn dispatch(
             })));
             Ok(())
         }
-        "sync_payload" => sync_payload::run(payload).map(|result| emitter.emit(Emit::Json(result))),
         "provider_requests" => {
             provider_requests::run(payload).map(|result| emitter.emit(Emit::Json(result)))
         }
@@ -536,14 +461,6 @@ fn dispatch(
             emitter.emit(Emit::Json(queue_ops::prune_top_order(&payload)));
             Ok(())
         }
-        "queue_plan_reorder" => {
-            emitter.emit(Emit::Json(queue_ops::plan_reorder(&payload)));
-            Ok(())
-        }
-        "queue_plan_jump" => {
-            emitter.emit(Emit::Json(queue_ops::plan_jump(&payload)));
-            Ok(())
-        }
         "queue_plan_move_top" => {
             emitter.emit(Emit::Json(queue_ops::plan_move_upcoming_to_top(&payload)));
             Ok(())
@@ -560,20 +477,8 @@ fn dispatch(
             emitter.emit(Emit::Json(queue_ops::apply_plan(&payload)));
             Ok(())
         }
-        "queue_find" => {
-            emitter.emit(Emit::Json(queue_ops::find_in_queue(&payload)));
-            Ok(())
-        }
-        "queue_original_order" => {
-            emitter.emit(Emit::Json(queue_ops::original_order(&payload)));
-            Ok(())
-        }
         "lrclib_rank" => {
             emitter.emit(Emit::Json(lrclib_match::rank(&payload)));
-            Ok(())
-        }
-        "lrclib_score" => {
-            emitter.emit(Emit::Json(lrclib_match::score_one(&payload)));
             Ok(())
         }
         "insights" => insights::run(
@@ -601,13 +506,3 @@ fn dispatch(
 fn parse<T: serde::de::DeserializeOwned>(payload: serde_json::Value) -> Result<T, String> {
     serde_json::from_value(payload).map_err(|error| error.to_string())
 }
-
-// Keeps the request types referenced even when a command is gated later.
-const _: fn() = || {
-    fn assert_deserialize<T: serde::de::DeserializeOwned>() {}
-    assert_deserialize::<ScanRequest>();
-    assert_deserialize::<SongsRequest>();
-    assert_deserialize::<FactsRequest>();
-    assert_deserialize::<ListRequest>();
-    assert_deserialize::<CompactRequest>();
-};

@@ -13,13 +13,6 @@ class AndroidStorageService {
   static const MethodChannel _channel = MethodChannel('wispie/storage');
   static int? _cachedSdkInt;
 
-  /// Returns the Android SDK version (Build.VERSION.SDK_INT), or 0 on non-Android platforms.
-  /// A return of 0 also covers channel failures, so callers that branch on
-  /// SDK version must treat 0 as unknown (see [getSdkIntOrNull]).
-  static Future<int> getSdkInt() async {
-    return await getSdkIntOrNull() ?? 0;
-  }
-
   /// Same as [getSdkInt] but preserves unknown as null instead of 0.
   /// Null means non-Android or the platform channel failed.
   static Future<int?> getSdkIntOrNull() async {
@@ -36,11 +29,6 @@ class AndroidStorageService {
     }
   }
 
-  @visibleForTesting
-  static void setMockSdkInt(int? sdk) {
-    _cachedSdkInt = sdk;
-  }
-
   static Future<AndroidTreeSelection?> pickTree() async {
     if (!Platform.isAndroid) return null;
     final result = await _channel.invokeMethod<dynamic>('pickTree');
@@ -54,30 +42,6 @@ class AndroidStorageService {
       treeUri: treeUri,
       path: map['path'] as String?,
     );
-  }
-
-  static Future<void> createFolder({
-    required String treeUri,
-    required String relativePath,
-  }) async {
-    if (!Platform.isAndroid) return;
-    await _channel.invokeMethod('createFolder', {
-      'treeUri': treeUri,
-      'relativePath': relativePath,
-    });
-  }
-
-  static Future<void> moveFile({
-    required String treeUri,
-    required String sourceRelativePath,
-    required String targetRelativeDir,
-  }) async {
-    if (!Platform.isAndroid) return;
-    await _channel.invokeMethod('moveFile', {
-      'treeUri': treeUri,
-      'sourceRelativePath': sourceRelativePath,
-      'targetRelativeDir': targetRelativeDir,
-    });
   }
 
   static Future<void> renameFile({
@@ -139,35 +103,5 @@ class AndroidStorageService {
       'sourceRelativePath': sourceRelativePath,
       'sourcePath': sourcePath,
     });
-  }
-
-  static Future<void> moveFolder({
-    required String treeUri,
-    required String sourceRelativePath,
-    required String targetParentRelativePath,
-  }) async {
-    if (!Platform.isAndroid) return;
-    await _channel.invokeMethod('moveFolder', {
-      'treeUri': treeUri,
-      'sourceRelativePath': sourceRelativePath,
-      'targetParentRelativePath': targetParentRelativePath,
-    });
-  }
-
-  static Future<String?> readFile({
-    required String treeUri,
-    required String relativePath,
-  }) async {
-    if (!Platform.isAndroid) return null;
-    try {
-      final result = await _channel.invokeMethod<String>('readFile', {
-        'treeUri': treeUri,
-        'relativePath': relativePath,
-      });
-      return result;
-    } catch (e) {
-      debugPrint('Error reading file via Android storage: $e');
-      return null;
-    }
   }
 }

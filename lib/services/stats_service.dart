@@ -113,8 +113,4 @@ class StatsService {
     }
     return true;
   }
-
-  void dispose() {
-    flush(); // Final flush on dispose
-  }
 }

@@ -174,42 +174,6 @@ void _showOnlinePlaybackError(BuildContext host, Object error) {
   );
 }
 
-void songActionAddToPlaylist(BuildContext host, WidgetRef ref, String filename,
-    {Song? song}) {
-  if (song?.isRemote == true) {
-    ref.read(userDataProvider.notifier).cacheRemoteSong(song!);
-  }
-  final playlists = ref
-      .read(userDataProvider)
-      .playlists
-      .where((p) => !p.isRecommendation)
-      .toList()
-    ..sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-
-  if (playlists.isEmpty) {
-    showPlaylistSelector(host, ref, filename);
-    return;
-  }
-
-  final latest = playlists.first;
-  if (latest.songs.any((s) => s.songFilename == filename)) {
-    showPlaylistSelector(host, ref, filename);
-    return;
-  }
-
-  ref
-      .read(userDataProvider.notifier)
-      .addSongToPlaylist(latest.id, filename, remoteSong: song);
-  if (!host.mounted) return;
-  final l10n = AppLocalizations.of(host);
-  appSnack(
-    host,
-    l10n.songAddedToPlaylist(latest.name),
-    actionLabel: l10n.actionChange,
-    onAction: () => showPlaylistSelector(host, ref, filename),
-  );
-}
-
 void songActionAddToNewPlaylist(
     BuildContext host, WidgetRef ref, String filename,
     {Song? song}) {
@@ -250,20 +214,6 @@ void songActionAddToNewPlaylist(
       ],
     ),
   );
-}
-
-Future<void> songActionManagePlaylists(
-  BuildContext host,
-  WidgetRef ref,
-  String filename, {
-  Song? song,
-}) async {
-  // A streamed track needs its metadata on file before a playlist can show it.
-  if (song?.isRemote == true) {
-    await ref.read(userDataProvider.notifier).cacheRemoteSong(song!);
-  }
-  if (!host.mounted) return;
-  showPlaylistSelector(host, ref, filename);
 }
 
 void songActionRemoveFromPlaylist(

@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value};
 
 pub const SYNCABLE_SETTINGS_KEYS: &[&str] = &[
     "theme_mode",
@@ -128,9 +128,4 @@ pub fn assemble(mut request: SyncPayloadRequest) -> Result<Vec<SyncPayloadBatch>
         batches.push(batch(records, count, max_hlc));
     }
     Ok(batches)
-}
-
-pub(crate) fn run(payload: Value) -> Result<Value, String> {
-    let request = serde_json::from_value(payload).map_err(|error| error.to_string())?;
-    Ok(json!({ "batches": assemble(request)? }))
 }

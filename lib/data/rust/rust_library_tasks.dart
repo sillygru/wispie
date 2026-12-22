@@ -205,8 +205,6 @@ class RustLibraryTasks {
     }
   }
 
-  static void cancel() => WispieCore.cancel();
-
   /// Every media file under [root], walked on the native core.
   static Future<List<String>> listMedia(String root,
       {bool recursive = true}) async {
@@ -234,20 +232,6 @@ class RustLibraryTasks {
       for (final fact in result['facts'] as List<dynamic>? ?? const [])
         Map<String, dynamic>.from(fact as Map),
     ];
-  }
-
-  /// Rewrites legacy cover files under [coversDir], mapping old path to new.
-  static Future<Map<String, String>> compactCovers(
-    String coversDir,
-    List<String> paths,
-  ) async {
-    final result = await _collectOnce({
-      'command': 'compact_covers',
-      'coversDir': coversDir,
-      'paths': paths,
-    });
-    return Map<String, String>.from(
-        result['compacted'] as Map? ?? const <String, String>{});
   }
 
   /// The cached cover for one file, extracting it when needed.
@@ -336,34 +320,6 @@ class RustLibraryTasks {
       text: choice['text'] as String,
       richSync: RichLyrics.fromJson(choice['richSync']),
     );
-  }
-
-  /// Renames sidecar files, mapping each existing path to the song's new stem.
-  ///
-  /// Returns the moves that landed, old path to new path.
-  static Future<Map<String, String>> renameLyrics(
-    Map<String, String> newStemByPath,
-  ) async {
-    if (newStemByPath.isEmpty) return const {};
-    final result = await _collectOnce({
-      'command': 'lyrics_rename',
-      'items': [
-        for (final entry in newStemByPath.entries)
-          {
-            'paths': [entry.key],
-            'newStem': entry.value,
-          },
-      ],
-    });
-
-    final moved = <String, String>{};
-    for (final row in result['renames'] as List<dynamic>? ?? const []) {
-      final map = row as Map<String, dynamic>;
-      final from = map['from'] as String?;
-      final to = map['to'] as String?;
-      if (from != null && to != null) moved[from] = to;
-    }
-    return moved;
   }
 
   /// Reads a whole row for one file: tags, duration, year, lyrics and cover.

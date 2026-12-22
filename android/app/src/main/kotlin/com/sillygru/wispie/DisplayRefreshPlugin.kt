@@ -31,51 +31,9 @@ class DisplayRefreshPlugin : MethodCallHandler {
                 clearPreferred()
                 result.success(null)
             }
-            "getSupportedModes" -> result.success(getSupportedModesPayload())
-            "getPanelInfo" -> result.success(getPanelInfoPayload())
             else -> result.notImplemented()
         }
     }
-
-    private fun getSupportedModesPayload(): List<Map<String, Any>> {
-        val w = window ?: return emptyList()
-        return try {
-            val display = displayOf(w) ?: return emptyList()
-            display.supportedModes.map { m ->
-                mapOf(
-                    "modeId" to m.modeId,
-                    "width" to m.physicalWidth,
-                    "height" to m.physicalHeight,
-                    "refreshRate" to m.refreshRate.toDouble(),
-                )
-            }
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
-
-    /** Public display modes do not identify the panel technology. */
-    private fun getPanelInfoPayload(): Map<String, Any> {
-        val w = window ?: return emptyPanelInfo()
-        return try {
-            val display = displayOf(w) ?: return emptyPanelInfo()
-            val rates = LinkedHashSet<Float>()
-            display.supportedModes.forEach { rates.add(it.refreshRate) }
-            mapOf(
-                "kind" to "unknown",
-                "minRate" to (rates.minOrNull()?.toDouble() ?: 0.0),
-                "maxRate" to (rates.maxOrNull()?.toDouble() ?: 0.0),
-            )
-        } catch (_: Exception) {
-            emptyPanelInfo()
-        }
-    }
-
-    private fun emptyPanelInfo(): Map<String, Any> = mapOf(
-        "kind" to "unknown",
-        "minRate" to 0.0,
-        "maxRate" to 0.0,
-    )
 
     private fun setPreferred(hz: Double) {
         val w = window ?: return

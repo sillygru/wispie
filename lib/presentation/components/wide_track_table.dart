@@ -15,51 +15,6 @@ import '../widgets/song_options_menu.dart';
 import '../components/pop_icon.dart';
 import 'selection_marks.dart';
 
-/// Wide-window track table shared by browse surfaces.
-///
-/// Single-column header plus dense rows with title / artist / album /
-/// duration and hover actions. Phone lists stay on [SongListItem]; this
-/// is desktop-only vocabulary.
-class WideTrackTable extends StatelessWidget {
-  final List<Song> songs;
-  final void Function(Song song) onTapSong;
-  final String heroTagPrefix;
-  final bool showAlbum;
-  final bool showHeader;
-  final String? playlistId;
-
-  const WideTrackTable({
-    super.key,
-    required this.songs,
-    required this.onTapSong,
-    required this.heroTagPrefix,
-    this.showAlbum = true,
-    this.showHeader = true,
-    this.playlistId,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (showHeader && songs.isNotEmpty)
-          WideTrackTableHeader(showAlbum: showAlbum),
-        for (final song in songs)
-          WideTrackRow(
-            song: song,
-            heroTagPrefix: heroTagPrefix,
-            showAlbum: showAlbum,
-            playlistId: playlistId,
-            selectionScope: songs,
-            onTap: () => onTapSong(song),
-          ),
-      ],
-    );
-  }
-}
-
 class WideTrackTableHeader extends StatelessWidget {
   final bool showAlbum;
 

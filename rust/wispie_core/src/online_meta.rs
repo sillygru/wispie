@@ -29,7 +29,6 @@ pub fn run(payload: &Value, emitter: &Emitter) -> Result<(), String> {
         .and_then(Value::as_str)
         .ok_or_else(|| "online_meta needs an action".to_string())?;
     let reply = match action {
-        "direct_art_providers" => json!({"providers": DIRECT_ART_PROVIDERS}),
         "passive_art_follow_up" => json!({"outcome": passive_art_follow_up(
             payload["attempt"].as_u64().unwrap_or_default() as usize,
             payload["not_found"].as_bool().unwrap_or_default(),
@@ -551,8 +550,6 @@ fn nested_string(value: &Value, parent: &str, key: &str) -> String {
 fn text<'a>(value: &'a Value, key: &str) -> &'a str {
     value.get(key).and_then(Value::as_str).unwrap_or("")
 }
-
-pub const DIRECT_ART_PROVIDERS: &[&str] = &["itunes", "deezer", "lastfm"];
 
 #[derive(serde::Deserialize)]
 pub struct ArtTrack {

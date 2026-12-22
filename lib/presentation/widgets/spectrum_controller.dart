@@ -109,15 +109,6 @@ class SpectrumController extends ChangeNotifier {
         _beatAnalysis = beatAnalysis,
         _playingIntent = playingIntent;
 
-  /// Detached from the player and the analysis service, for driving frames by
-  /// hand in tests.
-  @visibleForTesting
-  SpectrumController.forTesting()
-      : _player = null,
-        _currentSong = null,
-        _beatAnalysis = null,
-        _playingIntent = null;
-
   VisualizerMode get mode => _mode;
 
   set mode(VisualizerMode value) {
@@ -141,9 +132,6 @@ class SpectrumController extends ChangeNotifier {
 
   /// The active [BeatMap] for the currently loaded song, if available.
   BeatMap? get beatMap => _beatMap;
-
-  /// Latency-compensated playhead in milliseconds.
-  double get visualPositionMs => _clock.visualPositionMs;
 
   @override
   void addListener(VoidCallback listener) {
@@ -425,21 +413,6 @@ class SpectrumController extends ChangeNotifier {
       }
     }
   }
-
-  @visibleForTesting
-  set debugBeatMap(BeatMap? map) => _beatMap = map;
-
-  @visibleForTesting
-  void debugSetMode(VisualizerMode value) => _mode = value;
-
-  @visibleForTesting
-  bool get debugWired => _wired;
-
-  @visibleForTesting
-  bool get debugTicking => _ticker?.isActive ?? false;
-
-  @visibleForTesting
-  double get debugGridBlend => _gridBlend;
 
   @override
   void dispose() {

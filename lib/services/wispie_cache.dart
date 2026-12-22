@@ -50,8 +50,6 @@ class WispieCache {
   Future<CacheMaintenanceReport>? _maintenance;
   int _notificationGeneration = 0;
 
-  bool get isReady => _ready;
-
   /// Bumped whenever cached notification art disappears behind a caller's back.
   int get notificationGeneration => _notificationGeneration;
 
@@ -154,9 +152,6 @@ class WispieCache {
 
   /// Media proxies are scratch: valid only for the run that wrote them.
   Future<Directory> proxyDirectory() => directory(CacheBucket.iosProxies);
-
-  /// Decode scratch space for waveform/beat analysis.
-  Future<Directory> scratchDirectory() => directory(CacheBucket.scratch);
 
   // -------------------------------------------------------- notification art --
 

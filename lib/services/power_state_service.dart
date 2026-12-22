@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -23,10 +21,6 @@ import 'package:flutter/services.dart';
 class PowerStateService {
   static const MethodChannel _channel = MethodChannel('wispie/power');
   static const EventChannel _eventChannel = EventChannel('wispie/power_events');
-  // Legacy names for backward compat with older installs/tests.
-  static const MethodChannel _legacyChannel = MethodChannel('gru_songs/power');
-  static const EventChannel _legacyEventChannel =
-      EventChannel('gru_songs/power_events');
 
   static final PowerStateService instance = PowerStateService._();
 
@@ -34,7 +28,6 @@ class PowerStateService {
 
   final ValueNotifier<bool> powerSave = ValueNotifier(false);
 
-  StreamSubscription<dynamic>? _subscription;
   Future<void>? _initialization;
 
   /// Reads the current state and subscribes to changes. Safe to call more than
@@ -43,73 +36,20 @@ class PowerStateService {
 
   Future<void> _initialize() async {
     try {
-      final primary = await _channel.invokeMethod<bool>('isPowerSaveMode');
-      if (primary != null) {
-        powerSave.value = primary;
-      } else {
-        // Try legacy channel.
-        powerSave.value =
-            await _legacyChannel.invokeMethod<bool>('isPowerSaveMode') ?? false;
-      }
+      powerSave.value =
+          await _channel.invokeMethod<bool>('isPowerSaveMode') ?? false;
     } on MissingPluginException {
-      // Try legacy channel before giving up.
-      try {
-        powerSave.value =
-            await _legacyChannel.invokeMethod<bool>('isPowerSaveMode') ?? false;
-      } on MissingPluginException {
-        return;
-      } catch (e) {
-        debugPrint('PowerStateService: initial read failed: $e');
-      }
-      // Fall through to event subscription with legacy.
+      return;
     } catch (e) {
       debugPrint('PowerStateService: initial read failed: $e');
     }
 
-    // Prefer wispie channel, fall back to legacy.
-    try {
-      _subscription = _eventChannel.receiveBroadcastStream().listen(
-        (event) {
-          if (event is bool) powerSave.value = event;
-        },
-        onError: (Object _) async {
-          // Fall back to legacy stream.
-          try {
-            _subscription = _legacyEventChannel.receiveBroadcastStream().listen(
-              (event) {
-                if (event is bool) powerSave.value = event;
-              },
-              onError: (Object e) {
-                debugPrint('PowerStateService: legacy event error: $e');
-              },
-            );
-          } catch (e) {
-            debugPrint('PowerStateService: failed to subscribe: $e');
-          }
-        },
-      );
-    } catch (e) {
-      debugPrint('PowerStateService: failed to subscribe: $e');
-      // Try legacy directly.
-      try {
-        _subscription = _legacyEventChannel.receiveBroadcastStream().listen(
-          (event) {
-            if (event is bool) powerSave.value = event;
-          },
-          onError: (Object err) {
-            debugPrint('PowerStateService: legacy event error: $err');
-          },
-        );
-      } catch (_) {}
-    }
-  }
-
-  @visibleForTesting
-  void debugSetPowerSave(bool value) => powerSave.value = value;
-
-  void dispose() {
-    _subscription?.cancel();
-    _subscription = null;
-    _initialization = null;
+    // Lives as long as the app, so there is nothing to cancel.
+    _eventChannel.receiveBroadcastStream().listen(
+      (event) {
+        if (event is bool) powerSave.value = event;
+      },
+      onError: (Object e) => debugPrint('PowerStateService: event error: $e'),
+    );
   }
 }

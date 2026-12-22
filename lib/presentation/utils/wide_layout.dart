@@ -59,10 +59,6 @@ class WideLayout {
     return size.width >= breakpoint && size.width > size.height;
   }
 
-  static bool isWideSize(Size size) {
-    return size.width >= breakpoint && size.width > size.height;
-  }
-
   static bool isPortrait(Size size) => size.height >= size.width;
 
   static bool isCompact(BuildContext context) =>

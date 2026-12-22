@@ -59,7 +59,6 @@ abstract final class AppIcons {
   // Only used for the "Include Videos" filter, so it wants to read as video
   // rather than as a second library.
   static const AppIconData videoLibrary = HugeIcons.strokeRoundedVideo01;
-  static const AppIconData movie = HugeIcons.strokeRoundedVideo01;
   static const AppIconData collectionsBookmark =
       HugeIcons.strokeRoundedBookmark02;
   static const AppIconData home = HugeIcons.strokeRoundedHome01;
@@ -91,7 +90,6 @@ abstract final class AppIcons {
   // to edge and was visibly the largest thing in the drawer.
   static const AppIconData favorite = HugeIcons.strokeRoundedFavourite;
   static const AppIconData heartBroken = HugeIcons.strokeRoundedHeartbreak;
-  static const AppIconData thumbDown = HugeIcons.strokeRoundedThumbsDown;
   static const AppIconData star = HugeIcons.strokeRoundedStar;
   static const AppIconData pushPin = HugeIcons.strokeRoundedPin;
   static const AppIconData folder = HugeIcons.strokeRoundedFolder02;
@@ -136,12 +134,10 @@ abstract final class AppIcons {
   static const AppIconData palette = HugeIcons.strokeRoundedColors;
   static const AppIconData autoAwesome = HugeIcons.strokeRoundedSparkles;
   static const AppIconData autoFix = HugeIcons.strokeRoundedMagicWand01;
-  static const AppIconData textFields = HugeIcons.strokeRoundedTextFont;
   static const AppIconData edit = HugeIcons.strokeRoundedEdit02;
   static const AppIconData delete = HugeIcons.strokeRoundedDelete02;
   static const AppIconData deleteForever = HugeIcons.strokeRoundedDelete03;
   static const AppIconData deleteSweep = HugeIcons.strokeRoundedDeleteThrow;
-  static const AppIconData removeCircle = HugeIcons.strokeRoundedRemoveCircle;
   static const AppIconData dragHandle = HugeIcons.strokeRoundedDragDropVertical;
   static const AppIconData info = HugeIcons.strokeRoundedInformationCircle;
   static const AppIconData help = HugeIcons.strokeRoundedHelpCircle;
@@ -153,7 +149,6 @@ abstract final class AppIcons {
   static const AppIconData screenLock = HugeIcons.strokeRoundedSquareLock01;
   static const AppIconData touchApp = HugeIcons.strokeRoundedTap01;
   static const AppIconData flashOn = HugeIcons.strokeRoundedFlash;
-  static const AppIconData videocamOff = HugeIcons.strokeRoundedVideoOff;
   // Setting06 is a hexagon crossed by a slash — it reads as "prohibited", not
   // "miscellaneous".
   static const AppIconData misc = HugeIcons.strokeRoundedSetting07;
@@ -162,6 +157,4 @@ abstract final class AppIcons {
   static const AppIconData lyrics = HugeIcons.strokeRoundedTextAlignLeft01;
   static const AppIconData subtitles = HugeIcons.strokeRoundedTextAlignLeft01;
   static const AppIconData translate = HugeIcons.strokeRoundedTranslate;
-  static const AppIconData mic = HugeIcons.strokeRoundedMic01;
-  static const AppIconData disc = HugeIcons.strokeRoundedDisc;
 }

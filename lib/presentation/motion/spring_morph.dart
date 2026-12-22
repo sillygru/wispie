@@ -31,8 +31,6 @@ class SpringMorph<T> {
   /// The value as currently drawn, including any overshoot of the spring.
   T get value => lerp(from, to, _controller.value);
 
-  bool get isSettled => !_controller.isAnimating;
-
   /// Retargets from the current drawn value.
   void retarget(T target, {SpringDescription? spring}) {
     final T origin = value;
@@ -53,11 +51,6 @@ class SpringMorph<T> {
     to = target;
     _controller.value = 1;
   }
-
-  void addListener(VoidCallback listener) => _controller.addListener(listener);
-
-  void removeListener(VoidCallback listener) =>
-      _controller.removeListener(listener);
 
   void dispose() => _controller.dispose();
 }

@@ -1,5 +1,3 @@
-import 'backup_manifest.dart';
-
 enum ImportDataCategory {
   favorites,
   suggestless,
@@ -63,26 +61,6 @@ extension ImportDataCategoryExtension on ImportDataCategory {
       case ImportDataCategory.colorCache:
       case ImportDataCategory.lyricsCache:
         return ImportDataType.cache;
-    }
-  }
-
-  /// The backup bucket this category restores, for cache categories only.
-  BackupContentType? get cacheContentType {
-    switch (this) {
-      case ImportDataCategory.coverCache:
-        return BackupContentType.coverCache;
-      case ImportDataCategory.libraryCache:
-        return BackupContentType.libraryCache;
-      case ImportDataCategory.searchIndex:
-        return BackupContentType.searchIndex;
-      case ImportDataCategory.waveformCache:
-        return BackupContentType.waveformCache;
-      case ImportDataCategory.colorCache:
-        return BackupContentType.colorCache;
-      case ImportDataCategory.lyricsCache:
-        return BackupContentType.lyricsCache;
-      default:
-        return null;
     }
   }
 
@@ -187,29 +165,6 @@ extension ImportDataCategoryExtension on ImportDataCategory {
         return 'Cached lyrics';
     }
   }
-
-  String get dbTableName {
-    switch (this) {
-      case ImportDataCategory.favorites:
-        return 'favorite';
-      case ImportDataCategory.suggestless:
-        return 'suggestless';
-      case ImportDataCategory.hidden:
-        return 'hidden';
-      case ImportDataCategory.playlists:
-        return 'playlist';
-      case ImportDataCategory.mergedGroups:
-        return 'merged_song_group';
-      case ImportDataCategory.recommendations:
-        return 'recommendation_preference';
-      case ImportDataCategory.userdata:
-        return 'userdata';
-      case ImportDataCategory.playHistory:
-        return 'playevent';
-      default:
-        return '';
-    }
-  }
 }
 
 class ImportOptions {
@@ -223,35 +178,8 @@ class ImportOptions {
     this.restoreDatabases = true,
   });
 
-  ImportOptions copyWith({
-    Set<ImportDataCategory>? categories,
-    bool? additive,
-    bool? restoreDatabases,
-  }) {
-    return ImportOptions(
-      categories: categories ?? this.categories,
-      additive: additive ?? this.additive,
-      restoreDatabases: restoreDatabases ?? this.restoreDatabases,
-    );
-  }
-
-  bool hasCategory(ImportDataCategory category) =>
-      categories.contains(category);
-
   bool get hasDatabaseCategories => categories.any(
         (c) => c.type == ImportDataType.database,
-      );
-
-  bool get hasStorageCategories => categories.any(
-        (c) => c.type == ImportDataType.storage,
-      );
-
-  bool get hasSettingsCategories => categories.any(
-        (c) => c.type == ImportDataType.settings,
-      );
-
-  bool get hasCacheCategories => categories.any(
-        (c) => c.type == ImportDataType.cache,
       );
 
   static const ImportOptions defaultImport = ImportOptions(

@@ -11,8 +11,6 @@ class MotionDragTracker {
   Offset _downPosition = Offset.zero;
   Offset _lastPosition = Offset.zero;
 
-  Offset get downPosition => _downPosition;
-  Offset get lastPosition => _lastPosition;
   Offset get totalDelta => _lastPosition - _downPosition;
 
   void start(PointerDownEvent event) {
@@ -59,9 +57,6 @@ class MotionDragEnd {
 
   /// Net movement since the pointer went down.
   final Offset delta;
-
-  double velocityAlong(Axis axis) =>
-      axis == Axis.vertical ? velocity.dy : velocity.dx;
 }
 
 /// Drag surface: raw listener for velocity, a gesture arena entry for the drag,

@@ -3,7 +3,6 @@
 
 use serde::Deserialize;
 use serde_json::{json, Value};
-use std::sync::{OnceLock, RwLock};
 use unicode_normalization::UnicodeNormalization;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -171,98 +170,4 @@ pub fn plan_heals(rows: &[IdentityRow]) -> Vec<(String, String)> {
         .collect();
     moves.sort_unstable();
     moves
-}
-
-/// The rows are staged once per built index: resolving a sync record then costs
-/// one small request, not the whole table again.
-struct Prepared {
-    generation: u64,
-    rows: Vec<IdentityRow>,
-}
-
-fn prepared_slot() -> &'static RwLock<Option<Prepared>> {
-    static PREPARED: OnceLock<RwLock<Option<Prepared>>> = OnceLock::new();
-    PREPARED.get_or_init(|| RwLock::new(None))
-}
-
-pub fn prepare_json(request: &Value) -> Value {
-    let rows = rows_from(request);
-    let generation = request
-        .get("generation")
-        .and_then(Value::as_u64)
-        .unwrap_or(0);
-    let count = rows.len();
-    let mut slot = prepared_slot()
-        .write()
-        .unwrap_or_else(|poisoned| poisoned.into_inner());
-    *slot = Some(Prepared { generation, rows });
-    json!({ "count": count })
-}
-
-pub fn resolve_json(request: &Value) -> Result<Value, String> {
-    let guard = prepared_slot()
-        .read()
-        .map_err(|_| "identity rows poisoned".to_string())?;
-    let prepared = staged(&guard, request)?;
-    let filename = request
-        .get("filename")
-        .and_then(Value::as_str)
-        .unwrap_or("");
-    let remote = request.get("remoteCid").and_then(Value::as_str);
-    let cid = remote.map(str::to_owned).or_else(|| {
-        prepared
-            .rows
-            .iter()
-            .find(|row| row.filename == filename)
-            .map(|row| row.cid.clone())
-    });
-    let index = IdentityIndex::new(&prepared.rows);
-    let mut live = cid
-        .as_deref()
-        .and_then(|cid| index.live.get(cid))
-        .cloned()
-        .unwrap_or_default();
-    live.sort_unstable();
-    Ok(json!({
-        "filename": index.resolve(filename, remote),
-        "live": live,
-    }))
-}
-
-pub fn heals_json(request: &Value) -> Result<Value, String> {
-    let guard = prepared_slot()
-        .read()
-        .map_err(|_| "identity rows poisoned".to_string())?;
-    let prepared = staged(&guard, request)?;
-    let moves: Vec<Value> = plan_heals(&prepared.rows)
-        .into_iter()
-        .map(|(from, to)| json!({ "from": from, "to": to }))
-        .collect();
-    Ok(json!({ "moves": moves }))
-}
-
-fn staged<'a>(slot: &'a Option<Prepared>, request: &Value) -> Result<&'a Prepared, String> {
-    let prepared = slot
-        .as_ref()
-        .ok_or_else(|| "identity rows not prepared".to_string())?;
-    let generation = request
-        .get("generation")
-        .and_then(Value::as_u64)
-        .unwrap_or(0);
-    if prepared.generation != generation {
-        return Err("stale identity rows".to_string());
-    }
-    Ok(prepared)
-}
-
-fn rows_from(request: &Value) -> Vec<IdentityRow> {
-    request
-        .get("rows")
-        .and_then(Value::as_array)
-        .map(|rows| {
-            rows.iter()
-                .filter_map(|row| serde_json::from_value(row.clone()).ok())
-                .collect()
-        })
-        .unwrap_or_default()
 }

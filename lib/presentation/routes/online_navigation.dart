@@ -75,7 +75,6 @@ Future<bool> openOnlineArtistByName(
     YouTubeArtistScreen(
       id: target.id,
       name: target.title.isEmpty ? name : target.title,
-      coverUrl: target.coverUrl,
     ),
   );
   return true;
@@ -110,8 +109,6 @@ Future<bool> openOnlineAlbumByName(
       kind: OnlineCollectionKind.album,
       id: target.id,
       title: target.title.isEmpty ? name : target.title,
-      subtitle: target.subtitle,
-      coverUrl: target.coverUrl,
     ),
   );
   return true;

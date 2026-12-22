@@ -32,53 +32,6 @@ fn media_path(payload: &Value) -> Result<&str, String> {
         .ok_or_else(|| "media decode needs a path".to_string())
 }
 
-pub fn run(payload: &Value, emitter: &Emitter) -> Result<(), String> {
-    let path = media_path(payload)?;
-    let sample_rate = payload
-        .get("sampleRate")
-        .and_then(|value| value.as_u64())
-        .and_then(|value| u32::try_from(value).ok())
-        .filter(|rate| (1_000..=192_000).contains(rate))
-        .ok_or_else(|| "media decode needs a valid sample rate".to_string())?;
-
-    let peak_targets = payload.get("peaks").and_then(|value| {
-        Some((
-            value.get("samples")?.as_u64()? as usize,
-            value.get("expectedBytes")?.as_u64()? as usize,
-        ))
-    });
-
-    let pcm = decode_to_mono(path, sample_rate, peak_targets, emitter)?;
-    emitter.emit(Emit::Bytes(to_bytes(&pcm)));
-    Ok(())
-}
-
-pub fn run_waveform(payload: &Value, emitter: &Emitter) -> Result<(), String> {
-    let path = media_path(payload)?;
-    let targets = payload
-        .get("targetSamples")
-        .and_then(Value::as_u64)
-        .and_then(|value| usize::try_from(value).ok())
-        .filter(|targets| (1..=8192).contains(targets))
-        .ok_or_else(|| "waveform needs a valid bar count".to_string())?;
-    let expected_bytes = payload
-        .get("durationMs")
-        .and_then(Value::as_u64)
-        .unwrap_or(0)
-        .saturating_mul(u64::from(WAVEFORM_SAMPLE_RATE) * 2)
-        / 1_000;
-    let progress = usize::try_from(expected_bytes)
-        .ok()
-        .filter(|bytes| *bytes > 0)
-        .map(|bytes| (targets, bytes));
-    let pcm = decode_to_mono(path, WAVEFORM_SAMPLE_RATE, progress, emitter)?;
-    emitter.emit(Emit::Json(json!({
-        "bars": waveform::peaks(&pcm, targets, 0),
-        "complete": true,
-    })));
-    Ok(())
-}
-
 pub(crate) fn probe_audio(path: &Path, file: File) -> Result<Box<dyn FormatReader>, String> {
     let stream = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
@@ -114,47 +67,6 @@ pub(crate) fn audio_decoder(
         .make_audio_decoder(params, &AudioDecoderOptions::default())
         .map_err(|error| format!("unsupported codec: {error}"))?;
     Ok((track.id, decoder))
-}
-
-/// Decodes `path` to mono s16 samples at `dst_rate`.
-///
-/// Downsampling averages each output window rather than dropping samples: a
-/// 48 kHz kick drum point-sampled to 4 kHz aliases into noise the waveform then
-/// draws as detail that is not there.
-fn decode_to_mono(
-    path: &str,
-    dst_rate: u32,
-    peak_targets: Option<(usize, usize)>,
-    emitter: &Emitter,
-) -> Result<Vec<i16>, String> {
-    let mut resampler = Resampler::new(dst_rate);
-    let mut samples: Vec<i16> = Vec::new();
-    let mut last_emit = 0usize;
-    // One event per ~3% of the track: a coarser step made a whole song decode
-    // before the first bars appeared.
-    let step = peak_targets.map_or(usize::MAX, |(_, expected)| (expected / 32).max(16_000));
-
-    decode_packets(path, false, |interleaved, channels, rate| {
-        resampler.set_source_rate(rate);
-        for frame in interleaved.chunks(channels) {
-            resampler.push(mono(frame), &mut samples);
-        }
-        if let Some((targets, expected)) = peak_targets {
-            if samples.len() * 2 - last_emit >= step {
-                last_emit = samples.len() * 2;
-                emitter.emit(Emit::Json(json!({
-                    "bytes": last_emit,
-                    "bars": waveform::peaks(&samples, targets, expected),
-                })));
-            }
-        }
-    })?;
-
-    resampler.flush(&mut samples);
-    if samples.is_empty() {
-        return Err("media decode produced no audio".to_string());
-    }
-    Ok(samples)
 }
 
 fn mono(frame: &[i16]) -> f32 {
@@ -340,14 +252,6 @@ fn to_unit(samples: &[i16]) -> Vec<f32> {
         .iter()
         .map(|sample| f32::from(*sample) / 32768.0)
         .collect()
-}
-
-fn to_bytes(samples: &[i16]) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(samples.len() * 2);
-    for sample in samples {
-        bytes.extend_from_slice(&sample.to_le_bytes());
-    }
-    bytes
 }
 
 /// Mono, resampled to the analyser's rate and fed one frame at a time so a

@@ -87,8 +87,6 @@ class SongMatchPlan {
     required this.libraryCompared,
     required this.candidatesCompared,
   });
-
-  bool get isEmpty => proposals.isEmpty;
 }
 
 /// Sends a folder comparison to the Rust core and maps its proposals to UI models.

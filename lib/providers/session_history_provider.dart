@@ -38,14 +38,3 @@ final sessionHistoryProvider = FutureProvider<List<PlaySession>>((ref) async {
 
   return sessions;
 });
-
-/// Provider for a specific session's details
-final sessionDetailProvider =
-    FutureProvider.family<PlaySession?, String>((ref, sessionId) async {
-  final sessionsAsync = await ref.watch(sessionHistoryProvider.future);
-  try {
-    return sessionsAsync.firstWhere((s) => s.id == sessionId);
-  } catch (_) {
-    return null;
-  }
-});

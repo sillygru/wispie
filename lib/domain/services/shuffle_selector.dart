@@ -142,15 +142,6 @@ class ShuffleWeights {
       };
 }
 
-/// Weight of a single candidate under [weights]. Deterministic.
-double scoreCandidate<T>(
-    ShuffleCandidate<T> candidate, ShuffleWeights weights) {
-  return NativeAccel.shuffleScores(
-    candidates: [_candidateNative(candidate)],
-    weights: weights.toNative(),
-  ).single;
-}
-
 /// Scores every candidate once.
 List<double> scoreCandidates<T>(
   List<ShuffleCandidate<T>> candidates,

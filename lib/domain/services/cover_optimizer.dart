@@ -16,22 +16,6 @@ class CoverOptimizer {
   /// Quality level for JPEG encoding (88 provides visually lossless quality).
   static const int jpegQuality = 88;
 
-  /// Threshold under which already-compressed, correctly-sized images skip
-  /// re-encoding.
-  static const int fastPathByteLimit = 250 * 1024;
-
-  /// Computes a content-addressable hash key for [bytes].
-  static String computeContentKey(Uint8List bytes) =>
-      WispieCore.helper({'action': 'cover_key'}, bytes: bytes)['key'] as String;
-
-  /// Checks whether a deduplicated cover already exists in [coversDirPath].
-  static String? findExistingCover(String coversDirPath, String contentKey) =>
-      WispieCore.helper({
-        'action': 'cover_find',
-        'dir': coversDirPath,
-        'key': contentKey,
-      })['path'] as String?;
-
   /// Optimizes and writes [rawBytes] to [coversDirPath] with content-addressable
   /// deduplication.
   ///

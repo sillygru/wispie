@@ -10,15 +10,11 @@ import '../tokens/app_tokens.dart';
 
 class LyricsTranslationConfig {
   final String targetLanguage;
-  final String displayMode;
-  final bool autoTranslate;
   final bool translateNow;
   final bool clearCache;
 
   const LyricsTranslationConfig({
     required this.targetLanguage,
-    required this.displayMode,
-    required this.autoTranslate,
     this.translateNow = false,
     this.clearCache = false,
   });
@@ -151,8 +147,6 @@ class _LyricsTranslationSheetState
     Navigator.of(context).pop(
       LyricsTranslationConfig(
         targetLanguage: _selectedLanguage,
-        displayMode: _displayMode,
-        autoTranslate: _autoTranslate,
         translateNow: translateNow,
         clearCache: clearCache,
       ),

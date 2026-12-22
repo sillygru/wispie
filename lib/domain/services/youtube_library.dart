@@ -96,18 +96,6 @@ class YouTubeAccountPlaylist {
 String youtubeThumbnailUrl(String videoId) =>
     'https://i.ytimg.com/vi/$videoId/hqdefault.jpg';
 
-/// A YouTube-hosted thumbnail requested at a larger size.
-///
-/// Catalogue rows carry their size in the URL itself (`...=w120-h120-l90-rj`,
-/// `...=s120`), so the id-only still of [youtubeThumbnailUrl] cannot be used
-/// here: the suffix has to be rewritten in place. YouTube serves 720 across the
-/// board, so this asks for that instead of guessing from the widget size.
-String upscaleThumbnailUrl(String url, {int size = 720}) {
-  if (url.isEmpty) return url;
-  return _parse('thumbnail', {'url': url, 'size': size})['url'] as String? ??
-      url;
-}
-
 class YouTubePlaylistItem {
   final String videoId;
   final String title;
@@ -170,9 +158,6 @@ class YouTubeMusicSearch {
   });
 
   static const YouTubeMusicSearch empty = YouTubeMusicSearch();
-
-  bool get isEmpty =>
-      tracks.isEmpty && albums.isEmpty && playlists.isEmpty && artists.isEmpty;
 }
 
 /// A sort chip YouTube itself offers on an artist page. The label is the
@@ -224,9 +209,6 @@ class YouTubeAlbumPage {
     this.tracks = const [],
   });
 }
-
-/// The public key YouTube ships inside its web pages.
-final String kYouTubeWebApiKey = _ApiClient.web.profile['key'] as String;
 
 const String kYouTubeWebUserAgent =
     'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
@@ -317,11 +299,6 @@ class YouTubeLibraryApi {
 
   final Map<_ApiClient, String> _versions = {};
   final Set<_ApiClient> _resolvedVersions = {};
-
-  /// True once the www client version came from YouTube itself rather than from
-  /// the compiled client profile. Diagnostics and the probe use it to
-  /// tell "resolved" from "fell back".
-  bool get hasLiveClientVersion => _resolvedVersions.contains(_ApiClient.web);
 
   /// Channel metadata, used for the signed-in card and to prove the cookies
   /// still work. Returns null when YouTube treats the session as signed out.
@@ -633,10 +610,6 @@ class YouTubeLibraryApi {
   Future<List<YouTubePlaylistItem>> likedVideos({int maxPages = 20}) {
     return _collectPlaylist('VL$_kLikedBrowsePlaylistId', maxPages: maxPages);
   }
-
-  /// The www client version that will be sent, resolved once per instance.
-  /// Exposed so diagnostics and the probe can verify what YouTube is told.
-  Future<String> resolvedClientVersion() => _clientVersion(_ApiClient.web);
 
   Future<List<YouTubePlaylistItem>> _collectPlaylist(
     String browseId, {
@@ -1171,15 +1144,6 @@ List<YouTubeSortOption> parseMusicSortOptions(Object? json) {
   );
 }
 
-/// Channel name from a view model's metadata rows.
-String artistFromMetadata(Object? node) =>
-    _parse('artist_from_metadata', {'node': node})['artist'] as String? ?? '';
-
-/// Continuation token for the next page, from either the current
-/// `continuationItemRenderer` shape or the older `nextContinuationData` one.
-String? nextContinuation(Object? json) =>
-    _parse('next_continuation', {'json': json})['token'] as String?;
-
 // ---------------------------------------------------------------------------
 // Import planning
 // ---------------------------------------------------------------------------
@@ -1204,10 +1168,6 @@ class YouTubePlaylistImportPlan {
     required this.alreadyLocal,
     this.skippedForLimit = 0,
   });
-
-  bool get isNoOp => toAdd.isEmpty;
-
-  int get addCount => toAdd.length;
 }
 
 YouTubePlaylistImportPlan planPlaylistImport({
@@ -1230,23 +1190,3 @@ YouTubePlaylistImportPlan planPlaylistImport({
 // ---------------------------------------------------------------------------
 // Shared helpers
 // ---------------------------------------------------------------------------
-
-/// `Artist - Topic` is YouTube's auto-generated artist channel; the suffix is
-/// noise in a music library.
-String stripTopicSuffix(String raw) =>
-    _parse('strip_topic', {'value': raw})['value'] as String? ?? raw;
-
-/// Browse ids address a playlist as `VL<playlistId>`; stored ids are bare.
-String stripVl(String raw) =>
-    _parse('strip_vl', {'value': raw})['value'] as String? ?? raw;
-
-/// `3:52`, `1:02:03` -> [Duration]. Returns null for live streams and
-/// premieres, whose length reads `LIVE` or is absent.
-Duration? parseClock(String? raw) {
-  if (raw == null) return null;
-  final seconds = (_parse('clock', {'value': raw})['seconds'] as num?)?.toInt();
-  return seconds == null ? null : Duration(seconds: seconds);
-}
-
-bool isPlayableTitle(String? title) =>
-    _parse('playable_title', {'value': title})['playable'] == true;

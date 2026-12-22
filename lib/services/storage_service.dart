@@ -43,12 +43,9 @@ class StorageService {
   static const String _lyricsFoldersKey = 'lyrics_folders_list';
   static const String _musicFolderKey = 'music_folder_path';
   static const String _excludedFoldersKey = 'excluded_folders';
-  static const String _lastLibraryFolderKey = 'last_library_folder';
   static const String _isSetupCompleteKey = 'is_setup_complete_v2';
   static const String _isLocalModeKey = 'is_local_mode';
-  static const String _localUsernameKey = 'local_username';
   static const String _pullToRefreshEnabledKey = 'pull_to_refresh_enabled';
-  static const String _telemetryIdKey = 'telemetry_id';
 
   /// Content types (by [BackupContentType.name]) included in automatic backups.
   static const String autoBackupContentTypesKey = 'auto_backup_content_types';
@@ -117,11 +114,6 @@ class StorageService {
     if (testDocumentsPath != null) return testDocumentsPath!;
     final dir = await getWispieDirectory();
     return dir.path;
-  }
-
-  Future<File> getSongsFile() async {
-    final path = await _localPath;
-    return File('$path/cached_songs.json');
   }
 
   Future<File> _getUserDataFile() async {
@@ -364,12 +356,6 @@ class StorageService {
     return decodedFromPrefs.map(_normalizeFolderRecord).toList();
   }
 
-  Future<void> setMusicFolders(List<Map<String, String>> folders) async {
-    final normalized = folders.map(_normalizeFolderRecord).toList();
-    await _persistMusicFolders(normalized);
-    await _markLibraryFoldersChanged();
-  }
-
   Future<void> addMusicFolder(
     String path,
     String? treeUri, {
@@ -512,24 +498,9 @@ class StorageService {
     await prefs.setBool(_isSetupCompleteKey, value);
   }
 
-  Future<bool> getIsLocalMode() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_isLocalModeKey) ?? false;
-  }
-
   Future<void> setIsLocalMode(bool value) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_isLocalModeKey, value);
-  }
-
-  Future<String?> getLocalUsername() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_localUsernameKey);
-  }
-
-  Future<void> setLocalUsername(String username) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_localUsernameKey, username);
   }
 
   Future<bool> getPullToRefreshEnabled() async {
@@ -542,61 +513,10 @@ class StorageService {
     await prefs.setBool(_pullToRefreshEnabledKey, value);
   }
 
-  Future<String?> getTelemetryId() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_telemetryIdKey);
-  }
-
-  Future<void> setTelemetryId(String id) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_telemetryIdKey, id);
-  }
-
   // Excluded Folders
   Future<List<String>> getExcludedFolders() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getStringList(_excludedFoldersKey) ?? [];
-  }
-
-  Future<void> setExcludedFolders(List<String> folders) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setStringList(_excludedFoldersKey, folders);
-  }
-
-  Future<void> addExcludedFolder(String folder) async {
-    final prefs = await SharedPreferences.getInstance();
-    final current = prefs.getStringList(_excludedFoldersKey) ?? [];
-    if (!current.contains(folder)) {
-      current.add(folder);
-      await prefs.setStringList(_excludedFoldersKey, current);
-    }
-  }
-
-  Future<void> removeExcludedFolder(String folder) async {
-    final prefs = await SharedPreferences.getInstance();
-    final current = prefs.getStringList(_excludedFoldersKey) ?? [];
-    current.remove(folder);
-    await prefs.setStringList(_excludedFoldersKey, current);
-  }
-
-  // Last Library Folder
-  Future<String?> getLastLibraryFolder() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getString(_lastLibraryFolderKey);
-  }
-
-  Future<void> setLastLibraryFolder(String folder) async {
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_lastLibraryFolderKey, folder);
-  }
-
-  Future<void> saveUserData(Map<String, dynamic> data) async {
-    try {
-      final file = await _getUserDataFile();
-      await file.writeAsString(jsonEncode(data));
-    } catch (e) {
-      debugPrint('Error saving user data cache: $e');
-    }
   }
 
   Future<Map<String, dynamic>?> loadUserData() async {
@@ -712,9 +632,6 @@ class StorageService {
     autoBackupContentTypesKey,
   ];
 
-  /// The curated set of preference keys a backup always captures.
-  static List<String> get settingsKeys => List.unmodifiable(_settingsKeys);
-
   Future<Map<String, dynamic>> exportAppSettings() async {
     final prefs = await SharedPreferences.getInstance();
     final allKeys = prefs.getKeys();
@@ -742,28 +659,6 @@ class StorageService {
     }
 
     return result;
-  }
-
-  Future<void> importAppSettings(Map<String, dynamic> settings) async {
-    final prefs = await SharedPreferences.getInstance();
-
-    for (final entry in settings.entries) {
-      final key = entry.key;
-      if (identitySettingsKeys.contains(key)) continue;
-      final value = entry.value;
-
-      if (value is String) {
-        await prefs.setString(key, value);
-      } else if (value is int) {
-        await prefs.setInt(key, value);
-      } else if (value is double) {
-        await prefs.setDouble(key, value);
-      } else if (value is bool) {
-        await prefs.setBool(key, value);
-      } else if (value is List) {
-        await prefs.setStringList(key, value.cast<String>());
-      }
-    }
   }
 
   Future<void> importSettingsWithOptions(
@@ -803,15 +698,6 @@ class StorageService {
   /// Identity values stay on the device during backup and restore.
   static final List<String> identitySettingsKeys =
       List.unmodifiable((_backupPolicy['identity'] as List).cast<String>());
-
-  /// Every settings key that a granular import can apply.
-  static List<String> get importableSettingsKeys => [
-        ..._themeSettingsKeys,
-        ..._scannerSettingsKeys,
-        ..._playbackSettingsKeys,
-        ..._uiSettingsKeys,
-        ..._backupSettingsKeys,
-      ];
 
   Future<void> importThemeSettings(Map<String, dynamic> settings) async {
     await _importSettingsSubset(settings, _themeSettingsKeys);

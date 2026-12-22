@@ -1,7 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-import 'motion_tokens.dart';
-
 /// One answer to "how long should this take?" and "may this run at all?".
 /// Reduced motion never disables an interaction, only its visual transition.
 class MotionPolicy {
@@ -12,9 +10,6 @@ class MotionPolicy {
 
   /// Everything animates.
   static const MotionPolicy full = MotionPolicy();
-
-  /// Nothing does. Useful in tests and in a preview harness.
-  static const MotionPolicy reduced = MotionPolicy(reduceMotion: true);
 
   /// For code that runs above the app's [MediaQuery] — the root theme tween,
   /// mainly. Prefer [of] everywhere else.
@@ -49,28 +44,6 @@ class MotionPolicy {
   /// [duration], or zero when motion is reduced.
   Duration duration(Duration duration) =>
       reduceMotion ? Duration.zero : duration;
-
-  /// Stagger delay for [index], capped so a long list's last row does not wait.
-  Duration stagger(
-    int index, {
-    Duration step = MotionTokens.entranceStep,
-    Duration cap = MotionTokens.entranceMaxDelay,
-  }) {
-    if (reduceMotion || index <= 0) return Duration.zero;
-    final delay = step * index;
-    return delay > cap ? cap : delay;
-  }
-
-  /// Curves are left alone; a reduced run lasts zero time anyway.
-  Curve curve(Curve curve) => curve;
-
-  /// Delays an entrance; resolves immediately under reduced motion.
-  Future<void> wait(Duration delay) {
-    if (reduceMotion || delay <= Duration.zero) {
-      return Future<void>.value();
-    }
-    return Future<void>.delayed(delay);
-  }
 }
 
 /// Applies a [MotionPolicy] to a subtree, overriding the platform flag without
@@ -83,9 +56,6 @@ class MotionScope extends InheritedWidget {
   });
 
   final MotionPolicy policy;
-
-  static MotionPolicy? maybePolicyOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<MotionScope>()?.policy;
 
   @override
   bool updateShouldNotify(MotionScope oldWidget) =>

@@ -1,6 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import '../services/auth_service.dart';
 
 const _unchanged = Object();
 
@@ -28,13 +27,11 @@ class AuthState {
 }
 
 class AuthNotifier extends Notifier<AuthState> {
-  late final AuthService _authService;
   Future<void> _mutationChain = Future<void>.value();
   int _stateRevision = 0;
 
   @override
   AuthState build() {
-    _authService = ref.watch(authServiceProvider);
     _loadUser();
     return AuthState();
   }
@@ -64,33 +61,12 @@ class AuthNotifier extends Notifier<AuthState> {
         }
       });
 
-  Future<void> updateUsername(String newUsername) =>
-      _serializeMutation(() async {
-        state = state.copyWith(isLoading: true, error: null);
-        final revision = ++_stateRevision;
-        try {
-          final updatedName = await _authService.updateUsername(newUsername);
-          final prefs = await SharedPreferences.getInstance();
-          await prefs.setString('username', updatedName);
-          if (revision == _stateRevision) {
-            state = state.copyWith(username: updatedName, isLoading: false);
-          }
-        } catch (e) {
-          if (revision == _stateRevision) {
-            state = state.copyWith(isLoading: false, error: e.toString());
-          }
-          rethrow;
-        }
-      });
-
   Future<void> _serializeMutation(Future<void> Function() mutation) {
     final result = _mutationChain.then((_) => mutation());
     _mutationChain = result.catchError((Object _) {});
     return result;
   }
 }
-
-final authServiceProvider = Provider((ref) => AuthService());
 
 final authProvider = NotifierProvider<AuthNotifier, AuthState>(() {
   return AuthNotifier();
@@ -103,7 +79,6 @@ class PreloadedAuthNotifier extends AuthNotifier {
 
   @override
   AuthState build() {
-    _authService = ref.watch(authServiceProvider);
     return AuthState(username: initialUsername);
   }
 }

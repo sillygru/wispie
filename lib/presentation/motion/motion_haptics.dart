@@ -20,9 +20,4 @@ abstract final class MotionHaptics {
     if (!enabled) return;
     HapticFeedback.mediumImpact();
   }
-
-  static void heavy() {
-    if (!enabled) return;
-    HapticFeedback.heavyImpact();
-  }
 }

@@ -13,7 +13,6 @@ class CoverPath {
   const CoverPath._();
 
   static const int _cacheLimit = 512;
-  static final Map<String, String?> _sharperCache = {};
   static final Map<String, String?> _renditionCache = {};
   static final Map<String, String> _normalizeCache = {};
   static final Map<String, bool> _localCache = {};
@@ -38,14 +37,6 @@ class CoverPath {
     _normalizeCache[value] = result;
     return result;
   }
-
-  /// A rendition of a remote thumbnail suited to [wanted] device pixels on a
-  /// side, or null when the URL names no size or is already big enough.
-  static String? sharperUrl(String url, {int wanted = 720}) =>
-      _cached(_sharperCache, '$wanted|$url', () {
-        final value = WispieCore.coverPath(url, wanted: wanted, mode: 0);
-        return value;
-      });
 
   /// The YouTube still rendition that is just big enough for [wanted] device
   /// pixels, rounded down as well as up.

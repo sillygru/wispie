@@ -118,7 +118,6 @@ class _MeterTrack extends StatelessWidget {
 /// nothing at all when there is no baseline.
 class TrendBadge extends StatelessWidget {
   final String? text;
-  final Color accent;
 
   /// Rises when the change is positive, falls when it is negative.
   final bool rising;
@@ -127,7 +126,6 @@ class TrendBadge extends StatelessWidget {
   const TrendBadge({
     super.key,
     required this.text,
-    required this.accent,
     this.rising = true,
     this.flat = false,
   });

@@ -23,12 +23,6 @@ class SyncApiException implements Exception {
     this.extra = const {},
   });
 
-  bool get isHeadMoved => status == 409 && code == 'head_moved';
-  bool get isEpochChanged => status == 412 && code == 'epoch_changed';
-  bool get isGone => status == 410;
-  bool get isQuota => status == 507;
-  bool get isNetwork => status == 0;
-
   @override
   String toString() => 'SyncApiException($status $code: $message)';
 }
@@ -488,8 +482,6 @@ class SyncApiClient {
         },
       );
 
-  Future<Map<String, dynamic>> account() => _json('account');
-
   Future<void> deleteAccount(Uint8List authKey) async {
     await _json('delete_account', json: {'auth_key': _enc(authKey)});
     await _setTokens(null);
@@ -640,8 +632,6 @@ class SyncApiClient {
 
   Future<SyncState> uploadCommit(String id) async =>
       SyncState.fromJson(await _json('upload_commit', id: id));
-
-  Future<void> uploadAbort(String id) => _json('upload_abort', id: id);
 
   /// Init + chunked PUT + commit. Pass [resumeId] to continue an interrupted
   /// upload of the same blob; an offset mismatch resyncs from the server.

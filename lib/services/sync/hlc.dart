@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../data/rust/wispie_core.dart';
@@ -18,8 +17,6 @@ class Hlc {
 
   int _last = 0;
   bool _loaded = false;
-
-  int get last => _last;
 
   Future<void> load() async {
     if (_loaded) return;
@@ -49,12 +46,5 @@ class Hlc {
     final value = _last;
     SharedPreferences.getInstance()
         .then((prefs) => prefs.setInt(_prefsKey, value));
-  }
-
-  @visibleForTesting
-  void resetForTest([int value = 0]) {
-    _last = value;
-    WispieCore.hlcSet(value);
-    _loaded = true;
   }
 }

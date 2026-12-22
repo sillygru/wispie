@@ -1,6 +1,3 @@
-import '../services/cache_policy.dart' as cache;
-import '../value_objects/filename.dart';
-
 /// Typed identifier for cover and derived caches.
 ///
 /// Replaces nullable `String? coverUrl` + ad-hoc `file://` normalization
@@ -11,20 +8,6 @@ class CoverKey {
   final String filename;
 
   const CoverKey(this.filename);
-
-  bool get isEmpty => filename.isEmpty;
-  bool get isNotEmpty => filename.isNotEmpty;
-
-  /// Stable hash used for cache file names.
-  String get hash => cache.cacheKeyFor(filename);
-
-  String waveformCacheName() => cache.waveformCacheName(filename);
-  String beatMapCacheName() => cache.beatMapCacheName(filename);
-  String blurredCacheName() => cache.blurredCacheName(filename);
-
-  /// Normalized cache key for notification covers (basename of cover file).
-  static String notificationKeyForCoverPath(String coverPath) =>
-      cache.notificationCoverKey(coverPath);
 
   /// Normalize a possibly `file://` URI to a filesystem path.
   static String normalizePath(String path) {
@@ -37,9 +20,6 @@ class CoverKey {
     }
     return path;
   }
-
-  factory CoverKey.fromFilePath(String path) =>
-      CoverKey(Filename.fromUrl(normalizePath(path)));
 
   @override
   bool operator ==(Object other) =>

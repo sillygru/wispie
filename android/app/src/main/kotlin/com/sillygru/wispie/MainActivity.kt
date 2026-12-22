@@ -145,18 +145,14 @@ class MainActivity : AudioServiceActivity() {
                     // pickTree must stay on the main thread: it starts an
                     // activity and is completed from onActivityResult.
                     "pickTree" -> handlePickTree(result)
-                    "createFolder" -> handleCreateFolder(call.arguments as Map<*, *>, result)
                     // DocumentFile work is blocking I/O. Harmless for one file,
                     // but a bulk rename runs it once per song.
                     "renameFile" -> onIoThread(result) { handleRenameFile(call.arguments as Map<*, *>, it) }
                     "fileExists" -> onIoThread(result) { handleFileExists(call.arguments as Map<*, *>, it) }
                     "deleteFile" -> handleDeleteFile(call.arguments as Map<*, *>, result)
                     // The rest copy file contents, so they go to the IO thread.
-                    "moveFile" -> onIoThread(result) { handleMoveFile(call.arguments as Map<*, *>, it) }
-                    "moveFolder" -> onIoThread(result) { handleMoveFolder(call.arguments as Map<*, *>, it) }
                     "writeFileFromPath" ->
                         onIoThread(result) { handleWriteFileFromPath(call.arguments as Map<*, *>, it) }
-                    "readFile" -> onIoThread(result) { handleReadFile(call.arguments as Map<*, *>, it) }
                     // MediaStore fallback for devices where direct file listing
                     // finds entries but reads are denied (SD cards, odd mounts).
                     "queryAudioMedia" -> onIoThread(result) { handleQueryAudioMedia(it) }
@@ -515,120 +511,6 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
-    private fun handleCreateFolder(args: Map<*, *>, result: MethodChannel.Result) {
-        val treeUri = args["treeUri"] as? String
-        val relativePath = args["relativePath"] as? String
-        if (treeUri.isNullOrBlank() || relativePath.isNullOrBlank()) {
-            result.error("invalid_args", "treeUri and relativePath required", null)
-            return
-        }
-
-        val root = DocumentFile.fromTreeUri(this, Uri.parse(treeUri))
-        if (root == null) {
-            result.error("invalid_tree", "Unable to access tree URI", null)
-            return
-        }
-
-        val created = findOrCreateDirectory(root, relativePath)
-        if (created == null) {
-            result.error("create_failed", "Unable to create folder", null)
-        } else {
-            result.success(true)
-        }
-    }
-
-    private fun handleMoveFile(args: Map<*, *>, result: MethodChannel.Result) {
-        val treeUri = args["treeUri"] as? String
-        val sourceRelativePath = args["sourceRelativePath"] as? String
-        val targetRelativeDir = args["targetRelativeDir"] as? String
-        val targetFileName = args["targetFileName"] as? String
-
-        if (treeUri.isNullOrBlank() || sourceRelativePath.isNullOrBlank() || targetRelativeDir == null) {
-            result.error("invalid_args", "treeUri/sourceRelativePath/targetRelativeDir required", null)
-            return
-        }
-
-        val root = DocumentFile.fromTreeUri(this, Uri.parse(treeUri))
-        if (root == null) {
-            result.error("invalid_tree", "Unable to access tree URI", null)
-            return
-        }
-
-        val source = findDocument(root, sourceRelativePath)
-        if (source == null || !source.isFile) {
-            result.error("not_found", "Source file not found", null)
-            return
-        }
-
-        val targetDir = if (targetRelativeDir.isBlank()) root else findOrCreateDirectory(root, targetRelativeDir)
-        if (targetDir == null) {
-            result.error("target_missing", "Target directory not found", null)
-            return
-        }
-
-        val fileName = targetFileName ?: (source.name ?: "file")
-        val type = source.type ?: "application/octet-stream"
-        val dest = targetDir.createFile(type, fileName)
-        if (dest == null) {
-            result.error("create_failed", "Unable to create destination file", null)
-            return
-        }
-
-        val copied = copyDocument(source, dest)
-        if (!copied) {
-            result.error("copy_failed", "Failed to copy file", null)
-            return
-        }
-
-        source.delete()
-        result.success(true)
-    }
-
-    private fun handleMoveFolder(args: Map<*, *>, result: MethodChannel.Result) {
-        val treeUri = args["treeUri"] as? String
-        val sourceRelativePath = args["sourceRelativePath"] as? String
-        val targetParentRelativePath = args["targetParentRelativePath"] as? String
-
-        if (treeUri.isNullOrBlank() || sourceRelativePath.isNullOrBlank() || targetParentRelativePath.isNullOrBlank()) {
-            result.error("invalid_args", "treeUri/sourceRelativePath/targetParentRelativePath required", null)
-            return
-        }
-
-        val root = DocumentFile.fromTreeUri(this, Uri.parse(treeUri))
-        if (root == null) {
-            result.error("invalid_tree", "Unable to access tree URI", null)
-            return
-        }
-
-        val source = findDocument(root, sourceRelativePath)
-        if (source == null || !source.isDirectory) {
-            result.error("not_found", "Source folder not found", null)
-            return
-        }
-
-        val targetParent = findOrCreateDirectory(root, targetParentRelativePath)
-        if (targetParent == null) {
-            result.error("target_missing", "Target parent not found", null)
-            return
-        }
-
-        val folderName = source.name ?: "folder"
-        val destFolder = targetParent.createDirectory(folderName)
-        if (destFolder == null) {
-            result.error("create_failed", "Unable to create destination folder", null)
-            return
-        }
-
-        val copied = copyDirectory(source, destFolder)
-        if (!copied) {
-            result.error("copy_failed", "Failed to copy folder", null)
-            return
-        }
-
-        source.delete()
-        result.success(true)
-    }
-
     private fun handleRenameFile(args: Map<*, *>, result: MethodChannel.Result) {
         val treeUri = args["treeUri"] as? String
         val sourceRelativePath = args["sourceRelativePath"] as? String
@@ -783,39 +665,6 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
-    private fun handleReadFile(args: Map<*, *>, result: MethodChannel.Result) {
-        val treeUri = args["treeUri"] as? String
-        val relativePath = args["relativePath"] as? String
-
-        if (treeUri.isNullOrBlank() || relativePath.isNullOrBlank()) {
-            result.error("invalid_args", "treeUri and relativePath required", null)
-            return
-        }
-
-        val root = DocumentFile.fromTreeUri(this, Uri.parse(treeUri))
-        if (root == null) {
-            result.error("invalid_tree", "Unable to access tree URI", null)
-            return
-        }
-
-        val document = findDocument(root, relativePath)
-        if (document == null || !document.isFile) {
-            result.error("not_found", "File not found", null)
-            return
-        }
-
-        try {
-            contentResolver.openInputStream(document.uri)?.use { input ->
-                val content = input.bufferedReader().use { it.readText() }
-                result.success(content)
-            } ?: run {
-                result.error("read_failed", "Unable to open input stream", null)
-            }
-        } catch (e: Exception) {
-            result.error("read_failed", "Failed to read file: ${e.message}", null)
-        }
-    }
-
     private fun handleQueryAudioMedia(result: MethodChannel.Result) {
         try {
             val collection = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -861,7 +710,8 @@ class MainActivity : AudioServiceActivity() {
         }
     }
 
-    private fun treeUriToPath(uri: Uri): String? {        val docId = DocumentsContract.getTreeDocumentId(uri)
+    private fun treeUriToPath(uri: Uri): String? {
+        val docId = DocumentsContract.getTreeDocumentId(uri)
         val parts = docId.split(":")
         if (parts.isEmpty()) return null
 
@@ -885,49 +735,6 @@ class MainActivity : AudioServiceActivity() {
             if (current == null) return null
         }
         return current
-    }
-
-    private fun findOrCreateDirectory(root: DocumentFile, relativePath: String): DocumentFile? {
-        val clean = relativePath.trim('/').takeIf { it.isNotEmpty() } ?: return root
-        var current: DocumentFile? = root
-        for (segment in clean.split('/')) {
-            var next = current?.findFile(segment)
-            if (next == null) {
-                next = current?.createDirectory(segment)
-            }
-            if (next == null) return null
-            current = next
-        }
-        return current
-    }
-
-    private fun copyDocument(source: DocumentFile, dest: DocumentFile): Boolean {
-        return try {
-            contentResolver.openInputStream(source.uri)?.use { input ->
-                contentResolver.openOutputStream(dest.uri, "w")?.use { output ->
-                    input.copyTo(output)
-                }
-            } ?: return false
-            true
-        } catch (e: Exception) {
-            false
-        }
-    }
-
-    private fun copyDirectory(source: DocumentFile, dest: DocumentFile): Boolean {
-        for (child in source.listFiles()) {
-            if (child.isDirectory) {
-                val dirName = child.name ?: return false
-                val newDir = dest.createDirectory(dirName) ?: return false
-                if (!copyDirectory(child, newDir)) return false
-            } else if (child.isFile) {
-                val fileName = child.name ?: return false
-                val type = child.type ?: "application/octet-stream"
-                val newFile = dest.createFile(type, fileName) ?: return false
-                if (!copyDocument(child, newFile)) return false
-            }
-        }
-        return true
     }
 
     private fun guessMimeType(fileName: String): String {

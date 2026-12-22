@@ -38,7 +38,7 @@ flutter analyze                       # analysis_options.yaml excludes third_par
 
 Note the local Flutter is 3.47.2 while the analyze workflow pins 3.44.2 and the build workflow pins 3.47.2.
 
-`dart format .` walks `build/` (gitignored) and can warn about package resolution there; harmless. `build_runner` is a dev dependency but no `.g.dart` files exist and nothing invokes it. Don't run it.
+`dart format .` walks `build/` (gitignored) and can warn about package resolution there; harmless.
 
 Editing an ARB file is only half the change: run `flutter gen-l10n` afterwards. The generated `lib/l10n/app_localizations*.dart` are committed, so the ARB plus its regenerated files belong in the same commit, and `flutter analyze` fails on a key that was added but never generated.
 

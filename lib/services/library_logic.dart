@@ -215,19 +215,6 @@ class LibraryLogic {
         'songs': _rowsOf(songs, const ['album']),
       })['value'] as bool;
 
-  /// Total plays across [songs], preferring live [playCounts] over the
-  /// snapshot on each song.
-  static int totalPlaysForSongs(
-    List<Song> songs, [
-    Map<String, int>? playCounts,
-  ]) =>
-      (_view({
-        'op': 'totalPlays',
-        'songs': _rowsOf(songs, const ['play_count']),
-        if (playCounts != null) 'playCounts': playCounts,
-      })['value'] as num)
-          .toInt();
-
   /// Returns album names ordered by total plays (descending), then track
   /// count, then name — so an artist's biggest albums lead the chip row.
   static List<String> sortAlbumsByTotalPlays(
@@ -238,21 +225,6 @@ class LibraryLogic {
     if (playCounts != null) request['playCounts'] = playCounts;
     return [for (final name in _view(request)['names'] as List) name as String];
   }
-
-  /// Most-listened ordering with a title tiebreak, so unplayed songs still
-  /// read alphabetically instead of in scan order.
-  static List<Song> sortSongsByPlayCount(
-    List<Song> songs, {
-    Map<String, int>? playCounts,
-  }) =>
-      _applyOrder(
-        songs,
-        _view({
-          'op': 'byPlayCount',
-          'songs': _rowsOf(songs, const ['title', 'play_count']),
-          if (playCounts != null) 'playCounts': playCounts,
-        })['order'] as List,
-      );
 
   /// The song whose cover represents a whole collection — an album, an artist,
   /// a playlist or a folder. Picks the most-listened track with a cover,

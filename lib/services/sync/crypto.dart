@@ -125,18 +125,6 @@ class SyncCrypto {
         'accountId': accountId,
       })['sealedHex'] as String);
 
-  static Uint8List unwrapAccountKeyByRecovery(
-    Uint8List recoveryKek,
-    Uint8List wrapped,
-    String accountId,
-  ) =>
-      _crypto(() => _hex(NativeAccel.sync({
-            'action': 'unwrap_account_key_recovery',
-            'keyHex': _hexOf(recoveryKek),
-            'sealedHex': _hexOf(wrapped),
-            'accountId': accountId,
-          })['accountKeyHex'] as String));
-
   static Future<Map<String, dynamic>> advanceAccount(
     Map<String, Object?> request,
   ) =>
@@ -187,16 +175,4 @@ class RecoveryKey {
         'action': 'recovery_encode',
         'keyHex': _hexOf(key),
       })['text'] as String;
-
-  /// Throws [SyncCryptoException] on bad characters, length or check char.
-  static Uint8List decode(String input) {
-    try {
-      return _hex(NativeAccel.sync({
-        'action': 'recovery_decode',
-        'text': input,
-      })['keyHex'] as String);
-    } on NativeCommandException catch (error) {
-      throw SyncCryptoException(error.message.replaceFirst('crypto: ', ''));
-    }
-  }
 }

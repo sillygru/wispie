@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 /// One pooled [HttpClient] shared by every outbound request.
 ///
@@ -90,7 +90,43 @@ class SharedHttpClient {
     }
   }
 
-  /// For tests that need to drop pooled sockets between cases.
-  @visibleForTesting
-  static void close() => _instance.close(force: true);
+  static String? _userAgent;
+
+  /// Names the app and its version, which the metadata providers ask for.
+  static Future<String> userAgent() async {
+    final cached = _userAgent;
+    if (cached != null) return cached;
+
+    var version = 'dev';
+    try {
+      final info =
+          await PackageInfo.fromPlatform().timeout(const Duration(seconds: 2));
+      if (info.version.isNotEmpty) version = info.version;
+    } on Object {
+      // A development user agent is still better than the default one.
+    }
+    return _userAgent = 'Wispie/$version (https://github.com/sillygru/wispie)';
+  }
+
+  /// GETs [uri] as text, or null for anything but a 200.
+  static Future<String?> getText(
+    Uri uri, {
+    required Duration timeout,
+    Duration? connectTimeout,
+    String? accept,
+  }) async {
+    final request =
+        await openUrl(instance, uri, timeout: connectTimeout ?? timeout);
+    if (accept != null) {
+      request.headers.set(HttpHeaders.acceptHeader, accept);
+    }
+    request.headers.set(HttpHeaders.userAgentHeader, await userAgent());
+
+    final response = await awaitResponse(request, timeout: timeout);
+    if (response.statusCode != HttpStatus.ok) {
+      await response.drain<void>();
+      return null;
+    }
+    return readUtf8(response, request: request, timeout: timeout);
+  }
 }

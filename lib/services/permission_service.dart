@@ -1,12 +1,8 @@
 import 'dart:io';
 
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import 'android_storage_service.dart';
-
-final permissionServiceProvider =
-    Provider<PermissionService>((ref) => PermissionService.instance);
 
 class PermissionService {
   static final PermissionService instance = PermissionService._internal();
@@ -111,27 +107,6 @@ class PermissionService {
   Future<bool> requestAllFilesAccess() async {
     if (!Platform.isAndroid) return false;
     final status = await Permission.manageExternalStorage.request();
-    return status.isGranted;
-  }
-
-  /// Notification permission is required for the media playback foreground
-  /// notification (android `POST_NOTIFICATIONS`, API 33+). Without it the
-  /// service runs but no controls appear in the shade or lock screen.
-  Future<bool> hasNotificationPermission() async {
-    if (!Platform.isAndroid) return true;
-    final sdk = await AndroidStorageService.getSdkIntOrNull();
-    // POST_NOTIFICATIONS was introduced in API 33. Below that, notifications
-    // are granted at install time.
-    if (sdk == null || sdk < 33) return true;
-    final status = await Permission.notification.status;
-    return status.isGranted;
-  }
-
-  Future<bool> requestNotificationPermission() async {
-    if (!Platform.isAndroid) return true;
-    final sdk = await AndroidStorageService.getSdkIntOrNull();
-    if (sdk == null || sdk < 33) return true;
-    final status = await Permission.notification.request();
     return status.isGranted;
   }
 

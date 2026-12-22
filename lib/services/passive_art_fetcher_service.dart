@@ -180,12 +180,6 @@ class PassiveArtFetcherService with WidgetsBindingObserver {
     return expired.isNotEmpty;
   }
 
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _isRunning = false;
-    unawaited(_flushPersist());
-  }
-
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _isForegrounded = (state == AppLifecycleState.resumed);
@@ -254,55 +248,6 @@ class PassiveArtFetcherService with WidgetsBindingObserver {
       debugPrint('PassiveArtFetcher: clearAttempted failed: $e');
     }
   }
-
-  @visibleForTesting
-  bool isArtistSkipped(String artist) {
-    return _noResultArtists.containsKey(artist.trim().toLowerCase());
-  }
-
-  @visibleForTesting
-  bool isAlbumSkipped(String album, String? artist) {
-    final key = _albumKey(album, artist);
-    return key.isNotEmpty && _noResultAlbums.containsKey(key);
-  }
-
-  @visibleForTesting
-  void recordArtistNoResultForTest(String artist, DateTime at) {
-    final lower = artist.trim().toLowerCase();
-    if (lower.isEmpty) return;
-    _noResultArtists[lower] = at;
-    _schedulePersist();
-  }
-
-  @visibleForTesting
-  void recordAlbumNoResultForTest(String album, String? artist, DateTime at) {
-    final key = _albumKey(album, artist);
-    if (key.isEmpty) return;
-    _noResultAlbums[key] = at;
-    _schedulePersist();
-  }
-
-  @visibleForTesting
-  Future<void> flushPersistForTest() => _flushPersist();
-
-  @visibleForTesting
-  void pruneExpiredNoResultsForTest() => _pruneExpiredNoResults();
-
-  @visibleForTesting
-  void setOfflineBackoffForTest(DateTime? until) {
-    _offlineBackoffUntil = until;
-  }
-
-  @visibleForTesting
-  bool get isBackingOffForTest =>
-      _offlineBackoffUntil != null &&
-      DateTime.now().isBefore(_offlineBackoffUntil!);
-
-  @visibleForTesting
-  Future<bool> isApiReachableForTest() => _isApiReachable();
-
-  @visibleForTesting
-  Future<bool> confirmApiReachableForTest() => _confirmApiReachable();
 
   void fetchArtistArtIfNeeded(String artist) {
     final clean = OnlineMetadataService.cleanTag(artist);

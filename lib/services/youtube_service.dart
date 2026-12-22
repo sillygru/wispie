@@ -244,12 +244,6 @@ class YouTubeService {
         DateTime.now().add(_profilePenalty);
   }
 
-  void clearCaches() {
-    _searchCache.clear();
-    _audioCache.clear();
-    _videoCache.clear();
-  }
-
   Future<YouTubeAudioStream> _resolveAudio(String id) =>
       _resolve(id, video: false, decode: _audioFromResponse);
 

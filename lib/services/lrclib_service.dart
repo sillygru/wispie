@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:package_info_plus/package_info_plus.dart';
-
 import '../data/rust/native_command.dart';
 import '../domain/models/lrclib_result.dart';
 import '../domain/models/rich_lyrics.dart';
@@ -26,7 +24,6 @@ class LrclibService {
   /// Ceiling on the whole picker: partial results beat a spinner.
   static const Duration _collectBudget = Duration(seconds: 10);
 
-  static String? _userAgent;
   final MusicUtilsApiClient _musicUtils = MusicUtilsApiClient.instance;
 
   static const _placeholderTags = {
@@ -479,34 +476,14 @@ class LrclibService {
   }
 
   Future<Object?> _getJson(String path, Map<String, String> params) async {
-    // Pooled client: a fresh one per lookup re-paid the handshake.
-    final client = SharedHttpClient.instance;
     try {
-      final uri = Uri.https(_host, path, params);
-      final request = await SharedHttpClient.openUrl(
-        client,
-        uri,
-        timeout: _connectTimeout,
-      );
-      request.headers.set(HttpHeaders.acceptHeader, 'application/json');
-      request.headers.set(
-        HttpHeaders.userAgentHeader,
-        await _resolveUserAgent(),
-      );
-
-      final response =
-          await SharedHttpClient.awaitResponse(request, timeout: _timeout);
-      if (response.statusCode != HttpStatus.ok) {
-        await response.drain<void>();
-        return null;
-      }
-
-      final body = await SharedHttpClient.readUtf8(
-        response,
-        request: request,
+      final body = await SharedHttpClient.getText(
+        Uri.https(_host, path, params),
         timeout: _timeout,
+        connectTimeout: _connectTimeout,
+        accept: 'application/json',
       );
-      return jsonDecode(body);
+      return body == null ? null : jsonDecode(body);
     } on SocketException catch (_) {
       return null;
     } on TimeoutException catch (_) {
@@ -533,19 +510,5 @@ class LrclibService {
     } on TimeoutException catch (_) {
       // Partial results are the point.
     }
-  }
-
-  static Future<String> _resolveUserAgent() async {
-    final cached = _userAgent;
-    if (cached != null) return cached;
-
-    var version = 'dev';
-    try {
-      final info =
-          await PackageInfo.fromPlatform().timeout(const Duration(seconds: 2));
-      if (info.version.isNotEmpty) version = info.version;
-    } on Object catch (_) {}
-
-    return _userAgent = 'Wispie/$version (https://github.com/sillygru/wispie)';
   }
 }

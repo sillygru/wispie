@@ -13,9 +13,6 @@ class SpectrumBars {
   static const double floor = 0.05;
   static const double _punchAttackMs = 18;
 
-  static double advance(double level, double target, double dtSeconds) =>
-      advanceWithTau(level, target, dtSeconds, tauFor(level, target));
-
   static double tauFor(double level, double target) =>
       target > level ? attackTau : releaseTau;
 

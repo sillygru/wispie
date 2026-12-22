@@ -1,11 +1,101 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../domain/services/cover_path.dart';
 import '../../l10n/l10n.dart';
+import '../../models/song.dart';
+import '../../providers/artist_album_art_provider.dart';
+import '../../services/online_metadata_service.dart';
+import '../components/app_feedback.dart';
 import '../components/app_dialog.dart';
 import '../components/app_list_row.dart';
 import '../tokens/app_icons.dart';
 import '../tokens/app_tokens.dart';
 import '../widgets/album_art_image.dart';
+
+/// Lets the user pick, reset or download the artwork of an artist, or of
+/// [album] by [artist].
+Future<void> changeCollectionArtwork(
+  BuildContext context,
+  WidgetRef ref, {
+  required String artist,
+  String? album,
+  required List<Song> songs,
+}) async {
+  final online = OnlineMetadataService.instance;
+  final art = ref.read(artistAlbumArtProvider.notifier);
+  final l10n = context.l10n;
+  final name = album ?? artist;
+  final albumKey = artist.isNotEmpty ? '$artist|$name' : name;
+  // Streamed tracks already carry catalogue art; a name search finds nothing.
+  final streamed = songs.isNotEmpty && songs.every((song) => song.isRemote);
+
+  final selected = await showDialog<String>(
+    context: context,
+    builder: (_) => CollectionArtworkPicker(
+      name: name,
+      songCovers: OnlineMetadataService.songCoverCandidates(songs),
+      searchOnline: streamed
+          ? null
+          : () => album == null
+              ? online.searchArtistImageCandidates(artist)
+              : online.searchAlbumImageCandidates(album, artistName: artist),
+    ),
+  );
+  if (selected == null || !context.mounted) return;
+
+  if (selected == 'reset') {
+    await (album == null
+        ? art.removeArtistArt(artist)
+        : art.removeAlbumArt(albumKey));
+    if (context.mounted) appSnack(context, l10n.songListDefaultArtworkRestored);
+    return;
+  }
+
+  final String? localPath;
+  final String source;
+  // A cover taken from one of the songs is already a file.
+  final songCover = CoverPath.toLocalPath(selected);
+  if (selected == 'custom') {
+    source = 'custom';
+    localPath = (await FilePicker.pickFile(type: FileType.image))?.path;
+    if (localPath == null) return;
+  } else if (songCover != null) {
+    source = 'song';
+    localPath = songCover;
+  } else {
+    source = 'online';
+    appSnack(context, l10n.songListDownloadingArtwork);
+    localPath = await online.downloadAndCacheCover(
+      selected,
+      album == null ? 'artist_$artist' : 'album_$albumKey',
+    );
+    if (!context.mounted) return;
+    if (localPath == null) {
+      appSnack(context, l10n.songListArtworkDownloadFailed);
+      return;
+    }
+  }
+
+  final imageUrl = source == 'online' ? selected : null;
+  await (album == null
+      ? art.setArtistArt(
+          artistName: artist,
+          localPath: localPath,
+          imageUrl: imageUrl,
+          source: source,
+        )
+      : art.setAlbumArt(
+          albumKey: albumKey,
+          albumName: album,
+          artistName: artist.isNotEmpty ? artist : null,
+          localPath: localPath,
+          imageUrl: imageUrl,
+          source: source,
+        ));
+  if (context.mounted) appSnack(context, l10n.songListArtworkUpdated(name));
+}
 
 class CollectionArtworkPicker extends StatefulWidget {
   final String name;

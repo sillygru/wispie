@@ -751,8 +751,6 @@ class YouTubeHiddenPlaylistsNotifier extends AsyncNotifier<List<String>> {
     await _save(current);
   }
 
-  Future<void> clear() => _save(const []);
-
   Future<void> _save(List<String> hidden) async {
     state = AsyncData(hidden);
     final prefs = await SharedPreferences.getInstance();

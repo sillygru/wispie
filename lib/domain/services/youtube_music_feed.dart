@@ -74,8 +74,6 @@ class YouTubeTasteProfile {
     this.knownTrackKeys = const {},
   });
 
-  bool get isEmpty => artistWeights.isEmpty;
-
   /// The same profile with [videoIds] also treated as already known.
   YouTubeTasteProfile excluding(Iterable<String> videoIds) =>
       YouTubeTasteProfile(
@@ -213,66 +211,9 @@ String _sourceWire(YouTubeFeedSource source) => switch (source) {
 String artistKey(String raw) =>
     _feed('artist_key', {'value': raw})['value'] as String? ?? '';
 
-/// The name to show, with YouTube's channel decoration removed.
-String displayArtist(String raw) =>
-    _feed('display_artist', {'value': raw})['value'] as String? ?? '';
-
-/// Dedupe key for a track, independent of video id and title decoration.
-String trackKey(String artist, String title) =>
-    _feed('track_key', {'artist': artist, 'title': title})['value']
-        as String? ??
-    '';
-
 /// Lowercase, bracket-stripped title with punctuation collapsed.
 String titleKey(String raw) =>
     _feed('title_key', {'value': raw})['value'] as String? ?? '';
-
-/// True when a byline is a real artist name rather than a row label.
-bool isPlausibleArtist(String raw) =>
-    _feed('plausible_artist', {'value': raw})['plausible'] == true;
-
-/// How much a title reads like a music upload, 0..1.
-double musicEvidence(YouTubePlaylistItem item) =>
-    (_feed('evidence', {'item': youtubeItemToWire(item)})['evidence'] as num?)
-        ?.toDouble() ??
-    0;
-
-/// Verdict for a single candidate, with the reason kept for the probe.
-class MusicFeedVerdict {
-  final bool accepted;
-  final String reason;
-
-  const MusicFeedVerdict(this.accepted, this.reason);
-}
-
-/// Whether [item] belongs in a music feed at all.
-///
-/// Both pools are music-scoped at the source, so this is a cleanup rather than a
-/// classifier: drop the stray podcast row, the Short and the full programme,
-/// keep the songs.
-MusicFeedVerdict judgeMusicCandidate(YouTubeFeedCandidate candidate) {
-  final reply = _feed('judge', {
-    'item': youtubeItemToWire(candidate.item),
-    'source': _sourceWire(candidate.source),
-  });
-  return MusicFeedVerdict(
-    reply['accepted'] == true,
-    reply['reason'] as String? ?? '',
-  );
-}
-
-/// Relevance of a candidate: mostly the listener's own history.
-double scoreMusicCandidate(
-  YouTubeFeedCandidate candidate,
-  YouTubeTasteProfile taste,
-) =>
-    (_feed('score', {
-      'item': youtubeItemToWire(candidate.item),
-      'source': _sourceWire(candidate.source),
-      'taste': _tasteWire(taste),
-    })['score'] as num?)
-        ?.toDouble() ??
-    0;
 
 /// Ranks and filters a candidate pool into the feed.
 ///
@@ -308,24 +249,6 @@ List<YouTubePlaylistItem> rankYouTubeMusicFeed({
   ]);
 }
 
-/// Removes the upload decoration from a title: `(Official Video)`, `[4K]`,
-/// `(Lyric Video)`, `Official Audio` and the like.
-///
-/// Only the technical markers are removed. `(Live at Wembley)` and `(Acoustic)`
-/// say something about the recording, so they stay.
-String cleanMusicTitle(String raw) =>
-    _feed('clean_title', {'value': raw})['value'] as String? ?? raw;
-
-/// `Artist - Song` split into its parts. A title like this is the most common
-/// shape for an upload that carries no artist field.
-({String artist, String title}) splitTitleAndArtist(YouTubePlaylistItem item) {
-  final reply = _feed('split', {'item': youtubeItemToWire(item)});
-  return (
-    artist: reply['artist'] as String? ?? '',
-    title: reply['title'] as String? ?? '',
-  );
-}
-
 /// Normalizes one catalogue row for display and for dedupe.
 YouTubePlaylistItem normalizeMusicTrack(YouTubePlaylistItem item) {
   final row =
@@ -333,8 +256,3 @@ YouTubePlaylistItem normalizeMusicTrack(YouTubePlaylistItem item) {
   if (row is! Map<String, dynamic>) return item;
   return youtubeItemFromWire(row);
 }
-
-/// True when [text] looks like a clock (`3:52`). Exposed so callers can read a
-/// duration out of a byline without duplicating the pattern.
-bool isClockText(String text) =>
-    _feed('clock_text', {'value': text})['clock'] == true;

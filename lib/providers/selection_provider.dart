@@ -47,14 +47,6 @@ class SelectionNotifier extends Notifier<SelectionState> {
     if (songs != null) _scope = songs;
   }
 
-  void toggleSelectionMode() {
-    if (state.isSelectionMode) {
-      exitSelectionMode();
-    } else {
-      state = SelectionState(isSelectionMode: true);
-    }
-  }
-
   void enterSelectionMode(String initialFilename, {List<Song>? scope}) {
     _scope = scope;
     _anchor = initialFilename;

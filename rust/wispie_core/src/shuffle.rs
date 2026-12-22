@@ -359,11 +359,6 @@ fn apply_genre_preferences(pool: &[Value], taste: &Value, familiarity: f64, weig
     }
 }
 
-pub fn smart_spacing(request: &Value) -> Value {
-    let (artist, album) = smart_spacing_for(request, array(request, "weights"));
-    json!({"artist": artist, "album": album})
-}
-
 fn smart_spacing_for(request: &Value, weights: &[Value]) -> (usize, usize) {
     if !boolean(request, "streakBreakerEnabled") || array(request, "pool").is_empty() {
         return (0, 0);

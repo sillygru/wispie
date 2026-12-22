@@ -6,14 +6,9 @@
 //! sampled from its length plus eight spread blocks, so the cost per file is
 //! constant regardless of its size.
 
-use crate::emitter::{Emit, Emitter};
-use serde_json::{json, Value};
 use sha2::{Digest, Sha256};
-use std::collections::HashSet;
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
-use std::path::Path;
-use std::time::UNIX_EPOCH;
 
 const BLOCK_SIZE: u64 = 16 * 1024;
 const BLOCK_COUNT: u64 = 8;
@@ -29,12 +24,6 @@ impl Region {
     fn length(&self) -> u64 {
         self.end.saturating_sub(self.start)
     }
-}
-
-/// The content id of `path`, or none when it cannot be read or is empty.
-pub fn compute(path: &str) -> Option<String> {
-    let mut file = File::open(path).ok()?;
-    compute_open(&mut file)
 }
 
 fn compute_open(file: &mut File) -> Option<String> {
@@ -410,92 +399,6 @@ fn hex(bytes: &[u8]) -> String {
         out.push_str(&format!("{byte:02x}"));
     }
     out
-}
-
-/// Result of probing one path on disk.
-pub struct FileProbe {
-    pub path: String,
-    pub exists: bool,
-    pub mtime: Option<f64>,
-    pub content_id: Option<String>,
-}
-
-/// Stats every path and hashes the ones in `hash_paths`.
-pub fn probe_files(
-    paths: &[String],
-    hash_paths: &std::collections::HashSet<String>,
-) -> Vec<FileProbe> {
-    paths
-        .iter()
-        .map(|path| {
-            let metadata = match std::fs::metadata(Path::new(path)) {
-                Ok(metadata) if metadata.is_file() => metadata,
-                _ => {
-                    return FileProbe {
-                        path: path.clone(),
-                        exists: false,
-                        mtime: None,
-                        content_id: None,
-                    }
-                }
-            };
-            let mtime = metadata
-                .modified()
-                .ok()
-                .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-                .map(|duration| duration.as_millis() as f64 / 1000.0);
-            let content_id = if hash_paths.contains(path) {
-                compute(path)
-            } else {
-                None
-            };
-            FileProbe {
-                path: path.clone(),
-                exists: true,
-                mtime,
-                content_id,
-            }
-        })
-        .collect()
-}
-
-/// Probes every path once: existence, mtime and, when asked, the content id.
-pub fn emit_probe(request: &Value, emitter: &Emitter) -> Result<(), String> {
-    let paths: Vec<String> = request
-        .get("paths")
-        .and_then(Value::as_array)
-        .map(|values| {
-            values
-                .iter()
-                .filter_map(Value::as_str)
-                .map(str::to_owned)
-                .collect()
-        })
-        .unwrap_or_default();
-    let hash_paths: HashSet<String> = request
-        .get("hashPaths")
-        .and_then(Value::as_array)
-        .map(|values| {
-            values
-                .iter()
-                .filter_map(Value::as_str)
-                .map(str::to_owned)
-                .collect()
-        })
-        .unwrap_or_default();
-    let files: Vec<Value> = probe_files(&paths, &hash_paths)
-        .into_iter()
-        .map(|probe| {
-            json!({
-                "path": probe.path,
-                "exists": probe.exists,
-                "mtime": probe.mtime,
-                "contentId": probe.content_id,
-            })
-        })
-        .collect();
-    emitter.emit(Emit::Json(json!({ "files": files })));
-    Ok(())
 }
 
 // ---------------------------------------------------------------------------

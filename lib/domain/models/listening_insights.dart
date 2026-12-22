@@ -1,12 +1,5 @@
 import 'package:equatable/equatable.dart';
 
-/// Sentinel the scanner writes when a file carries no artist tag. Ranked lists
-/// drop these rather than crowning "Unknown Artist" as someone's favourite.
-const String kUnknownArtist = 'Unknown Artist';
-
-/// Sentinel the scanner writes when a file carries no album tag.
-const String kUnknownAlbum = 'Unknown Album';
-
 /// An hour index as a clock label: 0 -> "12 AM", 13 -> "1 PM".
 ///
 /// Defined once, in the domain layer, because both the stats screen and the
@@ -126,18 +119,6 @@ class PlayEventSample extends Equatable {
     );
   }
 
-  /// Bounced off almost immediately — the event that carries no real listening.
-  bool get isSkip =>
-      played < const Duration(seconds: 10) && playRatio < _skipRatio;
-
-  /// Counted as a play: heard long enough, or far enough in, to be a listen.
-  bool get countsAsPlay =>
-      played > const Duration(seconds: 10) || playRatio > _skipRatio;
-
-  bool get isCompleted => playRatio >= 0.9;
-
-  static const double _skipRatio = 0.25;
-
   static double _toDouble(Object? value) {
     if (value is num) return value.toDouble();
     return 0.0;
@@ -238,9 +219,6 @@ class TrendChange extends Equatable {
   final int previous;
 
   const TrendChange({required this.current, required this.previous});
-
-  /// Nothing to compare against — the first window of a listener's life.
-  bool get hasBaseline => previous > 0;
 
   /// Fractional change, or null when [previous] is zero.
   double? get change => previous <= 0 ? null : (current - previous) / previous;
@@ -375,9 +353,6 @@ class ListeningInsights extends Equatable {
     }
     return best;
   }
-
-  /// Length of the window in days, or null for all time.
-  int? get windowDays => range.days;
 
   static int? _peakIndex(List<HistogramBucket> buckets) {
     int? best;

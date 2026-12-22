@@ -37,6 +37,16 @@ class DurationFormatter {
     }
   }
 
+  /// A playhead position: `0:07`, `3:42`, `1:02:03`.
+  static String clock(Duration duration) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    final seconds = two(duration.inSeconds.remainder(60));
+    if (duration.inHours > 0) {
+      return '${duration.inHours}:${two(duration.inMinutes.remainder(60))}:$seconds';
+    }
+    return '${duration.inMinutes}:$seconds';
+  }
+
   /// Formats a duration as a compact string (e.g., "3m 42s" or "1h 23m")
   static String formatCompact(Duration? duration) {
     if (duration == null || duration.inSeconds == 0) {
@@ -54,12 +64,6 @@ class DurationFormatter {
     } else {
       return '${seconds}s';
     }
-  }
-
-  /// Formats total duration for a list of songs
-  static String formatTotal(List<Song> songs) {
-    final totalDuration = _calculateTotalDuration(songs);
-    return format(totalDuration);
   }
 
   /// Formats total duration as compact string
@@ -88,40 +92,6 @@ class DurationFormatter {
     if (h > 0) return '${h}h ${m}m left';
     if (m > 0) return '${m}m ${s}s left';
     return '${s}s left';
-  }
-
-  /// Gets the count of songs with valid durations
-  static int getSongsWithDurationCount(List<Song> songs) {
-    return songs
-        .where((s) => s.duration != null && s.duration!.inSeconds > 0)
-        .length;
-  }
-}
-
-/// Widget to display duration on a song list item
-class SongDurationDisplay extends StatelessWidget {
-  final Duration? duration;
-  final TextStyle? style;
-
-  const SongDurationDisplay({
-    super.key,
-    this.duration,
-    this.style,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final displayText = DurationFormatter.format(duration);
-
-    return Text(
-      displayText,
-      style: style ??
-          TextStyle(
-            fontSize: 12,
-            color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.7),
-          ),
-    );
   }
 }
 

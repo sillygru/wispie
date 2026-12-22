@@ -1,6 +1,6 @@
+import '../cover_gradient/collection_artwork_picker.dart';
 import 'dart:io';
 import 'dart:math' as math;
-import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
@@ -10,9 +10,7 @@ import '../../providers/providers.dart';
 import '../../providers/selection_provider.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/theme_provider.dart';
-import '../../domain/services/cover_path.dart';
 import '../../services/library_logic.dart';
-import '../../services/online_metadata_service.dart';
 import '../../services/youtube_service.dart';
 import '../../services/passive_art_fetcher_service.dart';
 import '../components/ambient_scaffold.dart';
@@ -35,7 +33,6 @@ import '../widgets/sort_menu.dart';
 import '../components/transport_controls.dart';
 import '../cover_gradient/gradient_detail_screen.dart';
 import '../utils/wide_layout.dart';
-import '../widgets/album_art_image.dart';
 import '../widgets/album_card_selector.dart';
 import 'select_songs_screen.dart';
 import '../components/animated_removal.dart';
@@ -296,24 +293,15 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
     }
 
     void handleFetchCover() {
-      if (effectiveIsArtist) {
-        _showChangeArtistArtworkDialog(
-          context,
-          ref,
-          effectiveArtistName,
-          sortedSongs,
-        );
-      } else if (effectiveIsAlbum) {
-        _showChangeAlbumArtworkDialog(
-          context,
-          ref,
-          effectiveAlbumName,
-          effectiveArtistName,
-          sortedSongs,
-        );
-      } else {
-        _showChangeArtistArtworkDialog(context, ref, title, sortedSongs);
-      }
+      changeCollectionArtwork(
+        context,
+        ref,
+        artist:
+            effectiveIsArtist || effectiveIsAlbum ? effectiveArtistName : title,
+        album:
+            effectiveIsAlbum && !effectiveIsArtist ? effectiveAlbumName : null,
+        songs: sortedSongs,
+      );
     }
 
     // Grouped artist layout: albums ordered by total plays, songs filtered
@@ -780,309 +768,6 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
       final String id = playlistId!;
       Navigator.pop(context);
       AnimatedRemoval.run(id, () => notifier.deletePlaylist(id));
-    }
-  }
-
-  Future<void> _showChangeArtistArtworkDialog(
-    BuildContext context,
-    WidgetRef ref,
-    String artist,
-    List<Song> songs,
-  ) async {
-    final l10n = AppLocalizations.of(context);
-    final onlineService = OnlineMetadataService.instance;
-    // Streamed tracks already carry catalogue art; a name search finds nothing
-    // and only delays the picker.
-    final streamed = songs.isNotEmpty && songs.every((song) => song.isRemote);
-    final results = <Map<String, String>>[
-      ...OnlineMetadataService.songCoverCandidates(songs),
-    ];
-
-    if (!streamed) {
-      appSnack(context, l10n.songListSearchingArtwork(artist));
-      try {
-        results.addAll(await onlineService.searchArtistImageCandidates(artist));
-      } catch (_) {}
-    }
-
-    if (!context.mounted) return;
-
-    final selected = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.songListSelectArtwork(artist)),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const AppIcon(AppIcons.musicNote),
-                title: Text(l10n.songListUseDefaultArtwork),
-                subtitle: Text(l10n.songListRemoveCustomArtwork),
-                onTap: () => Navigator.pop(dialogContext, 'reset'),
-              ),
-              ListTile(
-                leading: const AppIcon(AppIcons.image),
-                title: Text(l10n.songListChooseCustomImage),
-                subtitle: Text(l10n.songListSelectFromDevice),
-                onTap: () => Navigator.pop(dialogContext, 'custom'),
-              ),
-              if (results.isNotEmpty) const Divider(),
-              ...results.map(
-                (res) => ListTile(
-                  leading: AlbumArtImage(
-                    url: res['url']!,
-                    width: 48,
-                    height: 48,
-                    errorWidget: const AppIcon(AppIcons.image),
-                  ),
-                  title: Text(l10n.songListArtworkFrom('${res['source']}')),
-                  subtitle: res['url']!.startsWith('http')
-                      ? Text(
-                          res['url']!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )
-                      : null,
-                  onTap: () => Navigator.pop(dialogContext, res['url']),
-                ),
-              ),
-              if (results.isEmpty)
-                Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: Text(l10n.songListNoOnlineArtwork),
-                ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, null),
-            child: Text(l10n.actionCancel),
-          ),
-        ],
-      ),
-    );
-
-    if (selected == null) return;
-
-    if (selected == 'reset') {
-      await ref.read(artistAlbumArtProvider.notifier).removeArtistArt(artist);
-      if (context.mounted) {
-        appSnack(context, l10n.songListDefaultArtworkRestored);
-      }
-      return;
-    }
-
-    if (selected == 'custom') {
-      final picked = await FilePicker.pickFile(
-        type: FileType.image,
-      );
-      final localPath = picked?.path;
-      if (localPath != null) {
-        await ref.read(artistAlbumArtProvider.notifier).setArtistArt(
-              artistName: artist,
-              localPath: localPath,
-              source: 'custom',
-            );
-        if (context.mounted) {
-          appSnack(context, l10n.songListArtworkUpdated(artist));
-        }
-      }
-      return;
-    }
-
-    // A cover taken from one of the songs is already a file.
-    final String? songCover = CoverPath.toLocalPath(selected);
-    if (songCover != null) {
-      await ref.read(artistAlbumArtProvider.notifier).setArtistArt(
-            artistName: artist,
-            localPath: songCover,
-            source: 'song',
-          );
-      if (context.mounted) {
-        appSnack(context, l10n.songListArtworkUpdated(artist));
-      }
-      return;
-    }
-
-    if (context.mounted) appSnack(context, l10n.songListDownloadingArtwork);
-    final localPath = await onlineService.downloadAndCacheCover(
-      selected,
-      'artist_$artist',
-    );
-
-    if (localPath != null && context.mounted) {
-      await ref.read(artistAlbumArtProvider.notifier).setArtistArt(
-            artistName: artist,
-            localPath: localPath,
-            imageUrl: selected,
-            source: 'online',
-          );
-      if (context.mounted) {
-        appSnack(context, l10n.songListArtworkUpdated(artist));
-      }
-    } else if (context.mounted) {
-      appSnack(context, l10n.songListArtworkDownloadFailed);
-    }
-  }
-
-  Future<void> _showChangeAlbumArtworkDialog(
-    BuildContext context,
-    WidgetRef ref,
-    String album,
-    String artist,
-    List<Song> songs,
-  ) async {
-    final l10n = AppLocalizations.of(context);
-    final onlineService = OnlineMetadataService.instance;
-    final compositeKey = artist.isNotEmpty ? '$artist|$album' : album;
-    final streamed = songs.isNotEmpty && songs.every((song) => song.isRemote);
-    final results = <Map<String, String>>[
-      ...OnlineMetadataService.songCoverCandidates(songs),
-    ];
-
-    if (!streamed) {
-      appSnack(context, l10n.songListSearchingArtwork(album));
-      try {
-        results.addAll(
-          await onlineService.searchAlbumImageCandidates(
-            album,
-            artistName: artist,
-          ),
-        );
-      } catch (_) {}
-    }
-
-    if (!context.mounted) return;
-
-    final selected = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.songListSelectArtwork(album)),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ListTile(
-                leading: const AppIcon(AppIcons.musicNote),
-                title: Text(l10n.songListUseDefaultArtwork),
-                subtitle: Text(l10n.songListRemoveCustomArtwork),
-                onTap: () => Navigator.pop(dialogContext, 'reset'),
-              ),
-              ListTile(
-                leading: const AppIcon(AppIcons.image),
-                title: Text(l10n.songListChooseCustomImage),
-                subtitle: Text(l10n.songListSelectFromDevice),
-                onTap: () => Navigator.pop(dialogContext, 'custom'),
-              ),
-              if (results.isNotEmpty) const Divider(),
-              ...results.map(
-                (res) => ListTile(
-                  leading: AlbumArtImage(
-                    url: res['url']!,
-                    width: 48,
-                    height: 48,
-                    errorWidget: const AppIcon(AppIcons.image),
-                  ),
-                  title: Text(l10n.songListArtworkFrom('${res['source']}')),
-                  subtitle: res['url']!.startsWith('http')
-                      ? Text(
-                          res['url']!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        )
-                      : null,
-                  onTap: () => Navigator.pop(dialogContext, res['url']),
-                ),
-              ),
-              if (results.isEmpty)
-                Padding(
-                  padding: EdgeInsets.all(16.0),
-                  child: Text(l10n.songListNoOnlineArtwork),
-                ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, null),
-            child: Text(l10n.actionCancel),
-          ),
-        ],
-      ),
-    );
-
-    if (selected == null) return;
-
-    if (selected == 'reset') {
-      await ref
-          .read(artistAlbumArtProvider.notifier)
-          .removeAlbumArt(compositeKey);
-      if (context.mounted) {
-        appSnack(context, l10n.songListDefaultArtworkRestored);
-      }
-      return;
-    }
-
-    if (selected == 'custom') {
-      final picked = await FilePicker.pickFile(
-        type: FileType.image,
-      );
-      final localPath = picked?.path;
-      if (localPath != null) {
-        await ref.read(artistAlbumArtProvider.notifier).setAlbumArt(
-              albumKey: compositeKey,
-              albumName: album,
-              artistName: artist.isNotEmpty ? artist : null,
-              localPath: localPath,
-              source: 'custom',
-            );
-        if (context.mounted) {
-          appSnack(context, l10n.songListArtworkUpdated(album));
-        }
-      }
-      return;
-    }
-
-    // A cover taken from one of the songs is already a file.
-    final String? songCover = CoverPath.toLocalPath(selected);
-    if (songCover != null) {
-      await ref.read(artistAlbumArtProvider.notifier).setAlbumArt(
-            albumKey: compositeKey,
-            albumName: album,
-            artistName: artist.isNotEmpty ? artist : null,
-            localPath: songCover,
-            source: 'song',
-          );
-      if (context.mounted) {
-        appSnack(context, l10n.songListArtworkUpdated(album));
-      }
-      return;
-    }
-
-    if (context.mounted) appSnack(context, l10n.songListDownloadingArtwork);
-    final localPath = await onlineService.downloadAndCacheCover(
-      selected,
-      'album_$compositeKey',
-    );
-
-    if (localPath != null && context.mounted) {
-      await ref.read(artistAlbumArtProvider.notifier).setAlbumArt(
-            albumKey: compositeKey,
-            albumName: album,
-            artistName: artist.isNotEmpty ? artist : null,
-            localPath: localPath,
-            imageUrl: selected,
-            source: 'online',
-          );
-      if (context.mounted) {
-        appSnack(context, l10n.songListArtworkUpdated(album));
-      }
-    } else if (context.mounted) {
-      appSnack(context, l10n.songListArtworkDownloadFailed);
     }
   }
 }

@@ -23,7 +23,6 @@ class YouTubeWebSession {
   /// origin, and a hash minted for another origin is rejected. YouTube Music is
   /// a separate origin whose client needs a hash over its own URL.
   static const String origin = 'https://www.youtube.com';
-  static const String musicOrigin = 'https://music.youtube.com';
 
   static YouTubeWebSession? fromCookies(
     Map<String, String> cookies, {
@@ -39,13 +38,6 @@ class YouTubeWebSession {
           as String?;
 
   bool get isUsable => secret != null;
-
-  String get cookieHeader =>
-      _headers(DateTime.fromMillisecondsSinceEpoch(0), origin)['cookie']
-          as String;
-
-  String authorizationHeader(DateTime now, {String origin = origin}) =>
-      _headers(now, origin)['authorization'] as String;
 
   Map<String, dynamic> _headers(DateTime now, String origin) =>
       _session('headers', {
@@ -84,15 +76,6 @@ class YouTubeWebSession {
     return fromCookies(
       cookies,
       authUser: authUser is int ? authUser : int.tryParse('$authUser') ?? 0,
-    );
-  }
-
-  /// Merges [other] on top of this session. Used when a later harvest finds a
-  /// rotated cookie without having re-read the whole jar.
-  YouTubeWebSession merge(YouTubeWebSession other) {
-    return YouTubeWebSession(
-      cookies: {...cookies, ...other.cookies},
-      authUser: other.authUser,
     );
   }
 }

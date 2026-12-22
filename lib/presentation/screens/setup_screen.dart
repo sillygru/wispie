@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:permission_handler/permission_handler.dart';
 
+import '../components/folder_picker.dart';
 import '../../l10n/l10n.dart';
 import '../../models/song.dart';
 import '../../providers/auth_provider.dart';
@@ -134,27 +135,14 @@ class _SetupScreenState extends ConsumerState<SetupScreen>
 
   Future<void> _addFolder() async {
     final storage = StorageService();
-    final Map<String, String>? selection;
-    try {
-      selection = await storage.pickMusicFolder(context);
-    } on FolderPickerUnavailable catch (e) {
-      if (mounted) appSnack(context, e.userFacingHint);
-      return;
-    }
-    if (selection == null) return;
-    final selectedPath = selection['path'] ?? '';
-    if (selectedPath.isEmpty) {
-      if (mounted) {
-        appSnack(context, context.l10n.setupUnableToAccessFolder);
-      }
-      return;
-    }
+    final folder = await pickFolder(context, storage);
+    if (folder == null) return;
 
     await storage.addMusicFolder(
-      selectedPath,
-      selection['treeUri'],
-      iosBookmarkId: selection['iosBookmarkId'],
-      platform: selection['platform'],
+      folder.path,
+      folder.treeUri,
+      iosBookmarkId: folder.iosBookmarkId,
+      platform: folder.platform,
     );
 
     ref.invalidate(musicFoldersProvider);

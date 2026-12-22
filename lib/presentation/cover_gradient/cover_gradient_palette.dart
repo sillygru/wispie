@@ -45,13 +45,4 @@ class CoverGradientPalette {
       Colors.black.withValues(alpha: 0.0),
     ];
   }
-
-  /// Fade from opaque cover into the blurred background. Must end in exactly
-  /// the background color so there is no visible edge.
-  static List<Color> coverFade(Color backgroundBottom) {
-    return <Color>[
-      backgroundBottom.withValues(alpha: 0.0),
-      backgroundBottom,
-    ];
-  }
 }

@@ -24,20 +24,13 @@ import 'wispie_paths.dart';
 class DatabaseService {
   static const double _skipRatioThreshold = 0.25;
 
-  static DatabaseService _instance = DatabaseService._init();
-  static DatabaseService get instance => _instance;
-
-  @visibleForTesting
-  static set instance(DatabaseService mock) => _instance = mock;
+  static final DatabaseService instance = DatabaseService._init();
 
   Database? _statsDatabase;
   Database? _userDataDatabase;
   Future<void>? _initFuture;
 
   DatabaseService._init();
-
-  @visibleForTesting
-  DatabaseService.forTest();
 
   Future<Database> get userDataDb async {
     await _ensureInitialized();
@@ -255,8 +248,6 @@ class DatabaseService {
     }
   }
 
-  Future<void> clearStats() => clearAllPlayStats();
-
   // ==========================================================================
   // QUEUE SNAPSHOT QUERIES
   // ==========================================================================
@@ -295,23 +286,6 @@ class DatabaseService {
       'hlc': _hlcNow(),
     });
     return reply['exists'] == true;
-  }
-
-  Future<List<Map<String, dynamic>>> getQueueSnapshots() async {
-    await _ensureInitialized();
-    if (_userDataDatabase == null) return [];
-
-    try {
-      final reply = await _userDataDatabase!
-          .coreCommand('queue_snapshot_op', {'op': 'list'});
-      return [
-        for (final row in reply['snapshots'] as List)
-          Map<String, dynamic>.from(row as Map),
-      ];
-    } catch (e) {
-      debugPrint('Error getting queue snapshots: $e');
-      return [];
-    }
   }
 
   Future<List<QueueSnapshot>> getQueueHistorySnapshots() async {
@@ -421,21 +395,6 @@ class DatabaseService {
       'now': DateTime.now().millisecondsSinceEpoch / 1000.0,
       'hlc': _hlcNow(),
     });
-  }
-
-  Future<Map<String, dynamic>?> loadCurrentQueue() async {
-    await _ensureInitialized();
-    final db = _userDataDatabase;
-    if (db == null) return null;
-    final reply =
-        await db.coreCommand('queue_snapshot_op', {'op': 'current_load'});
-    final raw = reply['queue_json'] as String?;
-    if (raw == null) return null;
-    try {
-      return Map<String, dynamic>.from(jsonDecode(raw) as Map);
-    } catch (_) {
-      return null;
-    }
   }
 
   Future<void> importQueueHistory(List<Map<String, dynamic>> data,
@@ -574,12 +533,6 @@ class DatabaseService {
     await _ensureInitialized();
     if (_userDataDatabase == null) return;
     await _coverMiss('mark', filename: filename, fileMtime: fileMtime);
-  }
-
-  Future<void> clearCoverMiss(String filename) async {
-    await _ensureInitialized();
-    if (_userDataDatabase == null) return;
-    await _coverMiss('clear', filename: filename);
   }
 
   /// Forgets the negative cache entirely.
@@ -738,37 +691,6 @@ class DatabaseService {
 
   Future<List<Song>> getSongs() => getAllSongs();
 
-  Future<int> getSongCount() async {
-    await _ensureInitialized();
-    if (_userDataDatabase == null) return 0;
-    final reply =
-        await _userDataDatabase!.coreCommand('song_op', {'op': 'count'});
-    return (reply['count'] as num?)?.toInt() ?? 0;
-  }
-
-  Future<void> clearSongs() async {
-    await _ensureInitialized();
-    if (_userDataDatabase == null) return;
-    await _backfillPlayEventArtists(_statsDatabase!, _userDataDatabase!);
-    await _userDataDatabase!.coreCommand('song_op', {'op': 'clear'});
-  }
-
-  Future<List<String>> getArtists() async {
-    await _ensureInitialized();
-    if (_userDataDatabase == null) return [];
-    final reply =
-        await _userDataDatabase!.coreCommand('song_op', {'op': 'artists'});
-    return [for (final name in reply['values'] as List) name as String];
-  }
-
-  Future<List<String>> getAlbums() async {
-    await _ensureInitialized();
-    if (_userDataDatabase == null) return [];
-    final reply =
-        await _userDataDatabase!.coreCommand('song_op', {'op': 'albums'});
-    return [for (final name in reply['values'] as List) name as String];
-  }
-
   Song _mapToSong(Map<String, dynamic> r) {
     return Song(
       title: r['title'] as String,
@@ -822,14 +744,6 @@ class DatabaseService {
     await _userList('favorite', 'remove', filename: filename);
   }
 
-  /// Replaces all local favorites with the given list
-  Future<void> setFavorites(List<String> favorites) async {
-    await _ensureInitialized();
-    if (_userDataDatabase == null) return;
-
-    await _userList('favorite', 'set', filenames: favorites);
-  }
-
   Future<List<String>> getSuggestLess() async {
     await _ensureInitialized();
     if (_userDataDatabase == null) return [];
@@ -880,13 +794,6 @@ class DatabaseService {
     await _ensureInitialized();
     if (_userDataDatabase == null) return;
     await _userList('hidden', 'remove', filename: filename);
-  }
-
-  Future<void> setHidden(List<String> hidden) async {
-    await _ensureInitialized();
-    if (_userDataDatabase == null) return;
-
-    await _userList('hidden', 'set', filenames: hidden);
   }
 
   // ==========================================================================
@@ -1166,14 +1073,6 @@ class DatabaseService {
         .coreCommand('song_files', {'op': 'delete', 'filename': filename});
   }
 
-  /// Replaces all local suggestless with the given list
-  Future<void> setSuggestLess(List<String> suggestLess) async {
-    await _ensureInitialized();
-    if (_userDataDatabase == null) return;
-
-    await _userList('suggestless', 'set', filenames: suggestLess);
-  }
-
   // ==========================================================================
   // MERGED SONGS QUERIES
   // ==========================================================================
@@ -1206,21 +1105,6 @@ class DatabaseService {
     }
   }
 
-  /// Gets the priority filename for a merge group
-  Future<String?> getMergedGroupPriority(String groupId) async {
-    await _ensureInitialized();
-    if (_userDataDatabase == null) return null;
-
-    try {
-      final reply = await _userDataDatabase!
-          .coreCommand('merged_op', {'op': 'priority', 'groupId': groupId});
-      return reply['priority_filename'] as String?;
-    } catch (e) {
-      debugPrint('Error fetching merged group priority: $e');
-      return null;
-    }
-  }
-
   /// Sets the priority filename for a merge group
   Future<void> setMergedGroupPriority(
       String groupId, String? priorityFilename) async {
@@ -1236,36 +1120,6 @@ class DatabaseService {
       debugPrint('Set priority for group $groupId to $priorityFilename');
     } catch (e) {
       debugPrint('Error setting merged group priority: $e');
-    }
-  }
-
-  /// Gets the group ID for a specific filename if it's part of a merge group
-  Future<String?> getMergedGroupId(String filename) async {
-    await _ensureInitialized();
-    if (_userDataDatabase == null) return null;
-
-    try {
-      final reply = await _userDataDatabase!
-          .coreCommand('merged_op', {'op': 'group_id', 'filename': filename});
-      return reply['group_id'] as String?;
-    } catch (e) {
-      debugPrint('Error fetching merged group id: $e');
-      return null;
-    }
-  }
-
-  /// Gets all filenames in the same merge group as the given filename
-  Future<List<String>> getMergedSiblings(String filename) async {
-    await _ensureInitialized();
-    if (_userDataDatabase == null) return [];
-
-    try {
-      final reply = await _userDataDatabase!
-          .coreCommand('merged_op', {'op': 'siblings', 'filename': filename});
-      return [for (final name in reply['filenames'] as List) name as String];
-    } catch (e) {
-      debugPrint('Error fetching merged siblings: $e');
-      return [];
     }
   }
 
@@ -1303,25 +1157,6 @@ class DatabaseService {
     debugPrint(
         'Created merged group $groupId with ${filenames.length} songs, priority: $effectivePriority');
     return groupId;
-  }
-
-  /// Adds songs to an existing merge group
-  Future<void> addSongsToMergedGroup(
-      String groupId, List<String> filenames) async {
-    await _ensureInitialized();
-    if (_userDataDatabase == null) return;
-
-    final now = DateTime.now().millisecondsSinceEpoch / 1000.0;
-
-    await _userDataDatabase!.coreCommand('merged_op', {
-      'op': 'add_songs',
-      'groupId': groupId,
-      'filenames': filenames,
-      'now': now,
-      'hlc': _hlcNow(),
-    });
-
-    debugPrint('Added ${filenames.length} songs to merged group $groupId');
   }
 
   /// Removes a song from its merge group
@@ -1416,42 +1251,6 @@ class DatabaseService {
       'recommendationId': id,
       'now': DateTime.now().millisecondsSinceEpoch / 1000.0,
     });
-  }
-
-  Future<void> removeRecommendationRemoval(String id) async {
-    await _ensureInitialized();
-    if (_userDataDatabase == null) return;
-
-    await _userDataDatabase!.coreCommand(
-        'recommendation_op', {'op': 'remove_removal', 'recommendationId': id});
-  }
-
-  /// Replaces all merged groups with the given data (used for import/restore)
-  /// Each entry should be: groupId -> (filenames: [...], priorityFilename: ...)
-  Future<void> setMergedGroups(
-      Map<String, ({List<String> filenames, String? priorityFilename})>
-          groups) async {
-    await _ensureInitialized();
-    if (_userDataDatabase == null) return;
-
-    final now = DateTime.now().millisecondsSinceEpoch / 1000.0;
-
-    await _userDataDatabase!.coreCommand('merged_op', {
-      'op': 'set_all',
-      'hlc': _hlcNow(),
-      'now': now,
-      'groups': [
-        for (final entry in groups.entries)
-          if (entry.value.filenames.length >= 2)
-            {
-              'id': entry.key,
-              'priority_filename': entry.value.priorityFilename,
-              'filenames': entry.value.filenames,
-            },
-      ],
-    });
-
-    debugPrint('Set ${groups.length} merged groups');
   }
 
   // ==========================================================================
@@ -1611,29 +1410,6 @@ class DatabaseService {
       return [];
     }
   }
-
-  Future<Map<String, ({int count, double avgRatio})>> getSkipStats() async {
-    await _ensureInitialized();
-    if (_statsDatabase == null) return {};
-    try {
-      // Get count of "immediate skips" and average play ratio for all songs
-      final results = await playbackRows(_statsDatabase!, 'skips');
-      return {
-        for (var r in results)
-          r['song_filename'] as String: (
-            count: r['skip_count'] as int,
-            avgRatio: (r['avg_ratio'] as num).toDouble()
-          )
-      };
-    } catch (e) {
-      debugPrint('Error fetching skip stats: $e');
-      return {};
-    }
-  }
-
-  Future<void> insertPlayEvent(Map<String, dynamic> event,
-          {bool isSync = false}) =>
-      insertPlayEventsBatch([event], isSync: isSync);
 
   Future<void> insertPlayEventsBatch(List<Map<String, dynamic>> events,
       {bool isSync = false}) async {
@@ -1918,11 +1694,6 @@ class DatabaseService {
       'device': currentDeviceId,
     });
     return reply.cast<String, int>();
-  }
-
-  Future<void> clearAllPlayStats() async {
-    await _ensureInitialized();
-    await _statsDatabase?.coreCommand('playback', {'op': 'clear'});
   }
 
   Future<String?> getTranslatedLyrics(

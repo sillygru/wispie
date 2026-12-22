@@ -13,7 +13,6 @@
 /// whole model is directly testable.
 library;
 
-import 'dart:math';
 import 'dart:typed_data';
 
 import 'native_accel.dart';
@@ -75,8 +74,6 @@ class SongAffinity {
     playCount: 0,
     lastPlayedAt: null,
   );
-
-  bool get hasHistory => playCount > 0;
 }
 
 /// Tunables for [computeAffinities]. Defaults are the shipping values; tests
@@ -133,12 +130,6 @@ class AffinityParams {
     this.normalizationPercentile = 0.95,
     this.favoriteFloor = 0.6,
   });
-}
-
-/// Exponential decay factor used by the taste model.
-double decayFactor(double ageDays, double halfLifeDays) {
-  if (halfLifeDays <= 0 || ageDays <= 0) return 1.0;
-  return pow(0.5, ageDays / halfLifeDays).toDouble();
 }
 
 /// Computes the affinity map in the native core.

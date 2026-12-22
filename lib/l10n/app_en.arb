@@ -1450,53 +1450,17 @@
   "@songMenuTitle": {
     "description": "Title and barrier label of the song options menu sheet"
   },
-  "songMenuPlaybackHint": "Queue, playlist, and share actions",
-  "@songMenuPlaybackHint": {
-    "description": "Subtitle hint for the playback section"
-  },
-  "songMenuLibraryHint": "Move song and edit metadata",
-  "@songMenuLibraryHint": {
-    "description": "Subtitle hint for the library section"
-  },
-  "songMenuPersonalize": "Personalize",
-  "@songMenuPersonalize": {
-    "description": "Section title for personalize actions in song menu"
-  },
-  "songMenuPersonalizeHint": "Favorite and recommendation settings",
-  "@songMenuPersonalizeHint": {
-    "description": "Subtitle hint for the personalize section"
-  },
-  "songMenuDanger": "Danger Zone",
-  "@songMenuDanger": {
-    "description": "Section title for destructive actions in song menu"
-  },
-  "songMenuDangerHint": "Remove from playlist or delete song",
-  "@songMenuDangerHint": {
-    "description": "Subtitle hint for the danger section"
-  },
   "songMenuPlayNext": "Play Next",
   "@songMenuPlayNext": {
     "description": "Play Next label shared by the song menu, bulk selection, quick action bar, and quick actions settings"
-  },
-  "songMenuPlayNextHint": "Add song to play immediately after current track",
-  "@songMenuPlayNextHint": {
-    "description": "Hint for play next action"
   },
   "songMenuAddToPlaylist": "Add to Playlist",
   "@songMenuAddToPlaylist": {
     "description": "Add to Playlist label shared by the song menu, heart menu, quick action bar, and quick actions settings"
   },
-  "songMenuAddToPlaylistHint": "Quick add to your most recent playlist",
-  "@songMenuAddToPlaylistHint": {
-    "description": "Hint for quick add to recent playlist"
-  },
   "songMenuAddToNewPlaylist": "Add to New Playlist",
   "@songMenuAddToNewPlaylist": {
     "description": "Add to New Playlist label shared by the song menu, heart menu, quick action bar, and quick actions settings"
-  },
-  "songMenuAddToNewPlaylistHint": "Create a playlist and add this song",
-  "@songMenuAddToNewPlaylistHint": {
-    "description": "Hint for create and add action"
   },
   "audioShareLargeTitle": "Send a smaller copy?",
   "@audioShareLargeTitle": {
@@ -1550,10 +1514,6 @@
   "audioShareOriginal": "Share original",
   "@audioShareOriginal": {
     "description": "Button that shares the untouched audio files."
-  },
-  "audioShareConvert": "Convert to MP3 and share…",
-  "@audioShareConvert": {
-    "description": "Button that starts MP3 conversion before reviewing the share."
   },
   "audioShareConverting": "Converting to MP3",
   "@audioShareConverting": {
@@ -1623,41 +1583,17 @@
   "@songMenuShare": {
     "description": "Share label shared by the song menu, bulk selection bar, and quick actions"
   },
-  "songMenuShareHint": "Share the audio file externally",
-  "@songMenuShareHint": {
-    "description": "Hint for share action"
-  },
   "songMenuFetchCover": "Fetch Missing Cover",
   "@songMenuFetchCover": {
     "description": "Action label to fetch missing cover art"
-  },
-  "songMenuFetchCoverHint": "Try searching Last.fm, Deezer and iTunes for cover art",
-  "@songMenuFetchCoverHint": {
-    "description": "Hint for fetch cover action"
   },
   "songMenuMoveToFolder": "Move to Folder",
   "@songMenuMoveToFolder": {
     "description": "Move to Folder label shared by the song menu, quick action bar, and quick actions settings"
   },
-  "songMenuMoveToFolderHint": "Move this file to another folder",
-  "@songMenuMoveToFolderHint": {
-    "description": "Hint for move to folder action"
-  },
-  "songMenuManagePlaylists": "Manage Playlists",
-  "@songMenuManagePlaylists": {
-    "description": "Action label to manage playlists for a song"
-  },
-  "songMenuManagePlaylistsHint": "Add or remove from playlists",
-  "@songMenuManagePlaylistsHint": {
-    "description": "Hint for manage playlists action"
-  },
   "songMenuEditMetadata": "Edit Metadata",
   "@songMenuEditMetadata": {
     "description": "Edit Metadata label shared by the song menu, quick action bar, and quick actions settings"
-  },
-  "songMenuEditMetadataHint": "Open metadata editor",
-  "@songMenuEditMetadataHint": {
-    "description": "Hint for edit metadata action"
   },
   "songMenuRemoveFavorite": "Remove from Favorites",
   "@songMenuRemoveFavorite": {
@@ -1667,10 +1603,6 @@
   "@songMenuAddFavorite": {
     "description": "Action label to add to favorites"
   },
-  "songMenuFavoritesHint": "Tune your favorite songs list",
-  "@songMenuFavoritesHint": {
-    "description": "Hint for favorites toggle action"
-  },
   "songMenuSuggestMore": "Suggest More",
   "@songMenuSuggestMore": {
     "description": "Action label to suggest the song more often again"
@@ -1679,29 +1611,13 @@
   "@songMenuSuggestLess": {
     "description": "Suggest Less label shared by the song menu, heart menu, bulk selection, and quick actions settings"
   },
-  "songMenuSuggestHint": "Adjust how often this song appears in suggestions",
-  "@songMenuSuggestHint": {
-    "description": "Hint for the suggest more/less toggle action"
-  },
   "songMenuRemoveFromPlaylist": "Remove from Current Playlist",
   "@songMenuRemoveFromPlaylist": {
     "description": "Action label to remove song from current playlist"
   },
-  "songMenuRemoveFromPlaylistHint": "Keep file, remove playlist mapping",
-  "@songMenuRemoveFromPlaylistHint": {
-    "description": "Hint for removing song from current playlist"
-  },
   "songMenuRemoveFromLibrary": "Remove from Library",
   "@songMenuRemoveFromLibrary": {
     "description": "Action label to hide song from library"
-  },
-  "songMenuRemoveFromLibraryHint": "Keep file but hide from the library",
-  "@songMenuRemoveFromLibraryHint": {
-    "description": "Hint for removing song from library"
-  },
-  "songMenuDeleteHint": "Delete the file from the device",
-  "@songMenuDeleteHint": {
-    "description": "Hint for permanent delete action"
   },
   "songAddedToQueue": "{title} added to the queue",
   "@songAddedToQueue": {
@@ -1905,10 +1821,6 @@
       }
     }
   },
-  "bulkDeleteTitle": "Delete Files",
-  "@bulkDeleteTitle": {
-    "description": "Title of confirm dialog for deleting songs in bulk"
-  },
   "bulkDeleteChoiceTitle": "Delete Songs",
   "@bulkDeleteChoiceTitle": {
     "description": "Title of the dialog offering to remove selected songs from the library or delete their files"
@@ -1916,15 +1828,6 @@
   "bulkDeleteChoiceMessage": "What would you like to do with {count} selected songs? Removing keeps the files on your device.",
   "@bulkDeleteChoiceMessage": {
     "description": "Body of the dialog offering to remove selected songs from the library or delete their files",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "bulkDeleteMessage": "Permanently delete {count} files from storage? This cannot be undone.",
-  "@bulkDeleteMessage": {
-    "description": "Body of confirm dialog for deleting songs in bulk",
     "placeholders": {
       "count": {
         "type": "int"
@@ -3117,10 +3020,6 @@
       "error": {}
     }
   },
-  "metadataCoverUpdated": "Cover updated successfully",
-  "@metadataCoverUpdated": {
-    "description": "Snackbar shown after updating a song's cover art"
-  },
   "metadataPickImageError": "Error picking image: {error}",
   "@metadataPickImageError": {
     "description": "Snackbar shown when picking a cover image fails",
@@ -3139,10 +3038,6 @@
   "metadataRemoveUpper": "REMOVE",
   "@metadataRemoveUpper": {
     "description": "Destructive confirm button for removing cover art"
-  },
-  "metadataCoverRemoved": "Cover removed",
-  "@metadataCoverRemoved": {
-    "description": "Snackbar shown after removing a song's cover art"
   },
   "metadataRemoveCoverError": "Error removing cover: {error}",
   "@metadataRemoveCoverError": {
@@ -3183,10 +3078,6 @@
   "metadataFixApply": "Apply",
   "@metadataFixApply": {
     "description": "Button label to apply the selected change (thumbnail or personality)"
-  },
-  "metadataFixSuccess": "Thumbnail fixed successfully",
-  "@metadataFixSuccess": {
-    "description": "Snackbar shown after fixing a thumbnail"
   },
   "metadataFixError": "Error fixing thumbnail: {error}",
   "@metadataFixError": {
@@ -3304,10 +3195,6 @@
   "metadataDeleteItUpper": "DELETE IT",
   "@metadataDeleteItUpper": {
     "description": "Button label to delete the original file"
-  },
-  "metadataSaved": "Metadata updated successfully",
-  "@metadataSaved": {
-    "description": "Snackbar shown after saving metadata"
   },
   "metadataSaveError": "Error saving metadata: {error}",
   "@metadataSaveError": {
@@ -3680,10 +3567,6 @@
   "@storageLibraryCacheTitle": {
     "description": "Library Cache label shared by the storage usage list, backup options, and backup settings"
   },
-  "storageLibraryCacheSubtitle": "Cached song library data",
-  "@storageLibraryCacheSubtitle": {
-    "description": "Subtitle for the Library Cache row in the storage usage list"
-  },
   "storageSearchIndexTitle": "Search Index",
   "@storageSearchIndexTitle": {
     "description": "Search Index label shared by the storage usage list, backup options, and backup settings"
@@ -3732,25 +3615,6 @@
   "@storageOnlineAudioSubtitle": {
     "description": "Subtitle for the online audio cache row"
   },
-  "storageClearOnlineAudioTitle": "Clear online audio cache?",
-  "@storageClearOnlineAudioTitle": {
-    "description": "Confirmation title before deleting downloaded online audio"
-  },
-  "storageClearOnlineAudioBody": "Downloaded tracks will stream from the internet again. Your library, playlists and favorites are untouched.",
-  "@storageClearOnlineAudioBody": {
-    "description": "Confirmation body before deleting downloaded online audio"
-  },
-  "storageClearOnlineAudioSuccess": "Online audio cache cleared",
-  "@storageClearOnlineAudioSuccess": {
-    "description": "Snackbar shown when the online audio cache is cleared"
-  },
-  "storageClearOnlineAudioError": "Error clearing online audio cache: {error}",
-  "@storageClearOnlineAudioError": {
-    "description": "Snackbar shown when clearing the online audio cache fails",
-    "placeholders": {
-      "error": {}
-    }
-  },
   "storageBlurredCacheTitle": "Blurred Cache",
   "@storageBlurredCacheTitle": {
     "description": "Title for the Blurred Cache row in the storage usage list"
@@ -3758,10 +3622,6 @@
   "storageBlurredCacheSubtitle": "Pre-generated blurred backgrounds",
   "@storageBlurredCacheSubtitle": {
     "description": "Subtitle for the Blurred Cache row in the storage usage list"
-  },
-  "storageClearCache": "Clear Cache",
-  "@storageClearCache": {
-    "description": "Confirm button label for clearing a cache (library, waveform, beat, etc.)"
   },
   "storageClearDatabaseTitle": "Clear Database?",
   "@storageClearDatabaseTitle": {
@@ -3782,29 +3642,6 @@
       "error": {}
     }
   },
-  "storageClearCoversTitle": "Clear Cover Cache?",
-  "@storageClearCoversTitle": {
-    "description": "Title of the clear cover cache confirmation dialog"
-  },
-  "storageClearCoversBody": "This will delete all cached album artwork.\n\nThe covers will be re-extracted from your music files the next time you browse your library.",
-  "@storageClearCoversBody": {
-    "description": "Body of the clear cover cache confirmation dialog"
-  },
-  "storageClearCoversAction": "Clear Covers",
-  "@storageClearCoversAction": {
-    "description": "Confirm button label for clearing the cover cache"
-  },
-  "storageClearCoversSuccess": "Cover cache cleared successfully",
-  "@storageClearCoversSuccess": {
-    "description": "Snackbar shown when the cover cache is cleared successfully"
-  },
-  "storageClearCoversError": "Error clearing covers: {error}",
-  "@storageClearCoversError": {
-    "description": "Snackbar shown when clearing the cover cache fails",
-    "placeholders": {
-      "error": {}
-    }
-  },
   "storageClearBackupsTitle": "Clear Backups?",
   "@storageClearBackupsTitle": {
     "description": "Title of the clear backups confirmation dialog"
@@ -3821,32 +3658,6 @@
   "@storageClearBackupsSuccess": {
     "description": "Snackbar shown when backups are cleared successfully"
   },
-  "storageClearBackupsError": "Error clearing backups: {error}",
-  "@storageClearBackupsError": {
-    "description": "Snackbar shown when clearing backups fails",
-    "placeholders": {
-      "error": {}
-    }
-  },
-  "storageClearLibraryTitle": "Clear Library Cache?",
-  "@storageClearLibraryTitle": {
-    "description": "Title of the clear library cache confirmation dialog"
-  },
-  "storageClearLibraryBody": "This will clear the library cache.\n\nYour music library will be rescanned the next time you open the app.",
-  "@storageClearLibraryBody": {
-    "description": "Body of the clear library cache confirmation dialog"
-  },
-  "storageClearLibrarySuccess": "Library cache cleared successfully",
-  "@storageClearLibrarySuccess": {
-    "description": "Snackbar shown when the library cache is cleared successfully"
-  },
-  "storageClearLibraryError": "Error clearing library cache: {error}",
-  "@storageClearLibraryError": {
-    "description": "Snackbar shown when clearing the library cache fails",
-    "placeholders": {
-      "error": {}
-    }
-  },
   "storageClearSearchTitle": "Clear Search Index?",
   "@storageClearSearchTitle": {
     "description": "Title of the clear search index confirmation dialog"
@@ -3862,108 +3673,6 @@
   "storageClearSearchSuccess": "Search index cleared successfully",
   "@storageClearSearchSuccess": {
     "description": "Snackbar shown when the search index is cleared successfully"
-  },
-  "storageClearSearchError": "Error clearing search index: {error}",
-  "@storageClearSearchError": {
-    "description": "Snackbar shown when clearing the search index fails",
-    "placeholders": {
-      "error": {}
-    }
-  },
-  "storageClearWaveformTitle": "Clear Waveform Cache?",
-  "@storageClearWaveformTitle": {
-    "description": "Title of the clear waveform cache confirmation dialog"
-  },
-  "storageClearWaveformBody": "This will delete all cached song waveforms.\n\nWaveforms will be regenerated the next time you view song details.",
-  "@storageClearWaveformBody": {
-    "description": "Body of the clear waveform cache confirmation dialog"
-  },
-  "storageClearWaveformSuccess": "Waveform cache cleared successfully",
-  "@storageClearWaveformSuccess": {
-    "description": "Snackbar shown when the waveform cache is cleared successfully"
-  },
-  "storageClearWaveformError": "Error clearing waveform cache: {error}",
-  "@storageClearWaveformError": {
-    "description": "Snackbar shown when clearing the waveform cache fails",
-    "placeholders": {
-      "error": {}
-    }
-  },
-  "storageClearBeatTitle": "Clear Beat Analysis?",
-  "@storageClearBeatTitle": {
-    "description": "Title of the clear beat analysis confirmation dialog"
-  },
-  "storageClearBeatBody": "This will delete the cached beat maps used by the beat-reactive player.\n\nThey are rebuilt automatically the next time each song plays.",
-  "@storageClearBeatBody": {
-    "description": "Body of the clear beat analysis confirmation dialog"
-  },
-  "storageClearBeatSuccess": "Beat analysis cache cleared successfully",
-  "@storageClearBeatSuccess": {
-    "description": "Snackbar shown when beat analysis cache is cleared successfully"
-  },
-  "storageClearBeatError": "Error clearing beat analysis cache: {error}",
-  "@storageClearBeatError": {
-    "description": "Snackbar shown when clearing beat analysis cache fails",
-    "placeholders": {
-      "error": {}
-    }
-  },
-  "storageClearColorTitle": "Clear Color Cache?",
-  "@storageClearColorTitle": {
-    "description": "Title of the clear color cache confirmation dialog"
-  },
-  "storageClearColorBody": "This will delete all cached theme colors.\n\nColors will be re-extracted from album art the next time songs are played.",
-  "@storageClearColorBody": {
-    "description": "Body of the clear color cache confirmation dialog"
-  },
-  "storageClearColorSuccess": "Color cache cleared successfully",
-  "@storageClearColorSuccess": {
-    "description": "Snackbar shown when the color cache is cleared successfully"
-  },
-  "storageClearColorError": "Error clearing color cache: {error}",
-  "@storageClearColorError": {
-    "description": "Snackbar shown when clearing the color cache fails",
-    "placeholders": {
-      "error": {}
-    }
-  },
-  "storageClearLyricsTitle": "Clear Lyrics Cache?",
-  "@storageClearLyricsTitle": {
-    "description": "Title of the clear lyrics cache confirmation dialog"
-  },
-  "storageClearLyricsBody": "This will remove cached lyrics lookups.\n\nLyrics will be re-read from song metadata when needed.",
-  "@storageClearLyricsBody": {
-    "description": "Body of the clear lyrics cache confirmation dialog"
-  },
-  "storageClearLyricsSuccess": "Lyrics cache cleared successfully",
-  "@storageClearLyricsSuccess": {
-    "description": "Snackbar shown when the lyrics cache is cleared successfully"
-  },
-  "storageClearLyricsError": "Error clearing lyrics cache: {error}",
-  "@storageClearLyricsError": {
-    "description": "Snackbar shown when clearing the lyrics cache fails",
-    "placeholders": {
-      "error": {}
-    }
-  },
-  "storageClearBlurredTitle": "Clear Blurred Background Cache?",
-  "@storageClearBlurredTitle": {
-    "description": "Title of the clear blurred cache confirmation dialog"
-  },
-  "storageClearBlurredBody": "This will delete all pre-generated blurred backgrounds.\n\nThey will be re-generated the next time you trigger a rebuild in the Indexer.",
-  "@storageClearBlurredBody": {
-    "description": "Body of the clear blurred cache confirmation dialog"
-  },
-  "storageClearBlurredSuccess": "Blurred background cache cleared successfully",
-  "@storageClearBlurredSuccess": {
-    "description": "Snackbar shown when the blurred cache is cleared successfully"
-  },
-  "storageClearBlurredError": "Error clearing blurred cache: {error}",
-  "@storageClearBlurredError": {
-    "description": "Snackbar shown when clearing the blurred cache fails",
-    "placeholders": {
-      "error": {}
-    }
   },
   "storageClearAllTitle": "Clear All App Data?",
   "@storageClearAllTitle": {
@@ -5297,10 +5006,6 @@
   "@syncResetDefault": {
     "description": "Button to reset the sync server URL to default"
   },
-  "autoBackupRunningTitle": "Backing Up",
-  "@autoBackupRunningTitle": {
-    "description": "Title of the auto-backup in-progress notification"
-  },
   "autoBackupRunningSubtitle": "Creating backup...",
   "@autoBackupRunningSubtitle": {
     "description": "Subtitle while auto-backup is creating a backup"
@@ -5309,17 +5014,9 @@
   "@autoBackupCompleteTitle": {
     "description": "Title of the auto-backup success notification"
   },
-  "autoBackupSaved": "Backup saved",
-  "@autoBackupSaved": {
-    "description": "Fallback subtitle when backup filename is unavailable"
-  },
   "autoBackupFailedTitle": "Auto-Backup Failed",
   "@autoBackupFailedTitle": {
     "description": "Title of the auto-backup failure notification"
-  },
-  "autoBackupPermissionTitle": "Permission Required",
-  "@autoBackupPermissionTitle": {
-    "description": "Title of the auto-backup storage permission prompt"
   },
   "autoBackupPermissionSubtitle": "Auto-backup needs storage access",
   "@autoBackupPermissionSubtitle": {
@@ -5525,15 +5222,6 @@
   "@indexerDoIt": {
     "description": "Button to confirm an action in a dialog"
   },
-  "indexerOptimizing": "Optimizing {name}...",
-  "@indexerOptimizing": {
-    "description": "Status while optimizing a cache",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
   "indexerDoNotClose": "Please do not close the app",
   "@indexerDoNotClose": {
     "description": "Warning not to close the app during operation"
@@ -5554,19 +5242,6 @@
   "indexerCouldNotProcess": "The following items could not be processed:",
   "@indexerCouldNotProcess": {
     "description": "Message listing items that could not be processed"
-  },
-  "indexerWarningsTitle": "{name} Warnings",
-  "@indexerWarningsTitle": {
-    "description": "Title for the warnings dialog named by operation",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
-  },
-  "indexerOk": "OK",
-  "@indexerOk": {
-    "description": "OK button label"
   },
   "indexerJustMissing": "Just Missing",
   "@indexerJustMissing": {
@@ -6699,14 +6374,6 @@
   "@lyricsLocalFileSection": {
     "description": "Section title above lyric files found on disk in the lyrics search sheet"
   },
-  "lyricsLocalFileBadge": "File",
-  "@lyricsLocalFileBadge": {
-    "description": "Badge marking a lyric result that is a file on disk"
-  },
-  "lyricsLocalFileDefaultBadge": "Default",
-  "@lyricsLocalFileDefaultBadge": {
-    "description": "Badge marking the lyric file the player uses when several match"
-  },
   "lyricsFileUnreadable": "This lyrics file could not be read.",
   "@lyricsFileUnreadable": {
     "description": "Snackbar when a lyric file on disk cannot be read"
@@ -7032,10 +6699,6 @@
   "foldersSubtitle": "Select folders containing your music files",
   "@foldersSubtitle": {
     "description": "Subtitle explaining the music folders list"
-  },
-  "foldersEmptyTitle": "No folders added yet",
-  "@foldersEmptyTitle": {
-    "description": "Empty state title when no music folders exist"
   },
   "foldersEmptyMessage": "Add a folder to build your library.",
   "@foldersEmptyMessage": {
@@ -7771,10 +7434,6 @@
   "@onlineSearchHint": {
     "description": "Placeholder in the online track search field"
   },
-  "onlineSearchPrompt": "Search YouTube for tracks",
-  "@onlineSearchPrompt": {
-    "description": "Initial state on the online screen"
-  },
   "onlineLoading": "Searching YouTube...",
   "@onlineLoading": {
     "description": "Accessible label while online search is loading"
@@ -7854,10 +7513,6 @@
       }
     }
   },
-  "songMenuLibrarySaveHint": "Keep this streamed track in your library",
-  "@songMenuLibrarySaveHint": {
-    "description": "Hint under the save/remove streamed track row in the song menu"
-  },
   "searchEmptyTitle": "Search your music collection",
   "@searchEmptyTitle": {
     "description": "Search screen empty state before typing"
@@ -7921,22 +7576,6 @@
         "type": "int"
       }
     }
-  },
-  "quickActionSuggestMore": "Suggest more often",
-  "@quickActionSuggestMore": {
-    "description": "Tooltip on the suggest-less quick action when the song is already limited"
-  },
-  "quickActionSuggestLess": "Suggest less often",
-  "@quickActionSuggestLess": {
-    "description": "Tooltip on the suggest-less quick action"
-  },
-  "quickActionGoToAlbum": "Go to album",
-  "@quickActionGoToAlbum": {
-    "description": "Tooltip on the go-to-album quick action"
-  },
-  "quickActionGoToArtist": "Go to artist",
-  "@quickActionGoToArtist": {
-    "description": "Tooltip on the go-to-artist quick action"
   },
   "aboutChecking": "Checking for updates…",
   "@aboutChecking": {
@@ -8317,10 +7956,6 @@
   "@lyricsMatchPrefix": {
     "description": "Prefix text before the matched lyric line"
   },
-  "lyricsMatchAvailable": "Lyrics available",
-  "@lyricsMatchAvailable": {
-    "description": "Tooltip indicating lyrics are available"
-  },
   "lyricsResumeSync": "Resume Sync",
   "@lyricsResumeSync": {
     "description": "Label for the button to resume lyric sync"
@@ -8379,10 +8014,6 @@
   "@quickActionsTitle": {
     "description": "Quick Actions label shared by the quick actions settings screen and the settings search entry"
   },
-  "quickActionsResetDone": "Reset to defaults",
-  "@quickActionsResetDone": {
-    "description": "Snackbar shown after resetting quick actions to defaults"
-  },
   "quickActionsEnabledHeader": "ENABLED ({count})",
   "@quickActionsEnabledHeader": {
     "description": "Header for the enabled quick actions section (with count)",
@@ -8432,10 +8063,6 @@
   "externalOpenAddToLibrary": "Add to library",
   "@externalOpenAddToLibrary": {
     "description": "Button label to add an externally opened file to the library"
-  },
-  "externalOpenDismiss": "Dismiss",
-  "@externalOpenDismiss": {
-    "description": "Tooltip for dismissing the external open banner"
   },
   "wideTrackTime": "Time",
   "@wideTrackTime": {
@@ -8799,21 +8426,9 @@
   "@youtubeSearchAlbums": {
     "description": "Section heading for album results in YouTube search"
   },
-  "youtubeSearchPlaylists": "Playlists",
-  "@youtubeSearchPlaylists": {
-    "description": "Section heading for playlist results in YouTube search"
-  },
   "youtubeSearchArtists": "Artists",
   "@youtubeSearchArtists": {
     "description": "Section heading for artist results in YouTube search"
-  },
-  "youtubeArtistSongsTitle": "Top songs",
-  "@youtubeArtistSongsTitle": {
-    "description": "Heading above an artist's songs, in YouTube's own order"
-  },
-  "youtubeArtistAlbumsTitle": "Albums & singles",
-  "@youtubeArtistAlbumsTitle": {
-    "description": "Heading above an artist's albums and singles"
   },
   "youtubeCollectionEmpty": "Nothing to play in here.",
   "@youtubeCollectionEmpty": {
@@ -8920,10 +8535,6 @@
   "playlistSyncFromYoutube": "Sync from YouTube",
   "@playlistSyncFromYoutube": {
     "description": "Playlist option that pulls new tracks from the linked YouTube playlist"
-  },
-  "playlistYoutubeBadge": "YouTube",
-  "@playlistYoutubeBadge": {
-    "description": "Badge on a playlist that mirrors a YouTube account playlist"
   },
   "batchReplaceTitle": "Batch Replace",
   "@batchReplaceTitle": {
@@ -9291,14 +8902,6 @@
     "description": "Success message after clearing a cache category; {name} is the category name.",
     "placeholders": {
       "name": {"type":"String"}
-    }
-  },
-  "storageClearBucketError": "Error clearing {name}: {error}",
-  "@storageClearBucketError": {
-    "description": "Error message when clearing a cache category fails; {name} is the category and {error} is the failure detail.",
-    "placeholders": {
-      "name": {"type":"String"},
-      "error": {"type":"String"}
     }
   },
   "storageClearWispieCacheTitle": "Clear wispie cache?",

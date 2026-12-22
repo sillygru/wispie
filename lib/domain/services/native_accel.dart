@@ -147,30 +147,6 @@ class NativeAccel {
       })['order'] as List<dynamic>)
           .cast<String>();
 
-  static Map<String, dynamic> planQueueReorder(
-    int length,
-    int oldIndex,
-    int newIndex,
-  ) =>
-      _ask({
-        'command': 'queue_plan_reorder',
-        'length': length,
-        'oldIndex': oldIndex,
-        'newIndex': newIndex,
-      });
-
-  static Map<String, dynamic> planQueueJump(
-    List<String> queueIds,
-    int currentIndex,
-    String queueId,
-  ) =>
-      _ask({
-        'command': 'queue_plan_jump',
-        'queueIds': queueIds,
-        'currentIndex': currentIndex,
-        'queueId': queueId,
-      });
-
   static Map<String, dynamic> planQueueMoveUpcomingToTop({
     required List<String> queueIds,
     required int currentIndex,
@@ -215,18 +191,6 @@ class NativeAccel {
         'to': to,
       });
 
-  static int findQueueSong(
-    List<String> filenames,
-    String filename, {
-    required List<String> mergedSiblings,
-  }) =>
-      _ask({
-        'command': 'queue_find',
-        'filenames': filenames,
-        'filename': filename,
-        'mergedSiblings': mergedSiblings,
-      })['index'] as int;
-
   static List<int> rankLrclibResults(
     List<Map<String, Object?>> results,
     Map<String, Object?> song, {
@@ -238,38 +202,6 @@ class NativeAccel {
         'song': song,
         'preferPlain': preferPlain,
       })['indices'] as List<dynamic>)
-          .cast<int>();
-
-  static double scoreLrclibResult(
-    Map<String, Object?> result,
-    Map<String, Object?> song, {
-    required bool preferPlain,
-  }) =>
-      (_ask({
-        'command': 'lrclib_score',
-        'result': result,
-        'song': song,
-        'preferPlain': preferPlain,
-      })['score'] as num)
-          .toDouble();
-
-  static List<int> originalQueueOrder({
-    required List<String> upcomingIds,
-    required List<String> upcomingFilenames,
-    required String currentId,
-    required String currentFilename,
-    required List<String> originalIds,
-    required List<String> originalFilenames,
-  }) =>
-      (_ask({
-        'command': 'queue_original_order',
-        'upcomingIds': upcomingIds,
-        'upcomingFilenames': upcomingFilenames,
-        'currentId': currentId,
-        'currentFilename': currentFilename,
-        'originalIds': originalIds,
-        'originalFilenames': originalFilenames,
-      })['order'] as List<dynamic>)
           .cast<int>();
 
   static List<List<NativeWord>> prosodyLines(List<NativeProsodyLine> lines) {
@@ -299,14 +231,6 @@ class NativeAccel {
             ),
         ],
     ];
-  }
-
-  static BeatMap analyzeBeatFile(String path, {int? maxBytes}) {
-    return _beatMap(_ask({
-      'command': 'beat_analyze',
-      'path': path,
-      if (maxBytes != null) 'maxBytes': maxBytes,
-    }));
   }
 
   /// A beat map as the core's analyzer reports it.
@@ -477,19 +401,6 @@ class NativeAccel {
       })['order'] as List<dynamic>)
           .cast<int>();
 
-  static List<int> diversifiedTop({
-    required List<Map<String, Object?>> pool,
-    required List<double> weights,
-    required int count,
-  }) =>
-      (_ask({
-        'command': 'smart_diversified_top',
-        'pool': pool,
-        'weights': weights,
-        'count': count,
-      })['indices'] as List<dynamic>)
-          .cast<int>();
-
   static Map<String, dynamic> insights({
     required List<NativePlayEvent> events,
     required List<Map<String, Object?>> songs,
@@ -589,9 +500,6 @@ class NativeAccel {
     return decoded;
   }
 
-  static Future<Uint8List> decodePcmInBackground(String path, int sampleRate) =>
-      Isolate.run(() => decodePcm(path, sampleRate));
-
   /// One decode of [path] for the waveform and the beat map, run off the main
   /// isolate. Each partial and final result is sent to [events] as the core's
   /// JSON map (`kind` is `waveform` or `beats`), followed by a null once the
@@ -631,85 +539,6 @@ class NativeAccel {
               error ?? 'media analyze exited with $code');
         }
       });
-
-  static Future<List<double>> decodeWaveformInBackground(
-    String path, {
-    required int targetSamples,
-    required Duration duration,
-    SendPort? partial,
-  }) =>
-      Isolate.run(
-        () => _readMediaWaveform(path, targetSamples, duration, partial),
-      );
-
-  static List<double> _readMediaWaveform(
-    String path,
-    int targetSamples,
-    Duration duration,
-    SendPort? partial,
-  ) {
-    List<double>? completed;
-    String? error;
-    final code = WispieCore.run(
-      {
-        'command': 'media_waveform',
-        'path': path,
-        'targetSamples': targetSamples,
-        if (partial != null) 'durationMs': duration.inMilliseconds,
-      },
-      onEvent: (kind, payload) {
-        if (kind == WispieCore.eventError) {
-          error = (jsonDecode(payload) as Map<String, dynamic>)['message']
-              as String?;
-        } else if (kind == WispieCore.eventItems) {
-          final item = jsonDecode(payload) as Map<String, dynamic>;
-          final bars = [
-            for (final value in (item['bars'] as List).cast<num>())
-              value.toDouble(),
-          ];
-          if (item['complete'] == true) {
-            completed = bars;
-          } else {
-            partial?.send(bars);
-          }
-        }
-      },
-    );
-    if (code != 0) {
-      throw NativeCommandException(error ?? 'media waveform exited with $code');
-    }
-    return completed ??
-        (throw const NativeCommandException('media waveform sent no result'));
-  }
-
-  /// Decodes [path] to little-endian mono 16-bit PCM at [sampleRate].
-  static Uint8List decodePcm(String path, int sampleRate) {
-    Uint8List? out;
-    String? error;
-    final code = WispieCore.runBytes(
-      {
-        'command': 'media_decode',
-        'path': path,
-        'sampleRate': sampleRate,
-      },
-      Uint8List(0),
-      onEvent: (kind, payload) {
-        if (kind == WispieCore.eventError) {
-          error = (jsonDecode(payload) as Map<String, dynamic>)['message']
-              as String?;
-        }
-      },
-      onBytes: (value) => out = value,
-    );
-    if (code != 0) {
-      throw NativeCommandException(error ?? 'media decode exited with $code');
-    }
-    final decoded = out;
-    if (decoded == null) {
-      throw const NativeCommandException('media decode sent no audio');
-    }
-    return decoded;
-  }
 
   /// A sync request whose reply is raw bytes: a blob payload must not pay for a
   /// base64 round trip just to cross the ABI as JSON.

@@ -328,8 +328,6 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       ValueNotifier(PlaybackMediaMode.audio);
   final ValueNotifier<bool> fastForwardNotifier = ValueNotifier(false);
 
-  bool get isFastForwarding => fastForwardNotifier.value;
-
   Future<void> startFastForward({double speed = 2.0}) async {
     if (fastForwardNotifier.value) return;
     fastForwardNotifier.value = true;
@@ -495,9 +493,6 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     if (completer != null && !completer.isCompleted) completer.complete();
   }
 
-  PlaybackMediaMode get preferredMediaMode => preferredMediaModeNotifier.value;
-  PlaybackMediaMode get effectiveMediaMode => effectiveMediaModeNotifier.value;
-
   Future<void> setPreferredMediaMode(PlaybackMediaMode mode) async {
     preferredMediaModeNotifier.value = mode;
     _updateEffectivePlaybackMode();
@@ -515,19 +510,6 @@ class AudioPlayerManager extends WidgetsBindingObserver {
   void _updateEffectivePlaybackMode([Song? song]) {
     final currentSong = song ?? currentSongNotifier.value;
     effectiveMediaModeNotifier.value = _resolveEffectiveMode(currentSong);
-  }
-
-  Future<bool> stopIfCurrentSong(String fileUrl) async {
-    final current = currentSongNotifier.value;
-    if (current == null) return false;
-    if (!p.equals(current.url, fileUrl)) return false;
-    try {
-      await _player.stop();
-      return true;
-    } catch (e) {
-      debugPrint('AudioPlayerManager: failed to stop for edit: $e');
-      return false;
-    }
   }
 
   bool _isFavorite(String filename) {
@@ -1971,10 +1953,6 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       if (index < 0 || index >= _effectiveQueue.length) continue;
       _warmThemePalette(_effectiveQueue[index].song.coverUrl);
     }
-  }
-
-  Future<ShuffleState?> syncShuffleState() async {
-    return _shuffleState;
   }
 
   Future<void> _saveShuffleState() async {

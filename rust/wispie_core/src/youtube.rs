@@ -158,11 +158,6 @@ pub fn run(payload: &Value, emitter: &Emitter) -> Result<(), String> {
             payload["saw_unplayable"].as_bool().unwrap_or_default(),
             payload["video"].as_bool().unwrap_or_default(),
         )),
-        "profile_order" => {
-            let count = payload["count"].as_u64().unwrap_or_default() as usize;
-            let preferred = payload["preferred"].as_u64().unwrap_or_default() as usize;
-            json!({"order": crate::youtube_stream::profile_order(count, preferred).collect::<Vec<_>>()})
-        }
         "stream_expiry" => {
             let expires = crate::youtube_stream::expires_ms(
                 payload["now_ms"].as_i64().unwrap_or_default(),
@@ -246,44 +241,6 @@ pub fn run(payload: &Value, emitter: &Emitter) -> Result<(), String> {
         "sort_options" => json!({ "options": sort_options(payload.get("json")) }),
         "artist_header" => json!({ "header": artist_header(payload.get("json")) }),
         "collection_header" => json!({ "header": collection_header(payload.get("json")) }),
-        "next_continuation" => json!({ "token": next_continuation(payload.get("json")) }),
-        "artist_from_metadata" => json!({ "artist": artist_from_metadata(payload.get("node")) }),
-        "clock" => json!({
-            "seconds": payload
-                .get("value")
-                .and_then(|value| value.as_str())
-                .and_then(parse_clock),
-        }),
-        "thumbnail" => json!({
-            "url": payload
-                .get("url")
-                .and_then(|value| value.as_str())
-                .map(|url| upscale_thumbnail_url(
-                    url,
-                    payload.get("size").and_then(|value| value.as_u64()).unwrap_or(720) as i32,
-                )),
-        }),
-        "strip_topic" => json!({
-            "value": strip_topic_suffix(
-                payload
-                    .get("value")
-                    .and_then(|value| value.as_str())
-                    .unwrap_or_default(),
-            ),
-        }),
-        "strip_vl" => json!({
-            "value": strip_vl(
-                payload
-                    .get("value")
-                    .and_then(|value| value.as_str())
-                    .unwrap_or_default(),
-            ),
-        }),
-        "playable_title" => json!({
-            "playable": is_playable_title(
-                payload.get("value").and_then(|value| value.as_str()),
-            ),
-        }),
         "import_plan" => import_plan(payload)?,
         other => return Err(format!("unknown youtube action {other}")),
     };

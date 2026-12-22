@@ -7,7 +7,7 @@ import 'album_art_image.dart';
 import '../../domain/models/cover_key.dart';
 import '../motion/motion.dart';
 import '../motion/paced_ticker.dart';
-import '../../domain/services/media_decode.dart';
+import '../../services/ffmpeg_service.dart';
 import '../../services/wispie_cache.dart';
 import '../../services/cover_refresh_service.dart';
 import '../../services/power_state_service.dart';
@@ -121,8 +121,8 @@ class _BlurredBackgroundState extends State<BlurredBackground> {
     }
     if (coverUrl.isEmpty) return;
 
-    final success = await MediaDecode().generateBlurredImage(
-      inputPath: coverUrl,
+    final success = await FFmpegService.instance.generateBlurredImage(
+      inputPath: CoverKey.normalizePath(coverUrl),
       outputPath: blurFile.path,
     );
 

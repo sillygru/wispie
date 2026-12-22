@@ -12,9 +12,6 @@ class VersionChange {
   final String current;
 
   const VersionChange(this.kind, this.previous, this.current);
-
-  /// Hook for a "what's new" screen: true when the app was just updated.
-  bool get isUpgrade => kind == VersionChangeKind.upgraded;
 }
 
 /// Compares launches and records the version.
@@ -23,14 +20,6 @@ class VersionChange {
 /// store stays here because it is the platform key-value store.
 class VersionTracker {
   static const String lastOpenedVersionKey = 'last_opened_version';
-
-  /// Compares dotted versions numerically; ignores `+build` and `-pre` suffixes.
-  static int compare(String a, String b) => (WispieCore.helper({
-        'action': 'version_compare',
-        'a': a,
-        'b': b,
-      })['value'] as num)
-          .toInt();
 
   static VersionChange classify(String? previous, String current) {
     final stored = (previous == null || previous.isEmpty) ? null : previous;

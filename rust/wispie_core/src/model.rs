@@ -126,15 +126,6 @@ impl Default for ListRequest {
     }
 }
 
-#[derive(Debug, Clone, Default, Deserialize)]
-#[serde(default)]
-pub struct CompactRequest {
-    #[serde(rename = "coversDir")]
-    pub covers_dir: String,
-    pub paths: Vec<String>,
-    pub concurrency: usize,
-}
-
 #[derive(Debug, Clone, Serialize)]
 pub struct FolderFact {
     pub path: String,

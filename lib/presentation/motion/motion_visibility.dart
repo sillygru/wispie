@@ -2,41 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
-/// Fades a child and drops hit-testing at zero. [killWhenHidden] also removes it
-/// from the tree, for heavy children whose space need not be preserved.
-class FadeIgnoreTransition extends StatelessWidget {
-  const FadeIgnoreTransition({
-    super.key,
-    required this.opacity,
-    required this.child,
-    this.killWhenHidden = false,
-  });
-
-  final Animation<double> opacity;
-  final Widget child;
-  final bool killWhenHidden;
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: opacity,
-      child: child,
-      builder: (context, child) {
-        final double value = opacity.value.clamp(0.0, 1.0);
-        if (value <= 0.001) {
-          return killWhenHidden
-              ? const SizedBox.shrink()
-              : IgnorePointer(child: Opacity(opacity: 0, child: child));
-        }
-        return IgnorePointer(
-          ignoring: value < 0.02,
-          child: Opacity(opacity: value, child: child),
-        );
-      },
-    );
-  }
-}
-
 /// Defers heavy work until the enclosing route stops animating, so a decode or
 /// analysis does not compete with the transition. Waiters complete on dispose.
 mixin RouteSettledMixin<T extends StatefulWidget> on State<T> {

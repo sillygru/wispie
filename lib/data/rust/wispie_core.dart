@@ -13,7 +13,7 @@ class WispieCore {
   WispieCore._();
 
   /// Must match `ABI_VERSION` in `rust/wispie_core/src/lib.rs`.
-  static const int abiVersion = 11;
+  static const int abiVersion = 12;
 
   /// Event kinds sent by the native core.
   static const int eventItems = 0;
@@ -32,12 +32,6 @@ class WispieCore {
 
   /// Whether the native core is loaded and usable.
   static bool get isAvailable => _ensureLoaded();
-
-  /// Why the native core is unavailable, or null when it is loaded.
-  static String? get unavailableReason {
-    _ensureLoaded();
-    return _available == true ? null : _reason;
-  }
 
   static bool _ensureLoaded() {
     return _available ??= _load();
@@ -181,13 +175,6 @@ class WispieCore {
     }
   }
 
-  /// Asks a running scan to stop at its next chunk boundary.
-  static void cancel() {
-    if (_ensureLoaded()) {
-      _bindings!.cancel();
-    }
-  }
-
   static void hlcObserve(int remote) {
     if (!_ensureLoaded()) {
       throw StateError('native core unavailable: $_reason');
@@ -200,13 +187,6 @@ class WispieCore {
       throw StateError('native core unavailable: $_reason');
     }
     _bindings!.hlcSet(last);
-  }
-
-  static int hlcNext(int wallMillis) {
-    if (!_ensureLoaded()) {
-      throw StateError('native core unavailable: $_reason');
-    }
-    return _bindings!.hlcNext(wallMillis);
   }
 
   static int hlcNow() {
@@ -304,9 +284,6 @@ typedef _AbiVersionDart = int Function();
 typedef _VersionNative = Pointer<Int8> Function();
 typedef _VersionDart = Pointer<Int8> Function();
 
-typedef _VoidNative = Void Function();
-typedef _VoidDart = void Function();
-
 typedef _AllocNative = Pointer<Uint8> Function(UintPtr);
 typedef _AllocDart = Pointer<Uint8> Function(int);
 
@@ -317,8 +294,6 @@ typedef _HlcObserveNative = Void Function(Int64);
 typedef _HlcObserveDart = void Function(int);
 typedef _HlcSetNative = Void Function(Int64);
 typedef _HlcSetDart = void Function(int);
-typedef _HlcNextNative = Int64 Function(Int64);
-typedef _HlcNextDart = int Function(int);
 typedef _HlcNowNative = Int64 Function();
 typedef _HlcNowDart = int Function();
 
@@ -336,8 +311,6 @@ class _Bindings {
         run = library.lookupFunction<_RunNative, _RunDart>('wispie_core_run'),
         runBytes = library.lookupFunction<_RunBytesNative, _RunBytesDart>(
             'wispie_core_run_bytes'),
-        cancel = library
-            .lookupFunction<_VoidNative, _VoidDart>('wispie_core_cancel'),
         alloc = library
             .lookupFunction<_AllocNative, _AllocDart>('wispie_core_alloc'),
         free =
@@ -346,8 +319,6 @@ class _Bindings {
             'wispie_core_hlc_observe'),
         hlcSet = library
             .lookupFunction<_HlcSetNative, _HlcSetDart>('wispie_core_hlc_set'),
-        hlcNext = library.lookupFunction<_HlcNextNative, _HlcNextDart>(
-            'wispie_core_hlc_next'),
         hlcNow = library
             .lookupFunction<_HlcNowNative, _HlcNowDart>('wispie_core_hlc_now'),
         coverPath = library.lookupFunction<_CoverPathNative, _CoverPathDart>(
@@ -357,12 +328,10 @@ class _Bindings {
   final _VersionDart version;
   final _RunDart run;
   final _RunBytesDart runBytes;
-  final _VoidDart cancel;
   final _AllocDart alloc;
   final _FreeDart free;
   final _HlcObserveDart hlcObserve;
   final _HlcSetDart hlcSet;
-  final _HlcNextDart hlcNext;
   final _HlcNowDart hlcNow;
   final _CoverPathDart coverPath;
 }

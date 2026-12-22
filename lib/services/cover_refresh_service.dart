@@ -36,12 +36,11 @@ class CoverRefreshService {
   void Function(Song song)? onCoverResolved;
 
   /// filename -> file mtime at the time we found no cover.
-  Map<String, double>? _misses;
   Future<Map<String, double>>? _missesLoad;
 
   /// Songs *this process* has probed and confirmed have no art.
   ///
-  /// Deliberately separate from [_misses]. A row in the `cover_miss` table
+  /// Deliberately separate from [_missesLoad]. A row in the `cover_miss` table
   /// records what some device concluded at some point, and it travels with a
   /// restored database — so treating mere presence there as authoritative lets
   /// one phone's failures permanently suppress extraction on another. Only a
@@ -59,18 +58,8 @@ class CoverRefreshService {
   /// For after a restore or a cover-cache wipe, when nothing previously
   /// recorded describes the files actually on this device any more.
   void invalidateMisses() {
-    _misses = null;
     _missesLoad = null;
     _confirmedMisses.clear();
-  }
-
-  /// Forgets recorded misses for specific songs, so the next tile that wants
-  /// one of them probes again.
-  void forgetMisses(Iterable<String> filenames) {
-    for (final filename in filenames) {
-      _misses?.remove(filename);
-      _confirmedMisses.remove(filename);
-    }
   }
 
   /// Drops a rewritten cover from Flutter's decoded-image cache.
@@ -90,16 +79,10 @@ class CoverRefreshService {
   /// at.
   bool get isBusy => _active > 0 || _inFlight.isNotEmpty;
 
-  Future<Map<String, double>> _loadMisses() {
-    _missesLoad ??= DatabaseService.instance.getCoverMisses().then((value) {
-      _misses = value;
-      return value;
-    }).catchError((_) {
-      _misses = <String, double>{};
-      return <String, double>{};
-    });
-    return _missesLoad!;
-  }
+  Future<Map<String, double>> _loadMisses() =>
+      _missesLoad ??= DatabaseService.instance.getCoverMisses().catchError(
+            (_) => <String, double>{},
+          );
 
   /// Whether [file] holds something an image decoder will actually accept.
   ///

@@ -3,17 +3,11 @@ import 'package:flutter/animation.dart';
 /// Every duration and curve the app animates with. Retuning one rung retunes
 /// everything built on it; no feature writes a raw `Duration`.
 abstract final class MotionTokens {
-  // ------------------------------------------------------------------ timing
-  static const Duration instant = Duration.zero;
-
   /// A tick of feedback: icon crossfades, hover states.
   static const Duration micro = Duration(milliseconds: 120);
 
   /// The shortest transition a user is meant to notice.
   static const Duration fast = Duration(milliseconds: 180);
-
-  /// Small state changes: chip selection, toolbar swaps.
-  static const Duration short = Duration(milliseconds: 200);
 
   /// Default for a surface that appears or rearranges itself.
   static const Duration base = Duration(milliseconds: 260);
@@ -33,12 +27,7 @@ abstract final class MotionTokens {
   static const Duration linger = Duration(milliseconds: 800);
 
   static const Duration theme = Duration(milliseconds: 250);
-  static const Duration entrance = Duration(milliseconds: 400);
-  static const Duration entranceStep = Duration(milliseconds: 50);
-  static const Duration entranceMaxDelay = Duration(milliseconds: 400);
   static const Duration exit = Duration(milliseconds: 220);
-  static const Duration tooltipIn = Duration(milliseconds: 150);
-  static const Duration tooltipOut = Duration(milliseconds: 75);
 
   // ------------------------------------------------------------------ curves
   /// Default motion: quick launch, soft landing.
@@ -52,12 +41,6 @@ abstract final class MotionTokens {
 
   /// Switching and settling: linear for the first stretch, then braking.
   static const Curve exitCurve = Curves.fastLinearToSlowEaseIn;
-
-  /// The close overshoot: ends past its target so the surface reverses.
-  static const Curve overshootCurve = Cubic(0.175, 0.885, 0.32, 1.125);
-
-  /// A gentler overshoot for surfaces that are already large on screen.
-  static const Curve softOvershootCurve = Cubic(0.150, 0.96, 0.28, 1.04);
 
   /// A small glyph popping into place.
   static const Curve popCurve = Cubic(0.34, 1.42, 0.64, 1.0);

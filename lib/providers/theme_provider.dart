@@ -41,8 +41,6 @@ class ThemeState {
   /// than inventing a hue.
   bool get isNeutralCover => effectivePalette?.isNeutral ?? false;
 
-  List<Color> get palette => effectivePalette?.palette ?? [];
-
   ThemeState withPalette(ExtractedPalette? palette, String? filename) {
     return ThemeState(
       extractedPalette: palette,
@@ -84,13 +82,6 @@ class ThemeNotifier extends Notifier<ThemeState> {
       return;
     }
     state = state.withPalette(palette, forFilename);
-  }
-
-  void updateExtractedColor(Color? color) {
-    if (state.extractedColor != color) {
-      final palette = color != null ? ExtractedPalette.single(color) : null;
-      state = state.withPalette(palette, state.paletteFilename);
-    }
   }
 }
 

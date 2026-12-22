@@ -530,13 +530,6 @@ class SettingsNotifier extends Notifier<SettingsState> {
     await prefs.setBool(_keyLyricsSimulatedRichSyncEnabled, enabled);
   }
 
-  Future<void> setLyricsTimingOffsetSeconds(double value) async {
-    final clamped = value.clamp(-60.0, 60.0);
-    state = state.copyWith(lyricsTimingOffsetSeconds: clamped);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setDouble(_keyLyricsTimingOffsetSeconds, clamped);
-  }
-
   Future<void> setFadeInDuration(double value) async {
     // If setting fade, disable gap
     if (value > 0) {
@@ -616,23 +609,11 @@ class SettingsNotifier extends Notifier<SettingsState> {
     await prefs.setBool(_keyAutoResumeOnVolumeRestore, enabled);
   }
 
-  Future<void> setAnimatedSoundWaveEnabled(bool enabled) async {
-    state = state.copyWith(animatedSoundWaveEnabled: enabled);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyAnimatedSoundWaveEnabled, enabled);
-  }
-
   Future<void> setProgressBarType(ProgressBarType type) async {
     state = state.copyWith(progressBarType: type);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_keyProgressBarType, type.index);
     await prefs.setBool(_keyShowWaveform, type != ProgressBarType.basic);
-  }
-
-  Future<void> setShowWaveform(bool enabled) async {
-    await setProgressBarType(
-      enabled ? ProgressBarType.reactive : ProgressBarType.basic,
-    );
   }
 
   static ProgressBarType _loadProgressBarType(SharedPreferences prefs) {
@@ -681,12 +662,6 @@ class SettingsNotifier extends Notifier<SettingsState> {
     state = state.copyWith(preventDuplicateTracks: enabled);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyPreventDuplicateTracks, enabled);
-  }
-
-  Future<void> setPreventMergedDuplicates(bool enabled) async {
-    state = state.copyWith(preventMergedDuplicates: enabled);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyPreventMergedDuplicates, enabled);
   }
 
   Future<void> setExtractFeatArtists(bool enabled) async {
@@ -819,12 +794,6 @@ class SettingsNotifier extends Notifier<SettingsState> {
     state = state.copyWith(youtubeEnabled: enabled);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyYoutubeEnabled, enabled);
-  }
-
-  Future<void> setAutoSyncEnabled(bool enabled) async {
-    state = state.copyWith(autoSyncEnabled: enabled);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyAutoSyncEnabled, enabled);
   }
 
   Future<void> setSyncSettingsEnabled(bool enabled) async {

@@ -2,8 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:package_info_plus/package_info_plus.dart';
-
 import '../data/rust/native_command.dart';
 import 'shared_http_client.dart';
 
@@ -31,8 +29,6 @@ class MusicUtilsApiClient {
   static const String _defaultBaseUrl = 'https://music.gru0.dev/api';
   static const Duration _timeout = Duration(seconds: 8);
 
-  static String? _userAgent;
-
   String get baseUrl => const String.fromEnvironment(
         'WISPIE_MUSIC_UTILS_BASE_URL',
         defaultValue: _defaultBaseUrl,
@@ -59,7 +55,7 @@ class MusicUtilsApiClient {
       request.headers.set(HttpHeaders.acceptHeader, 'application/json');
       request.headers.set(
         HttpHeaders.userAgentHeader,
-        await _resolveUserAgent(),
+        await SharedHttpClient.userAgent(),
       );
 
       final response =
@@ -93,21 +89,5 @@ class MusicUtilsApiClient {
     } on FormatException catch (_) {
       return const MusicUtilsResult(null, MusicUtilsStatus.transient);
     }
-  }
-
-  static Future<String> _resolveUserAgent() async {
-    final cached = _userAgent;
-    if (cached != null) return cached;
-
-    var version = 'dev';
-    try {
-      final info =
-          await PackageInfo.fromPlatform().timeout(const Duration(seconds: 2));
-      if (info.version.isNotEmpty) version = info.version;
-    } on Object catch (_) {
-      // A descriptive development user agent is still better than the default.
-    }
-
-    return _userAgent = 'Wispie/$version (https://github.com/sillygru/wispie)';
   }
 }

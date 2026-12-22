@@ -24,13 +24,11 @@ class YouTubeArtistScreen extends ConsumerStatefulWidget {
 
   /// What the catalogue row already knew, shown while the page loads.
   final String name;
-  final String? coverUrl;
 
   const YouTubeArtistScreen({
     super.key,
     required this.id,
     this.name = '',
-    this.coverUrl,
   });
 
   @override
@@ -90,8 +88,6 @@ class _YouTubeArtistScreenState extends ConsumerState<YouTubeArtistScreen> {
           kind: OnlineCollectionKind.album,
           id: album.id,
           title: album.title,
-          subtitle: album.subtitle,
-          coverUrl: album.coverUrl,
         ),
       ),
     );

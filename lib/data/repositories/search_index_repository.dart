@@ -32,12 +32,6 @@ class SearchIndexRepository {
     return join(wispieDir.path, 'wispie_search_index.db');
   }
 
-  @visibleForTesting
-  static void resetDatabase() {
-    _database?.close();
-    _database = null;
-  }
-
   /// Initializes the search index database
   Future<void> init() async {
     if (_database != null && _database!.isOpen) return;
@@ -267,22 +261,6 @@ class SearchIndexRepository {
     if (_database == null || !_database!.isOpen) return;
 
     await _index('remove', {'filename': filename});
-  }
-
-  /// Points index rows at new filenames without re-deriving anything.
-  ///
-  /// A rename changes the key and nothing else — not the title, artist, album,
-  /// nor the lyrics we already extracted and stored. A target that already has
-  /// its own row is dropped in favour of the incoming one.
-  Future<void> renameFiles(List<({String from, String to})> renames) async {
-    await init();
-    if (_database == null || !_database!.isOpen || renames.isEmpty) return;
-
-    await _index('rename', {
-      'renames': [
-        for (final entry in renames) {'from': entry.from, 'to': entry.to}
-      ],
-    });
   }
 
   /// Searches for songs matching the query in specified fields

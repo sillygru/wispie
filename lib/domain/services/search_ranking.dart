@@ -35,12 +35,3 @@ List<SearchResult> rankSearchResults({
   );
   return [for (final index in order) results[index]];
 }
-
-/// 0 for a title hit, then artist, album and lyrics.
-int matchPriority(SearchResult result) {
-  if (result.matchedTitle) return 0;
-  if (result.matchedArtist) return 1;
-  if (result.matchedAlbum) return 2;
-  if (result.hasLyricsMatch) return 3;
-  return 4;
-}

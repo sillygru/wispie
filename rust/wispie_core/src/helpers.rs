@@ -1,5 +1,5 @@
 //! Small rule sets that used to live in Dart: the lyrics timing offset, LRCLIB
-//! query cleanup, version comparison, backup stats, the decode-gate order,
+//! query cleanup, backup stats, the decode-gate order,
 //! cached waveform decoding and search-taste scoring.
 //!
 //! These are one-shot or per-event helpers, not per-frame: a JSON request is
@@ -42,17 +42,6 @@ pub fn run(request: Value, bytes: Option<&[u8]>, emitter: &Emitter) -> Result<()
             emitter.emit(Emit::Json(json!({
                 "value": lyrics_view::quantize_offset(seconds, step),
             })));
-        }
-        "timing_clamp" => {
-            let seconds = number(&request, "seconds")?;
-            emitter.emit(Emit::Json(json!({
-                "value": lyrics_view::clamp_offset(seconds),
-            })));
-        }
-        "cover_key" => {
-            let key =
-                artwork::content_key(bytes.ok_or_else(|| "cover_key needs bytes".to_string())?);
-            emitter.emit(Emit::Json(json!({ "key": key })));
         }
         "timing_nudge" => {
             let current = number(&request, "current")?;
@@ -147,31 +136,13 @@ pub fn run(request: Value, bytes: Option<&[u8]>, emitter: &Emitter) -> Result<()
                 .unwrap_or(false);
             emitter.emit(Emit::Json(artwork::sniff_json(bytes, head_only)));
         }
-        "cover_find" => {
-            let directory = text(&request, "dir")?;
-            let key = text(&request, "key")?;
-            let found = artwork::find_existing(std::path::Path::new(directory), key);
-            emitter.emit(Emit::Json(json!({ "path": found })));
-        }
         "cover_save" => artwork::emit_save(&request, bytes, emitter)?,
-        "version_compare" => {
-            let a = text(&request, "a")?;
-            let b = text(&request, "b")?;
-            emitter.emit(Emit::Json(json!({ "value": compare_versions(a, b) })));
-        }
         "version_classify" => {
             let previous = request.get("previous").and_then(Value::as_str);
             let current = text(&request, "current")?;
             emitter.emit(Emit::Json(
                 json!({ "kind": classify_version(previous, current) }),
             ));
-        }
-        "auth_username" => {
-            let name = text(&request, "name")?;
-            emitter.emit(Emit::Json(json!({
-                "ok": !name.is_empty(),
-                "value": name,
-            })));
         }
         "fun_stats" => {
             let insights = request
@@ -188,65 +159,6 @@ pub fn run(request: Value, bytes: Option<&[u8]>, emitter: &Emitter) -> Result<()
         "waveform_bars" => {
             let bars = crate::cache_layout::waveform_bars(bytes.unwrap_or(&[]));
             emitter.emit(Emit::Json(json!({ "bars": bars })));
-        }
-        "repair_placeholder" => {
-            let song: crate::model::SongJson = serde_json::from_value(
-                request
-                    .get("song")
-                    .cloned()
-                    .ok_or_else(|| "repair_placeholder needs song".to_string())?,
-            )
-            .map_err(|error| error.to_string())?;
-            emitter.emit(Emit::Json(json!({
-                "value": crate::library_repair::is_placeholder(&song),
-            })));
-        }
-        "repair_merge" => {
-            let local: crate::model::SongJson = serde_json::from_value(
-                request
-                    .get("local")
-                    .cloned()
-                    .ok_or_else(|| "repair_merge needs local".to_string())?,
-            )
-            .map_err(|error| error.to_string())?;
-            let imported: crate::model::SongJson = serde_json::from_value(
-                request
-                    .get("imported")
-                    .cloned()
-                    .ok_or_else(|| "repair_merge needs imported".to_string())?,
-            )
-            .map_err(|error| error.to_string())?;
-            emitter.emit(Emit::Json(json!(crate::library_repair::merge_song_rows(
-                &local, &imported
-            ))));
-        }
-        "repair_decide" => {
-            let current: crate::model::SongJson = serde_json::from_value(
-                request
-                    .get("current")
-                    .cloned()
-                    .ok_or_else(|| "repair_decide needs current".to_string())?,
-            )
-            .map_err(|error| error.to_string())?;
-            let probe: crate::library_repair::ProbeInput = serde_json::from_value(
-                request
-                    .get("probe")
-                    .cloned()
-                    .ok_or_else(|| "repair_decide needs probe".to_string())?,
-            )
-            .map_err(|error| error.to_string())?;
-            let drop = request
-                .get("dropUnresolvable")
-                .and_then(Value::as_bool)
-                .unwrap_or(true);
-            let decision = crate::library_repair::decide_repair(&current, &probe.into(), drop);
-            emitter.emit(Emit::Json(json!({
-                "action": decision.action,
-                "row": decision.row,
-                "coverRepointed": decision.cover_repointed,
-                "coverCleared": decision.cover_cleared,
-                "urlReresolved": decision.url_reresolved,
-            })));
         }
         "stats_stamp" => {
             let stats = request

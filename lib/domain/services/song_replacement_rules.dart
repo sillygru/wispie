@@ -71,8 +71,6 @@ class ReplacementOutcome {
     required this.failures,
     this.stoppedEarly = false,
   });
-
-  bool get allSucceeded => failures.isEmpty && !stoppedEarly;
 }
 
 /// Result of validating a candidate replacement file.

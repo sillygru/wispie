@@ -1,9 +1,7 @@
 //! Offline beat grid and band-envelope analysis.
 
-use crate::emitter::{Emit, Emitter};
 use serde::Serialize;
 use serde_json::json;
-use std::fs;
 
 pub(crate) const SAMPLE_RATE: usize = 22_050;
 const FFT_SIZE: usize = 2_048;
@@ -21,29 +19,6 @@ const MIN_PERCUSSIVE_FLUX: f32 = 0.5;
 const STRENGTH_GATE: f32 = 0.18;
 const LOG_GAMMA: f64 = 1000.0;
 const VISUAL_EDGES_HZ: [f64; 5] = [20.0, 150.0, 800.0, 4_000.0, 11_025.0];
-
-pub fn run_file(path: &str, max_bytes: Option<usize>, emitter: &Emitter) -> Result<(), String> {
-    let mut bytes = fs::read(path).map_err(|error| format!("read beat PCM: {error}"))?;
-    if let Some(limit) = max_bytes {
-        bytes.truncate(limit);
-    }
-    let usable = bytes.len() & !1;
-    run_bytes(&bytes[..usable], emitter)
-}
-
-fn run_bytes(bytes: &[u8], emitter: &Emitter) -> Result<(), String> {
-    if bytes.len() < 4 {
-        return Err("beat PCM is too short".to_string());
-    }
-    let usable = bytes.len() & !1;
-    let (pairs, _) = bytes[..usable].as_chunks::<2>();
-    let samples: Vec<f32> = pairs
-        .iter()
-        .map(|pair| i16::from_le_bytes(*pair) as f32 / 32768.0)
-        .collect();
-    emitter.emit(Emit::Json(analyze(&samples)));
-    Ok(())
-}
 
 #[derive(Serialize)]
 struct BeatResult {

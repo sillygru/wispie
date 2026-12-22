@@ -106,9 +106,6 @@ final List<_Spec> _allSpecs = [
   ..._lwwSpecs,
   _currentQueueSpec,
 ];
-final Map<String, _Spec> _specByEntity = {
-  for (final s in _allSpecs) s.entity: s
-};
 
 const Duration kTombstoneRetention = Duration(days: 180);
 const int kDeltaPlaintextBudget = 3500 * 1024;
@@ -119,8 +116,6 @@ class ChangesetBatch {
   final List<Map> _clears;
   final int recordCount;
   ChangesetBatch._(this.payload, this._clears, this.recordCount);
-
-  bool get isEmpty => recordCount == 0;
 }
 
 typedef MergeProgress = void Function(int done, int total);
@@ -153,9 +148,6 @@ class Changeset {
 
   static bool _on(Set<String>? cats, String c) =>
       cats == null || cats.contains(c);
-
-  static String entityCategory(String entity) =>
-      _specByEntity[entity]?.category ?? '';
 
   // ------------------------------------------------------------------ build
 

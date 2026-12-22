@@ -8,14 +8,12 @@ use crate::formats;
 use crate::lyrics_files;
 use crate::meta;
 use crate::model::{ScanRequest, SongJson};
-use crate::CANCEL;
 use rayon::prelude::*;
 use serde::Deserialize;
 use serde_json::json;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::Ordering;
 use std::sync::Mutex;
 use std::time::{SystemTime, UNIX_EPOCH};
 use walkdir::WalkDir;
@@ -163,14 +161,8 @@ fn scan(
     let mut unreadable = 0u64;
     let mut scanned = 0u64;
     let mut processed = 0u64;
-    let mut cancelled = false;
 
     for chunk in files.chunks(chunk_size) {
-        if CANCEL.load(Ordering::Relaxed) {
-            cancelled = true;
-            break;
-        }
-
         let pieces: Vec<Piece> = chunk
             .par_iter()
             .map(|path| {
@@ -215,7 +207,7 @@ fn scan(
         unreadable,
         unreachable,
         scanned,
-        cancelled,
+        cancelled: false,
         formats: None,
     });
     Ok(())

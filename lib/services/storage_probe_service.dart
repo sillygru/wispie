@@ -1,6 +1,5 @@
 import 'dart:isolate';
 
-import '../domain/services/media_formats.dart';
 import '../domain/services/native_accel.dart';
 
 /// Outcome of probing one music folder before a full scan.
@@ -25,25 +24,8 @@ class FolderProbe {
     this.readError,
   });
 
-  bool get fullyReadable =>
-      listed &&
-      filesFound > 0 &&
-      filesSampled > 0 &&
-      filesReadable == filesSampled;
-
   bool get nothingReadable =>
       listed && filesFound > 0 && filesSampled > 0 && filesReadable == 0;
-
-  Map<String, String> toMap() => {
-        'path': path,
-        'exists': folderExists.toString(),
-        'listed': listed.toString(),
-        if (listError != null) 'listError': listError!,
-        'filesFound': filesFound.toString(),
-        'sampled': filesSampled.toString(),
-        'readable': filesReadable.toString(),
-        if (readError != null) 'readError': readError!,
-      };
 }
 
 /// Lightweight pre-scan check: can we list this folder and actually read bytes
@@ -52,11 +34,6 @@ class FolderProbe {
 ///
 /// The walk runs in the native core; this only maps its reply.
 class StorageProbeService {
-  /// Same list the scanner indexes by, so a folder cannot probe clean and then
-  /// scan empty (or the reverse).
-  static bool isSupportedMediaPath(String path) =>
-      MediaFormats.isSupportedPath(path);
-
   Future<FolderProbe> probeFolder(String path) async {
     // Off the UI isolate: the walk and the sample reads are blocking file I/O.
     final reply = await Isolate.run(() => NativeAccel.storageProbe(path));

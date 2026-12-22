@@ -88,8 +88,6 @@ class AppToasts {
   void dismiss(AppToast toast) {
     if (identical(current.value, toast)) current.value = null;
   }
-
-  void clear() => current.value = null;
 }
 
 /// The popup at the top of the window, shared by every floating message:

@@ -30,8 +30,6 @@ class LingvaTranslateService {
 
   LingvaTranslateService({List<String>? hosts}) : hosts = hosts ?? defaultHosts;
 
-  String get host => hosts.first;
-
   static bool lyricsNeedTranslation(String lyrics, String targetLang) =>
       runCoreCommand('translation', {
         'op': 'lyrics_need_translation',

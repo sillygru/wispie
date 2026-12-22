@@ -949,24 +949,21 @@ class _DockMiniBarState extends ConsumerState<_DockMiniBar>
                             : context.l10n.songListPlay,
                         child: Pressable(
                           onTap: manager.togglePlayPause,
-                          child: TransportHero(
-                            tag: TransportHero.play,
-                            child: PlayerMorphAnchor(
-                              slot: PlayerMorphSlot.play,
-                              surface: PlayerMorphSurface.bar,
-                              child: Container(
-                                width: 40,
-                                height: 40,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: accent,
-                                  shape: BoxShape.circle,
-                                ),
-                                child: PlayPauseMorphIcon(
-                                  playing: playing,
-                                  size: 20,
-                                  color: AppTokens.onAccent(accent),
-                                ),
+                          child: PlayerMorphAnchor(
+                            slot: PlayerMorphSlot.play,
+                            surface: PlayerMorphSurface.bar,
+                            child: Container(
+                              width: 40,
+                              height: 40,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: accent,
+                                shape: BoxShape.circle,
+                              ),
+                              child: PlayPauseMorphIcon(
+                                playing: playing,
+                                size: 20,
+                                color: AppTokens.onAccent(accent),
                               ),
                             ),
                           ),
@@ -981,18 +978,15 @@ class _DockMiniBarState extends ConsumerState<_DockMiniBar>
                           TrackSwipeSwitcher.hint(1);
                           player.seekToNext();
                         },
-                        child: const TransportHero(
-                          tag: TransportHero.next,
-                          child: PlayerMorphAnchor(
-                            slot: PlayerMorphSlot.skipNext,
-                            surface: PlayerMorphSurface.bar,
-                            child: Padding(
-                              padding: EdgeInsets.all(AppTokens.s2),
-                              child: AppIcon(
-                                AppIcons.skipNext,
-                                size: 22,
-                                color: Colors.white,
-                              ),
+                        child: const PlayerMorphAnchor(
+                          slot: PlayerMorphSlot.skipNext,
+                          surface: PlayerMorphSurface.bar,
+                          child: Padding(
+                            padding: EdgeInsets.all(AppTokens.s2),
+                            child: AppIcon(
+                              AppIcons.skipNext,
+                              size: 22,
+                              color: Colors.white,
                             ),
                           ),
                         ),

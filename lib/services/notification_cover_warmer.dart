@@ -79,24 +79,6 @@ class NotificationCoverWarmer {
     _schedule();
   }
 
-  @visibleForTesting
-  int get pendingCount => _pending.length;
-
-  @visibleForTesting
-  bool get isRunning => _running;
-
-  @visibleForTesting
-  int get backgroundProcessedCount => _backgroundProcessed;
-
-  @visibleForTesting
-  void resetForTest() {
-    _pending = const [];
-    _done.clear();
-    _foreground = true;
-    _pauseDepth = 0;
-    _backgroundProcessed = 0;
-  }
-
   void _schedule() {
     if (_running || _pending.isEmpty || !_canWorkNow) return;
     _running = true;

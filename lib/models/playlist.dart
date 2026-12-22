@@ -17,21 +17,6 @@ class Playlist {
     required this.songs,
   });
 
-  factory Playlist.fromJson(Map<String, dynamic> json) {
-    return Playlist(
-      id: json['id'] as String,
-      name: json['name'] as String,
-      description: json['description'] as String?,
-      isRecommendation: (json['is_recommendation'] as int? ?? 0) == 1,
-      createdAt: (json['created_at'] as num).toDouble(),
-      updatedAt: (json['updated_at'] as num).toDouble(),
-      songs: (json['songs'] as List<dynamic>?)
-              ?.map((e) => PlaylistSong.fromJson(e as Map<String, dynamic>))
-              .toList() ??
-          [],
-    );
-  }
-
   Map<String, dynamic> toJson() {
     return {
       'id': id,

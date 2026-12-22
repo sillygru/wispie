@@ -10,21 +10,6 @@ import 'native_accel.dart';
 class LyricsProsodicEstimator {
   const LyricsProsodicEstimator._();
 
-  static List<RichLyricWord> estimateLineWords(
-    String text,
-    Duration lineStart,
-    Duration lineEnd, {
-    double songCps = 13.5,
-  }) =>
-      estimateLinesWords([
-        (
-          text: text,
-          start: lineStart,
-          end: lineEnd,
-          songCps: songCps,
-        ),
-      ]).first;
-
   /// Every timed line in one call, so a whole sheet costs one crossing.
   static List<List<RichLyricWord>> estimateLinesWords(
     List<({String text, Duration start, Duration end, double songCps})> lines,

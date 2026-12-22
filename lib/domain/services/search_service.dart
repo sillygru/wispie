@@ -139,26 +139,6 @@ class SearchService {
 
   static const int _fuzzyTopUpBelow = 12;
 
-  /// Groups search results by artist
-  Map<String, List<SearchResult>> groupByArtist(List<SearchResult> results) {
-    final groups = <String, List<SearchResult>>{};
-    for (final result in results) {
-      final artist = result.song.artist;
-      groups.putIfAbsent(artist, () => []).add(result);
-    }
-    return groups;
-  }
-
-  /// Groups search results by album
-  Map<String, List<SearchResult>> groupByAlbum(List<SearchResult> results) {
-    final groups = <String, List<SearchResult>>{};
-    for (final result in results) {
-      final album = result.song.album;
-      groups.putIfAbsent(album, () => []).add(result);
-    }
-    return groups;
-  }
-
   /// Rebuilds the search index from a list of songs
   ///
   /// This should be called during library scanning
@@ -235,16 +215,6 @@ class SearchService {
     await _indexRepository.removeSong(filename);
   }
 
-  /// Moves index rows onto new filenames, keeping their indexed content.
-  ///
-  /// Preferred over removeSong + updateSong for a batch: the row already holds
-  /// everything worth indexing, and re-upserting it under a new key would
-  /// re-extract lyrics from disk for no reason.
-  Future<void> renameFiles(List<({String from, String to})> renames) async {
-    await init();
-    await _indexRepository.renameFiles(renames);
-  }
-
   /// Clears the search index.
   ///
   /// The streamed-set memo is dropped with it, so the next search re-indexes the
@@ -267,17 +237,6 @@ class SearchService {
       lastUpdated: stats.lastUpdated,
     );
   }
-
-  /// Disposes of transient service resources
-  Future<void> dispose() async {
-    _initFuture = null;
-  }
-
-  /// Explicitly closes the underlying database connection
-  Future<void> closeRepository() async {
-    await _indexRepository.close();
-    _initFuture = null;
-  }
 }
 
 /// Statistics about the search index
@@ -293,13 +252,4 @@ class SearchIndexStats {
     required this.totalLyricsChars,
     this.lastUpdated,
   });
-
-  factory SearchIndexStats.empty() {
-    return const SearchIndexStats(
-      totalEntries: 0,
-      entriesWithLyrics: 0,
-      totalLyricsChars: 0,
-      lastUpdated: null,
-    );
-  }
 }

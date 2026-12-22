@@ -1,32 +1,19 @@
-import 'dart:async';
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:just_audio/just_audio.dart';
-import 'package:just_audio_background/just_audio_background.dart';
-import 'package:video_player/video_player.dart';
 
-import '../../domain/services/video_sync_policy.dart';
 import '../../models/song.dart';
-import '../../providers/providers.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/audio_player_manager.dart';
-import '../../services/display_refresh_service.dart';
-import '../../services/power_state_service.dart';
-import '../../services/screen_wake_lock_service.dart';
-import '../../theme/app_theme.dart';
 import '../components/player_segmented_pill.dart';
 import '../components/pressable.dart';
 import '../components/favorite_heart_button.dart';
 import '../components/song_actions.dart';
 import '../components/track_swipe_switcher.dart';
-import '../components/transport_controls.dart';
 import '../motion/frozen_pane.dart';
 import '../motion/motion.dart';
 import '../player_panel/player_morph.dart';
@@ -35,20 +22,19 @@ import '../tokens/player_tokens.dart';
 import '../../l10n/l10n.dart';
 import '../utils/wide_layout.dart';
 import '../widgets/album_art_image.dart';
-import '../components/track_progress_bar.dart';
 import '../widgets/beat_particle_field.dart';
 import '../widgets/blurred_background.dart';
 import '../widgets/blurred_cover_raster.dart';
 import '../widgets/smooth_color_builder.dart';
 import '../widgets/clickable_artist_text.dart';
 import '../widgets/now_playing_lyric_peek.dart';
-import '../widgets/player_motion.dart';
 import '../widgets/shrink_then_wrap_text.dart';
 import '../widgets/song_options_menu.dart';
-import '../motion/player_motion_ensemble.dart';
 import '../screens/player/lyrics_pane.dart';
 import '../screens/player/queue_pane.dart';
-import '../screens/unified_player_screen.dart' show PlayerPane;
+import '../screens/player/player_shell_state.dart';
+import '../screens/player/transport_dock.dart';
+import '../screens/player/video_surface.dart';
 import 'cover_blur_background.dart';
 import 'cover_gradient_palette.dart';
 import 'glass_chrome.dart';
@@ -56,16 +42,12 @@ import 'glass_chrome.dart';
 /// Single kill-switch for the full-bleed particle layer.
 const bool kFullBleedParticlesEnabled = true;
 
-/// Full-bleed cover player. Owns its own shell lifecycle so the legacy
-/// [UnifiedPlayerScreen] stays byte-identical when the toggle is off.
-class FullBleedPlayerScreen extends ConsumerStatefulWidget {
-  final PlayerPane initialPane;
-  final bool queueShowsHistory;
-
+/// Full-bleed cover player: the same panes, laid out around the artwork.
+class FullBleedPlayerScreen extends PlayerShell {
   const FullBleedPlayerScreen({
     super.key,
-    this.initialPane = PlayerPane.player,
-    this.queueShowsHistory = false,
+    super.initialPane = PlayerPane.player,
+    super.queueShowsHistory = false,
   });
 
   @override
@@ -73,435 +55,42 @@ class FullBleedPlayerScreen extends ConsumerStatefulWidget {
       _FullBleedPlayerScreenState();
 }
 
-class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
-    with
-        SingleTickerProviderStateMixin,
-        WidgetsBindingObserver,
-        RouteSettledMixin<FullBleedPlayerScreen> {
-  static const String _wakeLockReason = 'full_bleed_player_lyrics';
-
-  late final PageController _pageController;
-  late final PlayerMotionController _motion;
-  late final PlayerMotionEnsemble _ensemble;
-
-  final ValueNotifier<double> _pagePosition = ValueNotifier(0);
-  final ValueNotifier<double> _landscapePosition = ValueNotifier(0);
-  final ValueNotifier<bool> _nowPlayingVisible = ValueNotifier(false);
-  final ValueNotifier<bool> _lyricsVisible = ValueNotifier(false);
-  final ValueNotifier<bool> _queueVisible = ValueNotifier(false);
-
-  /// True while the pager carries a pane across the screen.
-  final ValueNotifier<bool> _paneMoving = ValueNotifier(false);
-
-  // Shared with the panel, which flies the artwork in from the dock's bar.
-  final GlobalKey _coverKey = PlayerCoverAnchor.panelKey;
+class _FullBleedPlayerScreenState
+    extends PlayerShellState<FullBleedPlayerScreen> {
   final GlobalKey _shellKey = GlobalKey(debugLabel: 'fullbleed shell');
 
-  late int _pane;
-  bool _wakeLockHeld = false;
-  bool _appActive = true;
-
-  /// Someone can actually see the player. It stays mounted behind a closed
-  /// panel, where everything below has to stand still.
-  bool get _active => _appActive && PlayerPanel.onScreen.value;
-
-  /// Whether the neighbouring panes are built ahead of the first swipe, which
-  /// otherwise builds a whole list on the frames that should be moving it.
-  bool _neighboursWarm = false;
-  Timer? _warmTimer;
-  static const Duration _warmDelay = Duration(milliseconds: 400);
-  late int _landscapeTab;
-  bool _showingWide = false;
-  bool _reduceMotion = false;
-
-  String? _beatMapFilename;
-  int _beatMapToken = 0;
-  StreamSubscription<String>? _beatMapSub;
-  late final AudioPlayerManager _manager;
+  @override
+  String get wakeLockReason => 'full_bleed_player_lyrics';
 
   @override
-  void initState() {
-    super.initState();
-    _pane = widget.initialPane.index;
-    _pagePosition.value = _pane.toDouble();
-    _landscapeTab = widget.initialPane == PlayerPane.queue ? 1 : 0;
-    _landscapePosition.value = _landscapeTab.toDouble();
-    _pageController = PageController(initialPage: _pane);
-    _pageController.addListener(_onPageScroll);
-    _syncPaneVisibility();
-    PlayerPanel.onScreen.addListener(_syncActive);
-    PlayerPanel.coversScreen.addListener(_warmNeighbours);
+  Color get backgroundColor => Colors.black;
 
-    WidgetsBinding.instance.addObserver(this);
-
-    _manager = ref.read(audioPlayerManagerProvider);
-    _motion = PlayerMotionController(player: _manager.player)
-      ..attach(this)
-      ..appActive = _active;
-    _ensemble = PlayerMotionEnsemble(controller: _motion);
-    _manager.currentSongNotifier.addListener(_onSongChanged);
-    _manager.playingNotifier.addListener(_syncWakeLock);
-    _manager.playingNotifier.addListener(_syncRefresh);
-    PowerStateService.instance.powerSave.addListener(_syncMotionSettings);
-    PowerStateService.instance.powerSave.addListener(_syncRefresh);
-    // A streamed track becomes decodable only once its download finishes, so
-    // its map can land long after this screen stopped waiting for one.
-    _beatMapSub = ref
-        .read(beatAnalysisServiceProvider)
-        .analyzedFilenames
-        .listen(_onBeatMapReady);
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      _syncWakeLock();
-      _syncMotionSettings();
-      _syncRefresh();
-      _onSongChanged();
-      _warmNeighbours();
-    });
-  }
-
-  @override
-  void dispose() {
-    DisplayRefreshService.instance.leavePlayer();
-    PlayerPanel.onScreen.removeListener(_syncActive);
-    PlayerPanel.coversScreen.removeListener(_warmNeighbours);
-    _warmTimer?.cancel();
-    WidgetsBinding.instance.removeObserver(this);
-    _beatMapSub?.cancel();
-    _manager.currentSongNotifier.removeListener(_onSongChanged);
-    _manager.playingNotifier.removeListener(_syncWakeLock);
-    _manager.playingNotifier.removeListener(_syncRefresh);
-    PowerStateService.instance.powerSave.removeListener(_syncMotionSettings);
-    PowerStateService.instance.powerSave.removeListener(_syncRefresh);
-    _ensemble.dispose();
-    _pageController.removeListener(_onPageScroll);
-    _pageController.dispose();
-    _pagePosition.dispose();
-    _landscapePosition.dispose();
-    _nowPlayingVisible.dispose();
-    _lyricsVisible.dispose();
-    _queueVisible.dispose();
-    _paneMoving.dispose();
-    _releaseWakeLock();
-    super.dispose();
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final bool reduceMotion = MotionPolicy.of(context).reduceMotion;
-    if (reduceMotion == _reduceMotion) return;
-    _reduceMotion = reduceMotion;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _syncMotionSettings();
-    });
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    super.didChangeAppLifecycleState(state);
-    _appActive = state == AppLifecycleState.resumed;
-    _syncActive();
-  }
-
-  /// Stops every visual and lyric listener while nobody can see the player.
-  void _syncActive() {
-    if (!mounted) return;
-    final active = _active;
-    _motion.appActive = active;
-    if (active) {
-      _syncPaneVisibility();
-      _syncRefresh();
-      _syncWakeLock();
-      if (_motion.beatMap == null) _onSongChanged();
-    } else {
-      // A swipe cut short by the app going away never reports its end.
-      _setPaneMoving(false);
-      _syncPaneVisibility();
-      DisplayRefreshService.instance.leavePlayer();
-      _releaseWakeLock();
-    }
-  }
-
-  void _warmNeighbours() {
-    if (_neighboursWarm || !PlayerPanel.coversScreen.value) return;
-    _warmTimer?.cancel();
-    _warmTimer = Timer(_warmDelay, () {
-      if (!mounted || _neighboursWarm || !PlayerPanel.coversScreen.value) {
-        return;
-      }
-      setState(() => _neighboursWarm = true);
-    });
-  }
-
-  /// Single place that maps layout state onto the visibility notifiers, so the
-  /// portrait PageView and the wide side-by-side layout cannot disagree about
-  /// whether video may decode or lyrics may sync.
-  void _syncPaneVisibility() {
-    if (!_active) {
-      _nowPlayingVisible.value = false;
-      _lyricsVisible.value = false;
-      _queueVisible.value = false;
-      return;
-    }
-    if (_showingWide) {
-      _nowPlayingVisible.value = true;
-      _lyricsVisible.value = _landscapeTab == 0;
-      _queueVisible.value = _landscapeTab == 1;
-      return;
-    }
-    // While the pager moves, a neighbour counts as visible before its edge
-    // shows, so it has caught up by the time it is drawn.
-    final page = _pagePosition.value;
-    final reach = _paneMoving.value ? 1.1 : 0.6;
-    _nowPlayingVisible.value = (page - PlayerPane.player.index).abs() <= 0.6;
-    _lyricsVisible.value = (page - PlayerPane.lyrics.index).abs() <= reach;
-    _queueVisible.value = (page - PlayerPane.queue.index).abs() <= reach;
-  }
-
-  Future<void> _onSongChanged() async {
-    if (!mounted) return;
-    final Song? song = _manager.currentSongNotifier.value;
-    if (song == null) {
-      _beatMapFilename = null;
-      _motion.beatMap = null;
-      return;
-    }
-    unawaited(
-      ref.read(userDataProvider.notifier).enrichRemoteSongMetadata(song),
-    );
-    if (song.filename == _beatMapFilename && _motion.beatMap != null) return;
-    if (!_active) {
-      // Analysing decodes the whole file. Out of sight that is wasted battery;
-      // becoming visible asks again.
-      _beatMapToken++;
-      _beatMapFilename = null;
-      _motion.beatMap = null;
-      return;
-    }
-    _beatMapFilename = song.filename;
-    final int token = ++_beatMapToken;
-    _motion.beatMap = null;
-    if (!mounted) return;
-    final service = ref.read(beatAnalysisServiceProvider);
-    final cached = await service.readCached(song.filename);
-    if (!mounted || token != _beatMapToken) return;
-    if (cached != null) {
-      _motion.beatMap = cached;
-      return;
-    }
-    // Analysis is heavy: let the sheet finish opening first.
-    await whenRouteSettled();
-    if (!mounted || token != _beatMapToken) return;
-    final analyzed = await service.analyzeSong(song);
-    if (!mounted || token != _beatMapToken) return;
-    _motion.beatMap = analyzed;
-  }
-
-  /// Picks up a map that finished analysing for the track already playing.
-  void _onBeatMapReady(String filename) {
-    if (!mounted || filename != _beatMapFilename) return;
-    unawaited(_onSongChanged());
-  }
-
-  void _syncMotionSettings() {
-    if (!mounted) return;
-    final settings = ref.read(settingsProvider);
-    _motion
-      ..powerSave = PowerStateService.instance.powerSave.value
-      ..enabled = !_reduceMotion &&
-          (settings.beatReactiveCoverEnabled ||
-              settings.beatReactiveParticlesEnabled)
-      ..coverIntensity = settings.coverMotionIntensity
-      ..particleIntensity = settings.particleMotionIntensity
-      ..coverCustomIntensity = settings.coverMotionCustomIntensity
-      ..particleCustomIntensity = settings.particleMotionCustomIntensity
-      ..latencyMs = settings.playerMotionLatencyMs;
-  }
-
-  void _setPaneMoving(bool moving) {
-    if (_paneMoving.value == moving) return;
-    _paneMoving.value = moving;
-    _motion.visualHold = moving;
-  }
-
-  /// Only the pager's own scroll: the panes scroll underneath it.
-  bool _onPagerNotification(ScrollNotification notification) {
-    if (notification.depth != 0) return false;
-    if (notification is ScrollStartNotification) {
-      _setPaneMoving(true);
-      _syncPaneVisibility();
-    } else if (notification is ScrollEndNotification) {
-      _setPaneMoving(false);
-      _syncPaneVisibility();
-    }
-    return false;
-  }
-
-  void _onPageScroll() {
-    final double? page = _pageController.page;
-    if (page == null) return;
-    final double prev = _pagePosition.value;
-    _pagePosition.value = page;
-    if (!_showingWide) _syncPaneVisibility();
-    if ((page - prev).abs() > 0.005 && _active) {
-      DisplayRefreshService.instance.boost120();
-    }
-    final int settled = page.round();
-    if (settled != _pane) {
-      _pane = settled;
-      _syncWakeLock();
-    }
-  }
-
-  void _syncRefresh() {
-    if (!mounted || !_active) return;
-    DisplayRefreshService.instance.enterPlayer(
-      powerSave: PowerStateService.instance.powerSave.value,
-    );
-  }
-
-  void _syncWakeLock() {
-    if (!mounted || !_active) return;
-    final bool playing = _manager.playingNotifier.value;
-    final bool lyricsSelected =
-        _showingWide ? _landscapeTab == 0 : _pane == PlayerPane.lyrics.index;
-    final bool wanted = lyricsSelected &&
-        ref.read(settingsProvider).keepScreenAwakeOnLyrics &&
-        playing;
-    if (wanted && !_wakeLockHeld) {
-      _wakeLockHeld = true;
-      ScreenWakeLockService.instance.acquire(_wakeLockReason);
-    } else if (!wanted && _wakeLockHeld) {
-      _releaseWakeLock();
-    }
-  }
-
-  void _releaseWakeLock() {
-    if (!_wakeLockHeld) return;
-    _wakeLockHeld = false;
-    ScreenWakeLockService.instance.release(_wakeLockReason);
-  }
-
-  void _goToPane(int index) {
-    DisplayRefreshService.instance.boost120();
-    _pageController.animateToPage(
-      index,
-      duration: PlayerTokens.dPaneSwitch,
-      curve: PlayerTokens.cPaneSwitch,
-    );
-  }
-
-  void _selectLandscapeTab(int index) {
-    if (index == _landscapeTab) return;
-    setState(() => _landscapeTab = index);
-    _landscapePosition.value = index.toDouble();
-    _syncPaneVisibility();
-    _syncWakeLock();
-  }
-
-  // The panel owns the motion; this screen only reports the finger.
-  PlayerPanelController? get _panel => PlayerPanel.controller;
-
-  void _onDismissDragStart(DragStartDetails details) =>
-      _panel?.dragStart(details);
-
-  void _onDismissDragUpdate(DragUpdateDetails details) =>
-      _panel?.dragUpdate(details);
-
-  void _onDismissDragEnd(DragEndDetails details) =>
-      _panel?.dragEnd(velocity: details.primaryVelocity ?? 0);
-
-  void _onDismissDragCancel() => _panel?.dragCancel();
-
-  @override
-  Widget build(BuildContext context) {
-    final themeState = ref.watch(themeProvider);
-    final Color accent =
-        themeState.trackColor ?? Theme.of(context).colorScheme.primary;
-
-    ref.listen(
-      settingsProvider.select((s) => s.keepScreenAwakeOnLyrics),
-      (_, __) => _syncWakeLock(),
-    );
-    ref.listen(
-      settingsProvider.select(
-        (s) => (
-          s.beatReactiveCoverEnabled,
-          s.beatReactiveParticlesEnabled,
-          s.coverMotionIntensity,
-          s.particleMotionIntensity,
-          s.coverMotionCustomIntensity,
-          s.particleMotionCustomIntensity,
-          s.playerMotionLatencyMs,
-        ),
-      ),
-      (_, __) => _syncMotionSettings(),
-    );
-
-    return Theme(
-      data: AppTheme.getPlayerTheme(themeState),
-      child: Builder(
-        builder: (context) => CallbackShortcuts(
-          bindings: {
-            const SingleActivator(LogicalKeyboardKey.escape): () =>
-                PlayerPanel.close(),
-          },
-          child: Focus(
-              autofocus: true,
-              child: Scaffold(
-                backgroundColor: Colors.black,
-                body: ValueListenableBuilder<Song?>(
-                  valueListenable:
-                      ref.watch(audioPlayerManagerProvider).currentSongNotifier,
-                  builder: (context, song, _) {
-                    if (song == null) return _buildEmptyState(context);
-                    return _buildBody(context, song, accent);
-                  },
-                ),
-              )),
-        ),
+  Widget _buildDock(Song song, Color accent) {
+    final compact = WideLayout.isCompact(context);
+    final gutter = compact ? PlayerTokens.s3 : WideLayoutGutter.of(context);
+    return PlayerTransportDock(
+      song: song,
+      accent: accent,
+      // Brighter than a disabled skip button, so these don't read as disabled.
+      idleColor: Colors.white.withValues(alpha: PlayerTokens.aSecondary),
+      padding: EdgeInsets.fromLTRB(
+        gutter,
+        PlayerTokens.s2,
+        gutter,
+        (compact ? PlayerTokens.s4 : PlayerTokens.s6) +
+            MediaQuery.paddingOf(context).bottom,
       ),
     );
   }
 
-  Widget _buildEmptyState(BuildContext context) {
-    return Container(
-      color: Theme.of(context).scaffoldBackgroundColor,
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.music_note_rounded,
-              size: 48,
-              color: Colors.white.withValues(alpha: PlayerTokens.aTertiary),
-            ),
-            const SizedBox(height: PlayerTokens.s3),
-            Text(context.l10n.playerNothingPlaying,
-                style: PlayerTokens.paneTitle(context)),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBody(BuildContext context, Song song, Color accent) {
+  @override
+  Widget buildBody(BuildContext context, Song song, Color accent) {
     final bool particlesAllowed = kFullBleedParticlesEnabled &&
-        !_reduceMotion &&
+        !reduceMotion &&
         ref.watch(
             settingsProvider.select((s) => s.beatReactiveParticlesEnabled));
     final bool isWide = WideLayout.isWide(context);
-    if (isWide != _showingWide) {
-      _showingWide = isWide;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          _syncPaneVisibility();
-          _syncWakeLock();
-        }
-      });
-    }
+    syncLayout(isWide: isWide);
     final bool isNeutral = ref.watch(
       themeProvider.select((t) => t.isTrackNeutral),
     );
@@ -529,11 +118,11 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
                 child: _LyricsBackdrop(
                   song: song,
                   accent: accent,
-                  position: _pagePosition,
-                  playing: _manager.playingNotifier,
-                  allowSpin: !_reduceMotion,
-                  visible: _lyricsVisible,
-                  moving: _paneMoving,
+                  position: pagePosition,
+                  playing: manager.playingNotifier,
+                  allowSpin: !reduceMotion,
+                  visible: lyricsVisible,
+                  moving: paneMoving,
                 ),
               ),
             if (particlesAllowed)
@@ -547,7 +136,7 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
                     child: Opacity(
                       opacity: 0.55,
                       child: BeatParticleField(
-                        controller: _motion,
+                        controller: motion,
                         accent: accent,
                       ),
                     ),
@@ -586,64 +175,63 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
             children: [
               Expanded(
                 child: NotificationListener<ScrollNotification>(
-                    onNotification: _onPagerNotification,
+                    onNotification: onPagerNotification,
                     child: PageView(
-                      controller: _pageController,
-                      allowImplicitScrolling: _neighboursWarm,
+                      controller: pageController,
+                      allowImplicitScrolling: neighboursWarm,
                       // Tracks mode hands swipes to the cover; panes move by pill.
                       physics: swipePanes
                           ? const ClampingScrollPhysics()
                           : const NeverScrollableScrollPhysics(),
                       children: [
                         _PaneTransition(
-                          position: _pagePosition,
+                          position: pagePosition,
                           index: 0,
                           child: FrozenPane(
-                            moving: _paneMoving,
-                            visible: _lyricsVisible,
+                            moving: paneMoving,
+                            visible: lyricsVisible,
                             snapshot: true,
                             child: Padding(
                               padding: EdgeInsets.only(top: chromeHeight),
                               child: LyricsPane(
                                 song: song,
                                 accent: accent,
-                                paneVisible: _lyricsVisible,
+                                paneVisible: lyricsVisible,
                               ),
                             ),
                           ),
                         ),
                         _PaneTransition(
-                          position: _pagePosition,
+                          position: pagePosition,
                           index: 1,
                           child: FrozenPane(
-                              moving: _paneMoving,
+                              moving: paneMoving,
                               // Not gated on visibility: a track change on another
                               // pane must finish its cover animation.
                               child: GestureDetector(
                                 behavior: HitTestBehavior.translucent,
                                 dragStartBehavior: DragStartBehavior.down,
-                                onVerticalDragStart: _onDismissDragStart,
-                                onVerticalDragUpdate: _onDismissDragUpdate,
-                                onVerticalDragEnd: _onDismissDragEnd,
-                                onVerticalDragCancel: _onDismissDragCancel,
+                                onVerticalDragStart: onDismissDragStart,
+                                onVerticalDragUpdate: onDismissDragUpdate,
+                                onVerticalDragEnd: onDismissDragEnd,
+                                onVerticalDragCancel: onDismissDragCancel,
                                 child: _FullBleedPlayerPane(
                                   song: song,
                                   accent: accent,
-                                  coverHeight: coverH,
-                                  coverKey: _coverKey,
-                                  paneVisible: _nowPlayingVisible,
-                                  audioManager: _manager,
-                                  pagePosition: _pagePosition,
-                                  paneMoving: _paneMoving,
+                                  coverKey: coverKey,
+                                  paneVisible: nowPlayingVisible,
+                                  audioManager: manager,
+                                  pagePosition: pagePosition,
+                                  paneMoving: paneMoving,
                                 ),
                               )),
                         ),
                         _PaneTransition(
-                          position: _pagePosition,
+                          position: pagePosition,
                           index: 2,
                           child: FrozenPane(
-                            moving: _paneMoving,
-                            visible: _queueVisible,
+                            moving: paneMoving,
+                            visible: queueVisible,
                             snapshot: true,
                             child: Padding(
                               padding: EdgeInsets.only(top: chromeHeight),
@@ -657,7 +245,7 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
                       ],
                     )),
               ),
-              _FullBleedTransportDock(song: song, accent: accent),
+              _buildDock(song, accent),
             ],
           ),
         ),
@@ -704,8 +292,8 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
                     context.l10n.playerPanePlayer,
                     context.l10n.playerPaneQueue,
                   ],
-                  position: _pagePosition,
-                  onSelected: _goToPane,
+                  position: pagePosition,
+                  onSelected: goToPane,
                   accent: accent,
                   overCover: true,
                 ),
@@ -744,14 +332,13 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
                           builder: (context, box) => _FullBleedPlayerPane(
                             song: song,
                             accent: accent,
-                            coverHeight: box.maxHeight * 0.62,
-                            coverKey: _coverKey,
-                            paneVisible: _nowPlayingVisible,
-                            audioManager: _manager,
+                            coverKey: coverKey,
+                            paneVisible: nowPlayingVisible,
+                            audioManager: manager,
                           ),
                         ),
                       ),
-                      _FullBleedTransportDock(song: song, accent: accent),
+                      _buildDock(song, accent),
                     ],
                   ),
                 ),
@@ -774,8 +361,8 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
                                 context.l10n.settingsPageLyricsTitle,
                                 context.l10n.playerPaneQueue,
                               ],
-                              position: _landscapePosition,
-                              onSelected: _selectLandscapeTab,
+                              position: landscapePosition,
+                              onSelected: selectLandscapeTab,
                               accent: accent,
                             ),
                           ),
@@ -792,20 +379,20 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
                                 horizontal: PlayerTokens.s4,
                               ),
                               child: IndexedStack(
-                                index: _landscapeTab,
+                                index: landscapeTab,
                                 children: [
                                   FrozenPane(
-                                    moving: _paneMoving,
-                                    visible: _lyricsVisible,
+                                    moving: paneMoving,
+                                    visible: lyricsVisible,
                                     child: LyricsPane(
                                       song: song,
                                       accent: accent,
-                                      paneVisible: _lyricsVisible,
+                                      paneVisible: lyricsVisible,
                                     ),
                                   ),
                                   FrozenPane(
-                                    moving: _paneMoving,
-                                    visible: _queueVisible,
+                                    moving: paneMoving,
+                                    visible: queueVisible,
                                     child: QueuePane(
                                       accent: accent,
                                       initialShowHistory:
@@ -858,10 +445,10 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
         // taps through to it.
         behavior: wide ? HitTestBehavior.deferToChild : HitTestBehavior.opaque,
         dragStartBehavior: DragStartBehavior.down,
-        onVerticalDragStart: wide ? null : _onDismissDragStart,
-        onVerticalDragUpdate: wide ? null : _onDismissDragUpdate,
-        onVerticalDragEnd: wide ? null : _onDismissDragEnd,
-        onVerticalDragCancel: wide ? null : _onDismissDragCancel,
+        onVerticalDragStart: wide ? null : onDismissDragStart,
+        onVerticalDragUpdate: wide ? null : onDismissDragUpdate,
+        onVerticalDragEnd: wide ? null : onDismissDragEnd,
+        onVerticalDragCancel: wide ? null : onDismissDragCancel,
         child: Stack(
           children: [
             // The narrow layout lays its own eased scrim under the whole chrome
@@ -935,7 +522,6 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
 class _FullBleedPlayerPane extends ConsumerWidget {
   final Song song;
   final Color accent;
-  final double coverHeight;
   final GlobalKey coverKey;
   final ValueListenable<bool> paneVisible;
   final AudioPlayerManager audioManager;
@@ -951,7 +537,6 @@ class _FullBleedPlayerPane extends ConsumerWidget {
   const _FullBleedPlayerPane({
     required this.song,
     required this.accent,
-    required this.coverHeight,
     required this.coverKey,
     required this.paneVisible,
     required this.audioManager,
@@ -1000,7 +585,7 @@ class _FullBleedPlayerPane extends ConsumerWidget {
                 const SizedBox(height: PlayerTokens.s1),
                 if (song.hasVideo)
                   Center(
-                    child: _FullBleedVideoToggle(
+                    child: VideoModeToggle(
                       accent: accent,
                       audioManager: audioManager,
                     ),
@@ -1118,11 +703,11 @@ class _FullBleedPlayerPane extends ConsumerWidget {
           return SizedBox(
             width: double.infinity,
             height: height,
-            child: _FullBleedVideoSurface(
+            child: PlayerVideoSurface(
               song: song,
               audioManager: audioManager,
               paneVisible: paneVisible,
-              placeholderHeight: height,
+              frameBuilder: _frameVideo,
             ),
           );
         }
@@ -1157,6 +742,21 @@ class _FullBleedPlayerPane extends ConsumerWidget {
           ),
         );
       },
+    );
+  }
+
+  /// Video fills the cover's box edge to edge, cropping like the artwork does.
+  static Widget _frameVideo(Widget child, double? aspectRatio) {
+    if (aspectRatio == null) {
+      return ColoredBox(
+        color: Colors.black.withValues(alpha: 0.55),
+        child: Center(child: child),
+      );
+    }
+    return FittedBox(
+      fit: BoxFit.cover,
+      clipBehavior: Clip.hardEdge,
+      child: SizedBox(width: aspectRatio * 240, height: 240, child: child),
     );
   }
 
@@ -1519,460 +1119,6 @@ class _FullBleedInfoBlock extends ConsumerWidget {
             inactiveColor:
                 Colors.white.withValues(alpha: PlayerTokens.aSecondary),
           ),
-        ),
-      ],
-    );
-  }
-}
-
-class _FullBleedVideoToggle extends StatelessWidget {
-  final Color accent;
-  final AudioPlayerManager audioManager;
-
-  const _FullBleedVideoToggle(
-      {required this.accent, required this.audioManager});
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<PlaybackMediaMode>(
-      valueListenable: audioManager.effectiveMediaModeNotifier,
-      builder: (context, mode, _) {
-        final bool isVideo = mode == PlaybackMediaMode.video;
-        return TextButton.icon(
-          onPressed: () {
-            MotionHaptics.selection();
-            audioManager.setPreferredMediaMode(
-              isVideo ? PlaybackMediaMode.audio : PlaybackMediaMode.video,
-            );
-          },
-          icon: Icon(
-            isVideo ? Icons.album_rounded : Icons.movie_outlined,
-            size: 18,
-          ),
-          label: Text(
-            isVideo
-                ? context.l10n.playerShowArtwork
-                : context.l10n.playerShowVideo,
-          ),
-          style: TextButton.styleFrom(
-            foregroundColor: isVideo ? accent : Colors.white70,
-            padding: const EdgeInsets.symmetric(
-              horizontal: PlayerTokens.s4,
-              vertical: PlayerTokens.s2,
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _FullBleedVideoSurface extends StatefulWidget {
-  final Song song;
-  final AudioPlayerManager audioManager;
-  final ValueListenable<bool> paneVisible;
-  final double placeholderHeight;
-
-  const _FullBleedVideoSurface({
-    required this.song,
-    required this.audioManager,
-    required this.paneVisible,
-    required this.placeholderHeight,
-  });
-
-  @override
-  State<_FullBleedVideoSurface> createState() => _FullBleedVideoSurfaceState();
-}
-
-class _FullBleedVideoSurfaceState extends State<_FullBleedVideoSurface>
-    with WidgetsBindingObserver {
-  static const Duration _syncInterval = Duration(seconds: 1);
-
-  VideoPlayerController? _controller;
-  Timer? _syncTimer;
-  StreamSubscription<PlayerState>? _stateSub;
-  bool _initialized = false;
-  Object? _error;
-  double _aspectRatio = 1;
-  bool _appResumed = true;
-  bool _visible = true;
-  bool _seeking = false;
-  final Stopwatch _sinceLastSeek = Stopwatch();
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addObserver(this);
-    _appResumed = WidgetsBinding.instance.lifecycleState == null ||
-        WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-    _visible = widget.paneVisible.value;
-    widget.paneVisible.addListener(_onPaneVisibilityChanged);
-    _setUp();
-  }
-
-  @override
-  void didUpdateWidget(_FullBleedVideoSurface oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.paneVisible != widget.paneVisible) {
-      oldWidget.paneVisible.removeListener(_onPaneVisibilityChanged);
-      widget.paneVisible.addListener(_onPaneVisibilityChanged);
-    }
-    if (oldWidget.song.filename != widget.song.filename) {
-      _tearDown();
-      _setUp();
-    }
-  }
-
-  @override
-  void dispose() {
-    widget.paneVisible.removeListener(_onPaneVisibilityChanged);
-    WidgetsBinding.instance.removeObserver(this);
-    _tearDown();
-    super.dispose();
-  }
-
-  @override
-  void didChangeAppLifecycleState(AppLifecycleState state) {
-    super.didChangeAppLifecycleState(state);
-    final bool resumed = state == AppLifecycleState.resumed;
-    if (resumed == _appResumed) return;
-    _appResumed = resumed;
-    _applyPlayState(resync: resumed);
-  }
-
-  void _onPaneVisibilityChanged() {
-    final bool visible = widget.paneVisible.value;
-    if (visible == _visible) return;
-    _visible = visible;
-    _applyPlayState(resync: visible);
-  }
-
-  String? _resolveVideoPath() {
-    final tag = widget.audioManager.player.sequenceState.currentSource?.tag;
-    if (tag is MediaItem) {
-      final Object? path = tag.extras?['videoPath'];
-      if (path is String && path.isNotEmpty) return path;
-    }
-    return widget.song.hasVideo ? widget.song.url : null;
-  }
-
-  Future<void> _setUp() async {
-    if (Platform.isLinux || Platform.isWindows) return;
-    final String? path = _resolveVideoPath();
-    if (path == null) return;
-    final controller = VideoPlayerController.file(
-      File(path),
-      videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
-    );
-    _controller = controller;
-    try {
-      await controller.initialize();
-      await controller.setVolume(0);
-    } catch (e) {
-      if (mounted) setState(() => _error = e);
-      return;
-    }
-    if (!mounted || _controller != controller) {
-      await controller.dispose();
-      return;
-    }
-    final player = widget.audioManager.player;
-    await controller.seekTo(player.position);
-    _sinceLastSeek
-      ..reset()
-      ..start();
-    _stateSub = player.playerStateStream.listen((_) {
-      if (_controller != controller) return;
-      _applyPlayState();
-    });
-    await _applyPlayState();
-    if (mounted) {
-      setState(() {
-        _aspectRatio = videoDisplayAspectRatio(
-          controller.value.aspectRatio,
-          controller.value.rotationCorrection,
-        );
-        _initialized = true;
-      });
-    }
-  }
-
-  Future<void> _applyPlayState({bool resync = false}) async {
-    final VideoPlayerController? controller = _controller;
-    if (controller == null || !controller.value.isInitialized) return;
-    _syncSyncTimer();
-    final player = widget.audioManager.player;
-    final bool shouldPlay = player.playing && _appResumed && _visible;
-    if (!shouldPlay) {
-      if (controller.value.isPlaying) await controller.pause();
-      return;
-    }
-    if (resync) await _seekTo(player.position);
-    if (_controller != controller) return;
-    if (!controller.value.isPlaying) await controller.play();
-  }
-
-  void _syncSyncTimer() {
-    final bool wanted = _controller != null && _appResumed && _visible;
-    if (wanted == (_syncTimer != null)) return;
-    if (wanted) {
-      _syncTimer = Timer.periodic(_syncInterval, (_) => _syncToAudio());
-    } else {
-      _syncTimer?.cancel();
-      _syncTimer = null;
-    }
-  }
-
-  Future<void> _syncToAudio() async {
-    final VideoPlayerController? controller = _controller;
-    if (controller == null || !controller.value.isInitialized) return;
-    if (!_appResumed || !_visible) return;
-    final player = widget.audioManager.player;
-    final VideoSyncAction action = resolveVideoSync(
-      audioPosition: player.position,
-      videoPosition: controller.value.position,
-      audioPlaying: player.playing,
-      videoBuffering: controller.value.isBuffering,
-      seekInFlight: _seeking,
-      msSinceLastSeek: _sinceLastSeek.isRunning
-          ? _sinceLastSeek.elapsedMilliseconds.toDouble()
-          : double.infinity,
-    );
-    if (action == VideoSyncAction.none) return;
-    await _seekTo(player.position);
-  }
-
-  Future<void> _seekTo(Duration position) async {
-    final VideoPlayerController? controller = _controller;
-    if (controller == null || _seeking) return;
-    _seeking = true;
-    try {
-      await controller.seekTo(position);
-    } catch (_) {
-      // A seek landing after disposal is not surfaced.
-    } finally {
-      _seeking = false;
-      _sinceLastSeek
-        ..reset()
-        ..start();
-    }
-  }
-
-  void _tearDown() {
-    _syncTimer?.cancel();
-    _syncTimer = null;
-    _stateSub?.cancel();
-    _stateSub = null;
-    _controller?.dispose();
-    _controller = null;
-    _initialized = false;
-    _seeking = false;
-    _sinceLastSeek.stop();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final VideoPlayerController? controller = _controller;
-    if (_error != null || (controller == null && _resolveVideoPath() == null)) {
-      return SizedBox(
-        width: double.infinity,
-        height: widget.placeholderHeight,
-        child: Container(
-          color: Colors.black.withValues(alpha: 0.55),
-          child: const Center(child: Icon(Icons.videocam_off_rounded)),
-        ),
-      );
-    }
-    if (!_initialized || controller == null) {
-      return SizedBox(
-        width: double.infinity,
-        height: widget.placeholderHeight,
-        child: Container(
-          color: Colors.black.withValues(alpha: 0.55),
-          child: const Center(
-            child: SizedBox(
-              width: 26,
-              height: 26,
-              child: CircularProgressIndicator(strokeWidth: 2.4),
-            ),
-          ),
-        ),
-      );
-    }
-    return RepaintBoundary(
-      child: SizedBox(
-        width: double.infinity,
-        height: widget.placeholderHeight,
-        child: FittedBox(
-          fit: BoxFit.cover,
-          clipBehavior: Clip.hardEdge,
-          child: SizedBox(
-            width: _aspectRatio * 240,
-            height: 240,
-            child: AspectRatio(
-              aspectRatio: _aspectRatio,
-              child: VideoPlayer(controller),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Pinned transport copied from the legacy shell so the seek bar, time labels
-/// and control row stay identical in content and style.
-class _FullBleedTransportDock extends ConsumerWidget {
-  final Song song;
-  final Color accent;
-
-  const _FullBleedTransportDock({required this.song, required this.accent});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final AudioPlayerManager audioManager =
-        ref.watch(audioPlayerManagerProvider);
-    final AudioPlayer player = audioManager.player;
-    final bool compact = WideLayout.isCompact(context);
-    final double bottomSafe = MediaQuery.paddingOf(context).bottom;
-    final double bottomPad =
-        (compact ? PlayerTokens.s4 : PlayerTokens.s6) + bottomSafe;
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        compact ? PlayerTokens.s3 : WideLayoutGutter.of(context),
-        PlayerTokens.s2,
-        compact ? PlayerTokens.s3 : WideLayoutGutter.of(context),
-        bottomPad,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          RepaintBoundary(
-            child: StreamBuilder<Duration?>(
-              stream: player.durationStream,
-              initialData: player.duration,
-              builder: (context, snapshot) {
-                final Duration total =
-                    snapshot.data ?? song.duration ?? Duration.zero;
-                return TrackProgressBar(
-                  song: song,
-                  total: total,
-                  player: player,
-                );
-              },
-            ),
-          ),
-          const SizedBox(height: PlayerTokens.s1),
-          _FullBleedControls(
-              audioManager: audioManager,
-              player: player,
-              accent: accent,
-              song: song),
-        ],
-      ),
-    );
-  }
-}
-
-class _FullBleedControls extends StatelessWidget {
-  final AudioPlayerManager audioManager;
-  final AudioPlayer player;
-  final Color accent;
-  final Song song;
-
-  const _FullBleedControls({
-    required this.audioManager,
-    required this.player,
-    required this.accent,
-    required this.song,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<LoopMode>(
-      stream: player.loopModeStream,
-      initialData: player.loopMode,
-      builder: (context, loopSnapshot) {
-        return StreamBuilder<SequenceState?>(
-          stream: player.sequenceStateStream,
-          builder: (context, _) => _FullBleedControlRow(
-            audioManager: audioManager,
-            player: player,
-            loopMode: loopSnapshot.data ?? LoopMode.off,
-            accent: accent,
-            song: song,
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _FullBleedControlRow extends StatelessWidget {
-  final AudioPlayerManager audioManager;
-  final AudioPlayer player;
-  final LoopMode loopMode;
-  final Color accent;
-  final Song song;
-
-  const _FullBleedControlRow({
-    required this.audioManager,
-    required this.player,
-    required this.loopMode,
-    required this.accent,
-    required this.song,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final bool canSkipPrevious = player.hasPrevious;
-    final bool canSkipNext = player.hasNext;
-    final Color disabled =
-        Colors.white.withValues(alpha: PlayerTokens.aTertiary);
-    // Tappable-but-inactive controls (repeat off, share) get the secondary
-    // alpha so they don't read as disabled next to prev/next.
-    final Color idle = Colors.white.withValues(alpha: PlayerTokens.aSecondary);
-    final bool compact = WideLayout.isCompact(context);
-    final double skipSize =
-        compact ? PlayerTokens.skipIconSizeCompact : PlayerTokens.skipIconSize;
-    final double playSize = compact
-        ? PlayerTokens.playControlSizeCompact
-        : PlayerTokens.playControlSize;
-
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-      children: [
-        RepeatToggleButton(
-          loopMode: loopMode,
-          accent: accent,
-          idleColor: idle,
-          onChanged: player.setLoopMode,
-        ),
-        SkipButton(
-          icon: Icons.skip_previous_rounded,
-          size: skipSize,
-          color: canSkipPrevious ? Colors.white : disabled,
-          direction: -1,
-          onTap: canSkipPrevious ? player.seekToPrevious : null,
-        ),
-        PlayPauseDisc(
-          audioManager: audioManager,
-          accent: accent,
-          size: playSize,
-        ),
-        NextFastForwardButton(
-          audioManager: audioManager,
-          canSkipNext: canSkipNext,
-          size: skipSize,
-          color: Colors.white,
-          disabledColor: disabled,
-          accent: accent,
-        ),
-        HopIconButton(
-          icon: Icons.ios_share_rounded,
-          color: idle,
-          tooltip: context.l10n.songMenuShare,
-          onPressed: () => songActionShare(context, song),
         ),
       ],
     );

@@ -10,7 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../domain/models/rich_lyrics.dart';
 import '../../../l10n/l10n.dart';
 import '../../../domain/services/lyrics_activity.dart';
-import '../../../domain/services/lyrics_session.dart';
+import '../../../domain/services/lyrics_translator.dart';
 import '../../../domain/services/lyrics_timing_offset.dart';
 import '../../../models/song.dart';
 import '../../../providers/providers.dart';
@@ -471,7 +471,7 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
   Duration _sampleElapsed = Duration.zero;
 
   final Map<int, GlobalKey> _lineKeys = {};
-  final LyricsSession _lyricsSession = LyricsSession();
+  final LyricsTranslator _translator = LyricsTranslator();
   final LrclibService _lrclibService = LrclibService();
 
   List<LyricLine>? _lyrics;
@@ -840,14 +840,6 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
     });
     _rebuildTimings();
 
-    _lyricsSession.load(
-      filename: filename,
-      content: content,
-      duration: widget.song.duration,
-      song: widget.song,
-      parsedLyrics: parsed,
-    );
-
     final chosenSync = choice?.richSync;
     if (choice == null) {
       unawaited(_loadRichSync(song, generation, parsed));
@@ -1156,6 +1148,7 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
       );
     }
     if (cached == null ||
+        cached == '[SAME_LANG]' ||
         cached.trim().isEmpty ||
         cached.trim() == content.trim()) {
       if (cached != null && cached.trim() == content.trim()) {
@@ -1193,59 +1186,27 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
     final content = _rawLyricsContent;
     if (content == null || content.trim().isEmpty) return;
 
-    final cached = await DatabaseService.instance.getTranslatedLyrics(
-      filename,
-      targetLang,
-      sourceContent: content,
-    );
-    if (!mounted || _loadedFilename != filename) return;
-
-    if (cached == '[SAME_LANG]') {
-      if (!LingvaTranslateService.lyricsNeedTranslation(content, targetLang)) {
-        if (!mounted) return;
-        setState(() {
-          _translatedLyrics = null;
-          _hasCachedTranslation = false;
-          _isSameLanguage = true;
-        });
-        return;
-      }
-      await DatabaseService.instance.deleteTranslatedLyrics(
-        filename,
-        targetLang,
-      );
-    }
-
-    if (cached != null &&
-        cached.trim().isNotEmpty &&
-        cached.trim() != content.trim()) {
-      if (!mounted) return;
-      setState(() {
-        _translatedLyrics = LyricLine.alignTranslation(
-          _lyrics ?? const <LyricLine>[],
-          LyricLine.parse(cached),
-        );
-        _hasCachedTranslation = true;
-        _isSameLanguage = false;
-      });
-      return;
-    }
-
     setState(() {
       _translating = true;
     });
 
     try {
-      // Deep module: per-line cap (3s) so fallback does not stall.
-      final result = await _lyricsSession.translate(
+      final result = await _translator.translate(
         filename: filename,
         targetLang: targetLang,
         content: content,
-        lyrics: _lyrics,
-        perLineCap: const Duration(seconds: 3),
+        lyrics: _lyrics ?? const <LyricLine>[],
       );
       if (!mounted || _loadedFilename != filename) return;
 
+      if (result.isCached) {
+        setState(() {
+          _translatedLyrics = result.lines;
+          _hasCachedTranslation = true;
+          _isSameLanguage = false;
+        });
+        return;
+      }
       if (result.isSameLanguage) {
         if (!silent) {
           appSnack(
@@ -1264,7 +1225,7 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
       } else if (result.lines != null) {
         setState(() {
           _translatedLyrics = result.lines;
-          _hasCachedTranslation = result.isCached || true;
+          _hasCachedTranslation = true;
           _isSameLanguage = false;
         });
         if (!mounted) return;
@@ -1636,7 +1597,6 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
                           ? LyricsTimingControl(
                               controller: _timing,
                               accent: widget.accent,
-                              onOpenSheet: _openTimingSheet,
                             )
                           : const SizedBox.shrink(),
                     ),

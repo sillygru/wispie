@@ -1,7 +1,6 @@
 import 'debug_sandbox.dart';
 import 'dart:io';
 import 'dart:async';
-import 'dart:isolate';
 import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:image/image.dart' as img;
@@ -9,7 +8,6 @@ import '../models/song.dart';
 import 'database_service.dart';
 import '../domain/services/embedded_cover_bytes.dart';
 import '../domain/services/media_formats.dart';
-import '../domain/services/search_service.dart';
 import 'storage_service.dart';
 import 'wispie_cache.dart';
 import '../domain/services/cache_policy.dart';
@@ -59,32 +57,6 @@ class CoverSweepResult {
 
   /// False when the sweep stopped early; a caller must not record misses then.
   final bool completed;
-}
-
-class _ScanParams {
-  final List<String> paths;
-  final List<String> excludedFolders;
-  final List<Song>? existingSongs;
-  final String coversDirPath;
-  final Map<String, int> playCounts;
-  final SendPort sendPort;
-  final bool includeVideos;
-  final int minimumFileSizeBytes;
-  final bool fastMode;
-  final List<String> lyricsRoots;
-
-  _ScanParams({
-    required this.paths,
-    required this.excludedFolders,
-    this.existingSongs,
-    required this.coversDirPath,
-    required this.playCounts,
-    required this.sendPort,
-    this.includeVideos = true,
-    this.minimumFileSizeBytes = 0,
-    this.fastMode = false,
-    this.lyricsRoots = const [],
-  });
 }
 
 class ScannerService {
@@ -407,158 +379,6 @@ class ScannerService {
     return parents.toList();
   }
 
-  /// Scans the entire device for audio files, respecting excluded folders.
-  Future<List<Song>> scanDevice({
-    List<Song>? existingSongs,
-    List<Map<String, String>>? lyricsFolders,
-    Map<String, int>? playCounts,
-    void Function(double progress)? onProgress,
-    void Function(List<Song>)? onComplete,
-    void Function(List<Song>)? onSongsDiscovered,
-    bool fastMode = false,
-    bool includeVideos = true,
-    int minimumFileSizeBytes = 0,
-  }) async {
-    // Check for storage access permission
-    if (Platform.isAndroid) {
-      final hasPermission =
-          await PermissionService.instance.hasStoragePermission();
-      if (!hasPermission) {
-        debugPrint('Storage access permission not granted. Cannot scan.');
-        return [];
-      }
-    }
-
-    final storage = StorageService();
-    final excludedFolders = await storage.getExcludedFolders();
-    final lyricsRoots = [
-      for (final folder in await storage.getLyricsFolders())
-        if ((folder['path'] ?? '').isNotEmpty) folder['path']!,
-    ];
-    final effectivePlayCounts =
-        playCounts ?? await DatabaseService.instance.getPlayCounts();
-
-    // Determine scan paths based on platform
-    final List<String> scanPaths = [];
-    if (Platform.isAndroid) {
-      // Common storage locations on Android
-      scanPaths.addAll([
-        '/storage/emulated/0',
-        '/storage/emulated/0/Music',
-        '/storage/emulated/0/Download',
-      ]);
-    } else if (Platform.isMacOS) {
-      scanPaths.addAll([
-        '${Platform.environment['HOME']}/Music',
-        '/Users',
-      ]);
-    } else if (Platform.isWindows) {
-      scanPaths.addAll([
-        Platform.environment['USERPROFILE'] ?? '',
-      ]);
-    } else if (Platform.isLinux) {
-      scanPaths.addAll([
-        '${Platform.environment['HOME']}/Music',
-        '${Platform.environment['HOME']}',
-      ]);
-    }
-
-    // Filter to only existing paths
-    final validPaths = scanPaths.where((path) {
-      if (path.isEmpty) return false;
-      final dir = Directory(path);
-      return dir.existsSync();
-    }).toList();
-
-    if (validPaths.isEmpty) {
-      debugPrint('No valid scan paths found.');
-      return [];
-    }
-
-    final supportDir = await getSupportDirectory();
-    final coversDir =
-        Directory(p.join(supportDir.path, WispieCache.coverDirName));
-    if (!await coversDir.exists()) {
-      await coversDir.create(recursive: true);
-    }
-
-    final receivePort = ReceivePort();
-    final params = _ScanParams(
-      paths: validPaths,
-      excludedFolders: excludedFolders,
-      existingSongs: existingSongs,
-      coversDirPath: coversDir.path,
-      playCounts: effectivePlayCounts,
-      sendPort: receivePort.sendPort,
-      fastMode: fastMode,
-      includeVideos: includeVideos,
-      minimumFileSizeBytes: minimumFileSizeBytes,
-      lyricsRoots: lyricsRoots,
-    );
-
-    _startScan(params);
-
-    final completer = Completer<List<Song>>();
-    final List<Song> allScannedSongs = [];
-
-    receivePort.listen((message) async {
-      if (message is double) {
-        onProgress?.call(message);
-      } else if (message is List<Song>) {
-        allScannedSongs.addAll(message);
-        // Incremental DB insert
-        await DatabaseService.instance.insertSongsBatch(message);
-        onSongsDiscovered?.call(message);
-      } else if (message == 'done') {
-        if (!fastMode) {
-          // Rebuild search index after scanning
-          try {
-            final searchService = SearchService();
-            await searchService.init();
-            await searchService.rebuildIndex(allScannedSongs);
-            debugPrint(
-                'Search index rebuilt with ${allScannedSongs.length} songs');
-          } catch (e) {
-            debugPrint('Error rebuilding search index: $e');
-          }
-          // Extract thumbnails for video files on the main thread using FFmpeg.
-          List<Song> finalSongs = allScannedSongs;
-          try {
-            finalSongs = await postProcessVideoThumbnails(allScannedSongs);
-            final updated = <Song>[];
-            for (int i = 0; i < finalSongs.length; i++) {
-              if (finalSongs[i].coverUrl != allScannedSongs[i].coverUrl) {
-                updated.add(finalSongs[i]);
-              }
-            }
-            if (updated.isNotEmpty) {
-              await DatabaseService.instance.insertSongsBatch(updated);
-              debugPrint(
-                  'Video thumbnails extracted for ${updated.length} songs');
-            }
-          } catch (e) {
-            debugPrint('Error post-processing video thumbnails: $e');
-            finalSongs = allScannedSongs;
-          }
-          onComplete?.call(finalSongs);
-          completer.complete(finalSongs);
-        } else {
-          onComplete?.call(allScannedSongs);
-          completer.complete(allScannedSongs);
-        }
-        receivePort.close();
-      } else if (message is String && message.startsWith('error:')) {
-        receivePort.close();
-        completer.completeError(message);
-      }
-    }, onError: (e) {
-      receivePort.close();
-      completer.completeError(e);
-    });
-
-    return completer.future;
-  }
-
   /// Enriches minimal song records and fills in their missing cover art.
   ///
   /// Both come from one open of each file on the native core's workers; the DB
@@ -832,55 +652,6 @@ class ScannerService {
     return removed;
   }
 
-  /// Compacts and deduplicates existing cached covers.
-  /// Converts legacy raw/uncompressed cover files to deduplicated, dimension-capped
-  /// format and updates song database records.
-  static Future<int> compactCoverCache({
-    void Function(double progress)? onProgress,
-  }) async {
-    final songs = await DatabaseService.instance.getSongs();
-    final coversDir = await coversDirectory();
-    final total = songs.length;
-    if (total == 0) return 0;
-
-    final needsCompaction = songs.any((s) =>
-        s.coverUrl != null &&
-        s.coverUrl!.isNotEmpty &&
-        !p.basename(s.coverUrl!).startsWith('c_'));
-    if (!needsCompaction) {
-      onProgress?.call(1.0);
-      return 0;
-    }
-
-    final legacy = [
-      for (final song in songs)
-        if (song.coverUrl != null &&
-            song.coverUrl!.isNotEmpty &&
-            !p.basename(song.coverUrl!).startsWith('c_'))
-          song.coverUrl!,
-    ];
-
-    if (legacy.isNotEmpty) {
-      final compacted =
-          await RustLibraryTasks.compactCovers(coversDir.path, legacy);
-      onProgress?.call(1.0);
-      if (compacted.isEmpty) return 0;
-      final rewrites = <Song>[];
-      for (final song in songs) {
-        final cover = song.coverUrl;
-        final next = cover == null ? null : compacted[cover];
-        if (next != null) rewrites.add(song.copyWith(coverUrl: next));
-      }
-      if (rewrites.isNotEmpty) {
-        await DatabaseService.instance.insertSongsBatch(rewrites);
-      }
-      return rewrites.length;
-    }
-
-    onProgress?.call(1.0);
-    return 0;
-  }
-
   static Future<String?> _extractVideoThumbnailWithFallback({
     required String inputPath,
     required String outputPath,
@@ -896,38 +667,6 @@ class ScannerService {
       return ffmpegResult;
     }
     return null;
-  }
-
-  /// Runs the library scan on the native core.
-  static void _startScan(_ScanParams params) {
-    // Relay keeps the message contract the scan listeners already speak.
-    RustLibraryTasks.events(RustTaskRequest(
-      command: 'scan',
-      roots: params.paths,
-      excludedFolders: params.excludedFolders,
-      coversDir: params.coversDirPath,
-      includeVideos: params.includeVideos,
-      minFileSizeBytes: params.minimumFileSizeBytes,
-      fastMode: params.fastMode,
-      existingSongs: params.existingSongs ?? const [],
-      playCounts: params.playCounts,
-      batchSize: params.fastMode ? 20 : 200,
-      lyricsRoots: params.lyricsRoots,
-    )).listen((message) {
-      if (message is double || message is List<Song>) {
-        params.sendPort.send(message);
-      } else if (message is RustTaskDone) {
-        for (final root in message.unreachable) {
-          params.sendPort.send('unreachable:$root');
-        }
-        if (message.unreadable > 0) {
-          params.sendPort.send('unreadable:${message.unreadable}');
-        }
-        params.sendPort.send('done');
-      } else if (message is RustTaskError) {
-        params.sendPort.send('error: ${message.message}');
-      }
-    }, onError: (Object error) => params.sendPort.send('error: $error'));
   }
 
   /// Reads everything a single file says about itself, the way a scan would:

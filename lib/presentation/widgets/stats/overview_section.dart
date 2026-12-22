@@ -45,7 +45,6 @@ class OverviewSection extends StatelessWidget {
               if (percent != null)
                 TrendBadge(
                   text: percent,
-                  accent: accent,
                   rising: (change ?? 0) >= 0,
                   flat: change == 0,
                 ),

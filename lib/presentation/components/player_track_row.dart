@@ -146,7 +146,6 @@ class PlayerTrackRow extends ConsumerWidget {
             children: [
               StaticAlbumArtImage(
                 url: song.coverUrl ?? '',
-                filename: song.filename,
                 width: PlayerTokens.artSize,
                 height: PlayerTokens.artSize,
                 fit: coverFit,

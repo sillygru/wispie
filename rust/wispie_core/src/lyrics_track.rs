@@ -36,12 +36,6 @@ pub struct LyricCursor {
     pub word: Option<usize>,
 }
 
-#[derive(Clone, PartialEq, Eq)]
-pub struct WordHighlight {
-    pub sung_end: usize,
-    pub active: Option<Range<usize>>,
-}
-
 impl TrackLyrics {
     pub fn cursor(&self, position_us: i64) -> Option<LyricCursor> {
         let line = self
@@ -54,30 +48,6 @@ impl TrackLyrics {
             .checked_sub(1)
             .filter(|&word| words[word].end_us.is_none_or(|end| position_us < end));
         Some(LyricCursor { line, word })
-    }
-
-    pub fn word_highlight(&self, line_index: usize, position_us: i64) -> Option<WordHighlight> {
-        let line = self.lines.get(line_index)?;
-        if line.words.is_empty() {
-            return None;
-        }
-        let idx = line
-            .words
-            .partition_point(|word| word.start_us <= position_us)
-            .checked_sub(1)?;
-        let word = &line.words[idx];
-        let finished = word.end_us.is_some_and(|end| position_us >= end);
-        if finished {
-            Some(WordHighlight {
-                sung_end: word.text_range.end,
-                active: None,
-            })
-        } else {
-            Some(WordHighlight {
-                sung_end: word.text_range.start,
-                active: Some(word.text_range.clone()),
-            })
-        }
     }
 
     /// Estimates word timing for line-synced lyrics with the same prosody model as

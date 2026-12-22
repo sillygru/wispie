@@ -113,35 +113,9 @@ class UserDataState {
             Filename.normalize(filename),
       };
 
-  /// Checks if a song is part of a merged group
-  bool isMerged(String filename) => _filenameToGroupId.containsKey(filename);
-
-  /// Gets the merge group ID for a song
-  String? getMergedGroupId(String filename) => _filenameToGroupId[filename];
-
-  /// Gets all songs in the same merge group as the given song.
-  List<String> getMergedSiblings(String filename) {
-    final groupId = getMergedGroupId(filename);
-    if (groupId == null) return const [];
-    final group = mergedGroups[groupId];
-    if (group == null) return const [];
-    return [
-      for (final sibling in group)
-        if (sibling != filename) sibling
-    ];
-  }
-
   /// Gets the priority filename for a merge group
   String? getMergedGroupPriority(String groupId) {
     return mergedGroupPriorities[groupId];
-  }
-
-  /// Checks if a song is the priority song in its merge group
-  bool isPriorityInMergeGroup(String filename) {
-    final groupId = getMergedGroupId(filename);
-    if (groupId == null) return false;
-    final priority = mergedGroupPriorities[groupId];
-    return priority == filename;
   }
 
   UserDataState copyWith({
@@ -450,11 +424,6 @@ class UserDataNotifier extends Notifier<UserDataState> {
 
   static String _fold(String value) =>
       value.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]'), '');
-
-  Future<void> markRemoteSongUnavailable(Song song) async {
-    if (!song.isRemote) return;
-    await cacheRemoteSong(song.copyWith(isAvailable: false));
-  }
 
   /// Saves one streamed track into the library.
   ///
@@ -958,38 +927,6 @@ class UserDataNotifier extends Notifier<UserDataState> {
     _updateManager();
   }
 
-  /// Adds songs to an existing merge group
-  Future<void> addSongsToMergedGroup(
-      String groupId, List<String> filenames) async {
-    await DatabaseService.instance.addSongsToMergedGroup(groupId, filenames);
-
-    // Update state
-    final newGroups = Map<String, List<String>>.from(state.mergedGroups);
-    final newPriorities =
-        Map<String, String?>.from(state.mergedGroupPriorities);
-
-    for (final entry in newGroups.entries.toList()) {
-      if (entry.key == groupId) continue;
-      final updatedList =
-          entry.value.where((f) => !filenames.contains(f)).toList();
-      newGroups[entry.key] = updatedList;
-      if (newPriorities[entry.key] != null &&
-          !updatedList.contains(newPriorities[entry.key]!)) {
-        newPriorities[entry.key] = null;
-      }
-    }
-
-    final existing = newGroups[groupId] ?? [];
-    final combined = {...existing, ...filenames}.toList();
-    newGroups[groupId] = combined;
-
-    final cleaned = _sanitizeStateGroups(newGroups, newPriorities);
-
-    state = state.copyWith(
-        mergedGroups: cleaned, mergedGroupPriorities: newPriorities);
-    _updateManager();
-  }
-
   Future<void> unmergeSong(String filename) async {
     await DatabaseService.instance.removeSongFromMergedGroup(filename);
 
@@ -1125,14 +1062,6 @@ class UserDataNotifier extends Notifier<UserDataState> {
     await DatabaseService.instance.addRecommendationRemoval(id);
 
     final newRemoved = List<String>.from(state.removedRecommendations)..add(id);
-    state = state.copyWith(removedRecommendations: newRemoved);
-  }
-
-  Future<void> restoreRecommendation(String id) async {
-    await DatabaseService.instance.removeRecommendationRemoval(id);
-
-    final newRemoved = List<String>.from(state.removedRecommendations)
-      ..remove(id);
     state = state.copyWith(removedRecommendations: newRemoved);
   }
 

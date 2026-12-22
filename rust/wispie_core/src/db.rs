@@ -423,10 +423,6 @@ pub fn run(payload: &Value, emitter: &Emitter) -> Result<(), String> {
             }
             Ok(json!({ "rollback": true }))
         })?,
-        "backfill_uids" => with(payload, |connection| {
-            backfill_play_event_uids(connection)?;
-            Ok(json!({ "backfilled": true }))
-        })?,
         "playback" => playback::run(payload)?,
         "rename_library_files" => rename_library_files(payload)?,
         "song_files" => song_files::run(payload)?,
@@ -438,7 +434,6 @@ pub fn run(payload: &Value, emitter: &Emitter) -> Result<(), String> {
         "sync_store" => sync_store::run(payload)?,
         "sync_apply" | "sync_build" | "sync_ack_payload" => sync_databases(action, payload)?,
         "query" => query(payload)?,
-        "execute" => execute(payload)?,
         "batch" => batch(payload)?,
         "user_list" => user_list(payload)?,
         "cover_miss" => cover_miss(payload)?,
@@ -1013,18 +1008,6 @@ impl Library {
         Ok(())
     }
 
-    pub fn build_sync_payloads(&mut self, request: &Value) -> Result<Value, String> {
-        sync_store::build_payloads(&mut self.data, &mut self.stats, request)
-    }
-
-    pub fn acknowledge_sync_payload(&mut self, request: &Value) -> Result<(), String> {
-        sync_store::acknowledge_payload(&mut self.data, &mut self.stats, request).map(|_| ())
-    }
-
-    pub fn apply_sync_payload(&mut self, request: &Value) -> Result<SyncApplyResult, String> {
-        sync_store::apply_payload(&mut self.data, &mut self.stats, request)
-    }
-
     pub fn apply_renames(
         &mut self,
         renames: &[(&str, &str)],
@@ -1034,37 +1017,6 @@ impl Library {
         apply_renames(&mut self.data, &mut self.stats, renames, hlc, now)
     }
 
-    pub fn recover_renames(
-        &mut self,
-        directory: &Path,
-        index: &Path,
-        hlc: i64,
-        now: f64,
-    ) -> Result<Option<String>, String> {
-        let intents = crate::file_workflow::read_rename_journal(directory)?;
-        let recover = intents
-            .iter()
-            .filter(|entry| Path::new(&entry.url).is_file())
-            .cloned()
-            .collect();
-        let completion = RenameCompletion {
-            directory: directory.into(),
-            index: index.into(),
-            intents,
-            recover,
-        };
-        restore_rename_sidecars(&completion.recover);
-        let renames: Vec<_> = completion
-            .recover
-            .iter()
-            .map(|entry| (entry.from.as_str(), entry.to.as_str()))
-            .collect();
-        if !renames.is_empty() {
-            self.apply_renames(&renames, hlc, now)?;
-        }
-        finish_renames(&completion, &renames)
-    }
-
     /// Seconds a song's lyrics are shifted by; positive shows the words later.
     pub fn lyrics_offset(&self, filename: &str) -> Result<f64, String> {
         read_lyrics_offset(&self.data, filename)
@@ -1072,16 +1024,6 @@ impl Library {
 
     pub fn set_lyrics_offset(&mut self, filename: &str, seconds: f64) -> Result<(), String> {
         write_lyrics_offset(&self.data, filename, seconds).map(drop)
-    }
-
-    pub fn schema_versions(&self) -> Result<(i64, i64), String> {
-        fn version(connection: &Connection) -> rusqlite::Result<i64> {
-            connection.query_row("PRAGMA user_version", [], |row| row.get(0))
-        }
-        Ok((
-            version(&self.data).map_err(|error| error.to_string())?,
-            version(&self.stats).map_err(|error| error.to_string())?,
-        ))
     }
 }
 
@@ -1731,26 +1673,6 @@ fn read_rows(
         .map_err(|error| format!("run query: {error}"))?;
     rows.collect::<Result<Vec<_>, _>>()
         .map_err(|error| format!("read row: {error}"))
-}
-
-fn execute(payload: &Value) -> Result<Value, String> {
-    let sql = payload
-        .get("sql")
-        .and_then(|value| value.as_str())
-        .ok_or_else(|| "db execute needs sql".to_string())?;
-    let args = arguments(payload)?;
-    with(payload, |connection| {
-        let mut statement = connection
-            .prepare(sql)
-            .map_err(|error| format!("prepare statement: {error}"))?;
-        let changes = statement
-            .execute(rusqlite::params_from_iter(args.iter()))
-            .map_err(|error| format!("run statement: {error}"))?;
-        Ok(json!({
-            "changes": changes,
-            "id": connection.last_insert_rowid(),
-        }))
-    })
 }
 
 fn batch(payload: &Value) -> Result<Value, String> {
@@ -2418,51 +2340,6 @@ fn merged_op(payload: &Value) -> Result<Value, String> {
             };
             Ok(json!({ "priority_filename": found.flatten() }))
         }),
-        "group_id" => with(payload, |connection| {
-            let filename = text_field(payload, "filename")?;
-            let found = {
-                let mut statement = connection
-                    .prepare("SELECT group_id FROM merged_song WHERE filename = ?1 LIMIT 1")
-                    .map_err(|error| format!("merged group id: {error}"))?;
-                statement
-                    .query_row([&filename], |row| row.get::<_, Option<String>>(0))
-                    .optional()
-                    .map_err(|error| format!("merged group id: {error}"))?
-            };
-            Ok(json!({ "group_id": found.flatten() }))
-        }),
-        "siblings" => {
-            with(payload, |connection| {
-                let filename = text_field(payload, "filename")?;
-                let group = {
-                    let mut statement = connection
-                        .prepare("SELECT group_id FROM merged_song WHERE filename = ?1 LIMIT 1")
-                        .map_err(|error| format!("merged siblings: {error}"))?;
-                    statement
-                        .query_row([&filename], |row| row.get::<_, Option<String>>(0))
-                        .optional()
-                        .map_err(|error| format!("merged siblings: {error}"))?
-                        .flatten()
-                };
-                let Some(group) = group else {
-                    return Ok(json!({ "filenames": [] }));
-                };
-                let filenames: Vec<String> = {
-                    let mut statement = connection
-                    .prepare("SELECT filename FROM merged_song WHERE group_id = ?1 AND filename != ?2")
-                    .map_err(|error| format!("merged siblings: {error}"))?;
-                    let collected = statement
-                        .query_map(rusqlite::params![group, filename], |row| {
-                            row.get::<_, String>(0)
-                        })
-                        .map_err(|error| format!("merged siblings: {error}"))?
-                        .collect::<Result<Vec<_>, _>>()
-                        .map_err(|error| format!("merged siblings: {error}"))?;
-                    collected
-                };
-                Ok(json!({ "filenames": filenames }))
-            })
-        }
         "set_priority" => with(payload, |connection| {
             let group = text_field(payload, "groupId")?;
             let priority = payload
@@ -2486,7 +2363,6 @@ fn merged_op(payload: &Value) -> Result<Value, String> {
             merged_remove_song(payload, connection)
         }),
         "delete" => with(payload, |connection| merged_delete(payload, connection)),
-        "set_all" => with(payload, |connection| merged_set_all(payload, connection)),
         other => Err(format!("unknown merged op {other}")),
     }
 }
@@ -2636,62 +2512,6 @@ fn merged_delete(payload: &Value, connection: &mut Connection) -> Result<Value, 
     })
 }
 
-fn merged_set_all(payload: &Value, connection: &mut Connection) -> Result<Value, String> {
-    let groups = payload
-        .get("groups")
-        .and_then(Value::as_array)
-        .cloned()
-        .unwrap_or_default();
-    let now = payload
-        .get("now")
-        .and_then(Value::as_f64)
-        .unwrap_or_default();
-    let hlc = payload
-        .get("hlc")
-        .and_then(Value::as_i64)
-        .unwrap_or_default();
-
-    in_transaction(connection, |connection| {
-        connection
-            .execute("DELETE FROM merged_song", [])
-            .map_err(|error| format!("clear merged songs: {error}"))?;
-        connection
-            .execute("DELETE FROM merged_song_group", [])
-            .map_err(|error| format!("clear merged groups: {error}"))?;
-        for entry in &groups {
-            let filenames = filename_list(entry);
-            if filenames.len() < 2 {
-                continue;
-            }
-            let group = entry
-                .get("id")
-                .and_then(Value::as_str)
-                .ok_or_else(|| "merged group needs an id".to_string())?;
-            let priority = entry
-                .get("priority_filename")
-                .and_then(Value::as_str)
-                .map(str::to_owned);
-            connection
-                .execute(
-                    "INSERT INTO merged_song_group (id, priority_filename, created_at, hlc, dirty) \
-                     VALUES (?1, ?2, ?3, ?4, 1)",
-                    rusqlite::params![group, priority, now, hlc],
-                )
-                .map_err(|error| format!("set merged group: {error}"))?;
-            for filename in &filenames {
-                connection
-                    .execute(
-                        "INSERT INTO merged_song (filename, group_id, added_at, hlc, dirty) \
-                         VALUES (?1, ?2, ?3, ?4, 1)",
-                        rusqlite::params![filename, group, now, hlc],
-                    )
-                    .map_err(|error| format!("set merged song: {error}"))?;
-            }
-        }
-        Ok(json!({ "groups": groups.len() }))
-    })
-}
-
 fn cleanup_single_song_groups(connection: &Connection, hlc: i64) -> Result<(), String> {
     let thin_groups: Vec<String> = {
         let mut statement = connection
@@ -2826,13 +2646,6 @@ fn recommendation_op(payload: &Value) -> Result<Value, String> {
                 )
                 .map_err(|error| format!("add recommendation removal: {error}"))?;
             Ok(json!({ "added": true }))
-        }),
-        "remove_removal" => with(payload, |connection| {
-            let id = text_field(payload, "recommendationId")?;
-            connection
-                .execute("DELETE FROM recommendation_removal WHERE id = ?1", [id])
-                .map_err(|error| format!("remove recommendation removal: {error}"))?;
-            Ok(json!({ "removed": true }))
         }),
         other => Err(format!("unknown recommendation op {other}")),
     }
@@ -3432,18 +3245,6 @@ fn queue_snapshot(payload: &Value, connection: &mut Connection) -> Result<Value,
                 )
                 .map_err(|error| format!("save current queue: {error}"))?;
             Ok(json!({ "saved": true }))
-        }
-        "current_load" => {
-            let raw: Option<Option<String>> = {
-                let mut statement = connection
-                    .prepare("SELECT queue_json FROM current_queue WHERE id = 'current' LIMIT 1")
-                    .map_err(|error| format!("load current queue: {error}"))?;
-                statement
-                    .query_row([], |row| row.get::<_, Option<String>>(0))
-                    .optional()
-                    .map_err(|error| format!("load current queue: {error}"))?
-            };
-            Ok(json!({ "queue_json": raw.flatten() }))
         }
         other => Err(format!("unknown queue snapshot op {other}")),
     }

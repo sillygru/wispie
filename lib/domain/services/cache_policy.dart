@@ -45,10 +45,8 @@ enum CacheBucket {
   String get dirName => _buckets[name]!['directory'] as String;
   CacheRetention get retention =>
       CacheRetention.values.byName(_buckets[name]!['retention'] as String);
-  int get budgetBytes => _buckets[name]!['budget_bytes'] as int;
 
   bool get isScratch => retention == CacheRetention.scratch;
-  bool get isEvictable => retention == CacheRetention.evictable;
 }
 
 String _filename(String kind, String value) => runCoreCommand('cache_layout', {
@@ -63,8 +61,6 @@ String beatMapCacheName(String filename) => _filename('beat_map', filename);
 String blurredCacheName(String filename) => _filename('blurred', filename);
 String notificationCoverKey(String coverPath) =>
     _filename('notification_key', coverPath);
-String notificationCoverName(String coverPath) =>
-    _filename('notification', coverPath);
 String remoteLyricsCacheName(String filename) =>
     _filename('remote_lyrics', filename);
 String richLyricsCacheName(String filename) =>
@@ -126,8 +122,6 @@ class CacheBucketUsage {
 
   final int files;
   final int bytes;
-
-  static const empty = CacheBucketUsage(files: 0, bytes: 0);
 }
 
 /// One consistent snapshot of everything on disk.
@@ -139,13 +133,9 @@ class CacheUsage {
   static const empty = CacheUsage(<CacheBucket, CacheBucketUsage>{});
 
   int bytesOf(CacheBucket bucket) => buckets[bucket]?.bytes ?? 0;
-  int filesOf(CacheBucket bucket) => buckets[bucket]?.files ?? 0;
 
   int get totalBytes =>
       buckets.values.fold(0, (sum, usage) => sum + usage.bytes);
-
-  int get totalFiles =>
-      buckets.values.fold(0, (sum, usage) => sum + usage.files);
 }
 
 /// Outcome of a maintenance sweep.
@@ -162,6 +152,5 @@ class CacheMaintenanceReport {
   final int reclaimedBytes;
   final bool legacyCleaned;
 
-  int get deletedFiles => orphansDeleted + evictedFiles;
   bool get freedAnything => reclaimedBytes > 0;
 }

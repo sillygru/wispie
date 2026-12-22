@@ -9,9 +9,6 @@ class Filename {
   final String value;
   const Filename(this.value);
 
-  /// Basename without directories (not lowercased).
-  String get basename => p.basename(value);
-
   /// Normalized key used for equality and map lookups.
   // ignore: unintended_html_in_doc_comment
   String get normalized => _normalize(value);
@@ -28,9 +25,6 @@ class Filename {
     }
     return name.toLowerCase();
   }
-
-  /// Extract filename from a file url/path and normalize it.
-  static String fromUrl(String url) => _normalize(url);
 
   @override
   bool operator ==(Object other) =>

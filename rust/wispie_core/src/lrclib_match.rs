@@ -28,16 +28,6 @@ pub fn rank(request: &Value) -> Value {
     json!({"indices": ranked.into_iter().map(|(_, index)| index).collect::<Vec<_>>()})
 }
 
-pub fn score_one(request: &Value) -> Value {
-    let result = request.get("result").unwrap_or(&Value::Null);
-    let song = request.get("song").unwrap_or(&Value::Null);
-    let prefer_plain = request
-        .get("preferPlain")
-        .and_then(Value::as_bool)
-        .unwrap_or(false);
-    json!({"score": score(result, song, prefer_plain)})
-}
-
 fn usable(result: &Value) -> bool {
     boolean(result, "instrumental")
         || boolean(result, "hasSynced")

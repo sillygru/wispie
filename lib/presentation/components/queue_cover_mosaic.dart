@@ -39,7 +39,6 @@ class QueueCoverMosaic extends StatelessWidget {
         child: first != null && CoverPath.toLocalPath(first.coverUrl) != null
             ? StaticAlbumArtImage(
                 url: first.coverUrl ?? '',
-                filename: first.filename,
                 width: size,
                 height: size,
                 fit: BoxFit.cover,

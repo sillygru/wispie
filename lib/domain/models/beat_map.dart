@@ -63,20 +63,6 @@ class BeatMap {
     required this.bands,
   });
 
-  /// A map with no rhythmic content — used for silence, undecodable audio and
-  /// clips too short to analyse. Consumers fall back to idle motion.
-  factory BeatMap.empty({int durationMs = 0}) {
-    return BeatMap(
-      version: currentVersion,
-      durationMs: durationMs,
-      bpm: 0,
-      beatsMs: Int32List(0),
-      beatStrength: Float32List(0),
-      downbeats: Uint8List(0),
-      bands: Uint8List(0),
-    );
-  }
-
   bool get hasBeats => beatsMs.isNotEmpty;
 
   /// Whether the band envelopes are usable. A track can have these without a

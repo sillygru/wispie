@@ -30,11 +30,6 @@ enum LyricsTimingPrecision {
   final double halfSpanSeconds;
 
   double get spanSeconds => halfSpanSeconds * 2;
-
-  int get divisions => (spanSeconds / step).round();
-
-  /// Compact chip label — the step size is what the rung *is* to the user.
-  String get label => '${step.toStringAsFixed(2)}s';
 }
 
 /// The bounds a slider is currently drawn against, anchored on an offset rather
@@ -107,12 +102,6 @@ double quantizeLyricsTimingOffset(
 }) =>
     _quantize(seconds, step);
 
-double clampLyricsTimingOffset(double seconds) => (WispieCore.helper({
-      'action': 'timing_clamp',
-      'seconds': seconds,
-    })['value'] as num)
-        .toDouble();
-
 /// Moves an offset by [steps] grid steps.
 double nudgeLyricsTimingOffset(double current, double steps) =>
     (WispieCore.helper({
@@ -121,10 +110,6 @@ double nudgeLyricsTimingOffset(double current, double steps) =>
       'steps': steps,
     })['value'] as num)
         .toDouble();
-
-Duration lyricsTimingOffsetDuration(double seconds) => Duration(
-      microseconds: (seconds * Duration.microsecondsPerSecond).round(),
-    );
 
 /// Shifts a playhead onto the lyric clock.
 Duration applyLyricsTimingOffset(Duration position, double offsetSeconds) =>

@@ -21,9 +21,6 @@ class DebugSandbox {
   static Directory? _root;
   static Map<String, Object?> _flags = {};
 
-  /// True when writes are redirected to the sandbox copy.
-  static bool get active => _active;
-
   static bool get persistWrites => _flags['persist_writes'] == true;
 
   static Future<File> _file() async {

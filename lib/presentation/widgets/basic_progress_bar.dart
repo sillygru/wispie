@@ -69,16 +69,6 @@ class _BasicProgressBarState extends State<BasicProgressBar> {
     super.dispose();
   }
 
-  String _formatDuration(Duration duration) {
-    String twoDigits(int n) => n.toString().padLeft(2, "0");
-    String twoDigitMinutes = twoDigits(duration.inMinutes.remainder(60));
-    String twoDigitSeconds = twoDigits(duration.inSeconds.remainder(60));
-    if (duration.inHours > 0) {
-      return '${duration.inHours}:$twoDigitMinutes:$twoDigitSeconds';
-    }
-    return '$twoDigitMinutes:$twoDigitSeconds';
-  }
-
   void _onDragStart(double progress) {
     setState(() {
       _isDragging = true;
@@ -147,16 +137,6 @@ class _TimeDisplay extends StatelessWidget {
     required this.formattedTotalTime,
     required this.theme,
   });
-
-  String _formatDuration(Duration duration) {
-    String twoDigits(int n) => n.toString().padLeft(2, "0");
-    String twoDigitMinutes = twoDigits(duration.inMinutes.remainder(60));
-    String twoDigitSeconds = twoDigits(duration.inSeconds.remainder(60));
-    if (duration.inHours > 0) {
-      return '${duration.inHours}:$twoDigitMinutes:$twoDigitSeconds';
-    }
-    return '$twoDigitMinutes:$twoDigitSeconds';
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -290,7 +270,6 @@ class _ProgressBarState extends State<_ProgressBar> {
                 size: Size(double.infinity, widget.height),
                 painter: _ProgressBarPainter(
                   progress: displayProgress,
-                  height: widget.height,
                   primaryColor: widget.primaryColor,
                 ),
               );
@@ -304,12 +283,10 @@ class _ProgressBarState extends State<_ProgressBar> {
 
 class _ProgressBarPainter extends CustomPainter {
   final double progress;
-  final double height;
   final Color primaryColor;
 
   _ProgressBarPainter({
     required this.progress,
-    required this.height,
     required this.primaryColor,
   });
 
@@ -357,4 +334,14 @@ class _ProgressBarPainter extends CustomPainter {
   bool shouldRepaint(covariant _ProgressBarPainter oldDelegate) {
     return oldDelegate.progress != progress;
   }
+}
+
+String _formatDuration(Duration duration) {
+  String twoDigits(int n) => n.toString().padLeft(2, "0");
+  String twoDigitMinutes = twoDigits(duration.inMinutes.remainder(60));
+  String twoDigitSeconds = twoDigits(duration.inSeconds.remainder(60));
+  if (duration.inHours > 0) {
+    return '${duration.inHours}:$twoDigitMinutes:$twoDigitSeconds';
+  }
+  return '$twoDigitMinutes:$twoDigitSeconds';
 }

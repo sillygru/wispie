@@ -67,9 +67,6 @@ class AppTokens {
   /// (cards, sheets) where a little bounce reads as physical rather than nervous.
   static const SpringDescription springGentle = MotionSprings.gentle;
 
-  /// Pronounced overshoot, for a deliberate "pop" (toggles, confirmations).
-  static const SpringDescription springBouncy = MotionSprings.bouncy;
-
   /// How far a [Pressable] scales down while held. Small on purpose — iOS press
   /// feedback is felt more than seen.
   static const double pressScale = 0.96;
@@ -129,10 +126,7 @@ class AppTokens {
   static const double wellAlpha = 0.16;
   static Color get wellFill => Colors.black.withValues(alpha: wellAlpha);
 
-  /// Raised and floating fills lighten the surface; the shadow does the lifting.
-  static const double raisedAlpha = 0.05;
   static const double floatingAlpha = 0.075;
-  static Color get raisedFill => Colors.white.withValues(alpha: raisedAlpha);
   static Color get floatingFill =>
       Colors.white.withValues(alpha: floatingAlpha);
 
@@ -173,18 +167,6 @@ class AppTokens {
     ),
   ];
 
-  static Color fillFor(AppDepth depth) => switch (depth) {
-        AppDepth.well => wellFill,
-        AppDepth.raised => raisedFill,
-        AppDepth.floating => floatingFill,
-      };
-
-  static List<BoxShadow> shadowFor(AppDepth depth) => switch (depth) {
-        AppDepth.well => const [],
-        AppDepth.raised => shadowRaised,
-        AppDepth.floating => shadowFloating,
-      };
-
   // ------------------------------------------------------- foreground ladder
   static const double aPrimary = PlayerTokens.aPrimary; // 1.0
   static const double aSecondary = PlayerTokens.aSecondary; // 0.66
@@ -216,10 +198,6 @@ class AppTokens {
   /// extracted palettes into `themeProvider`, so this stays in sync on its own.
   static Color accentOf(BuildContext context, WidgetRef ref) =>
       PlayerTokens.accentOf(context, ref);
-
-  /// Non-watching variant for callbacks and one-shot reads.
-  static Color readAccent(BuildContext context, WidgetRef ref) =>
-      PlayerTokens.readAccent(context, ref);
 
   /// Foreground that reads on top of [background] — for filled accent chips
   /// and buttons, where a fixed black would vanish on a dark accent.
@@ -306,11 +284,9 @@ class AppTokens {
   /// A flat wash, not a fade — the depth cue in a chart is the line above it,
   /// and a gradient under data reads as decoration.
   static const double chartAreaAlpha = 0.18;
-  static const double chartBarAlpha = 1.0;
 
   /// Opacity ladder inside a chart: baseline rule, average rule, series fill.
   static const double chartBaselineAlpha = 0.10;
-  static const double chartAverageAlpha = 0.28;
 
   /// Title under a media card in a carousel or grid.
   static TextStyle cardTitle(BuildContext context) => const TextStyle(

@@ -23,16 +23,12 @@ class YouTubeCollectionScreen extends ConsumerStatefulWidget {
 
   /// What the catalogue row already knew, shown while the page loads.
   final String title;
-  final String subtitle;
-  final String? coverUrl;
 
   const YouTubeCollectionScreen({
     super.key,
     required this.kind,
     required this.id,
     this.title = '',
-    this.subtitle = '',
-    this.coverUrl,
   });
 
   @override

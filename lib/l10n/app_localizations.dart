@@ -2199,53 +2199,11 @@ abstract class AppLocalizations {
   /// **'Song Options'**
   String get songMenuTitle;
 
-  /// Subtitle hint for the playback section
-  ///
-  /// In en, this message translates to:
-  /// **'Queue, playlist, and share actions'**
-  String get songMenuPlaybackHint;
-
-  /// Subtitle hint for the library section
-  ///
-  /// In en, this message translates to:
-  /// **'Move song and edit metadata'**
-  String get songMenuLibraryHint;
-
-  /// Section title for personalize actions in song menu
-  ///
-  /// In en, this message translates to:
-  /// **'Personalize'**
-  String get songMenuPersonalize;
-
-  /// Subtitle hint for the personalize section
-  ///
-  /// In en, this message translates to:
-  /// **'Favorite and recommendation settings'**
-  String get songMenuPersonalizeHint;
-
-  /// Section title for destructive actions in song menu
-  ///
-  /// In en, this message translates to:
-  /// **'Danger Zone'**
-  String get songMenuDanger;
-
-  /// Subtitle hint for the danger section
-  ///
-  /// In en, this message translates to:
-  /// **'Remove from playlist or delete song'**
-  String get songMenuDangerHint;
-
   /// Play Next label shared by the song menu, bulk selection, quick action bar, and quick actions settings
   ///
   /// In en, this message translates to:
   /// **'Play Next'**
   String get songMenuPlayNext;
-
-  /// Hint for play next action
-  ///
-  /// In en, this message translates to:
-  /// **'Add song to play immediately after current track'**
-  String get songMenuPlayNextHint;
 
   /// Add to Playlist label shared by the song menu, heart menu, quick action bar, and quick actions settings
   ///
@@ -2253,23 +2211,11 @@ abstract class AppLocalizations {
   /// **'Add to Playlist'**
   String get songMenuAddToPlaylist;
 
-  /// Hint for quick add to recent playlist
-  ///
-  /// In en, this message translates to:
-  /// **'Quick add to your most recent playlist'**
-  String get songMenuAddToPlaylistHint;
-
   /// Add to New Playlist label shared by the song menu, heart menu, quick action bar, and quick actions settings
   ///
   /// In en, this message translates to:
   /// **'Add to New Playlist'**
   String get songMenuAddToNewPlaylist;
-
-  /// Hint for create and add action
-  ///
-  /// In en, this message translates to:
-  /// **'Create a playlist and add this song'**
-  String get songMenuAddToNewPlaylistHint;
 
   /// Title of the dialog shown when sharing a large or high-quality audio file.
   ///
@@ -2330,12 +2276,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Share original'**
   String get audioShareOriginal;
-
-  /// Button that starts MP3 conversion before reviewing the share.
-  ///
-  /// In en, this message translates to:
-  /// **'Convert to MP3 and share…'**
-  String get audioShareConvert;
 
   /// Title of the progress dialog shown while encoding audio in memory.
   ///
@@ -2427,23 +2367,11 @@ abstract class AppLocalizations {
   /// **'Share'**
   String get songMenuShare;
 
-  /// Hint for share action
-  ///
-  /// In en, this message translates to:
-  /// **'Share the audio file externally'**
-  String get songMenuShareHint;
-
   /// Action label to fetch missing cover art
   ///
   /// In en, this message translates to:
   /// **'Fetch Missing Cover'**
   String get songMenuFetchCover;
-
-  /// Hint for fetch cover action
-  ///
-  /// In en, this message translates to:
-  /// **'Try searching Last.fm, Deezer and iTunes for cover art'**
-  String get songMenuFetchCoverHint;
 
   /// Move to Folder label shared by the song menu, quick action bar, and quick actions settings
   ///
@@ -2451,35 +2379,11 @@ abstract class AppLocalizations {
   /// **'Move to Folder'**
   String get songMenuMoveToFolder;
 
-  /// Hint for move to folder action
-  ///
-  /// In en, this message translates to:
-  /// **'Move this file to another folder'**
-  String get songMenuMoveToFolderHint;
-
-  /// Action label to manage playlists for a song
-  ///
-  /// In en, this message translates to:
-  /// **'Manage Playlists'**
-  String get songMenuManagePlaylists;
-
-  /// Hint for manage playlists action
-  ///
-  /// In en, this message translates to:
-  /// **'Add or remove from playlists'**
-  String get songMenuManagePlaylistsHint;
-
   /// Edit Metadata label shared by the song menu, quick action bar, and quick actions settings
   ///
   /// In en, this message translates to:
   /// **'Edit Metadata'**
   String get songMenuEditMetadata;
-
-  /// Hint for edit metadata action
-  ///
-  /// In en, this message translates to:
-  /// **'Open metadata editor'**
-  String get songMenuEditMetadataHint;
 
   /// Action label to remove from favorites
   ///
@@ -2493,12 +2397,6 @@ abstract class AppLocalizations {
   /// **'Add to Favorites'**
   String get songMenuAddFavorite;
 
-  /// Hint for favorites toggle action
-  ///
-  /// In en, this message translates to:
-  /// **'Tune your favorite songs list'**
-  String get songMenuFavoritesHint;
-
   /// Action label to suggest the song more often again
   ///
   /// In en, this message translates to:
@@ -2511,41 +2409,17 @@ abstract class AppLocalizations {
   /// **'Suggest Less'**
   String get songMenuSuggestLess;
 
-  /// Hint for the suggest more/less toggle action
-  ///
-  /// In en, this message translates to:
-  /// **'Adjust how often this song appears in suggestions'**
-  String get songMenuSuggestHint;
-
   /// Action label to remove song from current playlist
   ///
   /// In en, this message translates to:
   /// **'Remove from Current Playlist'**
   String get songMenuRemoveFromPlaylist;
 
-  /// Hint for removing song from current playlist
-  ///
-  /// In en, this message translates to:
-  /// **'Keep file, remove playlist mapping'**
-  String get songMenuRemoveFromPlaylistHint;
-
   /// Action label to hide song from library
   ///
   /// In en, this message translates to:
   /// **'Remove from Library'**
   String get songMenuRemoveFromLibrary;
-
-  /// Hint for removing song from library
-  ///
-  /// In en, this message translates to:
-  /// **'Keep file but hide from the library'**
-  String get songMenuRemoveFromLibraryHint;
-
-  /// Hint for permanent delete action
-  ///
-  /// In en, this message translates to:
-  /// **'Delete the file from the device'**
-  String get songMenuDeleteHint;
 
   /// Snackbar after adding one song to the end of the play queue
   ///
@@ -2775,12 +2649,6 @@ abstract class AppLocalizations {
   /// **'Hide {count} selected songs from library?'**
   String bulkHideMessage(int count);
 
-  /// Title of confirm dialog for deleting songs in bulk
-  ///
-  /// In en, this message translates to:
-  /// **'Delete Files'**
-  String get bulkDeleteTitle;
-
   /// Title of the dialog offering to remove selected songs from the library or delete their files
   ///
   /// In en, this message translates to:
@@ -2792,12 +2660,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'What would you like to do with {count} selected songs? Removing keeps the files on your device.'**
   String bulkDeleteChoiceMessage(int count);
-
-  /// Body of confirm dialog for deleting songs in bulk
-  ///
-  /// In en, this message translates to:
-  /// **'Permanently delete {count} files from storage? This cannot be undone.'**
-  String bulkDeleteMessage(int count);
 
   /// Snackbar shown after adding songs to queue in bulk
   ///
@@ -4371,12 +4233,6 @@ abstract class AppLocalizations {
   /// **'Import failed: {error}'**
   String backupImportFailed(Object error);
 
-  /// Snackbar shown after updating a song's cover art
-  ///
-  /// In en, this message translates to:
-  /// **'Cover updated successfully'**
-  String get metadataCoverUpdated;
-
   /// Snackbar shown when picking a cover image fails
   ///
   /// In en, this message translates to:
@@ -4400,12 +4256,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'REMOVE'**
   String get metadataRemoveUpper;
-
-  /// Snackbar shown after removing a song's cover art
-  ///
-  /// In en, this message translates to:
-  /// **'Cover removed'**
-  String get metadataCoverRemoved;
 
   /// Snackbar shown when removing cover art fails
   ///
@@ -4454,12 +4304,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Apply'**
   String get metadataFixApply;
-
-  /// Snackbar shown after fixing a thumbnail
-  ///
-  /// In en, this message translates to:
-  /// **'Thumbnail fixed successfully'**
-  String get metadataFixSuccess;
 
   /// Snackbar shown when fixing a thumbnail fails
   ///
@@ -4592,12 +4436,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'DELETE IT'**
   String get metadataDeleteItUpper;
-
-  /// Snackbar shown after saving metadata
-  ///
-  /// In en, this message translates to:
-  /// **'Metadata updated successfully'**
-  String get metadataSaved;
 
   /// Snackbar shown when saving metadata fails
   ///
@@ -5085,12 +4923,6 @@ abstract class AppLocalizations {
   /// **'Library Cache'**
   String get storageLibraryCacheTitle;
 
-  /// Subtitle for the Library Cache row in the storage usage list
-  ///
-  /// In en, this message translates to:
-  /// **'Cached song library data'**
-  String get storageLibraryCacheSubtitle;
-
   /// Search Index label shared by the storage usage list, backup options, and backup settings
   ///
   /// In en, this message translates to:
@@ -5163,30 +4995,6 @@ abstract class AppLocalizations {
   /// **'Streamed tracks kept on disk for instant, offline replay'**
   String get storageOnlineAudioSubtitle;
 
-  /// Confirmation title before deleting downloaded online audio
-  ///
-  /// In en, this message translates to:
-  /// **'Clear online audio cache?'**
-  String get storageClearOnlineAudioTitle;
-
-  /// Confirmation body before deleting downloaded online audio
-  ///
-  /// In en, this message translates to:
-  /// **'Downloaded tracks will stream from the internet again. Your library, playlists and favorites are untouched.'**
-  String get storageClearOnlineAudioBody;
-
-  /// Snackbar shown when the online audio cache is cleared
-  ///
-  /// In en, this message translates to:
-  /// **'Online audio cache cleared'**
-  String get storageClearOnlineAudioSuccess;
-
-  /// Snackbar shown when clearing the online audio cache fails
-  ///
-  /// In en, this message translates to:
-  /// **'Error clearing online audio cache: {error}'**
-  String storageClearOnlineAudioError(Object error);
-
   /// Title for the Blurred Cache row in the storage usage list
   ///
   /// In en, this message translates to:
@@ -5198,12 +5006,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pre-generated blurred backgrounds'**
   String get storageBlurredCacheSubtitle;
-
-  /// Confirm button label for clearing a cache (library, waveform, beat, etc.)
-  ///
-  /// In en, this message translates to:
-  /// **'Clear Cache'**
-  String get storageClearCache;
 
   /// Title of the clear database confirmation dialog
   ///
@@ -5229,36 +5031,6 @@ abstract class AppLocalizations {
   /// **'Error clearing database: {error}'**
   String storageClearDatabaseError(Object error);
 
-  /// Title of the clear cover cache confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'Clear Cover Cache?'**
-  String get storageClearCoversTitle;
-
-  /// Body of the clear cover cache confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'This will delete all cached album artwork.\n\nThe covers will be re-extracted from your music files the next time you browse your library.'**
-  String get storageClearCoversBody;
-
-  /// Confirm button label for clearing the cover cache
-  ///
-  /// In en, this message translates to:
-  /// **'Clear Covers'**
-  String get storageClearCoversAction;
-
-  /// Snackbar shown when the cover cache is cleared successfully
-  ///
-  /// In en, this message translates to:
-  /// **'Cover cache cleared successfully'**
-  String get storageClearCoversSuccess;
-
-  /// Snackbar shown when clearing the cover cache fails
-  ///
-  /// In en, this message translates to:
-  /// **'Error clearing covers: {error}'**
-  String storageClearCoversError(Object error);
-
   /// Title of the clear backups confirmation dialog
   ///
   /// In en, this message translates to:
@@ -5283,36 +5055,6 @@ abstract class AppLocalizations {
   /// **'Backups cleared successfully'**
   String get storageClearBackupsSuccess;
 
-  /// Snackbar shown when clearing backups fails
-  ///
-  /// In en, this message translates to:
-  /// **'Error clearing backups: {error}'**
-  String storageClearBackupsError(Object error);
-
-  /// Title of the clear library cache confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'Clear Library Cache?'**
-  String get storageClearLibraryTitle;
-
-  /// Body of the clear library cache confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'This will clear the library cache.\n\nYour music library will be rescanned the next time you open the app.'**
-  String get storageClearLibraryBody;
-
-  /// Snackbar shown when the library cache is cleared successfully
-  ///
-  /// In en, this message translates to:
-  /// **'Library cache cleared successfully'**
-  String get storageClearLibrarySuccess;
-
-  /// Snackbar shown when clearing the library cache fails
-  ///
-  /// In en, this message translates to:
-  /// **'Error clearing library cache: {error}'**
-  String storageClearLibraryError(Object error);
-
   /// Title of the clear search index confirmation dialog
   ///
   /// In en, this message translates to:
@@ -5336,132 +5078,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Search index cleared successfully'**
   String get storageClearSearchSuccess;
-
-  /// Snackbar shown when clearing the search index fails
-  ///
-  /// In en, this message translates to:
-  /// **'Error clearing search index: {error}'**
-  String storageClearSearchError(Object error);
-
-  /// Title of the clear waveform cache confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'Clear Waveform Cache?'**
-  String get storageClearWaveformTitle;
-
-  /// Body of the clear waveform cache confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'This will delete all cached song waveforms.\n\nWaveforms will be regenerated the next time you view song details.'**
-  String get storageClearWaveformBody;
-
-  /// Snackbar shown when the waveform cache is cleared successfully
-  ///
-  /// In en, this message translates to:
-  /// **'Waveform cache cleared successfully'**
-  String get storageClearWaveformSuccess;
-
-  /// Snackbar shown when clearing the waveform cache fails
-  ///
-  /// In en, this message translates to:
-  /// **'Error clearing waveform cache: {error}'**
-  String storageClearWaveformError(Object error);
-
-  /// Title of the clear beat analysis confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'Clear Beat Analysis?'**
-  String get storageClearBeatTitle;
-
-  /// Body of the clear beat analysis confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'This will delete the cached beat maps used by the beat-reactive player.\n\nThey are rebuilt automatically the next time each song plays.'**
-  String get storageClearBeatBody;
-
-  /// Snackbar shown when beat analysis cache is cleared successfully
-  ///
-  /// In en, this message translates to:
-  /// **'Beat analysis cache cleared successfully'**
-  String get storageClearBeatSuccess;
-
-  /// Snackbar shown when clearing beat analysis cache fails
-  ///
-  /// In en, this message translates to:
-  /// **'Error clearing beat analysis cache: {error}'**
-  String storageClearBeatError(Object error);
-
-  /// Title of the clear color cache confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'Clear Color Cache?'**
-  String get storageClearColorTitle;
-
-  /// Body of the clear color cache confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'This will delete all cached theme colors.\n\nColors will be re-extracted from album art the next time songs are played.'**
-  String get storageClearColorBody;
-
-  /// Snackbar shown when the color cache is cleared successfully
-  ///
-  /// In en, this message translates to:
-  /// **'Color cache cleared successfully'**
-  String get storageClearColorSuccess;
-
-  /// Snackbar shown when clearing the color cache fails
-  ///
-  /// In en, this message translates to:
-  /// **'Error clearing color cache: {error}'**
-  String storageClearColorError(Object error);
-
-  /// Title of the clear lyrics cache confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'Clear Lyrics Cache?'**
-  String get storageClearLyricsTitle;
-
-  /// Body of the clear lyrics cache confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'This will remove cached lyrics lookups.\n\nLyrics will be re-read from song metadata when needed.'**
-  String get storageClearLyricsBody;
-
-  /// Snackbar shown when the lyrics cache is cleared successfully
-  ///
-  /// In en, this message translates to:
-  /// **'Lyrics cache cleared successfully'**
-  String get storageClearLyricsSuccess;
-
-  /// Snackbar shown when clearing the lyrics cache fails
-  ///
-  /// In en, this message translates to:
-  /// **'Error clearing lyrics cache: {error}'**
-  String storageClearLyricsError(Object error);
-
-  /// Title of the clear blurred cache confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'Clear Blurred Background Cache?'**
-  String get storageClearBlurredTitle;
-
-  /// Body of the clear blurred cache confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'This will delete all pre-generated blurred backgrounds.\n\nThey will be re-generated the next time you trigger a rebuild in the Indexer.'**
-  String get storageClearBlurredBody;
-
-  /// Snackbar shown when the blurred cache is cleared successfully
-  ///
-  /// In en, this message translates to:
-  /// **'Blurred background cache cleared successfully'**
-  String get storageClearBlurredSuccess;
-
-  /// Snackbar shown when clearing the blurred cache fails
-  ///
-  /// In en, this message translates to:
-  /// **'Error clearing blurred cache: {error}'**
-  String storageClearBlurredError(Object error);
 
   /// Title of the clear all app data confirmation dialog
   ///
@@ -7323,12 +6939,6 @@ abstract class AppLocalizations {
   /// **'Reset to default'**
   String get syncResetDefault;
 
-  /// Title of the auto-backup in-progress notification
-  ///
-  /// In en, this message translates to:
-  /// **'Backing Up'**
-  String get autoBackupRunningTitle;
-
   /// Subtitle while auto-backup is creating a backup
   ///
   /// In en, this message translates to:
@@ -7341,23 +6951,11 @@ abstract class AppLocalizations {
   /// **'Auto-Backup Complete'**
   String get autoBackupCompleteTitle;
 
-  /// Fallback subtitle when backup filename is unavailable
-  ///
-  /// In en, this message translates to:
-  /// **'Backup saved'**
-  String get autoBackupSaved;
-
   /// Title of the auto-backup failure notification
   ///
   /// In en, this message translates to:
   /// **'Auto-Backup Failed'**
   String get autoBackupFailedTitle;
-
-  /// Title of the auto-backup storage permission prompt
-  ///
-  /// In en, this message translates to:
-  /// **'Permission Required'**
-  String get autoBackupPermissionTitle;
 
   /// Subtitle of the auto-backup storage permission prompt
   ///
@@ -7563,12 +7161,6 @@ abstract class AppLocalizations {
   /// **'Do It'**
   String get indexerDoIt;
 
-  /// Status while optimizing a cache
-  ///
-  /// In en, this message translates to:
-  /// **'Optimizing {name}...'**
-  String indexerOptimizing(String name);
-
   /// Warning not to close the app during operation
   ///
   /// In en, this message translates to:
@@ -7592,18 +7184,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The following items could not be processed:'**
   String get indexerCouldNotProcess;
-
-  /// Title for the warnings dialog named by operation
-  ///
-  /// In en, this message translates to:
-  /// **'{name} Warnings'**
-  String indexerWarningsTitle(String name);
-
-  /// OK button label
-  ///
-  /// In en, this message translates to:
-  /// **'OK'**
-  String get indexerOk;
 
   /// Choice to process only missing items
   ///
@@ -8937,18 +8517,6 @@ abstract class AppLocalizations {
   /// **'On this device'**
   String get lyricsLocalFileSection;
 
-  /// Badge marking a lyric result that is a file on disk
-  ///
-  /// In en, this message translates to:
-  /// **'File'**
-  String get lyricsLocalFileBadge;
-
-  /// Badge marking the lyric file the player uses when several match
-  ///
-  /// In en, this message translates to:
-  /// **'Default'**
-  String get lyricsLocalFileDefaultBadge;
-
   /// Snackbar when a lyric file on disk cannot be read
   ///
   /// In en, this message translates to:
@@ -9369,12 +8937,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Select folders containing your music files'**
   String get foldersSubtitle;
-
-  /// Empty state title when no music folders exist
-  ///
-  /// In en, this message translates to:
-  /// **'No folders added yet'**
-  String get foldersEmptyTitle;
 
   /// Empty state message prompting to add a folder
   ///
@@ -10240,12 +9802,6 @@ abstract class AppLocalizations {
   /// **'Search YouTube'**
   String get onlineSearchHint;
 
-  /// Initial state on the online screen
-  ///
-  /// In en, this message translates to:
-  /// **'Search YouTube for tracks'**
-  String get onlineSearchPrompt;
-
   /// Accessible label while online search is loading
   ///
   /// In en, this message translates to:
@@ -10342,12 +9898,6 @@ abstract class AppLocalizations {
   /// **'Could not save {title} to your library'**
   String onlineLibraryAddFailed(String title);
 
-  /// Hint under the save/remove streamed track row in the song menu
-  ///
-  /// In en, this message translates to:
-  /// **'Keep this streamed track in your library'**
-  String get songMenuLibrarySaveHint;
-
   /// Search screen empty state before typing
   ///
   /// In en, this message translates to:
@@ -10401,30 +9951,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{artist} · {count, plural, =1{1 track} other{{count} tracks}}'**
   String searchAlbumSubtitle(String artist, int count);
-
-  /// Tooltip on the suggest-less quick action when the song is already limited
-  ///
-  /// In en, this message translates to:
-  /// **'Suggest more often'**
-  String get quickActionSuggestMore;
-
-  /// Tooltip on the suggest-less quick action
-  ///
-  /// In en, this message translates to:
-  /// **'Suggest less often'**
-  String get quickActionSuggestLess;
-
-  /// Tooltip on the go-to-album quick action
-  ///
-  /// In en, this message translates to:
-  /// **'Go to album'**
-  String get quickActionGoToAlbum;
-
-  /// Tooltip on the go-to-artist quick action
-  ///
-  /// In en, this message translates to:
-  /// **'Go to artist'**
-  String get quickActionGoToArtist;
 
   /// Status title while checking for updates
   ///
@@ -10876,12 +10402,6 @@ abstract class AppLocalizations {
   /// **'contains \"'**
   String get lyricsMatchPrefix;
 
-  /// Tooltip indicating lyrics are available
-  ///
-  /// In en, this message translates to:
-  /// **'Lyrics available'**
-  String get lyricsMatchAvailable;
-
   /// Label for the button to resume lyric sync
   ///
   /// In en, this message translates to:
@@ -10954,12 +10474,6 @@ abstract class AppLocalizations {
   /// **'Quick Actions'**
   String get quickActionsTitle;
 
-  /// Snackbar shown after resetting quick actions to defaults
-  ///
-  /// In en, this message translates to:
-  /// **'Reset to defaults'**
-  String get quickActionsResetDone;
-
   /// Header for the enabled quick actions section (with count)
   ///
   /// In en, this message translates to:
@@ -11019,12 +10533,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Add to library'**
   String get externalOpenAddToLibrary;
-
-  /// Tooltip for dismissing the external open banner
-  ///
-  /// In en, this message translates to:
-  /// **'Dismiss'**
-  String get externalOpenDismiss;
 
   /// Column header for track time in the wide track table
   ///
@@ -11368,29 +10876,11 @@ abstract class AppLocalizations {
   /// **'Albums'**
   String get youtubeSearchAlbums;
 
-  /// Section heading for playlist results in YouTube search
-  ///
-  /// In en, this message translates to:
-  /// **'Playlists'**
-  String get youtubeSearchPlaylists;
-
   /// Section heading for artist results in YouTube search
   ///
   /// In en, this message translates to:
   /// **'Artists'**
   String get youtubeSearchArtists;
-
-  /// Heading above an artist's songs, in YouTube's own order
-  ///
-  /// In en, this message translates to:
-  /// **'Top songs'**
-  String get youtubeArtistSongsTitle;
-
-  /// Heading above an artist's albums and singles
-  ///
-  /// In en, this message translates to:
-  /// **'Albums & singles'**
-  String get youtubeArtistAlbumsTitle;
 
   /// Shown when an album or playlist has no playable tracks
   ///
@@ -11649,12 +11139,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sync from YouTube'**
   String get playlistSyncFromYoutube;
-
-  /// Badge on a playlist that mirrors a YouTube account playlist
-  ///
-  /// In en, this message translates to:
-  /// **'YouTube'**
-  String get playlistYoutubeBadge;
 
   /// App bar title for the Batch Replace screen
   ///
@@ -12069,12 +11553,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Cleared {name}'**
   String storageClearBucketSuccess(String name);
-
-  /// Error message when clearing a cache category fails; {name} is the category and {error} is the failure detail.
-  ///
-  /// In en, this message translates to:
-  /// **'Error clearing {name}: {error}'**
-  String storageClearBucketError(String name, String error);
 
   /// Confirmation dialog title for clearing the entire Wispie cache.
   ///

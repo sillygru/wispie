@@ -9,13 +9,6 @@ import '../data/rust/native_command.dart';
 import '../domain/services/cache_policy.dart';
 import 'debug_sandbox.dart';
 
-class OnlineCacheStats {
-  final int bytes;
-  final int tracks;
-
-  const OnlineCacheStats({required this.bytes, required this.tracks});
-}
-
 /// How far the download of one streamed track has got.
 class OnlineAudioProgress {
   /// The `.part` file being written, readable while it grows.
@@ -28,8 +21,6 @@ class OnlineAudioProgress {
     required this.written,
     required this.total,
   });
-
-  double get fraction => total <= 0 ? 0 : (written / total).clamp(0.0, 1.0);
 }
 
 /// Connects the player and download notifications to the native audio cache.
@@ -158,21 +149,6 @@ class OnlineAudioCache {
   Future<void> _sweep() async {
     await _command('audio_sweep');
   }
-
-  Future<OnlineCacheStats> stats() async {
-    try {
-      final reply = await _command('audio_stats');
-      return OnlineCacheStats(
-        bytes: reply['bytes'] as int,
-        tracks: reply['tracks'] as int,
-      );
-    } catch (error) {
-      debugPrint('OnlineAudioCache: could not size the cache: $error');
-      return const OnlineCacheStats(bytes: 0, tracks: 0);
-    }
-  }
-
-  Future<int> totalBytes() async => (await stats()).bytes;
 
   Future<void> clear() async {
     await _command('audio_clear');

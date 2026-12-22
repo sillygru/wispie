@@ -78,8 +78,6 @@ pub fn run(payload: &Value, bytes: &[u8]) -> Result<Reply, String> {
 
 fn json_reply(payload: &Value) -> Result<Value, String> {
     match text(payload, "action")? {
-        "register_account" => register_account(payload),
-        "prepare_recovery" => prepare_recovery(text(payload, "text")?),
         "account_step" => {
             let input =
                 serde_json::from_value(payload.clone()).map_err(|error| error.to_string())?;
@@ -104,11 +102,6 @@ fn json_reply(payload: &Value) -> Result<Value, String> {
             Ok(json!({ "hex": hex(&random(count)?) }))
         }
         "argon2" => argon2(payload),
-        "derive" => {
-            let key = unhex(text(payload, "keyHex")?)?;
-            let derived = derive(&key, text(payload, "context")?)?;
-            Ok(json!({ "keyHex": hex(&derived) }))
-        }
         "derive_role" => {
             let key = unhex(text(payload, "keyHex")?)?;
             let context = match text(payload, "role")? {
@@ -121,17 +114,6 @@ fn json_reply(payload: &Value) -> Result<Value, String> {
             };
             let derived = derive(&key, context)?;
             Ok(json!({ "keyHex": hex(&derived) }))
-        }
-        "seal" => {
-            let key = unhex(text(payload, "keyHex")?)?;
-            let plain = unhex(text(payload, "plainHex")?)?;
-            let aad = text(payload, "aad")?.to_string();
-            let nonce = match payload.get("nonceHex").and_then(Value::as_str) {
-                Some(value) => unhex(value)?,
-                None => random(NONCE_BYTES)?,
-            };
-            let sealed = seal(&key, &plain, aad.as_bytes(), &nonce)?;
-            Ok(json!({ "sealedHex": hex(&sealed), "nonceHex": hex(&nonce) }))
         }
         "open" => {
             let key = unhex(text(payload, "keyHex")?)?;
@@ -167,44 +149,9 @@ fn json_reply(payload: &Value) -> Result<Value, String> {
                 "sealedHex": hex(&seal(&kek, &account_key, aad.as_bytes(), &nonce)?),
             }))
         }
-        "unwrap_account_key_recovery" => {
-            let kek = unhex(text(payload, "keyHex")?)?;
-            let sealed = unhex(text(payload, "sealedHex")?)?;
-            let id = text(payload, "accountId")?;
-            let aad = format!("{AAD_ACCOUNT_KEY_RECOVERY}{id}");
-            Ok(json!({ "accountKeyHex": hex(&open(&kek, &sealed, aad.as_bytes())?) }))
-        }
-        "recover_account" => recover_account(payload),
-        "pow" => {
-            let challenge = text(payload, "challenge")?;
-            let bits = integer(payload, "bits")?.max(0) as u32;
-            Ok(json!({ "nonce": solve_pow(challenge, bits) }))
-        }
         "recovery_encode" => {
             let key = unhex(text(payload, "keyHex")?)?;
             Ok(json!({ "text": recovery_encode(&key)? }))
-        }
-        "recovery_decode" => {
-            let key = recovery_decode(text(payload, "text")?)?;
-            Ok(json!({ "keyHex": hex(&key) }))
-        }
-        "refs_collect" => {
-            let records = payload
-                .get("records")
-                .ok_or_else(|| "refs_collect needs records".to_string())?;
-            let names = collect_song_names(records);
-            Ok(json!({ "names": names.into_iter().collect::<Vec<_>>() }))
-        }
-        "refs_remap" => {
-            let records = payload
-                .get("records")
-                .ok_or_else(|| "refs_remap needs records".to_string())?;
-            let mapping = payload
-                .get("mapping")
-                .and_then(Value::as_object)
-                .cloned()
-                .unwrap_or_default();
-            Ok(json!({ "records": remap_song_names(records, &mapping) }))
         }
         other => Err(format!("unknown sync action: {other}")),
     }
@@ -755,10 +702,6 @@ pub(crate) fn remap_tombstone_key(
     let target = mapped_name(name, mapping)?;
     parts[part] = &target;
     Some(parts.join("\0"))
-}
-
-pub(crate) fn remap_song_names(records: &Value, mapping: &Map<String, Value>) -> Value {
-    remap_song_names_with_tombstones(records, mapping, mapping)
 }
 
 pub(crate) fn remap_song_names_with_tombstones(

@@ -132,8 +132,6 @@ class BulkRenameResult {
   /// a broken one.
   final bool stoppedEarly;
 
-  bool get isEmpty => renamed.isEmpty && failures.isEmpty;
-
   int get successCount => renamed.length;
 }
 

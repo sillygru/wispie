@@ -36,20 +36,6 @@ struct LinkRequest {
     paths: Vec<String>,
 }
 
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct RenameItem {
-    paths: Vec<String>,
-    #[serde(rename = "newStem")]
-    new_stem: String,
-}
-
-#[derive(Deserialize, Default)]
-#[serde(default)]
-struct RenameRequest {
-    items: Vec<RenameItem>,
-}
-
 /// Lowercase stem to the candidate files for it, best first.
 pub type LyricsIndex = HashMap<String, Vec<PathBuf>>;
 
@@ -410,48 +396,5 @@ pub fn run_choice(payload: Value, emitter: &Emitter) -> Result<(), String> {
         Err(error) => return Err(error.to_string()),
     };
     emitter.emit(Emit::Json(json!({ "choice": choice })));
-    Ok(())
-}
-
-pub fn run_rename(payload: Value, emitter: &Emitter) -> Result<(), String> {
-    let request: RenameRequest =
-        serde_json::from_value(payload).map_err(|error| format!("lyrics_rename: {error}"))?;
-
-    let mut renames = Vec::new();
-    let mut failures = Vec::new();
-    for item in &request.items {
-        let stem = item.new_stem.trim();
-        if stem.is_empty() {
-            continue;
-        }
-        for path in &item.paths {
-            let source = Path::new(path);
-            let (Some(extension), Some(parent)) = (source.extension(), source.parent()) else {
-                continue;
-            };
-            let target = parent.join(format!("{stem}.{}", extension.to_string_lossy()));
-            if target == source || !source.is_file() {
-                continue;
-            }
-            if target.exists() {
-                failures.push(json!({ "path": path, "reason": "targetExists" }));
-                continue;
-            }
-            match fs::rename(source, &target) {
-                Ok(()) => renames.push(json!({
-                    "from": path,
-                    "to": target.to_string_lossy(),
-                })),
-                Err(error) => failures.push(json!({
-                    "path": path,
-                    "reason": error.to_string(),
-                })),
-            }
-        }
-    }
-
-    emitter.emit(Emit::Json(
-        json!({ "renames": renames, "failures": failures }),
-    ));
     Ok(())
 }

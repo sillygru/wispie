@@ -27,10 +27,6 @@ class YouTubeAccountSnapshot {
     this.profile,
     this.sessionExpired = false,
   });
-
-  static const YouTubeAccountSnapshot empty = YouTubeAccountSnapshot(
-    signedIn: false,
-  );
 }
 
 /// Raised when an account operation needs a session and there is none.
@@ -72,8 +68,6 @@ class YouTubeAccountService {
   YouTubeAccountProfile? _profile;
   YouTubeLibraryApi? _api;
   bool _sessionExpired = false;
-
-  YouTubeAccountProfile? get cachedProfile => _profile;
 
   bool get isSignedIn => _session != null && !_sessionExpired;
 

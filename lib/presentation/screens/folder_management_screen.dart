@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:path/path.dart' as p;
+import '../components/folder_picker.dart';
 import '../components/ambient_scaffold.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/providers.dart';
 import '../../services/permission_service.dart';
-import '../../services/storage_service.dart';
 import '../components/app_feedback.dart';
 import '../components/app_list_row.dart';
 import '../components/app_screen_header.dart';
@@ -137,27 +137,13 @@ class _FolderManagementScreenState extends ConsumerState<FolderManagementScreen>
 
   Future<void> _addFolder() async {
     final storage = ref.read(storageServiceProvider);
-    final Map<String, String>? selection;
-    try {
-      selection = await storage.pickMusicFolder(context);
-    } on FolderPickerUnavailable catch (e) {
-      if (mounted) appSnack(context, e.userFacingHint);
-      return;
-    }
-    // Null means the user cancelled the native dialog — stay silent.
-    if (selection == null) return;
-    final selectedPath = selection['path'] ?? '';
-    if (selectedPath.isEmpty) {
-      if (mounted) {
-        appSnack(context, context.l10n.setupUnableToAccessFolder);
-      }
-      return;
-    }
+    final folder = await pickFolder(context, storage);
+    if (folder == null) return;
     await storage.addMusicFolder(
-      selectedPath,
-      selection['treeUri'],
-      iosBookmarkId: selection['iosBookmarkId'],
-      platform: selection['platform'],
+      folder.path,
+      folder.treeUri,
+      iosBookmarkId: folder.iosBookmarkId,
+      platform: folder.platform,
     );
 
     await _loadFolders();
@@ -187,27 +173,14 @@ class _FolderManagementScreenState extends ConsumerState<FolderManagementScreen>
 
   Future<void> _addLyricsFolder() async {
     final storage = ref.read(storageServiceProvider);
-    final Map<String, String>? selection;
-    try {
-      selection = await storage.pickMusicFolder(context);
-    } on FolderPickerUnavailable catch (e) {
-      if (mounted) appSnack(context, e.userFacingHint);
-      return;
-    }
-    if (selection == null) return;
-    final selectedPath = selection['path'] ?? '';
-    if (selectedPath.isEmpty) {
-      if (mounted) {
-        appSnack(context, context.l10n.setupUnableToAccessFolder);
-      }
-      return;
-    }
+    final folder = await pickFolder(context, storage);
+    if (folder == null) return;
 
     await storage.addLyricsFolder(
-      selectedPath,
-      treeUri: selection['treeUri'],
-      iosBookmarkId: selection['iosBookmarkId'],
-      platform: selection['platform'],
+      folder.path,
+      treeUri: folder.treeUri,
+      iosBookmarkId: folder.iosBookmarkId,
+      platform: folder.platform,
     );
 
     await _loadFolders();

@@ -77,16 +77,10 @@ class SyncService extends ChangeNotifier {
 
   Stream<SyncProgress> get progressStream => _progressCtl.stream;
   SyncProgress? get progress => _progress;
-  AccountService get account => _account;
-  bool get isBusy => _busy;
   String? get lastError => _lastError;
   String? get username => _account.session?.username;
   String? get serverUrl => _account.session?.serverUrl;
   bool get isLoggedIn => _account.isLoggedIn;
-
-  /// Kept for callers that only care about being signed in.
-  bool get isSignedIn => isLoggedIn;
-  bool get isSyncing => _busy;
 
   SyncStatus get status {
     if (!isLoggedIn) return SyncStatus.loggedOut;
@@ -469,6 +463,3 @@ class SyncService extends ChangeNotifier {
     return sha1.convert(bytes).toString().substring(0, 12);
   }
 }
-
-/// Re-exported so UI code can validate URLs without importing the client.
-bool isInsecureSyncUrl(String url) => SyncApiClient.isInsecure(url);

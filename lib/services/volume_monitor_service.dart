@@ -83,10 +83,6 @@ class VolumeMonitorService {
     }
   }
 
-  bool get isAutoPauseEnabled => _isAutoPauseEnabled;
-
-  double get currentVolume => _currentVolume;
-
   void dispose() {
     _volumeSubscription?.cancel();
     _volumeSubscription = null;

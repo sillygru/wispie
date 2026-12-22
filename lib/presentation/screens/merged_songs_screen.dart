@@ -197,7 +197,6 @@ class _MergedSongsScreenState extends ConsumerState<MergedSongsScreen>
         final priorityFilename = userData.getMergedGroupPriority(groupId);
 
         return _MergeGroupCard(
-          groupId: groupId,
           songs: groupSongs,
           priorityFilename: priorityFilename,
           onSetPriority: (filename) async {
@@ -420,7 +419,6 @@ class _MergedSongsScreenState extends ConsumerState<MergedSongsScreen>
 }
 
 class _MergeGroupCard extends ConsumerWidget {
-  final String groupId;
   final List<Song> songs;
   final String? priorityFilename;
   final ValueChanged<String> onSetPriority;
@@ -428,7 +426,6 @@ class _MergeGroupCard extends ConsumerWidget {
   final VoidCallback onDeleteGroup;
 
   const _MergeGroupCard({
-    required this.groupId,
     required this.songs,
     required this.priorityFilename,
     required this.onSetPriority,

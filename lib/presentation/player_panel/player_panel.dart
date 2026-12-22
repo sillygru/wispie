@@ -91,14 +91,6 @@ abstract final class PlayerPanel {
 
   static void cancelDrag() => _controller?.dragCancel();
 
-  static void toggle() {
-    if (isOpen) {
-      close();
-    } else {
-      open();
-    }
-  }
-
   static void _attach(_PlayerPanelHostState host, PlayerPanelController panel) {
     _host = host;
     _controller = panel;
@@ -1032,7 +1024,7 @@ class _PanelSettleSimulation extends Simulation {
   _PanelSettleSimulation({
     required SpringDescription spring,
     required double from,
-    required this.target,
+    required double target,
     required double velocity,
   })  : _spring = SpringSimulation(
           spring,
@@ -1048,7 +1040,6 @@ class _PanelSettleSimulation extends Simulation {
         ),
         _stopsAtTop = target == 1 && from <= 1;
 
-  final double target;
   final SpringSimulation _spring;
   final bool _stopsAtTop;
 

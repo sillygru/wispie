@@ -98,9 +98,6 @@ class PlaySession extends Equatable {
   DateTime get startDateTime =>
       DateTime.fromMillisecondsSinceEpoch((startTime * 1000).toInt());
 
-  DateTime get endDateTime =>
-      DateTime.fromMillisecondsSinceEpoch((endTime * 1000).toInt());
-
   Duration get duration =>
       Duration(milliseconds: ((endTime - startTime) * 1000).toInt());
 

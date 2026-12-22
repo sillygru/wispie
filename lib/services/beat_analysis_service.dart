@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../domain/models/beat_map.dart';
-import '../domain/services/cache_policy.dart';
 import '../models/song.dart';
 import 'media_decode_gate.dart';
 import 'online_audio_cache.dart';
@@ -177,14 +176,6 @@ class BeatAnalysisService {
     }
     return complete;
   }
-
-  /// Clears every cached beat map. Used by storage management.
-  Future<void> clearCache() async {
-    await BeatAnalysisService.clearCachedMaps();
-  }
-
-  static Future<void> clearCachedMaps() =>
-      WispieCache.instance.clearBucket(CacheBucket.beatMaps);
 
   void dispose() {
     for (final subscription in _subscriptions) {

@@ -107,22 +107,6 @@ class QueueSnapshot {
     return '${months[dt.month - 1]} ${dt.day} at $timeStr';
   }
 
-  QueueSnapshot copyWith({
-    String? id,
-    String? name,
-    double? createdAt,
-    List<String>? songFilenames,
-    String? source,
-  }) {
-    return QueueSnapshot(
-      id: id ?? this.id,
-      name: name ?? this.name,
-      createdAt: createdAt ?? this.createdAt,
-      songFilenames: songFilenames ?? this.songFilenames,
-      source: source ?? this.source,
-    );
-  }
-
   Map<String, dynamic> toJson() => {
         'id': id,
         'name': name,
@@ -130,29 +114,4 @@ class QueueSnapshot {
         'song_filenames': songFilenames,
         'source': source,
       };
-
-  factory QueueSnapshot.fromJson(Map<String, dynamic> json) {
-    final createdAtRaw = json['created_at'];
-    final createdAt = createdAtRaw is num
-        ? createdAtRaw.toDouble()
-        : double.tryParse(createdAtRaw?.toString() ?? '') ??
-            DateTime.now().millisecondsSinceEpoch / 1000.0;
-    final idRaw = json['id']?.toString();
-    final resolvedId = (idRaw != null && idRaw.isNotEmpty)
-        ? idRaw
-        : timestampMarkerFromEpochSeconds(createdAt);
-    final nameRaw = json['name']?.toString();
-    final resolvedName = (nameRaw != null && nameRaw.trim().isNotEmpty)
-        ? nameRaw.trim()
-        : defaultNameForTimestamp(createdAt);
-    final songsRaw = json['song_filenames'] as List?;
-
-    return QueueSnapshot(
-      id: resolvedId,
-      name: resolvedName,
-      createdAt: createdAt,
-      songFilenames: songsRaw?.map((song) => song.toString()).toList() ?? [],
-      source: json['source'] as String? ?? 'unknown',
-    );
-  }
 }

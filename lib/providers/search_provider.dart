@@ -36,16 +36,6 @@ class SearchFilterNotifier extends Notifier<SearchFilterState> {
   void selectFilter(SearchFilterType type) {
     state = state.selectFilter(type);
   }
-
-  /// Deselects a specific filter
-  void deselectFilter(SearchFilterType type) {
-    state = state.deselectFilter(type);
-  }
-
-  /// Resets to default (All)
-  void reset() {
-    state = const SearchFilterState(all: true);
-  }
 }
 
 /// Listening history in the shape the search ranker consumes.

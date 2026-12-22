@@ -385,23 +385,10 @@ class IsScanningNotifier extends Notifier<bool> {
   bool build() => false;
 }
 
-/// Surfaces the reason a scan could not trust its (usually empty) result, so
-/// the UI can explain "can't reach your music folder" instead of silently
-/// showing an empty library. `null` means the last scan was clean.
-class LibraryScanIssueNotifier extends Notifier<ScanStatus?> {
-  @override
-  ScanStatus? build() => null;
-
-  void set(ScanStatus? status) => state = status;
-}
-
 final scanProgressProvider =
     NotifierProvider<ScanProgressNotifier, double>(ScanProgressNotifier.new);
 final isScanningProvider =
     NotifierProvider<IsScanningNotifier, bool>(IsScanningNotifier.new);
-final libraryScanIssueProvider =
-    NotifierProvider<LibraryScanIssueNotifier, ScanStatus?>(
-        LibraryScanIssueNotifier.new);
 
 /// Music folders the user has configured. Used to tell "no folder set up yet"
 /// apart from "folder configured but currently unreachable" in the UI.
@@ -1806,10 +1793,6 @@ class SongsNotifier extends AsyncNotifier<List<Song>> {
     } on FileSystemException catch (e) {
       debugPrint('Could not discard replacement copy $path: $e');
     }
-  }
-
-  Future<void> updateSongTitle(Song song, String newTitle) async {
-    await updateSongMetadata(song, newTitle, song.artist, song.album);
   }
 
   Future<void> updateSongMetadata(

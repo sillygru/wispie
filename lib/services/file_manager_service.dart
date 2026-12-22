@@ -91,21 +91,6 @@ class FileManagerService {
     return null;
   }
 
-  /// Updates the song title in the file metadata.
-  Future<void> updateSongTitle(Song song, String newTitle) async {
-    debugPrint(
-        'FileManager: updateSongTitle called for ${song.filename} -> $newTitle');
-
-    try {
-      debugPrint('FileManager: Starting local metadata update...');
-      await updateSongMetadata(song, newTitle, song.artist, song.album);
-      debugPrint('FileManager: Local metadata update successful');
-    } catch (e) {
-      debugPrint('FileManager: updateSongTitle failed: $e');
-      rethrow;
-    }
-  }
-
   Future<Map<MetadataField, String>> readExtraMetadata(Song song) async {
     if (!Song.videoExtensions.contains(p.extension(song.url).toLowerCase())) {
       try {
@@ -197,15 +182,36 @@ class FileManagerService {
     }
   }
 
+  /// Replaces [fileUrl] with [staged], through the storage grant where Android
+  /// only allows writes that way.
+  Future<void> _commitStagedFile(File staged, String fileUrl) async {
+    if (Platform.isAndroid) {
+      final folder = await _getMatchingMusicFolder(fileUrl);
+      final treeUri = folder?['treeUri'];
+      final rootPath = folder?['path'];
+      if (treeUri != null &&
+          treeUri.isNotEmpty &&
+          rootPath != null &&
+          rootPath.isNotEmpty) {
+        if (!p.isWithin(rootPath, fileUrl)) {
+          throw Exception('Source file is outside the music folder.');
+        }
+        await AndroidStorageService.writeFileFromPath(
+          treeUri: treeUri,
+          sourceRelativePath: p.relative(fileUrl, from: rootPath),
+          sourcePath: staged.path,
+        );
+        return;
+      }
+    }
+    await replaceFileAtomically(source: staged, targetPath: fileUrl);
+  }
+
   Future<void> _updateTextWithFFmpeg(String fileUrl,
       {required String? title,
       required String? artist,
       required String? album,
       required Map<String, String> extra}) async {
-    final matchingFolder = await _getMatchingMusicFolder(fileUrl);
-    final treeUri = matchingFolder?['treeUri'];
-    final rootPath = matchingFolder?['path'];
-
     final tempDir = await Directory.systemTemp.createTemp('gru_text_');
     final ext = p.extension(fileUrl).toLowerCase();
     final tempOut = File(p.join(tempDir.path, 'out$ext'));
@@ -241,24 +247,7 @@ class FileManagerService {
         }
       }
 
-      if (Platform.isAndroid &&
-          treeUri != null &&
-          treeUri.isNotEmpty &&
-          rootPath != null &&
-          rootPath.isNotEmpty) {
-        if (!p.isWithin(rootPath, fileUrl) &&
-            !p.equals(rootPath, p.dirname(fileUrl))) {
-          throw Exception('Source file is outside the music folder.');
-        }
-        final sourceRelativePath = p.relative(fileUrl, from: rootPath);
-        await AndroidStorageService.writeFileFromPath(
-          treeUri: treeUri,
-          sourceRelativePath: sourceRelativePath,
-          sourcePath: tempOut.path,
-        );
-      } else {
-        await replaceFileAtomically(source: tempOut, targetPath: fileUrl);
-      }
+      await _commitStagedFile(tempOut, fileUrl);
     } finally {
       try {
         await tempDir.delete(recursive: true);
@@ -295,28 +284,7 @@ class FileManagerService {
             'FileManager: native tag output validation skipped (no ffprobe)');
       }
 
-      if (Platform.isAndroid) {
-        final matchingFolder = await _getMatchingMusicFolder(fileUrl);
-        final treeUri = matchingFolder?['treeUri'];
-        final rootPath = matchingFolder?['path'];
-        if (treeUri != null &&
-            treeUri.isNotEmpty &&
-            rootPath != null &&
-            rootPath.isNotEmpty) {
-          if (!p.isWithin(rootPath, fileUrl) &&
-              !p.equals(rootPath, p.dirname(fileUrl))) {
-            throw Exception('Source file is outside the music folder.');
-          }
-          final sourceRelativePath = p.relative(fileUrl, from: rootPath);
-          await AndroidStorageService.writeFileFromPath(
-            treeUri: treeUri,
-            sourceRelativePath: sourceRelativePath,
-            sourcePath: tempFile.path,
-          );
-          return;
-        }
-      }
-      await replaceFileAtomically(source: tempFile, targetPath: fileUrl);
+      await _commitStagedFile(tempFile, fileUrl);
     } finally {
       try {
         await tempDir.delete(recursive: true);
@@ -452,10 +420,6 @@ class FileManagerService {
   }
 
   Future<void> _updateCoverWithFFmpeg(String fileUrl, String? imagePath) async {
-    final matchingFolder = await _getMatchingMusicFolder(fileUrl);
-    final treeUri = matchingFolder?['treeUri'];
-    final rootPath = matchingFolder?['path'];
-
     final tempDir = await Directory.systemTemp.createTemp('gru_ffmpeg_');
     final ext = p.extension(fileUrl).toLowerCase();
 
@@ -502,34 +466,13 @@ class FileManagerService {
         imagePath: standardizedImageFile?.path ?? imagePath,
       );
 
-      if (Platform.isAndroid &&
-          treeUri != null &&
-          treeUri.isNotEmpty &&
-          rootPath != null &&
-          rootPath.isNotEmpty) {
-        if (!p.isWithin(rootPath, fileUrl) &&
-            !p.equals(rootPath, p.dirname(fileUrl))) {
-          throw Exception('Source file is outside the music folder.');
-        }
-        final sourceRelativePath = p.relative(fileUrl, from: rootPath);
-        await AndroidStorageService.writeFileFromPath(
-          treeUri: treeUri,
-          sourceRelativePath: sourceRelativePath,
-          sourcePath: tempOut.path,
-        );
-      } else {
-        await replaceFileAtomically(source: tempOut, targetPath: fileUrl);
-      }
+      await _commitStagedFile(tempOut, fileUrl);
     } finally {
       await tempDir.delete(recursive: true);
     }
   }
 
   Future<void> _updateLyricsWithFFmpeg(String fileUrl, String lyrics) async {
-    final matchingFolder = await _getMatchingMusicFolder(fileUrl);
-    final treeUri = matchingFolder?['treeUri'];
-    final rootPath = matchingFolder?['path'];
-
     final tempDir = await Directory.systemTemp.createTemp('gru_lyrics_');
     final ext = p.extension(fileUrl).toLowerCase();
     final tempOut = File(p.join(tempDir.path, 'out$ext'));
@@ -547,24 +490,7 @@ class FileManagerService {
         throw Exception('Validation failed: output has no audio stream');
       }
 
-      if (Platform.isAndroid &&
-          treeUri != null &&
-          treeUri.isNotEmpty &&
-          rootPath != null &&
-          rootPath.isNotEmpty) {
-        if (!p.isWithin(rootPath, fileUrl) &&
-            !p.equals(rootPath, p.dirname(fileUrl))) {
-          throw Exception('Source file is outside the music folder.');
-        }
-        final sourceRelativePath = p.relative(fileUrl, from: rootPath);
-        await AndroidStorageService.writeFileFromPath(
-          treeUri: treeUri,
-          sourceRelativePath: sourceRelativePath,
-          sourcePath: tempOut.path,
-        );
-      } else {
-        await replaceFileAtomically(source: tempOut, targetPath: fileUrl);
-      }
+      await _commitStagedFile(tempOut, fileUrl);
     } finally {
       await tempDir.delete(recursive: true);
     }
@@ -590,12 +516,6 @@ class FileManagerService {
     } catch (e) {
       throw Exception("Failed to export cover: $e");
     }
-  }
-
-  /// Exports the current song cover to the specified path.
-  Future<void> exportSongCover(Song song, String destinationPath) async {
-    final jpgBytes = await getCoverExportBytes(song);
-    await File(destinationPath).writeAsBytes(jpgBytes);
   }
 
   /// Fixes the song cover by trimming black borders and cropping to a square.
@@ -793,32 +713,7 @@ class FileManagerService {
             removePicture: removePicture,
           );
 
-          if (Platform.isAndroid) {
-            final matchingFolder = await _getMatchingMusicFolder(fileUrl);
-            final treeUri = matchingFolder?['treeUri'];
-            final rootPath = matchingFolder?['path'];
-            if (treeUri != null &&
-                treeUri.isNotEmpty &&
-                rootPath != null &&
-                rootPath.isNotEmpty) {
-              if (!p.isWithin(rootPath, fileUrl) &&
-                  !p.equals(rootPath, p.dirname(fileUrl))) {
-                throw Exception('Source file is outside the music folder.');
-              }
-
-              final sourceRelativePath = p.relative(fileUrl, from: rootPath);
-              await AndroidStorageService.writeFileFromPath(
-                treeUri: treeUri,
-                sourceRelativePath: sourceRelativePath,
-                sourcePath: tempFile.path,
-              );
-
-              debugPrint("Successfully updated metadata for $fileUrl");
-              return;
-            }
-          }
-
-          await replaceFileAtomically(source: tempFile, targetPath: fileUrl);
+          await _commitStagedFile(tempFile, fileUrl);
           debugPrint("Successfully updated metadata for $fileUrl");
         } finally {
           try {

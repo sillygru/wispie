@@ -147,14 +147,6 @@ class AutoBackupNotifier extends Notifier<AutoBackupState> {
       debugPrint('Error requesting permission: $e');
     }
   }
-
-  Future<void> openSystemSettings() async {
-    try {
-      await AutoBackupService.instance.openSystemAppSettings();
-    } catch (e) {
-      debugPrint('Error opening system settings: $e');
-    }
-  }
 }
 
 final autoBackupProvider =
