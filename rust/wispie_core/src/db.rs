@@ -17,6 +17,7 @@ mod insights;
 mod maintenance;
 mod mixes;
 pub(crate) mod playback;
+mod queue_history;
 mod restore;
 pub(crate) mod search_index;
 mod smart_queue;
@@ -24,6 +25,7 @@ mod song_files;
 mod sync_store;
 mod track_sort;
 pub use mixes::{MixLabel, MixOutcome, MixRequest};
+pub use queue_history::{LocalMoment, PastListen, QueueSnapshot};
 pub use smart_queue::SmartShuffleSettings;
 pub use sync_store::SyncApplyResult;
 pub use track_sort::TrackOrder;
@@ -944,6 +946,44 @@ impl Library {
         .map(|_| ())
     }
 
+    pub fn rename_playlist(&mut self, id: &str, name: &str) -> Result<(), String> {
+        let name = name.trim();
+        if name.is_empty() {
+            return Err("playlist name is empty".into());
+        }
+        playlist_rename(
+            &json!({
+                "playlistId": id,
+                "name": name,
+                "now": local_timestamp(),
+                "hlc": crate::hlc::now(),
+            }),
+            &mut self.data,
+        )
+        .map(|_| ())
+    }
+
+    pub fn delete_playlist(&mut self, id: &str) -> Result<(), String> {
+        playlist_delete(
+            &json!({"playlistId": id, "hlc": crate::hlc::now()}),
+            &mut self.data,
+        )
+        .map(|_| ())
+    }
+
+    pub fn remove_from_playlist(&mut self, id: &str, filename: &str) -> Result<(), String> {
+        playlist_remove_songs(
+            &json!({
+                "playlistId": id,
+                "filenames": [filename],
+                "now": local_timestamp(),
+                "hlc": crate::hlc::now(),
+            }),
+            &mut self.data,
+        )
+        .map(|_| ())
+    }
+
     pub fn delete_local_file(&mut self, filename: &str, path: &Path) -> Result<(), String> {
         in_transaction(&mut self.data, |db| {
             song_files::delete(db, filename)?;
@@ -1030,6 +1070,15 @@ impl Library {
             self.apply_renames(&renames, hlc, now)?;
         }
         finish_renames(&completion, &renames)
+    }
+
+    /// Seconds a song's lyrics are shifted by; positive shows the words later.
+    pub fn lyrics_offset(&self, filename: &str) -> Result<f64, String> {
+        read_lyrics_offset(&self.data, filename)
+    }
+
+    pub fn set_lyrics_offset(&mut self, filename: &str, seconds: f64) -> Result<(), String> {
+        write_lyrics_offset(&self.data, filename, seconds).map(drop)
     }
 
     pub fn schema_versions(&self) -> Result<(i64, i64), String> {
@@ -2976,10 +3025,14 @@ fn playlist_validate(payload: &Value, connection: &mut Connection) -> Result<Val
 /// save first drops older snapshots with the same source and songs, and history
 /// reads collapse entries that ended up with identical fingerprints.
 fn queue_snapshot_op(payload: &Value) -> Result<Value, String> {
+    with(payload, |connection| queue_snapshot(payload, connection))
+}
+
+fn queue_snapshot(payload: &Value, connection: &mut Connection) -> Result<Value, String> {
     const RETAINED: i64 = 50;
     let op = payload.get("op").and_then(Value::as_str).unwrap_or("list");
     match op {
-        "save" => with(payload, |connection| {
+        "save" => {
             let id = text_field(payload, "snapshotId")?.to_string();
             let name = payload
                 .get("name")
@@ -3066,8 +3119,8 @@ fn queue_snapshot_op(payload: &Value) -> Result<Value, String> {
                 }
                 Ok(json!({ "saved": true }))
             })
-        }),
-        "update_songs" => with(payload, |connection| {
+        }
+        "update_songs" => {
             let id = text_field(payload, "snapshotId")?.to_string();
             let filenames = filename_list(payload);
             let songs_json = serde_json::to_string(&filenames)
@@ -3117,8 +3170,8 @@ fn queue_snapshot_op(payload: &Value) -> Result<Value, String> {
                     .map_err(|error| format!("update snapshot: {error}"))?;
                 Ok(json!({ "exists": true, "changed": true }))
             })
-        }),
-        "list" => with(payload, |connection| {
+        }
+        "list" => {
             let rows = {
                 let mut statement = connection
                     .prepare("SELECT * FROM queue_snapshot ORDER BY created_at DESC")
@@ -3142,8 +3195,8 @@ fn queue_snapshot_op(payload: &Value) -> Result<Value, String> {
                 collected
             };
             Ok(json!({ "snapshots": rows }))
-        }),
-        "history" => with(payload, |connection| {
+        }
+        "history" => {
             let snapshots = {
                 let mut statement = connection
                     .prepare(
@@ -3208,8 +3261,8 @@ fn queue_snapshot_op(payload: &Value) -> Result<Value, String> {
                 }));
             }
             Ok(json!({ "history": result }))
-        }),
-        "songs" => with(payload, |connection| {
+        }
+        "songs" => {
             let id = text_field(payload, "snapshotId")?;
             let filenames: Vec<String> = {
                 let mut statement = connection
@@ -3226,8 +3279,8 @@ fn queue_snapshot_op(payload: &Value) -> Result<Value, String> {
                 collected
             };
             Ok(json!({ "filenames": filenames }))
-        }),
-        "delete" => with(payload, |connection| {
+        }
+        "delete" => {
             let id = text_field(payload, "snapshotId")?.to_string();
             let hlc = payload
                 .get("hlc")
@@ -3246,8 +3299,8 @@ fn queue_snapshot_op(payload: &Value) -> Result<Value, String> {
                 tombstone(connection, "queue_snapshots", &id, hlc)?;
                 Ok(json!({ "deleted": true }))
             })
-        }),
-        "clear" => with(payload, |connection| {
+        }
+        "clear" => {
             let hlc = payload
                 .get("hlc")
                 .and_then(Value::as_i64)
@@ -3275,8 +3328,8 @@ fn queue_snapshot_op(payload: &Value) -> Result<Value, String> {
                 }
                 Ok(json!({ "cleared": ids.len() }))
             })
-        }),
-        "prune" => with(payload, |connection| {
+        }
+        "prune" => {
             let hlc = payload
                 .get("hlc")
                 .and_then(Value::as_i64)
@@ -3310,8 +3363,8 @@ fn queue_snapshot_op(payload: &Value) -> Result<Value, String> {
                 }
                 Ok(json!({ "pruned": ids.len() }))
             })
-        }),
-        "export" => with(payload, |connection| {
+        }
+        "export" => {
             let snapshots: Vec<(String, Option<String>, Value, Option<String>)> = {
                 let mut statement = connection
                     .prepare(
@@ -3367,8 +3420,8 @@ fn queue_snapshot_op(payload: &Value) -> Result<Value, String> {
                 })
                 .collect();
             Ok(json!({ "snapshots": result }))
-        }),
-        "current_save" => with(payload, |connection| {
+        }
+        "current_save" => {
             let queue_json = text_field(payload, "queueJson")?;
             let now = payload
                 .get("now")
@@ -3386,8 +3439,8 @@ fn queue_snapshot_op(payload: &Value) -> Result<Value, String> {
                 )
                 .map_err(|error| format!("save current queue: {error}"))?;
             Ok(json!({ "saved": true }))
-        }),
-        "current_load" => with(payload, |connection| {
+        }
+        "current_load" => {
             let raw: Option<Option<String>> = {
                 let mut statement = connection
                     .prepare("SELECT queue_json FROM current_queue WHERE id = 'current' LIMIT 1")
@@ -3398,7 +3451,7 @@ fn queue_snapshot_op(payload: &Value) -> Result<Value, String> {
                     .map_err(|error| format!("load current queue: {error}"))?
             };
             Ok(json!({ "queue_json": raw.flatten() }))
-        }),
+        }
         other => Err(format!("unknown queue snapshot op {other}")),
     }
 }
@@ -4048,6 +4101,34 @@ fn cover_miss(payload: &Value) -> Result<Value, String> {
     })
 }
 
+fn read_lyrics_offset(connection: &Connection, filename: &str) -> Result<f64, String> {
+    connection
+        .query_row(
+            "SELECT offset_seconds FROM lyrics_timing_offset WHERE filename = ?1 LIMIT 1",
+            rusqlite::params![filename],
+            |row| row.get(0),
+        )
+        .optional()
+        .map(Option::unwrap_or_default)
+        .map_err(|error| format!("lyrics_offset get: {error}"))
+}
+
+fn write_lyrics_offset(
+    connection: &Connection,
+    filename: &str,
+    seconds: f64,
+) -> Result<f64, String> {
+    let quantized =
+        crate::lyrics_view::quantize_offset(seconds, crate::lyrics_view::TIMING_QUANTIZE_STEP);
+    connection
+        .execute(
+            "INSERT OR REPLACE INTO lyrics_timing_offset (filename, offset_seconds) VALUES (?1, ?2)",
+            rusqlite::params![filename, quantized],
+        )
+        .map_err(|error| format!("lyrics_offset set: {error}"))?;
+    Ok(quantized)
+}
+
 /// The per-song lyrics timing offset, quantized on the way in by the same rule
 /// the tuning UI uses.
 fn lyrics_offset(payload: &Value) -> Result<Value, String> {
@@ -4055,15 +4136,7 @@ fn lyrics_offset(payload: &Value) -> Result<Value, String> {
     with(payload, |connection| match op {
         "get" => {
             let filename = required_filename(payload, "lyrics_timing_offset", op)?;
-            let offset: Option<f64> = connection
-                .query_row(
-                    "SELECT offset_seconds FROM lyrics_timing_offset WHERE filename = ?1 LIMIT 1",
-                    rusqlite::params![filename],
-                    |row| row.get(0),
-                )
-                .optional()
-                .map_err(|error| format!("lyrics_offset get: {error}"))?;
-            Ok(json!({ "offset": offset.unwrap_or(0.0) }))
+            Ok(json!({ "offset": read_lyrics_offset(connection, filename)? }))
         }
         "set" => {
             let filename = required_filename(payload, "lyrics_timing_offset", op)?;
@@ -4071,16 +4144,7 @@ fn lyrics_offset(payload: &Value) -> Result<Value, String> {
                 .get("seconds")
                 .and_then(Value::as_f64)
                 .ok_or_else(|| "lyrics_offset set needs seconds".to_string())?;
-            let quantized = crate::lyrics_view::quantize_offset(
-                seconds,
-                crate::lyrics_view::TIMING_QUANTIZE_STEP,
-            );
-            connection
-                .execute(
-                    "INSERT OR REPLACE INTO lyrics_timing_offset (filename, offset_seconds) VALUES (?1, ?2)",
-                    rusqlite::params![filename, quantized],
-                )
-                .map_err(|error| format!("lyrics_offset set: {error}"))?;
+            let quantized = write_lyrics_offset(connection, filename, seconds)?;
             Ok(json!({ "offset": quantized }))
         }
         other => Err(format!("unknown lyrics_offset op {other}")),

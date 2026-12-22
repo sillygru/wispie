@@ -1,10 +1,5 @@
-use gpui::{AppContext, ParentElement, Styled, WeakEntity, Window, div, prelude::*, rgb};
-use gpui_component::{
-    WindowExt,
-    button::ButtonVariant,
-    dialog::DialogButtonProps,
-    input::{Input, InputState},
-};
+use gpui::{ParentElement, Styled, div, prelude::*, rgb};
+use gpui_component::{WindowExt, button::ButtonVariant, dialog::DialogButtonProps};
 use wispie_core::{LibraryList, LibraryTrack};
 
 use crate::{
@@ -15,6 +10,7 @@ use crate::{
 use super::{
     Glyph, color,
     menu::{Entry, Mark},
+    playlist_menu::name_dialog,
 };
 
 /// What a song's context menu offers, in groups: play, keep, then remove.
@@ -74,7 +70,14 @@ pub(super) fn entries(app: &Desktop, track: &LibraryTrack, external: bool) -> Ve
                 let filename = filename.clone();
                 // The dialog opens once this update has finished with the app.
                 window.defer(cx, move |window, cx| {
-                    playlist_dialog(app, filename, window, cx)
+                    name_dialog(
+                        app,
+                        labels::CREATE_PLAYLIST,
+                        "",
+                        move |app, name, cx| app.create_playlist(name, filename.clone(), cx),
+                        window,
+                        cx,
+                    )
                 });
             },
         ));
@@ -91,6 +94,26 @@ pub(super) fn entries(app: &Desktop, track: &LibraryTrack, external: bool) -> Ve
             |_, _, _| {},
         ));
     }
+    // Songs elsewhere on a playlist's page, such as in the queue, are not offered this.
+    if let Some(playlist) = app.page_playlist().and_then(|id| {
+        app.saved.playlists.iter().find(|playlist| {
+            playlist.id == id
+                && playlist.editable
+                && playlist
+                    .tracks
+                    .iter()
+                    .any(|&index| app.saved.tracks[index].filename == track.filename)
+        })
+    }) {
+        let id = playlist.id.clone();
+        let filename = track.filename.clone();
+        entries.push(Entry::item(
+            labels::REMOVE_FROM_PLAYLIST,
+            Some(Glyph::Remove),
+            locked,
+            move |app, _, cx| app.remove_from_playlist(id.clone(), filename.clone(), cx),
+        ));
+    }
     entries.push(list_entry(
         track,
         LibraryList::SuggestLess,
@@ -101,6 +124,13 @@ pub(super) fn entries(app: &Desktop, track: &LibraryTrack, external: bool) -> Ve
             checked: suggest_less,
             ..locked
         },
+    ));
+    let lyrics_track = track.clone();
+    entries.push(Entry::item(
+        labels::FIND_LYRICS,
+        Some(Glyph::Lyrics),
+        Mark::default(),
+        move |app, window, cx| app.find_lyrics(lyrics_track.clone(), window, cx),
     ));
     entries.push(Entry::Gap);
     entries.push(removal_entry(track, false, editable));
@@ -134,47 +164,6 @@ fn list_entry(
     Entry::item(label, Some(glyph), mark, move |app, _, cx| {
         app.update_song_list(list, filename.clone(), present, cx);
     })
-}
-
-fn playlist_dialog(
-    app: WeakEntity<Desktop>,
-    filename: String,
-    window: &mut Window,
-    cx: &mut gpui::App,
-) {
-    let input = cx.new(|cx| InputState::new(window, cx).placeholder(labels::PLAYLIST_NAME));
-    let focus = input.clone();
-    window.open_dialog(cx, move |dialog, _, _| {
-        let input = input.clone();
-        let app = app.clone();
-        let filename = filename.clone();
-        dialog
-            .title(labels::CREATE_PLAYLIST)
-            .bg(rgb(color::surface()))
-            .border_0()
-            .confirm()
-            .button_props(
-                DialogButtonProps::default()
-                    .ok_text(labels::CREATE_PLAYLIST)
-                    .cancel_text(labels::CANCEL),
-            )
-            .child(
-                Input::new(&input)
-                    .appearance(false)
-                    .bg(rgb(color::canvas())),
-            )
-            .on_ok(move |_, _, cx| {
-                let value = input.read(cx).value();
-                let name = value.trim();
-                !name.is_empty()
-                    && app
-                        .update(cx, |app, cx| {
-                            app.create_playlist(name.to_owned(), filename.clone(), cx)
-                        })
-                        .unwrap_or(true)
-            })
-    });
-    focus.update(cx, |input, cx| input.focus(window, cx));
 }
 
 fn removal_entry(track: &LibraryTrack, delete: bool, editable: bool) -> Entry {

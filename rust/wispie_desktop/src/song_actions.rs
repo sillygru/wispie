@@ -49,9 +49,12 @@ impl Desktop {
             if self.playback.current.is_none() {
                 self.playback.queue = previous;
                 self.playback.external_queue = previous_external;
+            } else {
+                self.remember_queue(None, cx);
             }
         } else {
             self.queue_scroll.scroll_to_item(0, ScrollStrategy::Top);
+            self.remember_queue_edit(cx);
             self.checkpoint(cx);
             cx.notify();
         }
@@ -85,6 +88,7 @@ impl Desktop {
         let how = Transition::manual("jump", Some("jump"));
         if self.play_at(target, Duration::ZERO, how, window, cx) {
             self.shuffle.reordering = None;
+            self.remember_queue_edit(cx);
         } else {
             self.playback.queue = previous;
             cx.notify();
@@ -101,13 +105,14 @@ impl Desktop {
         self.edit_upcoming(queue, cx);
     }
 
-    fn edit_upcoming(&mut self, queue: Option<Vec<LibraryTrack>>, cx: &mut Context<Self>) {
+    pub fn edit_upcoming(&mut self, queue: Option<Vec<LibraryTrack>>, cx: &mut Context<Self>) {
         let Some(queue) = queue else {
             return;
         };
         self.shuffle.starting = None;
         self.shuffle.reordering = None;
         self.playback.queue = queue.into();
+        self.remember_queue_edit(cx);
         self.checkpoint(cx);
         cx.notify();
     }
@@ -159,6 +164,50 @@ impl Desktop {
             |app, playlists, _| app.saved.set_playlists(playlists),
             cx,
         );
+    }
+
+    pub fn remove_from_playlist(&mut self, id: String, filename: String, cx: &mut Context<Self>) {
+        self.write_library(
+            labels::SONG_ACTION_ERROR,
+            move |library| {
+                library.remove_from_playlist(&id, &filename)?;
+                library.playlists()
+            },
+            |app, playlists, _| app.saved.set_playlists(playlists),
+            cx,
+        );
+    }
+
+    pub fn rename_playlist(&mut self, id: String, name: String, cx: &mut Context<Self>) -> bool {
+        self.write_library(
+            labels::PLAYLIST_ERROR,
+            move |library| {
+                library.rename_playlist(&id, &name)?;
+                library.playlists()
+            },
+            |app, playlists, _| app.saved.set_playlists(playlists),
+            cx,
+        )
+    }
+
+    pub fn delete_playlist(&mut self, id: String, cx: &mut Context<Self>) -> bool {
+        let page = crate::Page::Playlist(id.clone());
+        self.write_library(
+            labels::PLAYLIST_ERROR,
+            move |library| {
+                library.delete_playlist(&id)?;
+                library.playlists()
+            },
+            move |app, playlists, _| {
+                app.saved.set_playlists(playlists);
+                app.history.retain(|visited| visited != &page);
+                if app.page == page {
+                    app.page = crate::Page::Home;
+                    app.page_epoch = app.page_epoch.wrapping_add(1);
+                }
+            },
+            cx,
+        )
     }
 
     pub fn create_playlist(
@@ -230,9 +279,8 @@ impl Desktop {
             if let Some(stats) = &mut playback.stats {
                 stats.finish(Instant::now(), Some("stop"), Some(position));
             }
-            playback.audio.player = None;
+            playback.unload();
             playback.audio.duration = None;
-            playback.scrub_changed = None;
             playback.current = None;
             playback.queue = Default::default();
             playback.resume_position = Duration::ZERO;
@@ -242,6 +290,7 @@ impl Desktop {
                     tracks,
                     position: Duration::ZERO,
                     smart_shuffle: playback.smart_shuffle,
+                    snapshot_id: None,
                 });
             }
             self.seek_needs_sync = true;

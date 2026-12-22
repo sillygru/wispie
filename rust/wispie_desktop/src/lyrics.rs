@@ -1,5 +1,6 @@
 use std::{
     ops::Range,
+    path::PathBuf,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -9,9 +10,14 @@ use gpui::{
     Render, Rgba, SharedString, StyledText, Task, Window, div, list, prelude::*, px, rgb,
 };
 use gpui_component::button::{Button, ButtonVariants};
-use wispie_core::lyrics_track::{LyricLine, TrackLyrics, read_sidecar};
+use wispie_core::{
+    Library, LibraryTrack, apply_offset,
+    lyrics_online::{choice_path, read_choice},
+    lyrics_track::{LyricLine, TrackLyrics, from_choice, read_track},
+    nudge_offset, sync_offset_us, undo_offset,
+};
 
-use crate::{icons::Glyph, labels, library::local_path, view};
+use crate::{icons::Glyph, labels, library::local_path, settings::support_directory, view};
 
 const FOLLOW_PAUSE: Duration = Duration::from_secs(4);
 const SCROLL_EPSILON: f32 = 0.5;
@@ -43,6 +49,13 @@ const STAGGER_LINES: isize = 7;
 const SPRING_OMEGA: f32 = 12.0;
 const SPRING_DAMPING: f32 = 0.74;
 const SPRING_SETTLE: f32 = 0.9;
+/// Nudges offered by the timing bar, in seconds.
+const NUDGES: [f64; 4] = [-0.5, -0.1, 0.1, 0.5];
+/// Half the grid that offsets are kept on.
+const OFFSET_ROUNDING_US: i64 = 5_000;
+const TIMING_BAR_WIDTH: f32 = 380.0;
+/// How far the follow button moves up to clear the timing bar.
+const TIMING_BAR_CLEARANCE: f32 = 148.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum LyricsLayout {
@@ -103,8 +116,8 @@ struct LyricFrame {
 }
 
 impl LyricFrame {
-    fn new(position: Duration, playing: bool, at: Instant) -> Self {
-        let audio_us = position.as_micros().min(i64::MAX as u128) as i64;
+    /// `audio_us` is on the lyric clock, so it is behind zero before late lyrics begin.
+    fn new(audio_us: i64, playing: bool, at: Instant) -> Self {
         Self {
             at,
             audio_us,
@@ -170,6 +183,7 @@ pub struct SeekLyric(pub Duration);
 
 pub struct LyricsPane {
     source: Option<String>,
+    filename: String,
     lyrics: Option<Arc<TrackLyrics>>,
     line_text: Arc<[SharedString]>,
     active: Option<usize>,
@@ -183,6 +197,10 @@ pub struct LyricsPane {
     manual_scroll_until: Option<Instant>,
     layout: LyricsLayout,
     simulate_words: bool,
+    /// Seconds the lyrics are shifted by; positive shows them later.
+    offset: f64,
+    /// The timing bar is open, so clicking a line times it instead of seeking.
+    timing: bool,
 }
 
 impl EventEmitter<SeekLyric> for LyricsPane {}
@@ -192,10 +210,24 @@ pub struct LyricsLoaded;
 
 impl EventEmitter<LyricsLoaded> for LyricsPane {}
 
+/// The listener asked for lyrics where there are none.
+pub struct FindLyrics;
+
+impl EventEmitter<FindLyrics> for LyricsPane {}
+
+/// The timing of the current track's lyrics was changed by hand.
+pub struct LyricsTimed {
+    pub filename: String,
+    pub seconds: f64,
+}
+
+impl EventEmitter<LyricsTimed> for LyricsPane {}
+
 impl LyricsPane {
     pub fn new(simulate_words: bool) -> Self {
         Self {
             source: None,
+            filename: String::new(),
             lyrics: None,
             line_text: Arc::default(),
             active: None,
@@ -209,6 +241,8 @@ impl LyricsPane {
             manual_scroll_until: None,
             layout: LyricsLayout::Panel,
             simulate_words,
+            offset: 0.0,
+            timing: false,
         }
     }
 
@@ -228,6 +262,8 @@ impl LyricsPane {
         self.glide_next = false;
         self._load = None;
         self.manual_scroll_until = None;
+        self.offset = 0.0;
+        self.timing = false;
         self.list.reset(0);
         cx.notify();
     }
@@ -257,6 +293,54 @@ impl LyricsPane {
                 .is_some_and(|lyrics| lyrics.lines.is_empty())
     }
 
+    /// Whether the lyrics on screen follow the music.
+    pub fn timed(&self) -> bool {
+        self.lyrics
+            .as_ref()
+            .and_then(|lyrics| lyrics.lines.first())
+            .is_some_and(|line| line.start_us.is_some())
+    }
+
+    pub fn timing(&self) -> bool {
+        self.timing
+    }
+
+    pub fn toggle_timing(&mut self, cx: &mut Context<Self>) {
+        self.timing = !self.timing && self.timed();
+        cx.notify();
+    }
+
+    fn set_offset(&mut self, seconds: f64, cx: &mut Context<Self>) {
+        if self.offset == seconds {
+            return;
+        }
+        self.offset = seconds;
+        self.manual_scroll_until = None;
+        cx.emit(LyricsTimed {
+            filename: self.filename.clone(),
+            seconds,
+        });
+        cx.notify();
+    }
+
+    /// Shifts the lyrics so a line starting at `start_us` is the one being sung right now.
+    fn time_line(&mut self, start_us: i64, cx: &mut Context<Self>) {
+        let Some(frame) = &self.frame else {
+            return;
+        };
+        let since = if frame.playing {
+            frame.at.elapsed().as_micros() as i64
+        } else {
+            0
+        };
+        let playhead = undo_offset(frame.position_us, self.offset) + since;
+        // Offsets are kept in hundredths. Rounding down means the line has begun, not is about to.
+        let playhead = playhead - OFFSET_ROUNDING_US;
+        if let Some(seconds) = sync_offset_us(playhead, Some(start_us)) {
+            self.set_offset(seconds, cx);
+        }
+    }
+
     pub fn set_simulate_words(&mut self, enabled: bool, cx: &mut Context<Self>) {
         if self.simulate_words != enabled {
             self.simulate_words = enabled;
@@ -266,28 +350,35 @@ impl LyricsPane {
 
     pub fn sync(
         &mut self,
-        source: Option<&str>,
+        track: Option<&LibraryTrack>,
+        library: Option<PathBuf>,
         position: Duration,
         playing: bool,
         mut jump: bool,
         cx: &mut Context<Self>,
     ) -> Option<Duration> {
+        let source = track.map(|track| track.path.as_str());
         if self.source.as_deref() != source {
             self.invalidate(cx);
             self.source = source.map(str::to_owned);
-            if let Some(source) = source.map(str::to_owned) {
+            if let Some(track) = track.cloned() {
+                self.filename = track.filename.clone();
                 let simulate = self.simulate_words;
                 let read = cx.background_spawn(async move {
-                    let lyrics = local_path(&source)
-                        .map_or_else(TrackLyrics::default, |path| read_sidecar(&path));
-                    if simulate {
+                    let lyrics = load(&track);
+                    let offset = library
+                        .and_then(|directory| Library::open_local(&directory).ok())
+                        .and_then(|library| library.lyrics_offset(&track.filename).ok())
+                        .unwrap_or_default();
+                    let lyrics = if simulate {
                         lyrics.with_fallback_words()
                     } else {
                         lyrics
-                    }
+                    };
+                    (lyrics, offset)
                 });
                 self._load = Some(cx.spawn(async move |entity, cx| {
-                    let lyrics = read.await;
+                    let (lyrics, offset) = read.await;
                     let _ = entity.update(cx, |pane, cx| {
                         pane.list.reset(lyrics.lines.len());
                         pane.line_text = lyrics
@@ -296,6 +387,7 @@ impl LyricsPane {
                             .map(|line| line.text.clone().into())
                             .collect();
                         pane.lyrics = Some(Arc::new(lyrics));
+                        pane.offset = offset;
                         cx.emit(LyricsLoaded);
                         cx.notify();
                     });
@@ -303,7 +395,11 @@ impl LyricsPane {
             }
         }
         let now = Instant::now();
-        let mut frame = LyricFrame::new(position, playing, now);
+        let mut frame = LyricFrame::new(
+            apply_offset(position.as_micros() as i64, self.offset),
+            playing,
+            now,
+        );
         let elapsed = self
             .frame
             .as_ref()
@@ -446,6 +542,126 @@ impl LyricsPane {
             self.waves.clear();
         }
         true
+    }
+}
+
+/// What to show for a track. A streamed track has no file, only lyrics picked for it.
+fn load(track: &LibraryTrack) -> TrackLyrics {
+    let choice = support_directory()
+        .map(|support| choice_path(&support, &track.filename))
+        .unwrap_or_default();
+    match local_path(&track.path) {
+        Some(path) => read_track(&path, &choice),
+        None => read_choice(&choice)
+            .ok()
+            .flatten()
+            .map(|choice| from_choice(&choice))
+            .unwrap_or_default(),
+    }
+}
+
+/// An offset with its sign, trimmed to hundredths.
+fn offset_label(seconds: f64) -> String {
+    let value = if seconds == 0.0 {
+        "0".to_owned()
+    } else {
+        format!("{seconds:+}").replace('-', "\u{2212}")
+    };
+    labels::LYRICS_TIMING_SECONDS.replace("{value}", &value)
+}
+
+impl LyricsPane {
+    fn timing_bar(&self, cx: &Context<Self>) -> impl IntoElement {
+        let shifted = self.offset != 0.0;
+        div()
+            .absolute()
+            .bottom_2()
+            .w_full()
+            .flex()
+            .justify_center()
+            .child(
+                div()
+                    .occlude()
+                    .w_full()
+                    .max_w(px(TIMING_BAR_WIDTH))
+                    .p_3()
+                    .rounded_xl()
+                    .shadow_lg()
+                    .bg(rgb(view::color::raised()))
+                    .flex()
+                    .flex_col()
+                    .gap_2()
+                    .child(
+                        div()
+                            .flex()
+                            .items_center()
+                            .gap_1()
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .pl_1()
+                                    .text_lg()
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(rgb(if shifted {
+                                        view::color::accent_text()
+                                    } else {
+                                        view::color::TEXT
+                                    }))
+                                    .child(offset_label(self.offset)),
+                            )
+                            .when(shifted, |header| {
+                                header.child(
+                                    view::icon_button(
+                                        "timing-reset",
+                                        Glyph::Refresh,
+                                        labels::LYRICS_TIMING_RESET,
+                                    )
+                                    .on_click(cx.listener(
+                                        |pane, _, _, cx| {
+                                            pane.set_offset(0.0, cx);
+                                        },
+                                    )),
+                                )
+                            })
+                            .child(
+                                view::icon_button(
+                                    "timing-close",
+                                    Glyph::Check,
+                                    labels::LYRICS_TIMING_CLOSE,
+                                )
+                                .on_click(cx.listener(|pane, _, _, cx| pane.toggle_timing(cx))),
+                            ),
+                    )
+                    .child(div().flex().gap_1().children(NUDGES.iter().enumerate().map(
+                        |(index, &step)| {
+                            div()
+                                .id(("nudge", index))
+                                .flex_1()
+                                .h_8()
+                                .rounded_lg()
+                                .flex()
+                                .items_center()
+                                .justify_center()
+                                .text_sm()
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(rgb(view::color::TEXT))
+                                .bg(rgb(view::color::surface()))
+                                .cursor_pointer()
+                                .hover(|nudge| nudge.bg(rgb(view::color::hover())))
+                                .child(offset_label(step))
+                                .on_click(cx.listener(move |pane, _, _, cx| {
+                                    pane.set_offset(nudge_offset(pane.offset, step), cx);
+                                }))
+                        },
+                    )))
+                    .child(
+                        div()
+                            .px_1()
+                            .text_xs()
+                            .text_color(rgb(view::color::MUTED))
+                            .child(labels::LYRICS_TIMING_HINT),
+                    ),
+            )
     }
 }
 
@@ -628,7 +844,27 @@ impl Render for LyricsPane {
                 };
                 return div()
                     .size_full()
+                    .relative()
                     .child(view::panel_empty(Glyph::Lyrics, label))
+                    .when(self.missing(), |pane| {
+                        pane.child(
+                            div()
+                                .absolute()
+                                .bottom_6()
+                                .w_full()
+                                .flex()
+                                .justify_center()
+                                .child(
+                                    view::pill_button(
+                                        "find-lyrics",
+                                        Glyph::Search,
+                                        labels::FIND_LYRICS_ONLINE,
+                                        false,
+                                    )
+                                    .on_click(cx.listener(|_, _, _, cx| cx.emit(FindLyrics))),
+                                ),
+                        )
+                    })
                     .into_any_element();
             }
         };
@@ -656,6 +892,7 @@ impl Render for LyricsPane {
             .lines
             .first()
             .is_some_and(|line| line.start_us.is_some());
+        let timing = self.timing;
         let manual_paused = timed && self.is_manual_paused();
         let entity = cx.entity().clone();
         let dots = break_text();
@@ -768,11 +1005,14 @@ impl Render for LyricsPane {
                                 .hover(|row| row.text_color(text_alpha(0.9)))
                                 .on_click(move |_, _, cx| {
                                     entity.update(cx, |pane, cx| {
+                                        if pane.timing {
+                                            pane.time_line(start, cx);
+                                            return;
+                                        }
                                         pane.manual_scroll_until = None;
                                         pane.glide_next = true;
-                                        cx.emit(SeekLyric(Duration::from_micros(
-                                            start.max(0) as u64
-                                        )));
+                                        let target = undo_offset(start, pane.offset).max(0);
+                                        cx.emit(SeekLyric(Duration::from_micros(target as u64)));
                                     });
                                 })
                         })
@@ -788,7 +1028,7 @@ impl Render for LyricsPane {
                 pane.child(
                     div()
                         .absolute()
-                        .bottom_4()
+                        .bottom(px(if timing { TIMING_BAR_CLEARANCE } else { 16.0 }))
                         .w_full()
                         .flex()
                         .justify_center()
@@ -813,6 +1053,7 @@ impl Render for LyricsPane {
                         ),
                 )
             })
+            .when(timing, |pane| pane.child(self.timing_bar(cx)))
             .into_any_element()
     }
 }

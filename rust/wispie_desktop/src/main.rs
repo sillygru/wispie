@@ -1,14 +1,18 @@
 mod app_icon;
 mod artwork;
 mod audio;
+mod fades;
+mod history;
 mod icons;
 mod library;
 mod lyrics;
+mod lyrics_search;
 mod settings;
 mod shuffle;
 mod song_actions;
 mod stats;
 mod theme;
+mod transitions;
 mod view;
 
 mod labels {
@@ -42,11 +46,13 @@ use wispie_core::{
 use crate::{
     artwork::Artwork,
     audio::Audio,
+    history::History,
     library::{Catalog, MusicFolder, local_path},
-    lyrics::{LyricsLayout, LyricsLoaded, LyricsPane, SeekLyric},
-    settings::{PlaylistPlace, Settings, TrackSort},
+    lyrics::{FindLyrics, LyricsLayout, LyricsLoaded, LyricsPane, LyricsTimed, SeekLyric},
+    settings::{PlaylistPlace, Repeat, Settings, TrackSort},
     shuffle::Shuffle,
     stats::{ListenStart, Stats},
+    transitions::TransitionControls,
     view::SettingsTab,
 };
 
@@ -64,6 +70,7 @@ actions!(
         CloseLyrics,
         NextTrack,
         PreviousTrack,
+        CycleRepeat,
         Quit
     ]
 );
@@ -84,6 +91,8 @@ enum Page {
     Settings,
     /// Listening history summarised by the core.
     Stats,
+    /// Every listen, newest first.
+    History,
     Playlist(String),
     MusicFolder(PathBuf),
     Folder,
@@ -168,6 +177,11 @@ struct Playback {
     external_queue: bool,
     smart_shuffle: bool,
     scrub_changed: Option<bool>,
+    repeat: Repeat,
+    /// Length of the ease in when playback picks up part way through a track.
+    resume_fade: Duration,
+    /// When the silence after a finished track is over.
+    gap_until: Option<Instant>,
 }
 
 impl Playback {
@@ -180,11 +194,7 @@ impl Playback {
         self.queue = saved.tracks.into();
         self.smart_shuffle = saved.smart_shuffle;
         self.current = Some(saved.index);
-        self.audio.duration = self
-            .current()
-            .and_then(|track| track.duration_ms)
-            .and_then(|ms| u64::try_from(ms).ok())
-            .map(Duration::from_millis);
+        self.audio.duration = self.saved_duration();
         self.resume_position = self
             .audio
             .duration
@@ -212,7 +222,7 @@ impl Playback {
             return false;
         };
         let switched_at = Instant::now();
-        match self.audio.play(track, position) {
+        match self.audio.play(track, position, self.resume_fade) {
             Ok(seek_failed) => {
                 let restoring = std::mem::take(&mut self.restored) && self.current == Some(index);
                 let origin = self
@@ -238,6 +248,7 @@ impl Playback {
                 self.error = seek_failed.then(|| labels::SEEK_ERROR.to_owned());
                 self.resume_position = Duration::ZERO;
                 self.scrub_changed = None;
+                self.gap_until = None;
                 true
             }
             Err(error) => {
@@ -247,35 +258,85 @@ impl Playback {
         }
     }
 
-    fn advance(&mut self) {
-        if let Some(current) = self.current {
-            for index in current + 1..self.queue.len() {
-                let how = Transition {
-                    source: if self.smart_shuffle {
-                        "shuffle"
-                    } else {
-                        "linear"
-                    },
-                    entry: "auto",
-                    exit: Some("complete"),
-                };
-                if self.start(index, how, Duration::ZERO) {
-                    return;
-                }
-            }
+    /// The tracks to try once the current one has played out, in order.
+    fn following(&self) -> Vec<usize> {
+        let Some(current) = self.current else {
+            return Vec::new();
+        };
+        match self.repeat {
+            Repeat::Off => (current + 1..self.queue.len()).collect(),
+            Repeat::All => (current + 1..self.queue.len()).chain(0..=current).collect(),
+            Repeat::One => vec![current],
         }
+    }
+
+    /// Where a press of next leads; repeating one track does not hold it there.
+    fn next_index(&self) -> Option<usize> {
+        let next = self.current? + 1;
+        if next < self.queue.len() {
+            Some(next)
+        } else {
+            (self.repeat == Repeat::All).then_some(0)
+        }
+    }
+
+    fn advance(&mut self) {
+        let how = Transition {
+            source: if self.smart_shuffle {
+                "shuffle"
+            } else {
+                "linear"
+            },
+            entry: if self.repeat == Repeat::One {
+                "repeat"
+            } else {
+                "auto"
+            },
+            exit: Some("complete"),
+        };
+        if self
+            .following()
+            .into_iter()
+            .any(|index| self.start(index, how, Duration::ZERO))
+        {
+            return;
+        }
+        self.finish_listen();
+        self.unload();
+    }
+
+    /// Records that the current track was heard to its end.
+    fn finish_listen(&mut self) {
         if let Some(stats) = &mut self.stats {
             stats.finish(Instant::now(), Some("complete"), None);
         }
-        self.audio.player = None;
+    }
+
+    fn unload(&mut self) {
+        self.audio.unload();
+        self.gap_until = None;
         self.scrub_changed = None;
     }
 
+    /// Ends playback after the current track, ready to carry on from the next one.
+    fn park(&mut self) {
+        self.finish_listen();
+        self.unload();
+        self.resume_position = Duration::ZERO;
+        if let Some(next) = self.next_index() {
+            self.current = Some(next);
+            self.audio.duration = self.saved_duration();
+        }
+    }
+
+    /// The current track's length from the library, before its file is opened.
+    fn saved_duration(&self) -> Option<Duration> {
+        let ms = self.current()?.duration_ms?;
+        u64::try_from(ms).ok().map(Duration::from_millis)
+    }
+
     fn playing(&self) -> bool {
-        self.audio
-            .player
-            .as_ref()
-            .is_some_and(|player| !player.is_paused())
+        self.audio.playing()
     }
 }
 
@@ -284,7 +345,7 @@ struct Desktop {
     search: Entity<InputState>,
     seek: Entity<SliderState>,
     volume: Entity<SliderState>,
-    _subscriptions: [Subscription; 10],
+    _subscriptions: Vec<Subscription>,
     saved: Catalog,
     folder: Option<(PathBuf, Catalog)>,
     saved_directory: Option<PathBuf>,
@@ -323,14 +384,20 @@ struct Desktop {
     search_task: Option<Task<()>>,
     sort_task: Option<Task<()>>,
     scroll: UniformListScrollHandle,
+    past_queue_scroll: UniformListScrollHandle,
+    listens_scroll: UniformListScrollHandle,
     playback: Playback,
     shuffle: Shuffle,
+    transitions: TransitionControls,
+    history_log: History,
     artwork: Artwork,
     theme: theme::Theme,
     lyrics: Entity<LyricsPane>,
     lyrics_frame_pending: bool,
     /// Sleeps until the lyrics next change, so a plain line costs no frames while it is sung.
     lyrics_wake: Option<Task<()>>,
+    /// Saves of picked lyrics and their timing, one after another.
+    lyrics_write: Option<Task<()>>,
     lyrics_open: bool,
     panel_tab: PanelTab,
     simulate_word_lyrics: bool,
@@ -394,7 +461,10 @@ impl Desktop {
         let simulate_word_lyrics = settings.simulate_word_lyrics();
         let lyrics = cx.new(|_| LyricsPane::new(simulate_word_lyrics));
         let shuffle = Shuffle::new(settings.smart_shuffle(), cx);
-        let subscriptions = [
+        let transitions = TransitionControls::new(settings.transitions(), cx);
+        transitions.apply(&mut playback);
+        playback.repeat = settings.repeat();
+        let mut subscriptions = vec![
             cx.subscribe(&search, |this, _, event, cx| {
                 if matches!(event, InputEvent::Change) {
                     this.search_changed(cx);
@@ -408,7 +478,7 @@ impl Desktop {
             }),
             cx.subscribe(&volume, |this, _, event, cx| {
                 if let SliderEvent::Change(SliderValue::Single(value)) = event {
-                    this.set_volume(*value);
+                    this.set_volume(*value, cx);
                     cx.notify();
                 }
             }),
@@ -426,11 +496,20 @@ impl Desktop {
             cx.subscribe_in(&lyrics, window, |this, _, event: &SeekLyric, window, cx| {
                 this.seek_to(event.0, window, cx);
             }),
-            cx.subscribe(&lyrics, |this, _, _: &LyricsLoaded, cx| {
-                if this.lyrics_open {
-                    cx.notify();
-                }
+            // The controls around the lyrics depend on whether there are any, and timed ones.
+            cx.subscribe(&lyrics, |_, _, _: &LyricsLoaded, cx| cx.notify()),
+            cx.subscribe_in(&lyrics, window, |this, _, _: &FindLyrics, window, cx| {
+                this.find_playing_lyrics(window, cx);
             }),
+            cx.subscribe_in(
+                &lyrics,
+                window,
+                |this, _, event: &LyricsTimed, window, cx| {
+                    this.save_lyrics_offset(event, cx);
+                    this.sync_lyrics(true, cx);
+                    this.queue_lyrics_frame(window, cx);
+                },
+            ),
             cx.observe_window_bounds(window, |this, window, _| {
                 let size = window.window_bounds().get_bounds().size;
                 let maximized = window.is_maximized() || window.is_fullscreen();
@@ -452,7 +531,11 @@ impl Desktop {
             cx.on_app_quit(|this, cx| {
                 this.playback.stats.take();
                 let write = this.finish_checkpoint(cx);
+                let lyrics = this.lyrics_write.take();
                 async move {
+                    if let Some(lyrics) = lyrics {
+                        lyrics.await;
+                    }
                     if let Some(write) = write {
                         write.await;
                     }
@@ -461,6 +544,17 @@ impl Desktop {
             cx.on_release(|this, cx| {
                 if let Some(write) = this.finish_checkpoint(cx) {
                     cx.background_executor().block(write);
+                }
+                if let Some(write) = this.lyrics_write.take() {
+                    cx.background_executor().block(write);
+                }
+                if let Some(directory) = &this.saved_directory {
+                    this.history_log.flush(directory);
+                }
+                if this.transitions.pending_save.is_some()
+                    && let Err(error) = Settings::save_transitions(this.transitions.values)
+                {
+                    eprintln!("{} {error}", labels::SETTINGS_ERROR);
                 }
                 if (this.pending_volume.is_some() || this.pending_window.is_some())
                     && let Err(error) =
@@ -475,6 +569,7 @@ impl Desktop {
                 }
             }),
         ];
+        subscriptions.extend(transitions.subscribe(window, cx));
 
         let mut desktop = Self {
             focus,
@@ -513,13 +608,18 @@ impl Desktop {
             search_task: None,
             sort_task: None,
             scroll: UniformListScrollHandle::new(),
+            past_queue_scroll: UniformListScrollHandle::new(),
+            listens_scroll: UniformListScrollHandle::new(),
             playback,
             shuffle,
+            transitions,
+            history_log: History::new(settings),
             artwork: Artwork::default(),
             theme: theme::Theme::default(),
             lyrics,
             lyrics_frame_pending: false,
             lyrics_wake: None,
+            lyrics_write: None,
             lyrics_open: false,
             panel_tab: PanelTab::default(),
             simulate_word_lyrics,
@@ -554,15 +654,17 @@ impl Desktop {
                 .detach();
         }
         cx.spawn_in(window, async move |this, cx| {
-            let transport_interval = Duration::from_millis(250);
+            let mut wait = transitions::TICK;
             loop {
-                gpui::Timer::after(transport_interval).await;
+                gpui::Timer::after(wait).await;
                 let update = this.update_in(cx, |this, window, cx| {
                     this.tick(window, cx);
                     this.wake_lyrics(window, cx);
+                    this.next_tick()
                 });
-                if update.is_err() {
-                    break;
+                match update {
+                    Ok(next) => wait = next,
+                    Err(_) => break,
                 }
             }
         })
@@ -623,6 +725,7 @@ impl Desktop {
                         if this.playback.current.is_none() {
                             match restore {
                                 Ok(Some(saved)) => {
+                                    this.history_log.current = saved.snapshot_id.clone();
                                     this.playback.restore(saved);
                                     this.seek_needs_sync = true;
                                 }
@@ -762,7 +865,12 @@ impl Desktop {
         let catalog = self.catalog();
         self.search_scope = match &self.page {
             Page::Library => catalog.all_tracks.clone(),
-            Page::Home | Page::Albums | Page::Artists | Page::Settings | Page::Stats => Vec::new(),
+            Page::Home
+            | Page::Albums
+            | Page::Artists
+            | Page::Settings
+            | Page::Stats
+            | Page::History => Vec::new(),
             Page::Album(key) => catalog
                 .album(key)
                 .map(|album| album.tracks.clone())
@@ -924,6 +1032,10 @@ impl Desktop {
                 .is_some_and(|folder| !folder.children.is_empty())
         {
             self.expanded_folders.insert(path.clone());
+        }
+        if page == Page::History {
+            self.listens_scroll.scroll_to_item(0, ScrollStrategy::Top);
+            self.load_listens(cx);
         }
         if page == Page::Stats {
             self.stats_scroll.set_offset(point(px(0.0), px(0.0)));
@@ -1093,12 +1205,34 @@ impl Desktop {
         };
         let track = self.catalog().tracks[hit.index].clone();
         let external = self.page == Page::Folder;
-        let Some(current) = self
-            .playback
-            .current
-            .filter(|_| self.playback.external_queue == external)
-        else {
+        if self.playback.current.is_some() && self.playback.external_queue == external {
+            self.play_within_queue(track, window, cx);
+        } else {
             self.play_visible_queue(index, window, cx);
+        }
+    }
+
+    /// Plays one library track, keeping a library queue going after it.
+    fn play_library_track(
+        &mut self,
+        track: LibraryTrack,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.playback.current.is_some() && !self.playback.external_queue {
+            self.play_within_queue(track, window, cx);
+        } else {
+            self.play_tracks([track].into(), 0, false, window, cx);
+        }
+    }
+
+    fn play_within_queue(
+        &mut self,
+        track: LibraryTrack,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(current) = self.playback.current else {
             return;
         };
         self.shuffle.starting = None;
@@ -1122,6 +1256,7 @@ impl Desktop {
         let how = Transition::manual("tap", Some("replace"));
         if self.play_at(current + 1, Duration::ZERO, how, window, cx) {
             self.shuffle.reordering = None;
+            self.remember_queue_edit(cx);
         } else {
             self.playback.queue = previous;
         }
@@ -1164,6 +1299,23 @@ impl Desktop {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let origin = self.play_origin(cx);
+        let playlist = self.page_playlist();
+        self.play_queue(queue, index, external, origin, playlist, window, cx);
+    }
+
+    /// `playlist` names the playlist the queue comes from, for the queue history.
+    #[allow(clippy::too_many_arguments)]
+    fn play_queue(
+        &mut self,
+        queue: Arc<[LibraryTrack]>,
+        index: usize,
+        external: bool,
+        origin: &'static str,
+        playlist: Option<String>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if queue.is_empty() {
             return;
         }
@@ -1171,7 +1323,6 @@ impl Desktop {
         self.focus.focus(window);
         let previous = std::mem::replace(&mut self.playback.queue, queue);
         let external = std::mem::replace(&mut self.playback.external_queue, external);
-        let origin = self.play_origin(cx);
         let previous_origin = self.playback.queue_origin;
         self.playback.begin_queue(origin);
         let how = Transition::manual("tap", Some("replace"));
@@ -1179,6 +1330,7 @@ impl Desktop {
             self.shuffle.reordering = None;
             self.playback.smart_shuffle = false;
             self.queue_scroll.scroll_to_item(0, ScrollStrategy::Top);
+            self.remember_queue(playlist, cx);
             self.checkpoint(cx);
         } else {
             self.playback.queue = previous;
@@ -1205,25 +1357,16 @@ impl Desktop {
             | Page::Artist(_)
             | Page::Settings
             | Page::Stats => "library",
+            Page::History => "history",
         }
     }
 
     fn toggle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(player) = &self.playback.audio.player {
-            let now = Instant::now();
-            if player.is_paused() {
-                player.play();
-                if let Some(stats) = &mut self.playback.stats {
-                    stats.resume(now);
-                }
+        if self.playback.audio.player.is_some() {
+            if self.playback.playing() {
+                self.pause(cx);
             } else {
-                player.pause();
-                let position = self.playback.position();
-                if let Some(stats) = &mut self.playback.stats {
-                    stats.pause();
-                    stats.checkpoint(now, false, Some(position));
-                }
-                self.checkpoint(cx);
+                self.resume(cx);
             }
         } else if let Some(index) = self.playback.current {
             let position = self.playback.resume_position;
@@ -1266,9 +1409,9 @@ impl Desktop {
     }
 
     fn next(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(index) = self.playback.current {
+        if let Some(index) = self.playback.next_index() {
             let how = Transition::manual("next", Some("next"));
-            self.play_at(index + 1, Duration::ZERO, how, window, cx);
+            self.play_at(index, Duration::ZERO, how, window, cx);
         }
     }
 
@@ -1303,13 +1446,20 @@ impl Desktop {
         let queue = self.playback.queue.clone();
         let position = self.playback.position();
         let smart_shuffle = self.playback.smart_shuffle;
+        let snapshot = self.history_log.current.clone();
         self.checkpoint_at = Some(Instant::now());
         self.checkpoint_write = Some(cx.background_executor().spawn(async move {
             if let Some(previous) = previous {
                 previous.await;
             }
-            if let Err(error) = save_local_queue(&directory, &queue, index, position, smart_shuffle)
-            {
+            if let Err(error) = save_local_queue(
+                &directory,
+                &queue,
+                index,
+                position,
+                smart_shuffle,
+                snapshot.as_deref(),
+            ) {
                 eprintln!("{} {error}", labels::QUEUE_SAVE_ERROR);
             }
         }));
@@ -1323,12 +1473,13 @@ impl Desktop {
         self.checkpoint_write.take()
     }
 
-    fn set_volume(&mut self, value: f32) {
+    fn set_volume(&mut self, value: f32, cx: &mut Context<Self>) {
         if value > 0.0 {
             self.audible_volume = value;
         }
         self.playback.audio.set_volume(value);
         self.pending_volume = Some(value);
+        self.volume_changed(value, cx);
     }
 
     fn toggle_mute(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -1337,7 +1488,7 @@ impl Desktop {
         } else {
             self.audible_volume
         };
-        self.set_volume(volume);
+        self.set_volume(volume, cx);
         self.volume
             .update(cx, |slider, cx| slider.set_value(volume, window, cx));
         cx.notify();
@@ -1347,12 +1498,20 @@ impl Desktop {
     fn sync_lyrics(&mut self, jump: bool, cx: &mut Context<Self>) -> Option<Duration> {
         // Whatever the last sync scheduled is stale once the lyrics are synced again.
         self.lyrics_wake = None;
-        let path = self.playback.current().map(|track| track.path.as_str());
+        let track = self.playback.current();
+        let library = self.saved_directory.clone();
         let scrub = self.scrub_target(cx);
         let position = scrub.unwrap_or_else(|| self.playback.position());
         let playing = scrub.is_none() && self.playback.playing();
         self.lyrics.update(cx, |lyrics, cx| {
-            lyrics.sync(path, position, playing, jump || scrub.is_some(), cx)
+            lyrics.sync(
+                track,
+                library,
+                position,
+                playing,
+                jump || scrub.is_some(),
+                cx,
+            )
         })
     }
 
@@ -1519,15 +1678,16 @@ impl Desktop {
         if std::mem::take(&mut self.seek_needs_sync) {
             self.sync_seek(window, cx);
         }
-        let Some(player) = &self.playback.audio.player else {
+        self.check_sleep_timer(cx);
+        if !self.playback.playing() {
             return;
-        };
-        if player.empty() {
-            self.playback.advance();
+        }
+        if self.playback.audio.ended() {
+            if !self.track_ended(cx) {
+                return;
+            }
             self.queue_scroll.scroll_to_item(0, ScrollStrategy::Top);
             self.checkpoint(cx);
-        } else if player.is_paused() {
-            return;
         } else if self
             .checkpoint_at
             .is_none_or(|saved| saved.elapsed() >= Duration::from_secs(10))
@@ -1599,6 +1759,14 @@ impl Desktop {
             .audio
             .duration
             .map_or(target, |duration| target.min(duration));
+        if self.playback.audio.ended()
+            && let Some(index) = self.playback.current
+        {
+            // A track that has run out, as during a gap, has to be opened again to move in it.
+            let how = Transition::manual("tap", None);
+            self.play_at(index, target, how, window, cx);
+            return;
+        }
         if let Some(player) = &self.playback.audio.player {
             let from = self.playback.audio.position();
             self.playback.error = player
@@ -1696,6 +1864,7 @@ fn main() {
                     PreviousTrack,
                     Some("WispiePlayer && !Input"),
                 ),
+                KeyBinding::new("secondary-t", CycleRepeat, Some("WispiePlayer && !Input")),
                 KeyBinding::new("secondary-f", FocusSearch, None),
                 KeyBinding::new("secondary-o", OpenFolder, None),
                 KeyBinding::new("secondary-r", Refresh, None),

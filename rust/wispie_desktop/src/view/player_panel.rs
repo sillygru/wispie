@@ -9,8 +9,8 @@ use gpui_component::scroll::ScrollableElement;
 
 use super::menu::{self, Entry, Host, Mark};
 use super::{
-    Desktop, Glyph, PLAYER_WIDTH, artwork, backdrop, color, eyebrow, icon_button, labels,
-    panel_empty, track_count,
+    Desktop, Glyph, PLAYER_WIDTH, artwork, backdrop, color, day_label, eyebrow, icon_button,
+    labels, meta_line, panel_empty, track_count,
 };
 use crate::{PanelMorph, PanelTab, library::title, theme::motion};
 
@@ -69,6 +69,9 @@ pub fn render(
                         .flex()
                         .items_center()
                         .child(eyebrow(labels::NOW_PLAYING).flex_1())
+                        .when(app.panel_tab == PanelTab::Lyrics, |header| {
+                            header.children(super::lyrics_search::controls(app, cx))
+                        })
                         .child(
                             icon_button(
                                 "panel-full-lyrics",
@@ -327,11 +330,65 @@ fn track_text(app: &Desktop, pose: TextPose) -> gpui::Div {
 }
 
 fn queue_list(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
+    let past = app.history_log.shown;
     let start = app.playback.current.map_or(0, |index| index + 1);
-    let count = app.playback.queue.len().saturating_sub(start);
-    if count == 0 {
-        return panel_empty(Glyph::Queue, labels::QUEUE_EMPTY);
-    }
+    let upcoming = app.playback.queue.len().saturating_sub(start);
+    let count = if past {
+        app.history_log.queues.len()
+    } else {
+        upcoming
+    };
+    let summary = if past {
+        labels::QUEUE_HISTORY.to_owned()
+    } else {
+        track_count(count)
+    };
+    let body = if count == 0 {
+        panel_empty(
+            if past { Glyph::History } else { Glyph::Queue },
+            if past {
+                labels::QUEUE_HISTORY_EMPTY
+            } else {
+                labels::QUEUE_EMPTY
+            },
+        )
+    } else if past {
+        div()
+            .size_full()
+            .relative()
+            .child(
+                uniform_list(
+                    "past-queues",
+                    count,
+                    cx.processor(|app, range: Range<usize>, _, cx| {
+                        range
+                            .filter_map(|row| past_queue_row(app, row, cx))
+                            .collect()
+                    }),
+                )
+                .size_full()
+                .track_scroll(app.past_queue_scroll.clone()),
+            )
+            .vertical_scrollbar(&app.past_queue_scroll)
+    } else {
+        div()
+            .size_full()
+            .relative()
+            .child(
+                uniform_list(
+                    "queue",
+                    count,
+                    cx.processor(move |app, range: Range<usize>, window, cx| {
+                        range
+                            .filter_map(|row| queue_row(app, start + row, window, cx))
+                            .collect()
+                    }),
+                )
+                .size_full()
+                .track_scroll(app.queue_scroll.clone()),
+            )
+            .vertical_scrollbar(&app.queue_scroll)
+    };
     div()
         .size_full()
         .flex()
@@ -348,33 +405,107 @@ fn queue_list(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
                         .flex_1()
                         .text_xs()
                         .text_color(rgb(color::DIM))
-                        .child(track_count(count)),
+                        .child(summary),
                 )
+                .when(!past && upcoming > 1, |header| {
+                    header.child(
+                        icon_button("queue-shuffle", Glyph::Shuffle, labels::SHUFFLE_QUEUE)
+                            .on_click(cx.listener(|app, _, _, cx| app.shuffle_upcoming(cx))),
+                    )
+                })
+                .when(!past && upcoming > 0, |header| {
+                    header.child(
+                        icon_button("queue-clear", Glyph::Remove, labels::CLEAR_QUEUE)
+                            .on_click(cx.listener(|app, _, _, cx| app.clear_upcoming(cx))),
+                    )
+                })
+                .when(past && count > 0, |header| {
+                    header.child(
+                        icon_button("queues-clear", Glyph::Delete, labels::CLEAR_QUEUE_HISTORY)
+                            .on_click(cx.listener(|app, _, _, cx| app.clear_past_queues(cx))),
+                    )
+                })
                 .child(
-                    icon_button("queue-clear", Glyph::Remove, labels::CLEAR_QUEUE)
-                        .on_click(cx.listener(|app, _, _, cx| app.clear_upcoming(cx))),
+                    icon_button("queue-history", Glyph::History, labels::QUEUE_HISTORY)
+                        .when(past, |button| button.text_color(rgb(color::accent())))
+                        .on_click(cx.listener(|app, _, _, cx| app.toggle_queue_history(cx))),
                 ),
         )
-        .child(
-            div()
-                .flex_1()
-                .min_h_0()
-                .relative()
-                .child(
-                    uniform_list(
-                        "queue",
-                        count,
-                        cx.processor(move |app, range: Range<usize>, window, cx| {
-                            range
-                                .filter_map(|row| queue_row(app, start + row, window, cx))
-                                .collect()
-                        }),
-                    )
-                    .size_full()
-                    .track_scroll(app.queue_scroll.clone()),
-                )
-                .vertical_scrollbar(&app.queue_scroll),
-        )
+        .child(div().flex_1().min_h_0().child(body))
+}
+
+fn past_queue_row(
+    app: &Desktop,
+    index: usize,
+    cx: &Context<Desktop>,
+) -> Option<impl IntoElement + use<>> {
+    let queue = app.history_log.queues.get(index)?;
+    let started = format!("{} {}", day_label(&queue.started), queue.started.time);
+    let id = queue.id.clone();
+    let menu_id = queue.id.clone();
+    Some(
+        div()
+            .id(index)
+            .w_full()
+            .h(px(QUEUE_ROW_HEIGHT))
+            .rounded_lg()
+            .flex()
+            .flex_col()
+            .justify_center()
+            .gap_0p5()
+            .px_2()
+            .cursor_pointer()
+            .hover(|row| row.bg(rgb(color::hover())))
+            .active(|row| row.bg(rgb(color::raised())))
+            .child(
+                div()
+                    .w_full()
+                    .truncate()
+                    .text_sm()
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(rgb(color::TEXT))
+                    .child(queue.title.clone()),
+            )
+            .child(
+                div()
+                    .text_xs()
+                    .text_color(rgb(color::MUTED))
+                    .child(meta_line(&[&started, &track_count(queue.count)])),
+            )
+            .on_click(cx.listener(move |app, _, window, cx| app.play_past_queue(&id, window, cx)))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |app, event: &MouseDownEvent, _, cx| {
+                    let (play, follow, delete) =
+                        (menu_id.clone(), menu_id.clone(), menu_id.clone());
+                    let entries = vec![
+                        Entry::item(
+                            labels::PLAY,
+                            Some(Glyph::Play),
+                            Mark::default(),
+                            move |app, window, cx| app.play_past_queue(&play, window, cx),
+                        ),
+                        Entry::item(
+                            labels::PLAY_AFTER_CURRENT,
+                            Some(Glyph::Next),
+                            Mark::default(),
+                            move |app, window, cx| app.follow_with_past_queue(&follow, window, cx),
+                        ),
+                        Entry::Gap,
+                        Entry::item(
+                            labels::DELETE_QUEUE,
+                            Some(Glyph::Delete),
+                            Mark {
+                                danger: true,
+                                ..Mark::default()
+                            },
+                            move |app, _, cx| app.delete_past_queue(delete.clone(), cx),
+                        ),
+                    ];
+                    app.open_menu(Host::Pointer(event.position), menu::WIDTH, entries, cx);
+                }),
+            ),
+    )
 }
 
 fn queue_row(

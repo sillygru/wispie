@@ -78,7 +78,12 @@ icons! {
     Check => "icons/check.svg",
     ChevronRight => "icons/chevron-right.svg",
     Hide => "icons/hide.svg",
-    BrokenHeart => "icons/broken-heart.svg";
+    BrokenHeart => "icons/broken-heart.svg",
+    Repeat => "icons/repeat.svg",
+    RepeatOne => "icons/repeat-one.svg",
+    Timer => "icons/timer.svg",
+    Edit => "icons/edit.svg",
+    History => "icons/history.svg";
     // Paths gpui-component loads by name: the dropdown caret and the dialog close.
     "icons/chevron-down.svg",
     "icons/close.svg",

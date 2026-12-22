@@ -118,6 +118,8 @@ impl Desktop {
             self.playback.smart_shuffle = true;
             self.queue_scroll
                 .scroll_to_item(0, gpui::ScrollStrategy::Top);
+            let playlist = self.page_playlist();
+            self.remember_queue(playlist, cx);
             self.checkpoint(cx);
             self.sync_lyrics(true, cx);
         } else {
@@ -149,6 +151,13 @@ impl Desktop {
         if self.shuffle.starting.is_none() {
             self.reshuffle_upcoming(cx);
         }
+        cx.notify();
+    }
+
+    /// Smart-shuffles what is up next, whatever order it was queued in.
+    pub fn shuffle_upcoming(&mut self, cx: &mut Context<Self>) {
+        self.playback.smart_shuffle = true;
+        self.reshuffle_upcoming(cx);
         cx.notify();
     }
 
@@ -202,6 +211,7 @@ impl Desktop {
                             )
                             .cloned()
                             .collect();
+                        this.remember_queue_edit(cx);
                         this.checkpoint(cx);
                     }
                     Err(error) => {

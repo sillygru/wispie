@@ -238,6 +238,11 @@ fn lyrics_tag(tagged: &TaggedFile) -> Option<&str> {
 }
 
 pub(crate) fn read_lyrics_tag(path: &Path) -> Option<String> {
+    embedded_lyrics(path).map(|lyrics| crate::search_index::plain_text(&lyrics))
+}
+
+/// The lyrics stored in a file's tags, with any time stamps they carry.
+pub(crate) fn embedded_lyrics(path: &Path) -> Option<String> {
     let tagged = Probe::open(path)
         .ok()?
         .options(
@@ -247,7 +252,7 @@ pub(crate) fn read_lyrics_tag(path: &Path) -> Option<String> {
         )
         .read()
         .ok()?;
-    lyrics_tag(&tagged).map(crate::search_index::plain_text)
+    lyrics_tag(&tagged).map(str::to_owned)
 }
 
 pub fn read_cover_picture(path: &Path) -> Result<Option<Vec<u8>>, String> {

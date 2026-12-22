@@ -5,8 +5,11 @@ use gpui::{
 use gpui_component::{button::Button, slider::Slider, tooltip::Tooltip};
 use std::sync::Arc;
 
-use super::{Desktop, Glyph, artwork, color, heart, icon_button, labels, link, time_label};
-use crate::{Page, library::title, theme::motion};
+use super::menu::{self, Entry, Host, Mark};
+use super::{
+    Desktop, Glyph, artwork, color, heart, icon_button, labels, link, time_label, track_count,
+};
+use crate::{Page, library::title, settings::Repeat, theme::motion};
 
 const TRANSPORT_THUMB: f32 = 56.0;
 pub(super) const TRANSPORT_HEIGHT: f32 = 88.0;
@@ -226,13 +229,12 @@ fn playback_controls(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
                 ),
         );
     let can_previous = playback.current.is_some_and(|index| index > 0);
-    let can_next = playback
-        .current
-        .is_some_and(|index| index + 1 < playback.queue.len());
+    let can_next = playback.next_index().is_some();
     div()
         .flex()
         .items_center()
-        .gap_6()
+        .gap_5()
+        .child(sleep_button(app, cx))
         .child(
             skip_button(app, false, can_previous).when(can_previous, |button| {
                 button.on_click(cx.listener(|app, _, window, cx| {
@@ -248,6 +250,113 @@ fn playback_controls(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
                 app.next(window, cx)
             }))
         }))
+        .child(repeat_button(app, cx))
+}
+
+fn repeat_button(app: &Desktop, cx: &Context<Desktop>) -> Button {
+    let (glyph, label) = match app.playback.repeat {
+        Repeat::Off => (Glyph::Repeat, labels::REPEAT_OFF),
+        Repeat::All => (Glyph::Repeat, labels::REPEAT_ALL),
+        Repeat::One => (Glyph::RepeatOne, labels::REPEAT_ONE),
+    };
+    icon_button("repeat", glyph, label)
+        .when(app.playback.repeat != Repeat::Off, |button| {
+            button.text_color(rgb(color::accent()))
+        })
+        .on_click(cx.listener(|app, _, _, cx| app.cycle_repeat(cx)))
+}
+
+fn sleep_button(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
+    const ID: &str = "sleep-timer";
+    let sleep = app.transitions.sleep.as_ref();
+    let mut button = icon_button(ID, Glyph::Timer, labels::SLEEP_TIMER);
+    if let Some(sleep) = sleep {
+        button = button
+            .tooltip(sleep.remaining())
+            .text_color(rgb(color::accent()));
+    }
+    div()
+        .relative()
+        .flex_none()
+        .child(button.on_click(cx.listener(|app, _, _, cx| {
+            if !app.close_menu(cx) {
+                app.open_menu(Host::Anchor(ID), menu::WIDTH, sleep_entries(app), cx);
+            }
+        })))
+        .children(menu::dropup(app, ID, cx))
+}
+
+fn sleep_entries(app: &Desktop) -> Vec<Entry> {
+    let minutes = |pick: fn(&mut Desktop, u64, &mut Context<Desktop>)| {
+        (5..=120)
+            .step_by(5)
+            .map(|minutes: u64| {
+                Entry::item(
+                    labels::MINUTES.replace("{count}", &minutes.to_string()),
+                    None,
+                    Mark::default(),
+                    move |app, _, cx| pick(app, minutes, cx),
+                )
+            })
+            .collect()
+    };
+    let mut entries = Vec::new();
+    match &app.transitions.sleep {
+        Some(sleep) => {
+            entries.push(Entry::Caption(sleep.remaining().into()));
+            entries.push(Entry::item(
+                labels::SLEEP_CANCEL,
+                Some(Glyph::Remove),
+                Mark::default(),
+                |app, _, cx| app.end_sleep_timer(cx),
+            ));
+            entries.push(Entry::Gap);
+        }
+        None => entries.push(Entry::Caption(labels::SLEEP_TIMER.into())),
+    }
+    entries.push(Entry::Submenu {
+        label: labels::SLEEP_AFTER_TIME.into(),
+        glyph: Glyph::Clock,
+        entries: minutes(Desktop::sleep_in),
+    });
+    if app.playback.current.is_some() {
+        entries.push(Entry::Submenu {
+            label: labels::SLEEP_AFTER_TRACKS.into(),
+            glyph: Glyph::Queue,
+            entries: (2..=40)
+                .map(|tracks| {
+                    Entry::item(
+                        track_count(tracks),
+                        None,
+                        Mark::default(),
+                        move |app, _, cx| app.sleep_after(tracks, cx),
+                    )
+                })
+                .collect(),
+        });
+        entries.push(Entry::Submenu {
+            label: labels::SLEEP_LOOP.into(),
+            glyph: Glyph::RepeatOne,
+            entries: minutes(Desktop::sleep_looping),
+        });
+        entries.push(Entry::item(
+            labels::SLEEP_AFTER_TRACK,
+            Some(Glyph::Music),
+            Mark::default(),
+            |app, _, cx| app.sleep_after(1, cx),
+        ));
+    }
+    entries.push(Entry::Gap);
+    entries.push(Entry::item(
+        labels::SLEEP_FINISH_TRACK,
+        None,
+        Mark::checked(app.transitions.sleep_lets_finish),
+        |app, _, cx| {
+            app.transitions.sleep_lets_finish ^= true;
+            cx.notify();
+        },
+    ));
+    entries
 }
 
 /// Previous or next; the arrow nudges the way it skips on every press.

@@ -1,16 +1,26 @@
 //! Settings: a category rail beside one pane at a time, each led by a colour block.
 
+use std::{cell::Cell, rc::Rc};
+
 use gpui::{
-    Animation, AnimationExt, AnyElement, Context, FontWeight, IntoElement, SharedString, Window,
-    canvas, div, ease_out_quint, prelude::*, px, rgb,
+    Animation, AnimationExt, AnyElement, Context, Entity, FontWeight, IntoElement, Pixels,
+    SharedString, Window, canvas, div, ease_out_quint, prelude::*, px, rgb,
 };
-use gpui_component::{Disableable, scroll::ScrollableElement, slider::Slider, switch::Switch};
+use gpui_component::{
+    Disableable,
+    scroll::ScrollableElement,
+    slider::{Slider, SliderState},
+    switch::Switch,
+};
 
 use super::{
     DISPLAY_SIZE, Desktop, Glyph, Layout, PAGE_PAD, artwork, color, enter, glyph, icon_button,
     labels, page_title, pill_button, track_count,
 };
-use crate::{artwork::Size, settings::PlaylistPlace, shuffle::DISCOVERY_DIVISIONS, theme::motion};
+use crate::{
+    artwork::Size, settings::PlaylistPlace, shuffle::DISCOVERY_DIVISIONS, theme::motion,
+    transitions::Length,
+};
 
 const PANE_MAX_WIDTH: f32 = 680.0;
 const RAIL_WIDTH: f32 = 264.0;
@@ -27,10 +37,13 @@ const FOLDER_TILE: f32 = 40.0;
 const PLAYLIST_THUMB: f32 = 36.0;
 /// One column per place a playlist can show, so the switches line up under their captions.
 const PLACE_COLUMN: f32 = 72.0;
+const LENGTH_CONTROL: f32 = 248.0;
+const LENGTH_READOUT: f32 = 48.0;
 
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum SettingsTab {
     #[default]
+    Playback,
     Shuffle,
     Lyrics,
     Layout,
@@ -38,10 +51,17 @@ pub(crate) enum SettingsTab {
 }
 
 impl SettingsTab {
-    const ALL: [Self; 4] = [Self::Shuffle, Self::Lyrics, Self::Layout, Self::Library];
+    const ALL: [Self; 5] = [
+        Self::Playback,
+        Self::Shuffle,
+        Self::Lyrics,
+        Self::Layout,
+        Self::Library,
+    ];
 
     fn id(self) -> &'static str {
         match self {
+            Self::Playback => "settings-tab-playback",
             Self::Shuffle => "settings-tab-shuffle",
             Self::Lyrics => "settings-tab-lyrics",
             Self::Layout => "settings-tab-layout",
@@ -51,6 +71,7 @@ impl SettingsTab {
 
     fn glyph(self) -> Glyph {
         match self {
+            Self::Playback => Glyph::Play,
             Self::Shuffle => Glyph::Shuffle,
             Self::Lyrics => Glyph::Lyrics,
             Self::Layout => Glyph::Layout,
@@ -60,6 +81,7 @@ impl SettingsTab {
 
     fn title(self) -> &'static str {
         match self {
+            Self::Playback => labels::PLAYBACK,
             Self::Shuffle => labels::SMART_SHUFFLE,
             Self::Lyrics => labels::LYRICS,
             Self::Layout => labels::SIDEBAR_AND_HOME,
@@ -69,6 +91,7 @@ impl SettingsTab {
 
     fn summary(self) -> &'static str {
         match self {
+            Self::Playback => labels::SETTINGS_PLAYBACK_SUMMARY,
             Self::Shuffle => labels::SETTINGS_SHUFFLE_SUMMARY,
             Self::Lyrics => labels::SETTINGS_LYRICS_SUMMARY,
             Self::Layout => labels::SETTINGS_LAYOUT_SUMMARY,
@@ -86,14 +109,22 @@ pub fn render(
     let stacked = layout.content < STACK_BREAKPOINT;
     let tab = app.settings_tab;
     let pane = match tab {
+        SettingsTab::Playback => playback_pane(app, cx),
         SettingsTab::Shuffle => shuffle_pane(app, cx),
         SettingsTab::Lyrics => lyrics_pane(app, cx),
         SettingsTab::Layout => layout_pane(app, window, cx),
         SettingsTab::Library => library_pane(app, cx),
     };
     let pane = div()
-        .flex_1()
-        .min_w_0()
+        // Stacked, growing would run down the page: the pane would be sized as if it had no
+        // height, and its text wrapped to a sliver.
+        .map(|pane| {
+            if stacked {
+                pane.w_full().flex_none()
+            } else {
+                pane.flex_1().min_w_0()
+            }
+        })
         .max_w(px(PANE_MAX_WIDTH))
         .flex()
         .flex_col()
@@ -126,6 +157,7 @@ pub fn render(
                 .child(
                     div()
                         .w_full()
+                        .flex_none()
                         .flex()
                         .when(stacked, |body| body.flex_col().gap_6())
                         .when(!stacked, |body| body.items_start().gap_10())
@@ -361,6 +393,115 @@ fn setting(title: &'static str, description: &'static str, control: impl IntoEle
                 ),
         )
         .child(div().flex_none().child(control))
+}
+
+/// A length in seconds: its slider, then what it is set to.
+fn length_setting(
+    app: &Desktop,
+    title: &'static str,
+    description: &'static str,
+    length: Length,
+) -> gpui::Div {
+    let seconds = length.of(&app.transitions.values);
+    let readout = if seconds > 0.0 {
+        let value = (f64::from(seconds) * 100.0).round() / 100.0;
+        labels::DURATION_SECONDS.replace("{seconds}", &value.to_string())
+    } else {
+        labels::OFF.to_owned()
+    };
+    let slider = app.transitions.slider(length);
+    let control = div()
+        .w(px(LENGTH_CONTROL))
+        .flex()
+        .items_center()
+        .gap_3()
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(slider_track(&slider.state, slider.width.clone())),
+        )
+        .child(
+            div()
+                .w(px(LENGTH_READOUT))
+                .flex_none()
+                .text_right()
+                .text_sm()
+                .font_weight(FontWeight::SEMIBOLD)
+                .text_color(rgb(if seconds > 0.0 {
+                    color::accent_text()
+                } else {
+                    color::DIM
+                }))
+                .child(readout),
+        );
+    setting(title, description, control)
+}
+
+fn playback_pane(app: &Desktop, cx: &Context<Desktop>) -> Vec<AnyElement> {
+    let values = app.transitions.values;
+    let mut muting = vec![setting(
+        labels::PAUSE_ON_MUTE,
+        labels::PAUSE_ON_MUTE_DESCRIPTION,
+        Switch::new("pause-on-mute")
+            .checked(values.pause_on_mute)
+            .on_click(cx.listener(|app, checked: &bool, _, cx| {
+                let mut values = app.transitions.values;
+                values.pause_on_mute = *checked;
+                app.set_transitions(values, cx);
+            })),
+    )];
+    if values.pause_on_mute {
+        muting.push(setting(
+            labels::RESUME_ON_UNMUTE,
+            labels::RESUME_ON_UNMUTE_DESCRIPTION,
+            Switch::new("resume-on-unmute")
+                .checked(values.resume_on_unmute)
+                .on_click(cx.listener(|app, checked: &bool, _, cx| {
+                    let mut values = app.transitions.values;
+                    values.resume_on_unmute = *checked;
+                    app.set_transitions(values, cx);
+                })),
+        ));
+    }
+    vec![
+        block(vec![
+            heading(labels::BETWEEN_TRACKS, None),
+            group(vec![
+                length_setting(
+                    app,
+                    labels::FADE_OUT,
+                    labels::FADE_OUT_DESCRIPTION,
+                    Length::FadeOut,
+                ),
+                length_setting(
+                    app,
+                    labels::FADE_IN,
+                    labels::FADE_IN_DESCRIPTION,
+                    Length::FadeIn,
+                ),
+                length_setting(app, labels::GAP, labels::GAP_DESCRIPTION, Length::Gap),
+            ]),
+        ]),
+        block(vec![
+            heading(labels::PLAY_AND_PAUSE, None),
+            group(vec![
+                length_setting(
+                    app,
+                    labels::PLAY_FADE,
+                    labels::PLAY_FADE_DESCRIPTION,
+                    Length::PlayFade,
+                ),
+                length_setting(
+                    app,
+                    labels::PAUSE_FADE,
+                    labels::PAUSE_FADE_DESCRIPTION,
+                    Length::PauseFade,
+                ),
+            ]),
+        ]),
+        block(vec![heading(labels::VOLUME, None), group(muting)]),
+    ]
 }
 
 fn shuffle_pane(app: &Desktop, cx: &Context<Desktop>) -> Vec<AnyElement> {
@@ -796,36 +937,41 @@ fn folder_tile() -> gpui::Div {
         .child(glyph(Glyph::Folder).text_color(rgb(color::accent_text())))
 }
 
+/// A slider in the accent colour that stays right while its column resizes.
+fn slider_track(state: &Entity<SliderState>, width: Rc<Cell<Pixels>>) -> gpui::Div {
+    div()
+        .relative()
+        .h_6()
+        .flex()
+        .child(
+            Slider::new(state)
+                .bg(rgb(color::accent()))
+                .text_color(rgb(color::accent())),
+        )
+        .child(
+            canvas(
+                move |bounds, window, _| {
+                    // GPUI positions the fill and thumb using the previous layout's width.
+                    if width.replace(bounds.size.width) != bounds.size.width {
+                        window.request_animation_frame();
+                    }
+                },
+                |_, _, _, _| {},
+            )
+            .absolute()
+            .size_full(),
+        )
+}
+
 fn discovery_slider(app: &Desktop) -> gpui::Div {
-    let width = app.shuffle.discovery_width.clone();
     div()
         .flex()
         .flex_col()
         .px_2()
-        .child(
-            div()
-                .relative()
-                .h_6()
-                .flex()
-                .child(
-                    Slider::new(&app.shuffle.discovery)
-                        .bg(rgb(color::accent()))
-                        .text_color(rgb(color::accent())),
-                )
-                .child(
-                    canvas(
-                        move |bounds, window, _| {
-                            // GPUI positions the fill and thumb using the previous layout's width.
-                            if width.replace(bounds.size.width) != bounds.size.width {
-                                window.request_animation_frame();
-                            }
-                        },
-                        |_, _, _, _| {},
-                    )
-                    .absolute()
-                    .size_full(),
-                ),
-        )
+        .child(slider_track(
+            &app.shuffle.discovery,
+            app.shuffle.discovery_width.clone(),
+        ))
         .child(
             div()
                 .flex()

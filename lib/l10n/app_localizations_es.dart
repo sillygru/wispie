@@ -245,6 +245,32 @@ class AppLocalizationsEs extends AppLocalizations {
   String get desktopTrackCountOne => '1 canción';
 
   @override
+  String get desktopLyricsUse => 'Use these lyrics';
+
+  @override
+  String get desktopLyricsUseOriginal => 'Use original lyrics';
+
+  @override
+  String get desktopLyricsSearching => 'Searching for lyrics…';
+
+  @override
+  String get desktopLyricsSaveError => 'Could not save lyrics.';
+
+  @override
+  String get desktopLyricsTimingError => 'Could not save lyric timing.';
+
+  @override
+  String get desktopLyricsTimingHint =>
+      'Click the line being sung to line it up, or nudge it here. Plus shows the words later.';
+
+  @override
+  String get desktopLyricsTimingClose => 'Finish timing';
+
+  @override
+  String get desktopLyricsInstrumental =>
+      'This record is marked as instrumental. Using it shows no lyrics for this track.';
+
+  @override
   String get desktopFollowLyrics => 'Seguir';
 
   @override
@@ -639,6 +665,156 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get desktopVisibility => 'Playlists';
+
+  @override
+  String get desktopPlayback => 'Playback';
+
+  @override
+  String get desktopSettingsPlaybackSummary => 'Fades, gaps and pausing';
+
+  @override
+  String get desktopBetweenTracks => 'Between tracks';
+
+  @override
+  String get desktopFadeOut => 'Fade out';
+
+  @override
+  String get desktopFadeOutDescription =>
+      'Ease tracks over 30 seconds down as they end.';
+
+  @override
+  String get desktopFadeIn => 'Fade in';
+
+  @override
+  String get desktopFadeInDescription => 'Ease each track up as it starts.';
+
+  @override
+  String get desktopGap => 'Gap';
+
+  @override
+  String get desktopGapDescription =>
+      'Silence before the next track. Replaces fading.';
+
+  @override
+  String get desktopPlayAndPause => 'Play and pause';
+
+  @override
+  String get desktopPlayFade => 'Fade on play';
+
+  @override
+  String get desktopPlayFadeDescription =>
+      'Ease the volume up when you resume a track.';
+
+  @override
+  String get desktopPauseFade => 'Fade on pause';
+
+  @override
+  String get desktopPauseFadeDescription =>
+      'Ease the volume down when you pause.';
+
+  @override
+  String get desktopPauseOnMute => 'Pause when muted';
+
+  @override
+  String get desktopPauseOnMuteDescription =>
+      'Pause the track when the volume reaches zero.';
+
+  @override
+  String get desktopResumeOnUnmute => 'Resume when unmuted';
+
+  @override
+  String get desktopResumeOnUnmuteDescription =>
+      'Carry on once the volume is turned back up.';
+
+  @override
+  String get desktopOff => 'Off';
+
+  @override
+  String get desktopSleepTimer => 'Sleep timer';
+
+  @override
+  String get desktopSleepAfterTime => 'Stop after time';
+
+  @override
+  String get desktopSleepAfterTracks => 'Stop after tracks';
+
+  @override
+  String get desktopSleepAfterTrack => 'Stop after this track';
+
+  @override
+  String get desktopSleepLoop => 'Loop this track for';
+
+  @override
+  String get desktopSleepFinishTrack => 'Let the last track finish';
+
+  @override
+  String get desktopSleepCancel => 'Cancel timer';
+
+  @override
+  String desktopSleepStopsIn(int count) {
+    return 'Stops in $count min';
+  }
+
+  @override
+  String get desktopSleepStopsAfterTrack => 'Stops after this track';
+
+  @override
+  String desktopSleepStopsAfterTracks(int count) {
+    return 'Stops after $count tracks';
+  }
+
+  @override
+  String get desktopShuffleQueue => 'Shuffle up next';
+
+  @override
+  String get desktopQueueHistory => 'Queue history';
+
+  @override
+  String get desktopQueueHistoryEmpty => 'Queues you play will show up here.';
+
+  @override
+  String get desktopClearQueueHistory => 'Clear queue history';
+
+  @override
+  String get desktopPlayAfterCurrent => 'Play after this track';
+
+  @override
+  String get desktopDeleteQueue => 'Delete from history';
+
+  @override
+  String get desktopHistory => 'History';
+
+  @override
+  String get desktopHistoryEmpty => 'Tracks you play will show up here.';
+
+  @override
+  String get desktopHistoryListened => 'Listened';
+
+  @override
+  String get desktopHistorySkipped => 'Skipped';
+
+  @override
+  String get desktopHistoryError => 'Could not load your history.';
+
+  @override
+  String get desktopHistorySaveError => 'Could not save the queue history.';
+
+  @override
+  String get desktopRenamePlaylist => 'Rename playlist';
+
+  @override
+  String get desktopDeletePlaylist => 'Delete playlist';
+
+  @override
+  String desktopDeletePlaylistWarning(String name) {
+    return 'Delete “$name”? Its tracks stay in your library.';
+  }
+
+  @override
+  String get desktopPlaylistError => 'Could not update the playlist.';
+
+  @override
+  String get desktopRemoveFromPlaylist => 'Remove from playlist';
 
   @override
   String get settingsLanguageTitle => 'Idioma';

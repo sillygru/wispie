@@ -41,7 +41,7 @@ pub fn render(
     let stage_height = height - TRANSPORT_HEIGHT;
     let missing = track.is_none() || app.lyrics.read(cx).missing();
     let body = if missing {
-        solo(track, cover, width, stage_height).into_any_element()
+        solo(track, cover, width, stage_height, cx).into_any_element()
     } else if width >= WIDE {
         split(app, track, cover, width, stage_height).into_any_element()
     } else {
@@ -55,14 +55,22 @@ pub fn render(
         .bg(rgb(color::stage()))
         .child(body)
         .child(
-            div().absolute().top_3().right_3().child(
-                icon_button(
-                    "close-lyrics",
-                    Glyph::ArrowDown,
-                    labels::CLOSE_FULL_SCREEN_LYRICS,
-                )
-                .on_click(cx.listener(|app, _, window, cx| app.toggle_lyrics(window, cx))),
-            ),
+            div()
+                .absolute()
+                .top_3()
+                .right_3()
+                .flex()
+                .items_center()
+                .gap_1()
+                .children(super::lyrics_search::controls(app, cx))
+                .child(
+                    icon_button(
+                        "close-lyrics",
+                        Glyph::ArrowDown,
+                        labels::CLOSE_FULL_SCREEN_LYRICS,
+                    )
+                    .on_click(cx.listener(|app, _, window, cx| app.toggle_lyrics(window, cx))),
+                ),
         )
         .with_animation(
             "lyrics-stage",
@@ -182,6 +190,7 @@ fn solo(
     cover: Option<Arc<RenderImage>>,
     width: f32,
     height: f32,
+    cx: &Context<Desktop>,
 ) -> gpui::Div {
     let edge = (height * 0.48)
         .min(width - GUTTER * 2.0)
@@ -221,6 +230,17 @@ fn solo(
                 )
                 .child(note),
         )
+        .when(track.is_some(), |stage| {
+            stage.child(
+                super::pill_button(
+                    "stage-find-lyrics",
+                    Glyph::Search,
+                    labels::FIND_LYRICS_ONLINE,
+                    true,
+                )
+                .on_click(cx.listener(|app, _, window, cx| app.find_playing_lyrics(window, cx))),
+            )
+        })
 }
 
 fn rising_cover(cover: Option<Arc<RenderImage>>, edge: f32) -> impl IntoElement {

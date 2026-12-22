@@ -1,8 +1,11 @@
 mod collections;
+mod history_page;
 mod home;
+mod lyrics_search;
 mod lyrics_stage;
 mod menu;
 mod player_panel;
+mod playlist_menu;
 mod settings_page;
 mod song_menu;
 mod stats_page;
@@ -12,8 +15,8 @@ mod transport;
 use std::{path::Path, sync::Arc, time::Duration};
 
 use super::{
-    CloseLyrics, Desktop, FocusSearch, NextTrack, OpenFolder, OpenSettings, Page, PreviousTrack,
-    Refresh, TogglePlayback, labels,
+    CloseLyrics, CycleRepeat, Desktop, FocusSearch, NextTrack, OpenFolder, OpenSettings, Page,
+    PreviousTrack, Refresh, TogglePlayback, labels,
 };
 use crate::{
     app_icon,
@@ -35,6 +38,7 @@ use gpui_component::{
 };
 
 pub(crate) use crate::theme::color;
+pub(crate) use lyrics_search::LyricsSearchView;
 pub(crate) use menu::OpenMenu;
 pub(crate) use settings_page::SettingsTab;
 pub(crate) use stats_page::{StatsModel, StatsView, TopList};
@@ -187,6 +191,7 @@ pub fn render(
         let page = match &app.page {
             Page::Settings => settings_page::render(app, layout, window, cx).into_any_element(),
             Page::Stats => stats_page::cached(app, layout, cx),
+            Page::History => history_page::render(app, cx),
             Page::Home => home::render(app, layout, window, cx),
             Page::Albums => collections::albums(app, layout, cx),
             Page::Artists => collections::artists(app, layout, cx),
@@ -242,8 +247,9 @@ pub fn render(
             app.skip_pulse[0] += 1;
             app.previous(window, cx)
         }))
+        .on_action(cx.listener(|app, _: &CycleRepeat, _, cx| app.cycle_repeat(cx)))
         .on_action(cx.listener(|app, _: &FocusSearch, window, cx| {
-            if matches!(app.page, Page::Settings | Page::Stats) {
+            if matches!(app.page, Page::Settings | Page::Stats | Page::History) {
                 app.navigate(Page::Library, window, cx);
             }
             app.search.focus_handle(cx).focus(window);
@@ -319,25 +325,28 @@ fn top_bar(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                         .on_click(cx.listener(|app, _, window, cx| app.back(window, cx)))
                 }),
         )
-        .when(!matches!(app.page, Page::Settings | Page::Stats), |bar| {
-            bar.child(
-                div()
-                    .w(px(SEARCH_WIDTH))
-                    .flex_shrink()
-                    .min_w_0()
-                    .h(px(CONTROL_HEIGHT))
-                    .flex()
-                    .items_center()
-                    .rounded_full()
-                    .px_3()
-                    .bg(wash())
-                    .child(
-                        Input::new(&app.search)
-                            .appearance(false)
-                            .prefix(glyph(Glyph::Search).text_color(rgb(color::MUTED))),
-                    ),
-            )
-        })
+        .when(
+            !matches!(app.page, Page::Settings | Page::Stats | Page::History),
+            |bar| {
+                bar.child(
+                    div()
+                        .w(px(SEARCH_WIDTH))
+                        .flex_shrink()
+                        .min_w_0()
+                        .h(px(CONTROL_HEIGHT))
+                        .flex()
+                        .items_center()
+                        .rounded_full()
+                        .px_3()
+                        .bg(wash())
+                        .child(
+                            Input::new(&app.search)
+                                .appearance(false)
+                                .prefix(glyph(Glyph::Search).text_color(rgb(color::MUTED))),
+                        ),
+                )
+            },
+        )
 }
 
 fn page_scrolled(app: &Desktop) -> bool {
@@ -544,14 +553,25 @@ fn sidebar_navigation(
                     .tracks
                     .first()
                     .map(|&index| app.saved.tracks[index].clone()),
+                playlist.editable,
             )
         })
         .collect();
     let playlists: Vec<_> = firsts
         .into_iter()
-        .map(|(id, name, first)| {
+        .map(|(id, name, first, editable)| {
             let thumb = first.and_then(|track| app.artwork.sized(&track, Size::Thumb, window, cx));
-            nav(app, Page::Playlist(id), &name, Some(thumb), cx)
+            let row = nav(app, Page::Playlist(id.clone()), &name, Some(thumb), cx);
+            row.when(editable, |row| {
+                row.on_mouse_down(
+                    MouseButton::Right,
+                    cx.listener(move |app, event: &MouseDownEvent, _, cx| {
+                        let entries = playlist_menu::entries(app, &id, &name);
+                        let host = menu::Host::Pointer(event.position);
+                        app.open_menu(host, menu::WIDTH, entries, cx);
+                    }),
+                )
+            })
         })
         .collect();
     let roots = app.saved.folder_roots.clone();
@@ -565,6 +585,7 @@ fn sidebar_navigation(
         .overflow_y_scroll()
         .child(nav(app, Page::Home, labels::HOME, None, cx))
         .child(nav(app, Page::Stats, labels::STATS, None, cx))
+        .child(nav(app, Page::History, labels::HISTORY, None, cx))
         .child(section_label(labels::LIBRARY))
         .child(nav(app, Page::Library, labels::ALL_TRACKS, None, cx))
         .child(nav(app, Page::Albums, labels::ALBUMS, None, cx))
@@ -840,6 +861,7 @@ fn nav(
         Page::Artist(key) => (format!("artist-{key}"), Glyph::Artist),
         Page::Settings => ("settings".into(), Glyph::Settings),
         Page::Stats => ("stats".into(), Glyph::Stats),
+        Page::History => ("history".into(), Glyph::History),
     };
     let icon = match cover {
         Some(cover) => NavIcon::Cover(cover),
@@ -1174,6 +1196,15 @@ pub(crate) fn track_count(count: usize) -> String {
         labels::TRACK_COUNT_ONE.to_owned()
     } else {
         labels::TRACKS_COUNT.replace("{count}", &count.to_string())
+    }
+}
+
+/// Today, Yesterday, or the date.
+pub(crate) fn day_label(moment: &wispie_core::LocalMoment) -> &str {
+    match moment.days_ago {
+        0 => labels::TODAY,
+        1 => labels::YESTERDAY,
+        _ => &moment.date,
     }
 }
 

@@ -307,6 +307,38 @@
   "@desktopTrackCountOne": {
     "description": "Singular track count shown in the desktop library."
   },
+  "desktopLyricsUse": "Use these lyrics",
+  "@desktopLyricsUse": {
+    "description": "Button in the desktop Find lyrics dialog that saves the selected lyrics for the track."
+  },
+  "desktopLyricsUseOriginal": "Use original lyrics",
+  "@desktopLyricsUseOriginal": {
+    "description": "Button in the desktop Find lyrics dialog that drops the lyrics picked earlier and goes back to the ones that came with the track."
+  },
+  "desktopLyricsSearching": "Searching for lyrics…",
+  "@desktopLyricsSearching": {
+    "description": "Shown in the desktop Find lyrics dialog while providers are being asked."
+  },
+  "desktopLyricsSaveError": "Could not save lyrics.",
+  "@desktopLyricsSaveError": {
+    "description": "Prefix of the desktop error shown when picked lyrics cannot be saved."
+  },
+  "desktopLyricsTimingError": "Could not save lyric timing.",
+  "@desktopLyricsTimingError": {
+    "description": "Prefix of the desktop error shown when a track's lyric timing cannot be saved."
+  },
+  "desktopLyricsTimingHint": "Click the line being sung to line it up, or nudge it here. Plus shows the words later.",
+  "@desktopLyricsTimingHint": {
+    "description": "Explanation in the desktop lyric timing bar, under the nudge buttons."
+  },
+  "desktopLyricsTimingClose": "Finish timing",
+  "@desktopLyricsTimingClose": {
+    "description": "Tooltip on the button that closes the desktop lyric timing bar."
+  },
+  "desktopLyricsInstrumental": "This record is marked as instrumental. Using it shows no lyrics for this track.",
+  "@desktopLyricsInstrumental": {
+    "description": "Preview text in the desktop Find lyrics dialog for a record without words."
+  },
   "desktopFollowLyrics": "Follow",
   "@desktopFollowLyrics": {
     "description": "Toggle label for following the current playback position in lyrics."
@@ -796,6 +828,193 @@
   "desktopVisibility": "Playlists",
   "@desktopVisibility": {
     "description": "Desktop settings layout pane heading over the automatic playlist visibility switches."
+  },
+  "desktopPlayback": "Playback",
+  "@desktopPlayback": {
+    "description": "Title of the playback category in the desktop settings."
+  },
+  "desktopSettingsPlaybackSummary": "Fades, gaps and pausing",
+  "@desktopSettingsPlaybackSummary": {
+    "description": "Line under the desktop settings' Playback category."
+  },
+  "desktopBetweenTracks": "Between tracks",
+  "@desktopBetweenTracks": {
+    "description": "Heading over the desktop settings for how one track leads into the next."
+  },
+  "desktopFadeOut": "Fade out",
+  "@desktopFadeOut": {
+    "description": "Desktop setting: how long a track's ending takes to fade away."
+  },
+  "desktopFadeOutDescription": "Ease tracks over 30 seconds down as they end.",
+  "@desktopFadeOutDescription": {
+    "description": "Explains the desktop fade out setting."
+  },
+  "desktopFadeIn": "Fade in",
+  "@desktopFadeIn": {
+    "description": "Desktop setting: how long a track's beginning takes to reach full volume."
+  },
+  "desktopFadeInDescription": "Ease each track up as it starts.",
+  "@desktopFadeInDescription": {
+    "description": "Explains the desktop fade in setting."
+  },
+  "desktopGap": "Gap",
+  "@desktopGap": {
+    "description": "Desktop setting: length of the silence between two tracks."
+  },
+  "desktopGapDescription": "Silence before the next track. Replaces fading.",
+  "@desktopGapDescription": {
+    "description": "Explains the desktop gap setting; a gap and track fades switch each other off."
+  },
+  "desktopPlayAndPause": "Play and pause",
+  "@desktopPlayAndPause": {
+    "description": "Heading over the desktop settings for easing the volume when playback is started or paused."
+  },
+  "desktopPlayFade": "Fade on play",
+  "@desktopPlayFade": {
+    "description": "Desktop setting: how long the volume takes to rise when playback resumes."
+  },
+  "desktopPlayFadeDescription": "Ease the volume up when you resume a track.",
+  "@desktopPlayFadeDescription": {
+    "description": "Explains the desktop fade on play setting."
+  },
+  "desktopPauseFade": "Fade on pause",
+  "@desktopPauseFade": {
+    "description": "Desktop setting: how long the volume takes to drop when playback is paused."
+  },
+  "desktopPauseFadeDescription": "Ease the volume down when you pause.",
+  "@desktopPauseFadeDescription": {
+    "description": "Explains the desktop fade on pause setting."
+  },
+  "desktopPauseOnMute": "Pause when muted",
+  "@desktopPauseOnMute": {
+    "description": "Desktop switch: pause playback when the volume reaches zero."
+  },
+  "desktopPauseOnMuteDescription": "Pause the track when the volume reaches zero.",
+  "@desktopPauseOnMuteDescription": {
+    "description": "Explains the desktop pause when muted switch."
+  },
+  "desktopResumeOnUnmute": "Resume when unmuted",
+  "@desktopResumeOnUnmute": {
+    "description": "Desktop switch: resume a track that muting paused."
+  },
+  "desktopResumeOnUnmuteDescription": "Carry on once the volume is turned back up.",
+  "@desktopResumeOnUnmuteDescription": {
+    "description": "Explains the desktop resume when unmuted switch."
+  },
+  "desktopOff": "Off",
+  "@desktopOff": {
+    "description": "Shown beside a desktop length slider that is set to zero, such as a fade."
+  },
+  "desktopSleepTimer": "Sleep timer",
+  "@desktopSleepTimer": {
+    "description": "Tooltip of the desktop transport's sleep timer button and heading of its menu."
+  },
+  "desktopSleepAfterTime": "Stop after time",
+  "@desktopSleepAfterTime": {
+    "description": "Desktop sleep timer submenu listing lengths of time."
+  },
+  "desktopSleepAfterTracks": "Stop after tracks",
+  "@desktopSleepAfterTracks": {
+    "description": "Desktop sleep timer submenu listing numbers of tracks."
+  },
+  "desktopSleepAfterTrack": "Stop after this track",
+  "@desktopSleepAfterTrack": {
+    "description": "Desktop sleep timer option that stops once the current track ends."
+  },
+  "desktopSleepLoop": "Loop this track for",
+  "@desktopSleepLoop": {
+    "description": "Desktop sleep timer submenu listing how long to repeat the current track before stopping."
+  },
+  "desktopSleepFinishTrack": "Let the last track finish",
+  "@desktopSleepFinishTrack": {
+    "description": "Desktop sleep timer option: a timed stop waits for the playing track to end."
+  },
+  "desktopSleepCancel": "Cancel timer",
+  "@desktopSleepCancel": {
+    "description": "Cancels the running desktop sleep timer."
+  },
+  "desktopSleepStopsIn": "Stops in {count} min",
+  "@desktopSleepStopsIn": {
+    "description": "Time left on the desktop sleep timer; {count} is whole minutes, rounded up.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "desktopSleepStopsAfterTrack": "Stops after this track",
+  "@desktopSleepStopsAfterTrack": {
+    "description": "Desktop sleep timer status when the current track is the last."
+  },
+  "desktopSleepStopsAfterTracks": "Stops after {count} tracks",
+  "@desktopSleepStopsAfterTracks": {
+    "description": "Desktop sleep timer status; {count} is the number of tracks left, counting the current one, and is at least 2.",
+    "placeholders": { "count": { "type": "int" } }
+  },
+  "desktopShuffleQueue": "Shuffle up next",
+  "@desktopShuffleQueue": {
+    "description": "Button over the desktop queue that smart-shuffles the upcoming tracks."
+  },
+  "desktopQueueHistory": "Queue history",
+  "@desktopQueueHistory": {
+    "description": "Button and heading for the desktop list of queues played before."
+  },
+  "desktopQueueHistoryEmpty": "Queues you play will show up here.",
+  "@desktopQueueHistoryEmpty": {
+    "description": "Shown in place of the desktop queue history when it is empty."
+  },
+  "desktopClearQueueHistory": "Clear queue history",
+  "@desktopClearQueueHistory": {
+    "description": "Button that deletes every queue in the desktop queue history."
+  },
+  "desktopPlayAfterCurrent": "Play after this track",
+  "@desktopPlayAfterCurrent": {
+    "description": "Replaces what is up next with a queue from the desktop queue history."
+  },
+  "desktopDeleteQueue": "Delete from history",
+  "@desktopDeleteQueue": {
+    "description": "Deletes one queue from the desktop queue history."
+  },
+  "desktopHistory": "History",
+  "@desktopHistory": {
+    "description": "Sidebar entry and title of the desktop page listing recent listens."
+  },
+  "desktopHistoryEmpty": "Tracks you play will show up here.",
+  "@desktopHistoryEmpty": {
+    "description": "Shown on the desktop history page when nothing has been played."
+  },
+  "desktopHistoryListened": "Listened",
+  "@desktopHistoryListened": {
+    "description": "Marks a play on the desktop history page that was not skipped."
+  },
+  "desktopHistorySkipped": "Skipped",
+  "@desktopHistorySkipped": {
+    "description": "Marks a play on the desktop history page that was skipped early."
+  },
+  "desktopHistoryError": "Could not load your history.",
+  "@desktopHistoryError": {
+    "description": "Prefix of the error shown when the desktop app cannot read past queues or listens; details follow."
+  },
+  "desktopHistorySaveError": "Could not save the queue history.",
+  "@desktopHistorySaveError": {
+    "description": "Logged by the desktop app when a queue could not be written to the history; details follow."
+  },
+  "desktopRenamePlaylist": "Rename playlist",
+  "@desktopRenamePlaylist": {
+    "description": "Desktop playlist menu item, and title and button of its dialog."
+  },
+  "desktopDeletePlaylist": "Delete playlist",
+  "@desktopDeletePlaylist": {
+    "description": "Desktop playlist menu item, and title and button of its confirmation."
+  },
+  "desktopDeletePlaylistWarning": "Delete “{name}”? Its tracks stay in your library.",
+  "@desktopDeletePlaylistWarning": {
+    "description": "Desktop confirmation before deleting a playlist; {name} is the playlist's name.",
+    "placeholders": { "name": { "type": "String" } }
+  },
+  "desktopPlaylistError": "Could not update the playlist.",
+  "@desktopPlaylistError": {
+    "description": "Prefix of the error shown when renaming or deleting a desktop playlist fails; details follow."
+  },
+  "desktopRemoveFromPlaylist": "Remove from playlist",
+  "@desktopRemoveFromPlaylist": {
+    "description": "Desktop song menu item that takes the song out of the open playlist."
   },
   "settingsLanguageTitle": "Language",
   "@settingsLanguageTitle": {

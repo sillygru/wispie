@@ -8324,8 +8324,10 @@ dependencies = [
  "rodio",
  "serde_json",
  "tempfile",
+ "tokio",
  "url",
  "wispie_core",
+ "zed-reqwest",
 ]
 
 [[package]]

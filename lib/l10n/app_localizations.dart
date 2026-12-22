@@ -543,6 +543,54 @@ abstract class AppLocalizations {
   /// **'1 track'**
   String get desktopTrackCountOne;
 
+  /// Button in the desktop Find lyrics dialog that saves the selected lyrics for the track.
+  ///
+  /// In en, this message translates to:
+  /// **'Use these lyrics'**
+  String get desktopLyricsUse;
+
+  /// Button in the desktop Find lyrics dialog that drops the lyrics picked earlier and goes back to the ones that came with the track.
+  ///
+  /// In en, this message translates to:
+  /// **'Use original lyrics'**
+  String get desktopLyricsUseOriginal;
+
+  /// Shown in the desktop Find lyrics dialog while providers are being asked.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching for lyrics…'**
+  String get desktopLyricsSearching;
+
+  /// Prefix of the desktop error shown when picked lyrics cannot be saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save lyrics.'**
+  String get desktopLyricsSaveError;
+
+  /// Prefix of the desktop error shown when a track's lyric timing cannot be saved.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save lyric timing.'**
+  String get desktopLyricsTimingError;
+
+  /// Explanation in the desktop lyric timing bar, under the nudge buttons.
+  ///
+  /// In en, this message translates to:
+  /// **'Click the line being sung to line it up, or nudge it here. Plus shows the words later.'**
+  String get desktopLyricsTimingHint;
+
+  /// Tooltip on the button that closes the desktop lyric timing bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish timing'**
+  String get desktopLyricsTimingClose;
+
+  /// Preview text in the desktop Find lyrics dialog for a record without words.
+  ///
+  /// In en, this message translates to:
+  /// **'This record is marked as instrumental. Using it shows no lyrics for this track.'**
+  String get desktopLyricsInstrumental;
+
   /// Toggle label for following the current playback position in lyrics.
   ///
   /// In en, this message translates to:
@@ -1250,6 +1298,282 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Playlists'**
   String get desktopVisibility;
+
+  /// Title of the playback category in the desktop settings.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback'**
+  String get desktopPlayback;
+
+  /// Line under the desktop settings' Playback category.
+  ///
+  /// In en, this message translates to:
+  /// **'Fades, gaps and pausing'**
+  String get desktopSettingsPlaybackSummary;
+
+  /// Heading over the desktop settings for how one track leads into the next.
+  ///
+  /// In en, this message translates to:
+  /// **'Between tracks'**
+  String get desktopBetweenTracks;
+
+  /// Desktop setting: how long a track's ending takes to fade away.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade out'**
+  String get desktopFadeOut;
+
+  /// Explains the desktop fade out setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Ease tracks over 30 seconds down as they end.'**
+  String get desktopFadeOutDescription;
+
+  /// Desktop setting: how long a track's beginning takes to reach full volume.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade in'**
+  String get desktopFadeIn;
+
+  /// Explains the desktop fade in setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Ease each track up as it starts.'**
+  String get desktopFadeInDescription;
+
+  /// Desktop setting: length of the silence between two tracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Gap'**
+  String get desktopGap;
+
+  /// Explains the desktop gap setting; a gap and track fades switch each other off.
+  ///
+  /// In en, this message translates to:
+  /// **'Silence before the next track. Replaces fading.'**
+  String get desktopGapDescription;
+
+  /// Heading over the desktop settings for easing the volume when playback is started or paused.
+  ///
+  /// In en, this message translates to:
+  /// **'Play and pause'**
+  String get desktopPlayAndPause;
+
+  /// Desktop setting: how long the volume takes to rise when playback resumes.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade on play'**
+  String get desktopPlayFade;
+
+  /// Explains the desktop fade on play setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Ease the volume up when you resume a track.'**
+  String get desktopPlayFadeDescription;
+
+  /// Desktop setting: how long the volume takes to drop when playback is paused.
+  ///
+  /// In en, this message translates to:
+  /// **'Fade on pause'**
+  String get desktopPauseFade;
+
+  /// Explains the desktop fade on pause setting.
+  ///
+  /// In en, this message translates to:
+  /// **'Ease the volume down when you pause.'**
+  String get desktopPauseFadeDescription;
+
+  /// Desktop switch: pause playback when the volume reaches zero.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause when muted'**
+  String get desktopPauseOnMute;
+
+  /// Explains the desktop pause when muted switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Pause the track when the volume reaches zero.'**
+  String get desktopPauseOnMuteDescription;
+
+  /// Desktop switch: resume a track that muting paused.
+  ///
+  /// In en, this message translates to:
+  /// **'Resume when unmuted'**
+  String get desktopResumeOnUnmute;
+
+  /// Explains the desktop resume when unmuted switch.
+  ///
+  /// In en, this message translates to:
+  /// **'Carry on once the volume is turned back up.'**
+  String get desktopResumeOnUnmuteDescription;
+
+  /// Shown beside a desktop length slider that is set to zero, such as a fade.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get desktopOff;
+
+  /// Tooltip of the desktop transport's sleep timer button and heading of its menu.
+  ///
+  /// In en, this message translates to:
+  /// **'Sleep timer'**
+  String get desktopSleepTimer;
+
+  /// Desktop sleep timer submenu listing lengths of time.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop after time'**
+  String get desktopSleepAfterTime;
+
+  /// Desktop sleep timer submenu listing numbers of tracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop after tracks'**
+  String get desktopSleepAfterTracks;
+
+  /// Desktop sleep timer option that stops once the current track ends.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop after this track'**
+  String get desktopSleepAfterTrack;
+
+  /// Desktop sleep timer submenu listing how long to repeat the current track before stopping.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop this track for'**
+  String get desktopSleepLoop;
+
+  /// Desktop sleep timer option: a timed stop waits for the playing track to end.
+  ///
+  /// In en, this message translates to:
+  /// **'Let the last track finish'**
+  String get desktopSleepFinishTrack;
+
+  /// Cancels the running desktop sleep timer.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel timer'**
+  String get desktopSleepCancel;
+
+  /// Time left on the desktop sleep timer; {count} is whole minutes, rounded up.
+  ///
+  /// In en, this message translates to:
+  /// **'Stops in {count} min'**
+  String desktopSleepStopsIn(int count);
+
+  /// Desktop sleep timer status when the current track is the last.
+  ///
+  /// In en, this message translates to:
+  /// **'Stops after this track'**
+  String get desktopSleepStopsAfterTrack;
+
+  /// Desktop sleep timer status; {count} is the number of tracks left, counting the current one, and is at least 2.
+  ///
+  /// In en, this message translates to:
+  /// **'Stops after {count} tracks'**
+  String desktopSleepStopsAfterTracks(int count);
+
+  /// Button over the desktop queue that smart-shuffles the upcoming tracks.
+  ///
+  /// In en, this message translates to:
+  /// **'Shuffle up next'**
+  String get desktopShuffleQueue;
+
+  /// Button and heading for the desktop list of queues played before.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue history'**
+  String get desktopQueueHistory;
+
+  /// Shown in place of the desktop queue history when it is empty.
+  ///
+  /// In en, this message translates to:
+  /// **'Queues you play will show up here.'**
+  String get desktopQueueHistoryEmpty;
+
+  /// Button that deletes every queue in the desktop queue history.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear queue history'**
+  String get desktopClearQueueHistory;
+
+  /// Replaces what is up next with a queue from the desktop queue history.
+  ///
+  /// In en, this message translates to:
+  /// **'Play after this track'**
+  String get desktopPlayAfterCurrent;
+
+  /// Deletes one queue from the desktop queue history.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete from history'**
+  String get desktopDeleteQueue;
+
+  /// Sidebar entry and title of the desktop page listing recent listens.
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get desktopHistory;
+
+  /// Shown on the desktop history page when nothing has been played.
+  ///
+  /// In en, this message translates to:
+  /// **'Tracks you play will show up here.'**
+  String get desktopHistoryEmpty;
+
+  /// Marks a play on the desktop history page that was not skipped.
+  ///
+  /// In en, this message translates to:
+  /// **'Listened'**
+  String get desktopHistoryListened;
+
+  /// Marks a play on the desktop history page that was skipped early.
+  ///
+  /// In en, this message translates to:
+  /// **'Skipped'**
+  String get desktopHistorySkipped;
+
+  /// Prefix of the error shown when the desktop app cannot read past queues or listens; details follow.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load your history.'**
+  String get desktopHistoryError;
+
+  /// Logged by the desktop app when a queue could not be written to the history; details follow.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the queue history.'**
+  String get desktopHistorySaveError;
+
+  /// Desktop playlist menu item, and title and button of its dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename playlist'**
+  String get desktopRenamePlaylist;
+
+  /// Desktop playlist menu item, and title and button of its confirmation.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete playlist'**
+  String get desktopDeletePlaylist;
+
+  /// Desktop confirmation before deleting a playlist; {name} is the playlist's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}”? Its tracks stay in your library.'**
+  String desktopDeletePlaylistWarning(String name);
+
+  /// Prefix of the error shown when renaming or deleting a desktop playlist fails; details follow.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update the playlist.'**
+  String get desktopPlaylistError;
+
+  /// Desktop song menu item that takes the song out of the open playlist.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove from playlist'**
+  String get desktopRemoveFromPlaylist;
 
   /// Language label shared by the language picker row/sheet and the settings group header
   ///

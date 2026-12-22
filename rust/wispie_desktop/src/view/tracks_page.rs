@@ -516,7 +516,7 @@ pub(crate) fn sort_menu(
 
 fn sort_entries(app: &Desktop) -> Vec<Entry> {
     let sort = app.track_sort;
-    let mut entries = vec![Entry::Caption(labels::SORT_BY)];
+    let mut entries = vec![Entry::Caption(labels::SORT_BY.into())];
     entries.extend(TrackSortKey::ALL.into_iter().map(|key| {
         Entry::item(
             sort_label(key),
@@ -531,7 +531,7 @@ fn sort_entries(app: &Desktop) -> Vec<Entry> {
     }));
     if sort.key.has_direction() {
         entries.push(Entry::Gap);
-        entries.push(Entry::Caption(labels::SORT_ORDER));
+        entries.push(Entry::Caption(labels::SORT_ORDER.into()));
         let [ascending, descending] = direction_labels(sort.key);
         entries.extend([(ascending, false), (descending, true)].into_iter().map(
             |(label, down)| {

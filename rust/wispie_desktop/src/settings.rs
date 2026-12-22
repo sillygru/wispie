@@ -23,6 +23,14 @@ const HOME_HIDDEN_PLAYLISTS: &str = "flutter.desktop_home_hidden_playlists";
 const SIDEBAR_MUSIC_FOLDERS: &str = "flutter.desktop_sidebar_music_folders";
 const TRACK_SORT: &str = "flutter.desktop_track_sort";
 const TRACK_SORT_DESCENDING: &str = "flutter.desktop_track_sort_descending";
+const REPEAT: &str = "flutter.desktop_repeat";
+const GAP: &str = "flutter.delay_duration";
+const FADE_OUT: &str = "flutter.fade_out_duration";
+const FADE_IN: &str = "flutter.fade_in_duration";
+const PLAY_FADE: &str = "flutter.play_fade_duration";
+const PAUSE_FADE: &str = "flutter.pause_fade_duration";
+const PAUSE_ON_MUTE: &str = "flutter.auto_pause_on_volume_zero";
+const RESUME_ON_UNMUTE: &str = "flutter.auto_resume_on_volume_restore";
 
 #[cfg(target_os = "macos")]
 const KEYS: &[&str] = &[
@@ -41,6 +49,14 @@ const KEYS: &[&str] = &[
     SIDEBAR_MUSIC_FOLDERS,
     TRACK_SORT,
     TRACK_SORT_DESCENDING,
+    REPEAT,
+    GAP,
+    FADE_OUT,
+    FADE_IN,
+    PLAY_FADE,
+    PAUSE_FADE,
+    PAUSE_ON_MUTE,
+    RESUME_ON_UNMUTE,
 ];
 
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
@@ -149,6 +165,67 @@ impl Settings {
                 (TRACK_SORT.to_owned(), json!(sort.key.id())),
                 (TRACK_SORT_DESCENDING.to_owned(), json!(sort.descending)),
             ])
+        })
+    }
+
+    pub fn repeat(&self) -> Repeat {
+        self.0
+            .get(REPEAT)
+            .and_then(Value::as_str)
+            .and_then(|id| Repeat::ALL.into_iter().find(|repeat| repeat.id() == id))
+            .unwrap_or_default()
+    }
+
+    pub fn save_repeat(repeat: Repeat) -> Result<(), String> {
+        Self::update(|_| Map::from_iter([(REPEAT.to_owned(), json!(repeat.id()))]))
+    }
+
+    /// Shared with the Flutter app, which writes the same keys.
+    pub fn transitions(&self) -> Transitions {
+        let default = Transitions::default();
+        let seconds = |key: &str, max: f32, default: f32| {
+            self.0
+                .get(key)
+                .and_then(Value::as_f64)
+                .map_or(default, |value| (value as f32).clamp(0.0, max))
+        };
+        let flag =
+            |key: &str, default: bool| self.0.get(key).and_then(Value::as_bool).unwrap_or(default);
+        Transitions {
+            gap: seconds(GAP, Transitions::LONGEST_TRACK, default.gap),
+            fade_out: seconds(FADE_OUT, Transitions::LONGEST_TRACK, default.fade_out),
+            fade_in: seconds(FADE_IN, Transitions::LONGEST_TRACK, default.fade_in),
+            play_fade: seconds(PLAY_FADE, Transitions::LONGEST_PLAY, default.play_fade),
+            pause_fade: seconds(PAUSE_FADE, Transitions::LONGEST_PLAY, default.pause_fade),
+            pause_on_mute: flag(PAUSE_ON_MUTE, default.pause_on_mute),
+            resume_on_unmute: flag(RESUME_ON_UNMUTE, default.resume_on_unmute),
+        }
+    }
+
+    pub fn save_transitions(transitions: Transitions) -> Result<(), String> {
+        // Two decimals, so a slider's float noise never reaches the shared file.
+        let seconds = |value: f32| json!((f64::from(value) * 100.0).round() / 100.0);
+        let values = |transitions: Transitions| {
+            [
+                (GAP, seconds(transitions.gap)),
+                (FADE_OUT, seconds(transitions.fade_out)),
+                (FADE_IN, seconds(transitions.fade_in)),
+                (PLAY_FADE, seconds(transitions.play_fade)),
+                (PAUSE_FADE, seconds(transitions.pause_fade)),
+                (PAUSE_ON_MUTE, json!(transitions.pause_on_mute)),
+                (RESUME_ON_UNMUTE, json!(transitions.resume_on_unmute)),
+            ]
+        };
+        Self::update(|settings| {
+            // The Flutter app has defaults of its own, so untouched settings stay unwritten.
+            values(transitions)
+                .into_iter()
+                .zip(values(Transitions::default()))
+                .filter(|((key, value), (_, default))| {
+                    settings.0.contains_key(*key) || value != default
+                })
+                .map(|((key, value), _)| (key.to_owned(), value))
+                .collect()
         })
     }
 
@@ -286,6 +363,67 @@ impl Settings {
             return Ok(());
         }
         platform::save(current.0, changes)
+    }
+}
+
+/// What plays when a track or the queue runs out.
+#[derive(Clone, Copy, PartialEq, Eq, Default)]
+pub enum Repeat {
+    #[default]
+    Off,
+    All,
+    One,
+}
+
+impl Repeat {
+    const ALL: [Self; 3] = [Self::Off, Self::All, Self::One];
+
+    fn id(self) -> &'static str {
+        match self {
+            Self::Off => "off",
+            Self::All => "all",
+            Self::One => "one",
+        }
+    }
+
+    pub fn next(self) -> Self {
+        match self {
+            Self::Off => Self::All,
+            Self::All => Self::One,
+            Self::One => Self::Off,
+        }
+    }
+}
+
+/// How playback starts, stops and moves between tracks. Lengths are in seconds.
+#[derive(Clone, Copy, PartialEq)]
+pub struct Transitions {
+    pub gap: f32,
+    pub fade_out: f32,
+    pub fade_in: f32,
+    pub play_fade: f32,
+    pub pause_fade: f32,
+    pub pause_on_mute: bool,
+    pub resume_on_unmute: bool,
+}
+
+impl Transitions {
+    pub const LONGEST_TRACK: f32 = 12.0;
+    pub const LONGEST_PLAY: f32 = 1.0;
+}
+
+impl Default for Transitions {
+    fn default() -> Self {
+        Self {
+            gap: 0.0,
+            fade_out: 0.0,
+            fade_in: 0.0,
+            play_fade: 0.3,
+            pause_fade: 0.3,
+            // The desktop mute button silences without stopping unless asked to.
+            pause_on_mute: false,
+            resume_on_unmute: true,
+        }
     }
 }
 
@@ -486,6 +624,20 @@ mod platform {
 }
 
 #[cfg(not(target_os = "macos"))]
+pub use platform::support_directory;
+
+/// Flutter's application support directory, inside its sandbox when the library is there.
+#[cfg(target_os = "macos")]
+pub fn support_directory() -> Option<std::path::PathBuf> {
+    let sandbox = dirs::home_dir()?.join("Library/Containers/com.sillygru.wispie/Data");
+    let data = match crate::library::library_directory() {
+        Ok(library) if library.starts_with(&sandbox) => sandbox.join("Library/Application Support"),
+        _ => dirs::data_dir()?,
+    };
+    Some(data.join(APP_ID))
+}
+
+#[cfg(not(target_os = "macos"))]
 mod platform {
     use std::{fs, io, path::PathBuf};
 
@@ -522,7 +674,14 @@ mod platform {
     }
 
     fn preferences_file() -> Result<PathBuf, String> {
-        let data = dirs::data_dir().ok_or_else(|| labels::SETTINGS_ERROR.to_owned())?;
+        support_directory()
+            .map(|directory| directory.join("shared_preferences.json"))
+            .ok_or_else(|| labels::SETTINGS_ERROR.to_owned())
+    }
+
+    /// Flutter's application support directory.
+    pub fn support_directory() -> Option<PathBuf> {
+        let data = dirs::data_dir()?;
         #[cfg(target_os = "linux")]
         let directory = {
             let standard = data.join(super::APP_ID);
@@ -535,6 +694,6 @@ mod platform {
         };
         #[cfg(target_os = "windows")]
         let directory = data.join("com.sillygru").join("wispie");
-        Ok(directory.join("shared_preferences.json"))
+        Some(directory)
     }
 }

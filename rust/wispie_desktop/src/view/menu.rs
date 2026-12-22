@@ -70,7 +70,7 @@ pub(crate) enum Entry {
         glyph: Glyph,
         entries: Rc<[Entry]>,
     },
-    Caption(&'static str),
+    Caption(SharedString),
     Gap,
 }
 
@@ -95,7 +95,7 @@ impl Entry {
 pub(crate) enum Host {
     /// A context menu, at the pointer.
     Pointer(Point<Pixels>),
-    /// A dropdown under the control with this id.
+    /// A menu hanging off the control with this id.
     Anchor(&'static str),
 }
 
@@ -212,7 +212,7 @@ pub(crate) fn overlay(app: &Desktop, window: &Window, cx: &Context<Desktop>) -> 
         anchored()
             .position(position)
             .snap_to_window_with_margin(px(EDGE))
-            .child(panel(menu, flip, low, cx)),
+            .child(panel(menu, flip, low, Drift::Down, cx)),
     )
     .with_priority(2)
     .into_any_element();
@@ -241,7 +241,43 @@ pub(crate) fn dropdown(
                     anchored()
                         .anchor(Corner::TopRight)
                         .snap_to_window_with_margin(px(EDGE))
-                        .child(div().pt(px(DROP_GAP)).child(panel(menu, true, false, cx))),
+                        .child(div().pt(px(DROP_GAP)).child(panel(
+                            menu,
+                            true,
+                            false,
+                            Drift::Down,
+                            cx,
+                        ))),
+                )
+                .with_priority(2),
+            )
+            .into_any_element(),
+    )
+}
+
+/// Like `dropdown`, but opening upwards, for controls along the window's lower edge.
+pub(crate) fn dropup(app: &Desktop, id: &'static str, cx: &Context<Desktop>) -> Option<AnyElement> {
+    let menu = app
+        .menu
+        .as_ref()
+        .filter(|menu| menu.host == Host::Anchor(id))?;
+    Some(
+        div()
+            .absolute()
+            .right_0()
+            .top_0()
+            .child(
+                deferred(
+                    anchored()
+                        .anchor(Corner::BottomRight)
+                        .snap_to_window_with_margin(px(EDGE))
+                        .child(div().pb(px(DROP_GAP)).child(panel(
+                            menu,
+                            true,
+                            true,
+                            Drift::Up,
+                            cx,
+                        ))),
                 )
                 .with_priority(2),
             )
@@ -252,11 +288,18 @@ pub(crate) fn dropdown(
 #[derive(Clone, Copy)]
 enum Drift {
     Down,
+    Up,
     Left,
     Right,
 }
 
-fn panel(menu: &OpenMenu, flip: bool, low: bool, cx: &Context<Desktop>) -> AnyElement {
+fn panel(
+    menu: &OpenMenu,
+    flip: bool,
+    low: bool,
+    drift: Drift,
+    cx: &Context<Desktop>,
+) -> AnyElement {
     let rows = menu.entries.iter().enumerate().map(|(index, entry)| {
         let open = menu.submenu == Some(index);
         let item = row(entry, index, open, false, cx);
@@ -308,7 +351,7 @@ fn panel(menu: &OpenMenu, flip: bool, low: bool, cx: &Context<Desktop>) -> AnyEl
             menu.epoch.wrapping_mul(64),
         ),
         menu.width,
-        Drift::Down,
+        drift,
         rows.collect(),
         false,
         menu.closing,
@@ -355,6 +398,7 @@ fn shell(
                 // Margins on both sides cancel, so only the panel moves, never its layout.
                 match drift {
                     Drift::Down => panel.mt(-away).mb(away),
+                    Drift::Up => panel.mt(away).mb(-away),
                     Drift::Right => panel.ml(-away).mr(away),
                     Drift::Left => panel.ml(away).mr(-away),
                 }

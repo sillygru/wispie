@@ -5,7 +5,9 @@ use roxmltree::{Document, Node};
 
 use crate::{
     lyrics_files::{index_directories, is_ttml, lookup, timestamp_seconds, ttml_to_lrc},
+    lyrics_online::{read_choice, LyricsChoice},
     lyrics_view::resolve_timing,
+    meta::embedded_lyrics,
     model::ProsodyLine,
     prosody::estimate_line,
 };
@@ -158,6 +160,51 @@ fn song_cadence(lines: &[LyricLine], ends: &[Option<i64>]) -> f64 {
     rates.sort_by(f64::total_cmp);
     let index = ((rates.len() - 1) as f64 * 0.75).round() as usize;
     rates[index.min(rates.len() - 1)].clamp(6.0, 22.0)
+}
+
+/// A track's lyrics: what the listener picked, then sidecar files, then the file's own tag.
+pub fn read_track(song: &Path, choice: &Path) -> TrackLyrics {
+    // An empty pick is an answer too: the track was marked instrumental.
+    if let Ok(Some(choice)) = read_choice(choice) {
+        return from_choice(&choice);
+    }
+    let sidecar = read_sidecar(song);
+    if !sidecar.lines.is_empty() {
+        return sidecar;
+    }
+    embedded_lyrics(song).map_or_else(TrackLyrics::default, |text| parse_lrc(&text))
+}
+
+pub fn from_choice(choice: &LyricsChoice) -> TrackLyrics {
+    let Some(rich) = choice
+        .rich_sync
+        .as_ref()
+        .filter(|rich| !rich.lines.is_empty())
+    else {
+        return parse_lrc(&choice.text);
+    };
+    let lines = rich
+        .lines
+        .iter()
+        .map(|line| {
+            let mut cursor = 0;
+            let mut words = Vec::with_capacity(line.words.len());
+            for word in &line.words {
+                let Some(offset) = line.text[cursor..].find(&word.text) else {
+                    break;
+                };
+                let range = cursor + offset..cursor + offset + word.text.len();
+                cursor = range.end;
+                words.push(TimedWord {
+                    text_range: range,
+                    start_us: word.start_ms * 1_000,
+                    end_us: Some(word.end_ms * 1_000),
+                });
+            }
+            timed_line(line.text.clone(), line.start_ms * 1_000, words)
+        })
+        .collect();
+    TrackLyrics { lines }
 }
 
 /// Prefer real word timing when both sidecar formats are present.

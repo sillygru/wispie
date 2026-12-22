@@ -24,6 +24,8 @@ pub struct RestoredQueue {
     pub index: usize,
     pub position: Duration,
     pub smart_shuffle: bool,
+    /// The queue-history entry this queue was saved under.
+    pub snapshot_id: Option<String>,
 }
 
 pub fn restore_local_queue(
@@ -142,6 +144,7 @@ pub fn restore_local_queue(
         index,
         position,
         smart_shuffle: state["smart_shuffle"].as_bool().unwrap_or(false),
+        snapshot_id: state["queue_snapshot_id"].as_str().map(str::to_owned),
     }))
 }
 
@@ -264,6 +267,16 @@ pub fn jump_local_track(
     Some((queue, to))
 }
 
+/// Replaces everything after the current track with `tracks`, so they play once it ends.
+pub fn follow_with_tracks(
+    queue: &[LibraryTrack],
+    current: Option<usize>,
+    tracks: &[LibraryTrack],
+) -> Vec<LibraryTrack> {
+    let keep = current.map_or(0, |index| index + 1).min(queue.len());
+    queue[..keep].iter().chain(tracks).cloned().collect()
+}
+
 /// Drops every track after the current one.
 pub fn clear_local_upcoming(
     queue: &[LibraryTrack],
@@ -291,6 +304,7 @@ pub fn save_local_queue(
     index: usize,
     position: Duration,
     smart_shuffle: bool,
+    snapshot_id: Option<&str>,
 ) -> Result<(), String> {
     let entries: Vec<_> = tracks
         .iter()
@@ -318,6 +332,7 @@ pub fn save_local_queue(
         "last_song_filename": tracks.get(index).map(|track| &track.filename),
         "last_position_ms": position.as_millis().min(u128::from(u64::MAX)) as u64,
         "smart_shuffle": smart_shuffle,
+        "queue_snapshot_id": snapshot_id,
     });
     atomic_write(&directory.join(DESKTOP_SESSION), |_, file| {
         let bytes = serde_json::to_vec(&state).map_err(|error| error.to_string())?;

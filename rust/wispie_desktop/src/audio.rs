@@ -1,4 +1,4 @@
-use std::{fs::File, time::Duration};
+use std::{fs::File, sync::Arc, time::Duration};
 
 use rodio::{
     Decoder, DeviceSinkBuilder, DeviceTrait, MixerDeviceSink, Player, Source,
@@ -6,13 +6,19 @@ use rodio::{
 };
 use wispie_core::LibraryTrack;
 
-use crate::library::local_path;
+use crate::{
+    fades::{Faded, Fades},
+    library::local_path,
+};
 
 pub struct Audio {
     output: Option<MixerDeviceSink>,
     pub player: Option<Player>,
     pub duration: Option<Duration>,
     pub volume: f32,
+    pub fades: Arc<Fades>,
+    /// Fading to a pause: still sounding, but already paused as far as the app is concerned.
+    pausing: bool,
 }
 
 impl Default for Audio {
@@ -22,12 +28,20 @@ impl Default for Audio {
             player: None,
             duration: None,
             volume: 0.8,
+            fades: Arc::default(),
+            pausing: false,
         }
     }
 }
 
 impl Audio {
-    pub fn play(&mut self, track: &LibraryTrack, position: Duration) -> Result<bool, String> {
+    /// Starts `track`; part way through, it eases in over `resume_fade`.
+    pub fn play(
+        &mut self,
+        track: &LibraryTrack,
+        position: Duration,
+        resume_fade: Duration,
+    ) -> Result<bool, String> {
         let path = local_path(&track.path).ok_or_else(|| track.path.clone())?;
         let file = File::open(&path).map_err(|error| format!("{}: {error}", path.display()))?;
         let source = Decoder::try_from(file).map_err(|error| error.to_string())?;
@@ -43,12 +57,55 @@ impl Audio {
         player.set_volume(self.volume);
         let position = duration.map_or(position, |duration| position.min(duration));
         player.pause();
-        player.append(source);
+        self.fades.set_open(true, resume_fade);
+        player.append(Faded::new(source, self.fades.clone(), duration, position));
         let seek_failed = !position.is_zero() && player.try_seek(position).is_err();
         self.player = Some(player);
+        self.pausing = false;
         self.duration = duration;
         self.player.as_ref().expect("player connected").play();
         Ok(seek_failed)
+    }
+
+    pub fn playing(&self) -> bool {
+        !self.pausing
+            && self
+                .player
+                .as_ref()
+                .is_some_and(|player| !player.is_paused())
+    }
+
+    /// The track has run out; nothing sounds until another one starts.
+    pub fn ended(&self) -> bool {
+        self.player.as_ref().is_some_and(Player::empty)
+    }
+
+    pub fn resume(&mut self, fade: Duration) {
+        self.pausing = false;
+        self.fades.set_open(true, fade);
+        if let Some(player) = &self.player {
+            player.play();
+        }
+    }
+
+    /// Fades towards a pause. Call `finish_pause` once `fade` has passed.
+    pub fn begin_pause(&mut self, fade: Duration) {
+        self.pausing = true;
+        self.fades.set_open(false, fade);
+    }
+
+    /// Stops the now silent track, unless it was resumed meanwhile.
+    pub fn finish_pause(&mut self) {
+        if std::mem::take(&mut self.pausing)
+            && let Some(player) = &self.player
+        {
+            player.pause();
+        }
+    }
+
+    pub fn unload(&mut self) {
+        self.pausing = false;
+        self.player = None;
     }
 
     pub fn position(&self) -> Duration {
