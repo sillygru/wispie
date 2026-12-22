@@ -232,6 +232,14 @@ fn rail(app: &Desktop, stacked: bool, cx: &Context<Desktop>) -> gpui::Div {
             }
         })
         .children(items)
+        .child(
+            div()
+                .px_2p5()
+                .py_1p5()
+                .text_xs()
+                .text_color(rgb(color::DIM))
+                .child(labels::APP_VERSION),
+        )
 }
 
 /// The accent block that heads every pane.

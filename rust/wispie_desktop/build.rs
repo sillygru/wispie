@@ -1,6 +1,21 @@
 use std::{env, fs, path::PathBuf};
 
+/// The release number from `pubspec.yaml`, without its channel and build suffixes.
+fn app_version() -> String {
+    let source = "../../pubspec.yaml";
+    println!("cargo:rerun-if-changed={source}");
+    let pubspec = fs::read_to_string(source).expect("read Wispie's pubspec");
+    let version = pubspec
+        .lines()
+        .find_map(|line| line.strip_prefix("version:"))
+        .expect("version in pubspec.yaml")
+        .trim();
+    let end = version.find(['-', '+']).unwrap_or(version.len());
+    version[..end].to_owned()
+}
+
 fn main() {
+    let version = app_version();
     let source = "../../lib/l10n/app_en.arb";
     println!("cargo:rerun-if-changed={source}");
     let arb = fs::read_to_string(source).expect("read Wispie's English ARB");
@@ -11,6 +26,7 @@ fn main() {
     for (key, value) in labels {
         let key = match key.as_str() {
             "actionCancel" => "Cancel",
+            "aboutVersion" => "AppVersion",
             "libraryAll" => "SearchAll",
             "gradientDetailSongs" => "SearchSongs",
             "searchFilterArtists" => "SearchArtists",
@@ -41,6 +57,11 @@ fn main() {
             }
             name.push(ch.to_ascii_uppercase());
         }
+        let value = if name == "APP_VERSION" {
+            value.replace("{version}", &version)
+        } else {
+            value.to_owned()
+        };
         generated.push_str(&format!("pub const {name}: &str = {value:?};\n"));
     }
 

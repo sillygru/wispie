@@ -1,5 +1,6 @@
 [package]
 name = "wispie_desktop"
+# The app version comes from pubspec.yaml through build.rs, not from here.
 version = "0.1.0"
 edition = "2024"
 publish = false

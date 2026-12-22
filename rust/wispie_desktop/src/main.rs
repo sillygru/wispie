@@ -1648,6 +1648,10 @@ fn check_library() -> Result<(), String> {
 fn main() {
     let mut args = std::env::args_os().skip(1);
     let folder = match args.next().as_deref().and_then(|arg| arg.to_str()) {
+        Some("--version") => {
+            println!("{} {}", labels::APP_NAME, labels::APP_VERSION);
+            return;
+        }
         Some("--check-library") => {
             if let Err(error) = check_library() {
                 eprintln!("{} {error}", labels::LIBRARY_ERROR);

@@ -1172,6 +1172,10 @@ fn upgrade(connection: &Connection, stats: bool, from: i64, base_hlc: i64) -> Re
         connection
             .execute_batch(SETTING_META_TABLE)
             .map_err(|error| format!("create setting meta: {error}"))?;
+        // The sync indexes cover this table, which only joined in v6.
+        connection
+            .execute_batch(CURRENT_QUEUE_TABLE)
+            .map_err(|error| format!("create current_queue: {error}"))?;
         create_sync_indexes(connection)?;
     }
     if from < 6 {
@@ -1250,8 +1254,10 @@ fn add_sync_columns(connection: &Connection, table: &str) -> Result<(), String> 
     add_column_if_missing(connection, table, "dirty", "INTEGER NOT NULL DEFAULT 1")
 }
 
+/// Adds the sync columns first: upgrades run this over tables that predate them.
 fn create_sync_indexes(connection: &Connection) -> Result<(), String> {
     for table in DATA_SYNCED {
+        add_sync_columns(connection, table)?;
         create_index(connection, &format!("idx_{table}_dirty"), table, "dirty")?;
     }
     create_index(

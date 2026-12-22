@@ -128,12 +128,16 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Write draft notes with the commit list
+      - name: Write draft title and notes
+        id: notes
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
         run: |
+          version="${RELEASE_TAG%-release}"
+          echo "title=Wispie ${version}" >> "$GITHUB_OUTPUT"
+          highlights="packaging/release-notes/${version}.md"
           published_tags=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/releases?per_page=100" \
             --jq '.[] | select(.draft == false) | .tag_name')
           matches=()
@@ -154,7 +158,12 @@ jobs:
           count=$(git rev-list --count "$range")
           repo_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}"
           {
-            printf '## What’s new\n\nAdd release highlights here before publishing.\n\n'
+            if [[ -f "$highlights" ]]; then
+              cat "$highlights"
+              printf '\n'
+            else
+              printf '## What’s new\n\nAdd release highlights here before publishing.\n\n'
+            fi
             printf '## Full commit list\n\n'
             if [[ -n "$previous" ]]; then
               printf '[Compare %s to %s](%s/compare/%s...%s)\n\n' \
@@ -202,7 +211,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
-          name: ${{ github.event.inputs.tag || github.ref_name }}
+          name: ${{ steps.notes.outputs.title }}
           body_path: ${{ runner.temp }}/release-notes.md
           draft: true
           prerelease: false

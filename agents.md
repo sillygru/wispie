@@ -121,7 +121,7 @@ Before returning UI code: no borders used for separation, no gradients outside t
 
 ## Release
 
-`git tag v2.4.0-release && git push origin v2.4.0-release` (the version in `pubspec.yaml`) triggers `release-draft.yml`, which reuses a successful `ci-builds.yml` run for the tagged commit when possible and otherwise builds all eight release assets (Android arm64 + armv7, Linux x86_64 AppImage, unsigned iOS IPA, macOS arm64 + x64, Windows portable + setup), then creates a **private draft** release for manual review. Keep the existing artifact names and ordering. The jobs in `build.yml` package `wispie_desktop` on native Linux, Windows, and macOS runners. Android and iOS build with Flutter.
+`git tag v2.4.0-release && git push origin v2.4.0-release` (the version in `pubspec.yaml`) triggers `release-draft.yml`, which reuses a successful `ci-builds.yml` run for the tagged commit when possible and otherwise builds all eight release assets (Android arm64 + armv7, Linux x86_64 AppImage, unsigned iOS IPA, macOS arm64 + x64, Windows portable + setup), then creates a **private draft** release for manual review. Write the release description in `packaging/release-notes/v<version>.md` before tagging; the workflow uses it as the draft body and titles the draft `Wispie v<version>`. The desktop client reads its version from `pubspec.yaml` too. Keep the existing artifact names and ordering. The jobs in `build.yml` package `wispie_desktop` on native Linux, Windows, and macOS runners. Android and iOS build with Flutter.
 
 ## Quick Reference
 
