@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' as ui;
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -27,6 +27,7 @@ import '../components/favorite_heart_button.dart';
 import '../components/song_actions.dart';
 import '../components/track_swipe_switcher.dart';
 import '../components/transport_controls.dart';
+import '../motion/frozen_pane.dart';
 import '../motion/motion.dart';
 import '../player_panel/player_morph.dart';
 import '../player_panel/player_panel.dart';
@@ -37,6 +38,7 @@ import '../widgets/album_art_image.dart';
 import '../components/track_progress_bar.dart';
 import '../widgets/beat_particle_field.dart';
 import '../widgets/blurred_background.dart';
+import '../widgets/blurred_cover_raster.dart';
 import '../widgets/smooth_color_builder.dart';
 import '../widgets/clickable_artist_text.dart';
 import '../widgets/now_playing_lyric_peek.dart';
@@ -86,6 +88,10 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
   final ValueNotifier<double> _landscapePosition = ValueNotifier(0);
   final ValueNotifier<bool> _nowPlayingVisible = ValueNotifier(false);
   final ValueNotifier<bool> _lyricsVisible = ValueNotifier(false);
+  final ValueNotifier<bool> _queueVisible = ValueNotifier(false);
+
+  /// True while the pager carries a pane across the screen.
+  final ValueNotifier<bool> _paneMoving = ValueNotifier(false);
 
   // Shared with the panel, which flies the artwork in from the dock's bar.
   final GlobalKey _coverKey = PlayerCoverAnchor.panelKey;
@@ -94,6 +100,16 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
   late int _pane;
   bool _wakeLockHeld = false;
   bool _appActive = true;
+
+  /// Someone can actually see the player. It stays mounted behind a closed
+  /// panel, where everything below has to stand still.
+  bool get _active => _appActive && PlayerPanel.onScreen.value;
+
+  /// Whether the neighbouring panes are built ahead of the first swipe, which
+  /// otherwise builds a whole list on the frames that should be moving it.
+  bool _neighboursWarm = false;
+  Timer? _warmTimer;
+  static const Duration _warmDelay = Duration(milliseconds: 400);
   late int _landscapeTab;
   bool _showingWide = false;
   bool _reduceMotion = false;
@@ -110,15 +126,18 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
     _pagePosition.value = _pane.toDouble();
     _landscapeTab = widget.initialPane == PlayerPane.queue ? 1 : 0;
     _landscapePosition.value = _landscapeTab.toDouble();
-    _nowPlayingVisible.value = _isNowPlayingVisible(_pagePosition.value);
-    _lyricsVisible.value = _isLyricsVisible(_pagePosition.value);
     _pageController = PageController(initialPage: _pane);
     _pageController.addListener(_onPageScroll);
+    _syncPaneVisibility();
+    PlayerPanel.onScreen.addListener(_syncActive);
+    PlayerPanel.coversScreen.addListener(_warmNeighbours);
 
     WidgetsBinding.instance.addObserver(this);
 
     _manager = ref.read(audioPlayerManagerProvider);
-    _motion = PlayerMotionController(player: _manager.player)..attach(this);
+    _motion = PlayerMotionController(player: _manager.player)
+      ..attach(this)
+      ..appActive = _active;
     _ensemble = PlayerMotionEnsemble(controller: _motion);
     _manager.currentSongNotifier.addListener(_onSongChanged);
     _manager.playingNotifier.addListener(_syncWakeLock);
@@ -138,15 +157,16 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
       _syncMotionSettings();
       _syncRefresh();
       _onSongChanged();
+      _warmNeighbours();
     });
-    DisplayRefreshService.instance.enterPlayer(
-      powerSave: PowerStateService.instance.powerSave.value,
-    );
   }
 
   @override
   void dispose() {
     DisplayRefreshService.instance.leavePlayer();
+    PlayerPanel.onScreen.removeListener(_syncActive);
+    PlayerPanel.coversScreen.removeListener(_warmNeighbours);
+    _warmTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _beatMapSub?.cancel();
     _manager.currentSongNotifier.removeListener(_onSongChanged);
@@ -161,6 +181,8 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
     _landscapePosition.dispose();
     _nowPlayingVisible.dispose();
     _lyricsVisible.dispose();
+    _queueVisible.dispose();
+    _paneMoving.dispose();
     _releaseWakeLock();
     super.dispose();
   }
@@ -180,33 +202,62 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
     _appActive = state == AppLifecycleState.resumed;
-    _motion.appActive = _appActive;
-    if (_appActive) {
+    _syncActive();
+  }
+
+  /// Stops every visual and lyric listener while nobody can see the player.
+  void _syncActive() {
+    if (!mounted) return;
+    final active = _active;
+    _motion.appActive = active;
+    if (active) {
       _syncPaneVisibility();
       _syncRefresh();
       _syncWakeLock();
       if (_motion.beatMap == null) _onSongChanged();
     } else {
-      _nowPlayingVisible.value = false;
-      _lyricsVisible.value = false;
+      // A swipe cut short by the app going away never reports its end.
+      _setPaneMoving(false);
+      _syncPaneVisibility();
       DisplayRefreshService.instance.leavePlayer();
       _releaseWakeLock();
     }
   }
 
+  void _warmNeighbours() {
+    if (_neighboursWarm || !PlayerPanel.coversScreen.value) return;
+    _warmTimer?.cancel();
+    _warmTimer = Timer(_warmDelay, () {
+      if (!mounted || _neighboursWarm || !PlayerPanel.coversScreen.value) {
+        return;
+      }
+      setState(() => _neighboursWarm = true);
+    });
+  }
+
+  /// Single place that maps layout state onto the visibility notifiers, so the
+  /// portrait PageView and the wide side-by-side layout cannot disagree about
+  /// whether video may decode or lyrics may sync.
   void _syncPaneVisibility() {
-    if (!_appActive) {
+    if (!_active) {
       _nowPlayingVisible.value = false;
       _lyricsVisible.value = false;
+      _queueVisible.value = false;
       return;
     }
     if (_showingWide) {
       _nowPlayingVisible.value = true;
       _lyricsVisible.value = _landscapeTab == 0;
+      _queueVisible.value = _landscapeTab == 1;
       return;
     }
-    _nowPlayingVisible.value = _isNowPlayingVisible(_pagePosition.value);
-    _lyricsVisible.value = _isLyricsVisible(_pagePosition.value);
+    // While the pager moves, a neighbour counts as visible before its edge
+    // shows, so it has caught up by the time it is drawn.
+    final page = _pagePosition.value;
+    final reach = _paneMoving.value ? 1.1 : 0.6;
+    _nowPlayingVisible.value = (page - PlayerPane.player.index).abs() <= 0.6;
+    _lyricsVisible.value = (page - PlayerPane.lyrics.index).abs() <= reach;
+    _queueVisible.value = (page - PlayerPane.queue.index).abs() <= reach;
   }
 
   Future<void> _onSongChanged() async {
@@ -221,6 +272,14 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
       ref.read(userDataProvider.notifier).enrichRemoteSongMetadata(song),
     );
     if (song.filename == _beatMapFilename && _motion.beatMap != null) return;
+    if (!_active) {
+      // Analysing decodes the whole file. Out of sight that is wasted battery;
+      // becoming visible asks again.
+      _beatMapToken++;
+      _beatMapFilename = null;
+      _motion.beatMap = null;
+      return;
+    }
     _beatMapFilename = song.filename;
     final int token = ++_beatMapToken;
     _motion.beatMap = null;
@@ -261,22 +320,32 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
       ..latencyMs = settings.playerMotionLatencyMs;
   }
 
-  bool _isNowPlayingVisible(double page) =>
-      (page - PlayerPane.player.index).abs() <= 0.6;
+  void _setPaneMoving(bool moving) {
+    if (_paneMoving.value == moving) return;
+    _paneMoving.value = moving;
+    _motion.visualHold = moving;
+  }
 
-  bool _isLyricsVisible(double page) =>
-      (page - PlayerPane.lyrics.index).abs() <= 0.6;
+  /// Only the pager's own scroll: the panes scroll underneath it.
+  bool _onPagerNotification(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    if (notification is ScrollStartNotification) {
+      _setPaneMoving(true);
+      _syncPaneVisibility();
+    } else if (notification is ScrollEndNotification) {
+      _setPaneMoving(false);
+      _syncPaneVisibility();
+    }
+    return false;
+  }
 
   void _onPageScroll() {
     final double? page = _pageController.page;
     if (page == null) return;
     final double prev = _pagePosition.value;
     _pagePosition.value = page;
-    if (!_showingWide) {
-      _nowPlayingVisible.value = _appActive && _isNowPlayingVisible(page);
-      _lyricsVisible.value = _appActive && _isLyricsVisible(page);
-    }
-    if ((page - prev).abs() > 0.005 && _appActive) {
+    if (!_showingWide) _syncPaneVisibility();
+    if ((page - prev).abs() > 0.005 && _active) {
       DisplayRefreshService.instance.boost120();
     }
     final int settled = page.round();
@@ -287,14 +356,14 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
   }
 
   void _syncRefresh() {
-    if (!_appActive || !mounted) return;
+    if (!mounted || !_active) return;
     DisplayRefreshService.instance.enterPlayer(
       powerSave: PowerStateService.instance.powerSave.value,
     );
   }
 
   void _syncWakeLock() {
-    if (!_appActive || !mounted) return;
+    if (!mounted || !_active) return;
     final bool playing = _manager.playingNotifier.value;
     final bool lyricsSelected =
         _showingWide ? _landscapeTab == 0 : _pane == PlayerPane.lyrics.index;
@@ -463,6 +532,8 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
                   position: _pagePosition,
                   playing: _manager.playingNotifier,
                   allowSpin: !_reduceMotion,
+                  visible: _lyricsVisible,
+                  moving: _paneMoving,
                 ),
               ),
             if (particlesAllowed)
@@ -514,59 +585,77 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
           child: Column(
             children: [
               Expanded(
-                child: PageView(
-                  controller: _pageController,
-                  // Tracks mode hands swipes to the cover; panes move by pill.
-                  physics: swipePanes
-                      ? const ClampingScrollPhysics()
-                      : const NeverScrollableScrollPhysics(),
-                  children: [
-                    _PaneTransition(
-                      position: _pagePosition,
-                      index: 0,
-                      child: Padding(
-                        padding: EdgeInsets.only(top: chromeHeight),
-                        child: LyricsPane(
-                          song: song,
-                          accent: accent,
-                          paneVisible: _lyricsVisible,
+                child: NotificationListener<ScrollNotification>(
+                    onNotification: _onPagerNotification,
+                    child: PageView(
+                      controller: _pageController,
+                      allowImplicitScrolling: _neighboursWarm,
+                      // Tracks mode hands swipes to the cover; panes move by pill.
+                      physics: swipePanes
+                          ? const ClampingScrollPhysics()
+                          : const NeverScrollableScrollPhysics(),
+                      children: [
+                        _PaneTransition(
+                          position: _pagePosition,
+                          index: 0,
+                          child: FrozenPane(
+                            moving: _paneMoving,
+                            visible: _lyricsVisible,
+                            snapshot: true,
+                            child: Padding(
+                              padding: EdgeInsets.only(top: chromeHeight),
+                              child: LyricsPane(
+                                song: song,
+                                accent: accent,
+                                paneVisible: _lyricsVisible,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                    _PaneTransition(
-                      position: _pagePosition,
-                      index: 1,
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.translucent,
-                        dragStartBehavior: DragStartBehavior.down,
-                        onVerticalDragStart: _onDismissDragStart,
-                        onVerticalDragUpdate: _onDismissDragUpdate,
-                        onVerticalDragEnd: _onDismissDragEnd,
-                        onVerticalDragCancel: _onDismissDragCancel,
-                        child: _FullBleedPlayerPane(
-                          song: song,
-                          accent: accent,
-                          coverHeight: coverH,
-                          coverKey: _coverKey,
-                          paneVisible: _nowPlayingVisible,
-                          audioManager: _manager,
-                          pagePosition: _pagePosition,
+                        _PaneTransition(
+                          position: _pagePosition,
+                          index: 1,
+                          child: FrozenPane(
+                              moving: _paneMoving,
+                              // Not gated on visibility: a track change on another
+                              // pane must finish its cover animation.
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.translucent,
+                                dragStartBehavior: DragStartBehavior.down,
+                                onVerticalDragStart: _onDismissDragStart,
+                                onVerticalDragUpdate: _onDismissDragUpdate,
+                                onVerticalDragEnd: _onDismissDragEnd,
+                                onVerticalDragCancel: _onDismissDragCancel,
+                                child: _FullBleedPlayerPane(
+                                  song: song,
+                                  accent: accent,
+                                  coverHeight: coverH,
+                                  coverKey: _coverKey,
+                                  paneVisible: _nowPlayingVisible,
+                                  audioManager: _manager,
+                                  pagePosition: _pagePosition,
+                                  paneMoving: _paneMoving,
+                                ),
+                              )),
                         ),
-                      ),
-                    ),
-                    _PaneTransition(
-                      position: _pagePosition,
-                      index: 2,
-                      child: Padding(
-                        padding: EdgeInsets.only(top: chromeHeight),
-                        child: QueuePane(
-                          accent: accent,
-                          initialShowHistory: widget.queueShowsHistory,
+                        _PaneTransition(
+                          position: _pagePosition,
+                          index: 2,
+                          child: FrozenPane(
+                            moving: _paneMoving,
+                            visible: _queueVisible,
+                            snapshot: true,
+                            child: Padding(
+                              padding: EdgeInsets.only(top: chromeHeight),
+                              child: QueuePane(
+                                accent: accent,
+                                initialShowHistory: widget.queueShowsHistory,
+                              ),
+                            ),
+                          ),
                         ),
-                      ),
-                    ),
-                  ],
-                ),
+                      ],
+                    )),
               ),
               _FullBleedTransportDock(song: song, accent: accent),
             ],
@@ -705,15 +794,23 @@ class _FullBleedPlayerScreenState extends ConsumerState<FullBleedPlayerScreen>
                               child: IndexedStack(
                                 index: _landscapeTab,
                                 children: [
-                                  LyricsPane(
-                                    song: song,
-                                    accent: accent,
-                                    paneVisible: _lyricsVisible,
+                                  FrozenPane(
+                                    moving: _paneMoving,
+                                    visible: _lyricsVisible,
+                                    child: LyricsPane(
+                                      song: song,
+                                      accent: accent,
+                                      paneVisible: _lyricsVisible,
+                                    ),
                                   ),
-                                  QueuePane(
-                                    accent: accent,
-                                    initialShowHistory:
-                                        widget.queueShowsHistory,
+                                  FrozenPane(
+                                    moving: _paneMoving,
+                                    visible: _queueVisible,
+                                    child: QueuePane(
+                                      accent: accent,
+                                      initialShowHistory:
+                                          widget.queueShowsHistory,
+                                    ),
                                   ),
                                 ],
                               ),
@@ -848,6 +945,9 @@ class _FullBleedPlayerPane extends ConsumerWidget {
   /// of sliding off sharp. Null in the wide layout, where nothing swipes.
   final ValueListenable<double>? pagePosition;
 
+  /// The cover's fade masks are drawn from one texture while this is true.
+  final ValueListenable<bool>? paneMoving;
+
   const _FullBleedPlayerPane({
     required this.song,
     required this.accent,
@@ -856,6 +956,7 @@ class _FullBleedPlayerPane extends ConsumerWidget {
     required this.paneVisible,
     required this.audioManager,
     this.pagePosition,
+    this.paneMoving,
   });
 
   @override
@@ -914,7 +1015,7 @@ class _FullBleedPlayerPane extends ConsumerWidget {
             Expanded(
               child: _SwipeFade(
                 position: pagePosition,
-                child: LayoutBuilder(
+                child: _frozenCover(LayoutBuilder(
                   builder: (context, c) {
                     // Tall windows: the sharp art stops at a mild crop so it is
                     // never zoomed far, and the space above is filled by a
@@ -964,7 +1065,7 @@ class _FullBleedPlayerPane extends ConsumerWidget {
                       ],
                     );
                   },
-                ),
+                )),
               ),
             ),
             ContentGutter(
@@ -997,6 +1098,12 @@ class _FullBleedPlayerPane extends ConsumerWidget {
         );
       },
     );
+  }
+
+  Widget _frozenCover(Widget cover) {
+    final moving = paneMoving;
+    if (moving == null) return cover;
+    return FrozenPane(moving: moving, snapshot: true, child: cover);
   }
 
   Widget _buildCover(BuildContext context, double height,
@@ -1158,22 +1265,11 @@ class _CoverExtension extends StatelessWidget {
             switchInCurve: PlayerTokens.cStandard,
             child: ClipRect(
               key: ValueKey(song.filename),
-              child: ImageFiltered(
-                imageFilter: ui.ImageFilter.blur(
-                  sigmaX: 28,
-                  sigmaY: 28,
-                  tileMode: TileMode.mirror,
-                ),
-                child: AlbumArtImage(
-                  url: song.coverUrl ?? '',
-                  filename: song.filename,
-                  cacheVersion: song.mtime,
-                  width: width,
-                  height: height,
-                  // The blur discards detail, so decode small.
-                  memCacheWidth: 256,
-                  fit: BoxFit.cover,
-                ),
+              child: BlurredCoverRaster(
+                url: song.coverUrl ?? '',
+                cacheVersion: song.mtime,
+                sigma: 28,
+                width: math.max(width, height),
               ),
             ),
           ),
@@ -1233,6 +1329,8 @@ class _LyricsBackdrop extends StatelessWidget {
   final ValueListenable<double> position;
   final ValueListenable<bool> playing;
   final bool allowSpin;
+  final ValueListenable<bool> visible;
+  final ValueListenable<bool> moving;
 
   const _LyricsBackdrop({
     required this.song,
@@ -1240,6 +1338,8 @@ class _LyricsBackdrop extends StatelessWidget {
     required this.position,
     required this.playing,
     required this.allowSpin,
+    required this.visible,
+    required this.moving,
   });
 
   @override
@@ -1248,26 +1348,29 @@ class _LyricsBackdrop extends StatelessWidget {
       child: ValueListenableBuilder<double>(
         valueListenable: position,
         // The blur stack is the expensive half and nothing in it changes while
-        // a pane moves; only the fade does, and its own boundary keeps that
-        // repaint off the rest of the screen.
-        child: ValueListenableBuilder<bool>(
-          valueListenable: playing,
-          builder: (context, isPlaying, _) => SmoothColorBuilder(
-            targetColor: accent,
-            builder: (context, color) => BlurredBackground(
-              url: song.coverUrl ?? '',
-              filename: song.filename,
-              slowSpin: isPlaying && allowSpin,
-              gradientColors: [
-                Color.alphaBlend(
-                  color.withValues(alpha: 0.18),
-                  Colors.black.withValues(alpha: 0.68),
+        // a pane moves, so the fade works on one texture of it. It spins only
+        // on the Lyrics page: turning at zero opacity still cost whole frames.
+        child: FrozenPane(
+            moving: moving,
+            snapshot: true,
+            child: ListenableBuilder(
+              listenable: Listenable.merge([playing, visible]),
+              builder: (context, _) => SmoothColorBuilder(
+                targetColor: accent,
+                builder: (context, color) => BlurredBackground(
+                  url: song.coverUrl ?? '',
+                  filename: song.filename,
+                  slowSpin: playing.value && visible.value && allowSpin,
+                  gradientColors: [
+                    Color.alphaBlend(
+                      color.withValues(alpha: 0.18),
+                      Colors.black.withValues(alpha: 0.68),
+                    ),
+                    Colors.black.withValues(alpha: 0.94),
+                  ],
                 ),
-                Colors.black.withValues(alpha: 0.94),
-              ],
-            ),
-          ),
-        ),
+              ),
+            )),
         builder: (context, pos, child) => RepaintBoundary(
           child: Opacity(
             opacity: Curves.easeOut.transform((1.0 - pos).clamp(0.0, 1.0)),

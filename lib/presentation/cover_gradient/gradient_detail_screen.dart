@@ -1942,20 +1942,17 @@ class _GlassWrap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipOval(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: Colors.black.withValues(alpha: 0.38),
-          ),
-          alignment: Alignment.center,
-          child: child,
-        ),
+    // Same flat fill as [GlassCircleButton]: a backdrop blur this small is not
+    // visible, but it re-reads the screen on every frame.
+    return Container(
+      width: 40,
+      height: 40,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.black.withValues(alpha: 0.38),
       ),
+      alignment: Alignment.center,
+      child: child,
     );
   }
 }

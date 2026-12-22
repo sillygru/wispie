@@ -13,6 +13,7 @@ import '../../services/database_service.dart';
 import '../models/lyrics_gap_loader_state.dart';
 import '../tokens/player_tokens.dart';
 import 'lyrics_gap_loader.dart';
+import '../../services/ui_position_source.dart';
 
 /// The current synced-lyric line, shown under the title on the now-playing
 /// pane — the Spotify-style peek. It only appears when the track actually has
@@ -110,7 +111,7 @@ class _NowPlayingLyricPeekState extends ConsumerState<NowPlayingLyricPeek> {
     _positionSub = ref
         .read(audioPlayerManagerProvider)
         .player
-        .positionStream
+        .uiPositionStream
         .listen(_onPosition);
     _onPosition(ref.read(audioPlayerManagerProvider).player.position);
   }
@@ -311,6 +312,20 @@ class _NowPlayingLyricPeekState extends ConsumerState<NowPlayingLyricPeek> {
     return idx;
   }
 
+  /// The dots and the marquee loop for as long as they are mounted, so they
+  /// stand still while paused or behind another pane.
+  Widget _whileWatched(Widget child) {
+    final playing = ref.read(audioPlayerManagerProvider).playingNotifier;
+    return ListenableBuilder(
+      listenable: Listenable.merge([playing, widget.paneVisible]),
+      child: child,
+      builder: (context, child) => TickerMode(
+        enabled: playing.value && widget.paneVisible.value,
+        child: child!,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     // Lyrics live in the audio file, not in provider state. Same signal the
@@ -356,21 +371,28 @@ class _NowPlayingLyricPeekState extends ConsumerState<NowPlayingLyricPeek> {
                   ? ValueListenableBuilder<double>(
                       key: const ValueKey('lyric-peek-gap'),
                       valueListenable: _gapProgress,
-                      builder: (context, progress, _) => LyricsGapLoader(
-                        progress: progress,
-                        accent: widget.accent,
-                        compact: true,
+                      builder: (context, progress, _) => _whileWatched(
+                        LyricsGapLoader(
+                          progress: progress,
+                          accent: widget.accent,
+                          compact: true,
+                        ),
                       ),
                     )
                   : text.isEmpty
                       ? const SizedBox.shrink(key: ValueKey('lyric-peek-empty'))
-                      : _MarqueeText(
+                      : KeyedSubtree(
                           key: ValueKey(text),
-                          text: text,
-                          style: PlayerTokens.trackSubtitle(context).copyWith(
-                            color: widget.accent,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
+                          child: _whileWatched(
+                            _MarqueeText(
+                              text: text,
+                              style:
+                                  PlayerTokens.trackSubtitle(context).copyWith(
+                                color: widget.accent,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
                           ),
                         ),
             );
@@ -390,7 +412,6 @@ class _MarqueeText extends StatefulWidget {
   final TextStyle style;
 
   const _MarqueeText({
-    super.key,
     required this.text,
     required this.style,
   });
@@ -401,104 +422,78 @@ class _MarqueeText extends StatefulWidget {
 
 class _MarqueeTextState extends State<_MarqueeText>
     with SingleTickerProviderStateMixin {
-  ScrollController? _controller;
-  late AnimationController _animController;
+  static const Duration _scrollForward = Duration(milliseconds: 3000);
+  static const Duration _scrollBack = Duration(milliseconds: 2500);
+  static const Duration _holdEnd = Duration(milliseconds: 2000);
+  static const Duration _holdStart = Duration(milliseconds: 1500);
+
+  final ScrollController _controller = ScrollController();
+  late final AnimationController _anim;
+
+  /// The holds are timers: an animation that is only waiting still redraws the
+  /// window every frame.
+  Timer? _hold;
   bool _overflows = false;
   double _scrollExtent = 0;
-
-  // Durations for each phase of the marquee cycle, in milliseconds.
-  static const int _scrollForwardMs = 3000;
-  static const int _pauseEndMs = 2000;
-  static const int _scrollBackMs = 2500;
-  static const int _pauseStartMs = 1500;
-  static const int _cycleMs =
-      _scrollForwardMs + _pauseEndMs + _scrollBackMs + _pauseStartMs;
 
   @override
   void initState() {
     super.initState();
-    _animController = AnimationController(
+    _anim = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: _cycleMs),
-    );
-    _animController.addListener(_tick);
-    _animController.addStatusListener(_onLoop);
+      duration: _scrollForward,
+      reverseDuration: _scrollBack,
+    )
+      ..addListener(_tick)
+      ..addStatusListener(_onStatus);
     _measure();
   }
 
   @override
   void didUpdateWidget(_MarqueeText oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.text != widget.text) {
-      _animController.reset();
-      _controller?.dispose();
-      _controller = null;
-      _overflows = false;
-      _scrollExtent = 0;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-    }
+    if (oldWidget.text == widget.text) return;
+    _hold?.cancel();
+    _anim.reset();
+    _overflows = false;
+    _measure();
   }
 
   @override
   void dispose() {
-    _animController.removeListener(_tick);
-    _animController.removeStatusListener(_onLoop);
-    _animController.dispose();
-    _controller?.dispose();
+    _hold?.cancel();
+    _anim.dispose();
+    _controller.dispose();
     super.dispose();
   }
 
-  void _onLoop(AnimationStatus status) {
+  void _onStatus(AnimationStatus status) {
+    if (!_overflows) return;
     if (status == AnimationStatus.completed) {
-      _animController.forward(from: 0);
+      _hold = Timer(_holdEnd, _anim.reverse);
+    } else if (status == AnimationStatus.dismissed) {
+      _hold = Timer(_holdStart, _anim.forward);
     }
   }
 
   void _measure() {
-    if (!mounted) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final controller = _controller;
-      if (controller == null || !controller.hasClients) return;
-      final viewport = controller.position.viewportDimension;
-      final extent = controller.position.maxScrollExtent;
-      if (extent > viewport + 0.5) {
-        setState(() {
-          _overflows = true;
-          _scrollExtent = extent;
-        });
-        _animController.forward(from: 0);
-      }
+      if (!mounted || !_controller.hasClients) return;
+      final extent = _controller.position.maxScrollExtent;
+      if (extent <= 0.5) return;
+      setState(() {
+        _overflows = true;
+        _scrollExtent = extent;
+      });
+      _anim.forward(from: 0);
     });
   }
 
   void _tick() {
-    final controller = _controller;
-    if (controller == null || !controller.hasClients) return;
-    if (!_overflows) return;
-
-    final elapsed = _animController.value * _cycleMs;
-    final scroll = _scrollExtent + 20;
-
-    double scrollProgress;
-    if (elapsed < _scrollForwardMs) {
-      // Scrolling forward
-      scrollProgress = elapsed / _scrollForwardMs;
-    } else if (elapsed < _scrollForwardMs + _pauseEndMs) {
-      // Paused at end
-      scrollProgress = 1.0;
-    } else if (elapsed < _scrollForwardMs + _pauseEndMs + _scrollBackMs) {
-      // Scrolling backward
-      scrollProgress =
-          1.0 - (elapsed - _scrollForwardMs - _pauseEndMs) / _scrollBackMs;
-    } else {
-      // Paused at start
-      scrollProgress = 0.0;
-    }
-
-    final target = scrollProgress * scroll;
-    if ((target - controller.position.pixels).abs() > 0.5) {
-      controller.jumpTo(target);
+    if (!_overflows || !_controller.hasClients) return;
+    final target = _anim.value * _scrollExtent;
+    if ((target - _controller.position.pixels).abs() > 0.3) {
+      _controller.jumpTo(target);
     }
   }
 
@@ -507,7 +502,7 @@ class _MarqueeTextState extends State<_MarqueeText>
     return LayoutBuilder(
       builder: (context, constraints) {
         return SingleChildScrollView(
-          controller: _controller ??= ScrollController(),
+          controller: _controller,
           scrollDirection: Axis.horizontal,
           physics: _overflows
               ? const NeverScrollableScrollPhysics()

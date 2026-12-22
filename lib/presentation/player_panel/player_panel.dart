@@ -44,6 +44,11 @@ abstract final class PlayerPanel {
   /// under every player frame.
   static final ValueNotifier<bool> coversScreen = ValueNotifier<bool>(false);
 
+  /// True while any part of the player can be seen. The player stays mounted
+  /// after it closes, so this is what stops its playhead work, video decoding
+  /// and wake lock.
+  static final ValueNotifier<bool> onScreen = ValueNotifier<bool>(false);
+
   static PlayerPanelController? get controller => _controller;
 
   static bool get isOpen => openState.value;
@@ -107,7 +112,9 @@ abstract final class PlayerPanel {
       openState.value = false;
       // Called from dispose, when the tree is locked against rebuilds.
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (_host == null) coversScreen.value = false;
+        if (_host != null) return;
+        coversScreen.value = false;
+        onScreen.value = false;
       });
     }
   }
@@ -364,6 +371,8 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
   /// Any grab, close or step off the seat uncovers the shell before the frame
   /// that would show it.
   void _syncCoversScreen() {
+    PlayerPanel.onScreen.value =
+        PlayerPanel.isOpen || _panel.value > 0.0005 || _panel.isDragging;
     PlayerPanel.coversScreen.value =
         PlayerPanel.isOpen && _panel.value >= 1 && !_panel.isMoving;
   }

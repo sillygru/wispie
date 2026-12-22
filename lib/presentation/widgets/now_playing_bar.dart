@@ -23,6 +23,7 @@ import '../components/pressable.dart';
 import '../components/track_swipe_switcher.dart';
 import '../components/transport_controls.dart';
 import '../tokens/app_icons.dart';
+import '../../services/ui_position_source.dart';
 
 class NowPlayingBar extends ConsumerStatefulWidget {
   final EdgeInsetsGeometry padding;
@@ -627,7 +628,7 @@ class _BarElapsedTotalState extends State<_BarElapsedTotal> {
       _durationSub = null;
       return;
     }
-    _positionSub = widget.player.positionStream.listen((p) {
+    _positionSub = widget.player.uiPositionStream.listen((p) {
       // The label shows whole seconds, so sub-second ticks need no rebuild.
       if (!mounted || p.inSeconds == _position.inSeconds) return;
       setState(() => _position = p);

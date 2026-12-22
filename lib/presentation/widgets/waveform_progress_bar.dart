@@ -125,7 +125,7 @@ class _WaveformProgressBarState extends ConsumerState<WaveformProgressBar>
       if (!_appActive) return;
       final now = DateTime.now();
       if (_lastPositionUpdate == null ||
-          now.difference(_lastPositionUpdate!).inMilliseconds > 200) {
+          now.difference(_lastPositionUpdate!).inMilliseconds >= 120) {
         _lastPositionUpdate = now;
         _positionNotifier.value = position;
       }
@@ -537,6 +537,33 @@ double waveformSliceAmplitude(List<double> data, int start, int end) {
   return 0.65 * mean + 0.35 * peak;
 }
 
+final Expando<({int bars, double height, List<double> heights})> _barHeights =
+    Expando();
+
+/// Every bar's resting height for [bars] bars over [peaks], kept until the
+/// layout changes: the painters run per frame, the shape changes per track.
+List<double> waveformBarHeights(List<double> peaks, int bars, double height) {
+  final hit = _barHeights[peaks];
+  if (hit != null && hit.bars == bars && hit.height == height) {
+    return hit.heights;
+  }
+  final samples = WaveformService.targetWaveformSamples;
+  final heights = List<double>.generate(
+    bars,
+    (i) => calculateWaveformBarHeight(
+      waveformSliceAmplitude(
+        peaks,
+        ((i / bars) * samples).floor(),
+        (((i + 1) / bars) * samples).ceil(),
+      ),
+      height,
+    ),
+    growable: false,
+  );
+  _barHeights[peaks] = (bars: bars, height: height, heights: heights);
+  return heights;
+}
+
 double calculateWaveformBarHeight(double amplitude, double height) {
   final shapedAmplitude = calibrateWaveformAmplitude(amplitude);
   return math.max(1.0, shapedAmplitude * height * 0.72);
@@ -601,6 +628,9 @@ class WaveformPainter extends CustomPainter {
     final hasPeaks = peakData != null && peakData.isNotEmpty;
     final frontSpan = 3.0 / totalBarsCount;
 
+    final barHeights = hasPeaks
+        ? waveformBarHeights(peakData, totalBarsCount, size.height)
+        : null;
     for (var i = 0; i < totalBarsCount; i++) {
       final barFraction = (i + 0.5) / totalBarsCount;
 
@@ -622,15 +652,7 @@ class WaveformPainter extends CustomPainter {
 
       final double targetHeight;
       if (hasPeaks) {
-        final samplePos =
-            (i / totalBarsCount) * WaveformService.targetWaveformSamples;
-        final startIndex = samplePos.floor();
-        final endIndex =
-            (((i + 1) / totalBarsCount) * WaveformService.targetWaveformSamples)
-                .ceil();
-
-        final amp = waveformSliceAmplitude(peakData, startIndex, endIndex);
-        targetHeight = calculateWaveformBarHeight(amp, size.height);
+        targetHeight = barHeights![i];
       } else {
         targetHeight = compressedBarHeight;
       }

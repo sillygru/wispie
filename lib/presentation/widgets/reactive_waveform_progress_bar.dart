@@ -117,9 +117,13 @@ class _ReactiveWaveformProgressBarState
     final controller = _spectrumController;
     if (controller == null) return;
     if (active) {
-      controller.addListener(_onSpectrumFrame);
+      controller
+        ..addListener(_onSpectrumFrame)
+        ..retainFullRate();
     } else {
-      controller.removeListener(_onSpectrumFrame);
+      controller
+        ..releaseFullRate()
+        ..removeListener(_onSpectrumFrame);
     }
   }
 
@@ -132,7 +136,9 @@ class _ReactiveWaveformProgressBarState
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     if (_subscribedToSpectrum) {
-      _spectrumController?.removeListener(_onSpectrumFrame);
+      _spectrumController
+        ?..releaseFullRate()
+        ..removeListener(_onSpectrumFrame);
       _subscribedToSpectrum = false;
     }
     _waveformSubscription?.cancel();
@@ -169,7 +175,7 @@ class _ReactiveWaveformProgressBarState
       if (!_appActive) return;
       final now = DateTime.now();
       if (_lastPositionUpdate == null ||
-          now.difference(_lastPositionUpdate!).inMilliseconds > 200) {
+          now.difference(_lastPositionUpdate!).inMilliseconds >= 120) {
         _lastPositionUpdate = now;
         _positionNotifier.value = position;
       }
@@ -706,6 +712,9 @@ class ReactiveWaveformPainter extends CustomPainter {
         .clamp(0.0, size.width - totalClusterWidth);
     final clusterRight = clusterLeft + totalClusterWidth;
 
+    final barHeights = hasPeaks
+        ? waveformBarHeights(peakData, totalBarsCount, size.height)
+        : null;
     for (var i = 0; i < totalBarsCount; i++) {
       final x = i * step + spacing / 2;
       final xRight = x + barWidth;
@@ -742,15 +751,7 @@ class ReactiveWaveformPainter extends CustomPainter {
 
       final double targetHeight;
       if (hasPeaks) {
-        final samplePos =
-            (i / totalBarsCount) * WaveformService.targetWaveformSamples;
-        final startIndex = samplePos.floor();
-        final endIndex =
-            (((i + 1) / totalBarsCount) * WaveformService.targetWaveformSamples)
-                .ceil();
-
-        final amp = waveformSliceAmplitude(peakData, startIndex, endIndex);
-        targetHeight = calculateWaveformBarHeight(amp, size.height);
+        targetHeight = barHeights![i];
       } else {
         targetHeight = compressedBarHeight;
       }

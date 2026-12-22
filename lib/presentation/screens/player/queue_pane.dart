@@ -715,7 +715,10 @@ class _UpNextListState extends ConsumerState<_UpNextList>
                                 child: PlayerSectionHeader(
                                     label: l10n.queueSectionPlayed),
                               ),
-                              SliverList.builder(
+                              // Fixed extent, so opening past a long history
+                              // does not lay out every played row first.
+                              SliverFixedExtentList.builder(
+                                itemExtent: PlayerTokens.rowHeight,
                                 itemCount: played.length,
                                 itemBuilder: (context, index) {
                                   final listen = played[index];

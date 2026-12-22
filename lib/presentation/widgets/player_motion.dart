@@ -8,6 +8,8 @@ import 'package:just_audio/just_audio.dart';
 import '../../domain/models/beat_map.dart';
 import '../../domain/services/playhead_clock.dart';
 import '../../models/song.dart';
+import '../../services/ui_position_source.dart';
+import '../motion/paced_ticker.dart';
 
 /// One frame of beat-derived motion, recomputed each display refresh.
 ///
@@ -317,7 +319,7 @@ class PlayerMotionController extends ChangeNotifier {
 
   final ChangeNotifier _decorativeRepaint = ChangeNotifier();
 
-  Ticker? _ticker;
+  PacedTicker? _ticker;
   StreamSubscription<Duration>? _positionSub;
   StreamSubscription<PlayerState>? _stateSub;
 
@@ -381,7 +383,7 @@ class PlayerMotionController extends ChangeNotifier {
       ..reset(player.position)
       ..playing = player.playing;
 
-    _positionSub = player.positionStream.listen(_onPosition);
+    _positionSub = player.uiPositionStream.listen(_onPosition);
     _stateSub = player.playerStateStream.listen(_onPlayerState);
   }
 
@@ -408,7 +410,11 @@ class PlayerMotionController extends ChangeNotifier {
 
   /// Must be called once with a vsync provider before the controller animates.
   void attach(TickerProvider vsync) {
-    _ticker ??= vsync.createTicker(_onTick);
+    _ticker ??= PacedTicker(
+      vsync: vsync,
+      onTick: _onTick,
+      interval: _minFrameInterval,
+    );
     _syncTicker();
   }
 
@@ -519,6 +525,7 @@ class PlayerMotionController extends ChangeNotifier {
     if (_powerSave == value) return;
     _powerSave = value;
     _minFrameInterval = value ? _powerSaveFrameInterval : _frameInterval;
+    _ticker?.interval = _minFrameInterval;
   }
 
   void _onPlayerState(PlayerState state) {

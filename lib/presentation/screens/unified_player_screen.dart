@@ -1,9 +1,6 @@
 import 'dart:async';
-import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show PaintingContextCallback;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
@@ -31,6 +28,7 @@ import '../tokens/app_icons.dart';
 import '../tokens/player_tokens.dart';
 import '../utils/wide_layout.dart';
 import '../components/track_progress_bar.dart';
+import '../motion/frozen_pane.dart';
 import '../motion/motion.dart';
 import '../motion/player_motion_ensemble.dart';
 import '../widgets/beat_cover_glow.dart';
@@ -53,7 +51,7 @@ enum PlayerPane { lyrics, player, queue }
 /// segmented pill and the transport dock. The three panes render content only.
 /// That split is deliberate: the panes cannot drift apart stylistically because
 /// they no longer own the pieces that would let them.
-class UnifiedPlayerScreen extends ConsumerStatefulWidget {
+class UnifiedPlayerScreen extends ConsumerWidget {
   final PlayerPane initialPane;
 
   /// Opens the Queue pane directly on its History segment.
@@ -65,16 +63,44 @@ class UnifiedPlayerScreen extends ConsumerStatefulWidget {
     this.queueShowsHistory = false,
   });
 
+  /// Each design owns its whole lifecycle, so only one motion controller and
+  /// one set of listeners ever runs.
   @override
-  ConsumerState<UnifiedPlayerScreen> createState() =>
-      _UnifiedPlayerScreenState();
+  Widget build(BuildContext context, WidgetRef ref) {
+    final bool useFullBleed = ref.watch(
+      settingsProvider.select((s) => s.fullBleedDesignEnabled),
+    );
+    return useFullBleed
+        ? FullBleedPlayerScreen(
+            initialPane: initialPane,
+            queueShowsHistory: queueShowsHistory,
+          )
+        : _ClassicPlayerScreen(
+            initialPane: initialPane,
+            queueShowsHistory: queueShowsHistory,
+          );
+  }
 }
 
-class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
+class _ClassicPlayerScreen extends ConsumerStatefulWidget {
+  final PlayerPane initialPane;
+  final bool queueShowsHistory;
+
+  const _ClassicPlayerScreen({
+    required this.initialPane,
+    required this.queueShowsHistory,
+  });
+
+  @override
+  ConsumerState<_ClassicPlayerScreen> createState() =>
+      _ClassicPlayerScreenState();
+}
+
+class _ClassicPlayerScreenState extends ConsumerState<_ClassicPlayerScreen>
     with
         SingleTickerProviderStateMixin,
         WidgetsBindingObserver,
-        RouteSettledMixin<UnifiedPlayerScreen> {
+        RouteSettledMixin<_ClassicPlayerScreen> {
   static const String _wakeLockReason = 'unified_player_lyrics';
 
   late final PageController _pageController;
@@ -99,6 +125,7 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
   /// decoder — it would keep running behind the Lyrics or Queue pane.
   final ValueNotifier<bool> _nowPlayingVisible = ValueNotifier(false);
   final ValueNotifier<bool> _lyricsVisible = ValueNotifier(false);
+  final ValueNotifier<bool> _queueVisible = ValueNotifier(false);
 
   /// True while the pager carries a pane across the screen: the panes and the
   /// decorative layers are paused so the swipe moves cached rasters.
@@ -114,6 +141,16 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
   late int _pane;
   bool _wakeLockHeld = false;
   bool _appActive = true;
+
+  /// Someone can actually see the player. It stays mounted behind a closed
+  /// panel, where everything below has to stand still.
+  bool get _active => _appActive && PlayerPanel.onScreen.value;
+
+  /// Whether the neighbouring panes are built ahead of the first swipe, which
+  /// otherwise builds a whole list on the frames that should be moving it.
+  bool _neighboursWarm = false;
+  Timer? _warmTimer;
+  static const Duration _warmDelay = Duration(milliseconds: 400);
 
   /// Right-column tab on wide windows: 0 is Lyrics, 1 is Queue. Seeded from
   /// the opening pane so a deep link into Queue lands on Queue.
@@ -145,15 +182,18 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
       _ => 0,
     };
     _landscapePosition.value = _landscapeTab.toDouble();
-    _nowPlayingVisible.value = _isNowPlayingVisible(_pagePosition.value);
-    _lyricsVisible.value = _isLyricsVisible(_pagePosition.value);
     _pageController = PageController(initialPage: _pane);
     _pageController.addListener(_onPageScroll);
+    _syncPaneVisibility();
+    PlayerPanel.onScreen.addListener(_syncActive);
+    PlayerPanel.coversScreen.addListener(_warmNeighbours);
 
     WidgetsBinding.instance.addObserver(this);
 
     _manager = ref.read(audioPlayerManagerProvider);
-    _motion = PlayerMotionController(player: _manager.player)..attach(this);
+    _motion = PlayerMotionController(player: _manager.player)
+      ..attach(this)
+      ..appActive = _active;
     _ensemble = PlayerMotionEnsemble(controller: _motion);
     _manager.currentSongNotifier.addListener(_onSongChanged);
     _manager.playingNotifier.addListener(_syncWakeLock);
@@ -173,15 +213,16 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
       _syncMotionSettings();
       _syncRefresh();
       _onSongChanged();
+      _warmNeighbours();
     });
-    DisplayRefreshService.instance.enterPlayer(
-      powerSave: PowerStateService.instance.powerSave.value,
-    );
   }
 
   @override
   void dispose() {
     DisplayRefreshService.instance.leavePlayer();
+    PlayerPanel.onScreen.removeListener(_syncActive);
+    PlayerPanel.coversScreen.removeListener(_warmNeighbours);
+    _warmTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     _beatMapSub?.cancel();
     _manager.currentSongNotifier.removeListener(_onSongChanged);
@@ -196,6 +237,7 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
     _landscapePosition.dispose();
     _nowPlayingVisible.dispose();
     _lyricsVisible.dispose();
+    _queueVisible.dispose();
     _paneMoving.dispose();
     _releaseWakeLock();
     super.dispose();
@@ -217,43 +259,63 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     super.didChangeAppLifecycleState(state);
-    // Backgrounded means nobody is watching: stop every visual and lyric
-    // listener rather than animating a screen that is not on.
     _appActive = state == AppLifecycleState.resumed;
-    _motion.appActive = _appActive;
-    if (_appActive) {
+    _syncActive();
+  }
+
+  /// Stops every visual and lyric listener while nobody can see the player.
+  void _syncActive() {
+    if (!mounted) return;
+    final active = _active;
+    _motion.appActive = active;
+    if (active) {
       _syncPaneVisibility();
       _syncRefresh();
       _syncWakeLock();
-      if (_motion.beatMap == null) {
-        _onSongChanged();
-      }
+      if (_motion.beatMap == null) _onSongChanged();
     } else {
-      _nowPlayingVisible.value = false;
-      _lyricsVisible.value = false;
       // A swipe cut short by the app going away never reports its end.
       _setPaneMoving(false);
+      _syncPaneVisibility();
       DisplayRefreshService.instance.leavePlayer();
       _releaseWakeLock();
     }
+  }
+
+  void _warmNeighbours() {
+    if (_neighboursWarm || !PlayerPanel.coversScreen.value) return;
+    _warmTimer?.cancel();
+    _warmTimer = Timer(_warmDelay, () {
+      if (!mounted || _neighboursWarm || !PlayerPanel.coversScreen.value) {
+        return;
+      }
+      setState(() => _neighboursWarm = true);
+    });
   }
 
   /// Single place that maps layout state onto the visibility notifiers, so the
   /// portrait PageView and the wide side-by-side layout cannot disagree about
   /// whether video may decode or lyrics may sync.
   void _syncPaneVisibility() {
-    if (!_appActive) {
+    if (!_active) {
       _nowPlayingVisible.value = false;
       _lyricsVisible.value = false;
+      _queueVisible.value = false;
       return;
     }
     if (_showingWide) {
       _nowPlayingVisible.value = true;
       _lyricsVisible.value = _landscapeTab == 0;
+      _queueVisible.value = _landscapeTab == 1;
       return;
     }
-    _nowPlayingVisible.value = _isNowPlayingVisible(_pagePosition.value);
-    _lyricsVisible.value = _isLyricsVisible(_pagePosition.value);
+    // While the pager moves, a neighbour counts as visible before its edge
+    // shows, so it has caught up by the time it is drawn.
+    final page = _pagePosition.value;
+    final reach = _paneMoving.value ? 1.1 : 0.6;
+    _nowPlayingVisible.value = (page - PlayerPane.player.index).abs() <= 0.6;
+    _lyricsVisible.value = (page - PlayerPane.lyrics.index).abs() <= reach;
+    _queueVisible.value = (page - PlayerPane.queue.index).abs() <= reach;
   }
 
   /// Loads the beat map for whatever is now playing.
@@ -273,6 +335,14 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
       ref.read(userDataProvider.notifier).enrichRemoteSongMetadata(song),
     );
     if (song.filename == _beatMapFilename && _motion.beatMap != null) return;
+    if (!_active) {
+      // Analysing decodes the whole file. Out of sight that is wasted battery;
+      // becoming visible asks again.
+      _beatMapToken++;
+      _beatMapFilename = null;
+      _motion.beatMap = null;
+      return;
+    }
 
     _beatMapFilename = song.filename;
     final token = ++_beatMapToken;
@@ -318,14 +388,6 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
       ..latencyMs = settings.playerMotionLatencyMs;
   }
 
-  /// Under a full page of slack, so a settled neighbouring pane always counts as
-  /// hidden while an overscroll or a bounce does not.
-  bool _isNowPlayingVisible(double page) =>
-      (page - PlayerPane.player.index).abs() <= 0.6;
-
-  bool _isLyricsVisible(double page) =>
-      (page - PlayerPane.lyrics.index).abs() <= 0.6;
-
   void _setPaneMoving(bool moving) {
     if (_paneMoving.value == moving) return;
     _paneMoving.value = moving;
@@ -337,8 +399,10 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
     if (notification.depth != 0) return false;
     if (notification is ScrollStartNotification) {
       _setPaneMoving(true);
+      _syncPaneVisibility();
     } else if (notification is ScrollEndNotification) {
       _setPaneMoving(false);
+      _syncPaneVisibility();
     }
     return false;
   }
@@ -348,13 +412,10 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
     if (page == null) return;
     final prev = _pagePosition.value;
     _pagePosition.value = page;
-    if (!_showingWide) {
-      _nowPlayingVisible.value = _appActive && _isNowPlayingVisible(page);
-      _lyricsVisible.value = _appActive && _isLyricsVisible(page);
-    }
+    if (!_showingWide) _syncPaneVisibility();
 
     // Boost to 120Hz while actively swiping (Tested on LTPS panels, should work on LTPO too).
-    if ((page - prev).abs() > 0.005 && _appActive) {
+    if ((page - prev).abs() > 0.005 && _active) {
       DisplayRefreshService.instance.boost120();
     }
 
@@ -369,7 +430,7 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
   }
 
   void _syncRefresh() {
-    if (!_appActive || !mounted) return;
+    if (!mounted || !_active) return;
     DisplayRefreshService.instance.enterPlayer(
       powerSave: PowerStateService.instance.powerSave.value,
     );
@@ -380,7 +441,7 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
   /// acquire/release must stay balanced — [_wakeLockHeld] is what guarantees
   /// that.
   void _syncWakeLock() {
-    if (!_appActive || !mounted) return;
+    if (!mounted || !_active) return;
     final playing = _manager.playingNotifier.value;
     final lyricsSelected =
         _showingWide ? _landscapeTab == 0 : _pane == PlayerPane.lyrics.index;
@@ -437,16 +498,6 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
 
   @override
   Widget build(BuildContext context) {
-    // Full-bleed variant: single flag check, old output untouched when off.
-    final bool useFullBleed = ref.watch(
-      settingsProvider.select((s) => s.fullBleedDesignEnabled),
-    );
-    if (useFullBleed) {
-      return FullBleedPlayerScreen(
-        initialPane: widget.initialPane,
-        queueShowsHistory: widget.queueShowsHistory,
-      );
-    }
     final themeState = ref.watch(themeProvider);
     // Lifted once here and passed down, so every pane shares one legible accent
     // rather than each deciding how to cope with a near-black cover palette.
@@ -616,14 +667,16 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
                           onNotification: _onPagerNotification,
                           child: PageView(
                             controller: _pageController,
+                            allowImplicitScrolling: _neighboursWarm,
                             // Tracks mode hands horizontal swipes to the cover's
                             // track switcher and navigates panes by the pill only.
                             physics: swipePanes
                                 ? const ClampingScrollPhysics()
                                 : const NeverScrollableScrollPhysics(),
                             children: [
-                              _FrozenWhileMoving(
-                                paused: _paneMoving,
+                              FrozenPane(
+                                moving: _paneMoving,
+                                visible: _lyricsVisible,
                                 snapshot: true,
                                 child: LyricsPane(
                                   song: song,
@@ -631,8 +684,10 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
                                   paneVisible: _lyricsVisible,
                                 ),
                               ),
-                              _FrozenWhileMoving(
-                                paused: _paneMoving,
+                              FrozenPane(
+                                moving: _paneMoving,
+                                // Not gated on visibility: a track change on
+                                // another pane must finish its cover animation.
                                 child: GestureDetector(
                                   behavior: HitTestBehavior.translucent,
                                   dragStartBehavior: DragStartBehavior.down,
@@ -649,8 +704,9 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
                                   ),
                                 ),
                               ),
-                              _FrozenWhileMoving(
-                                paused: _paneMoving,
+                              FrozenPane(
+                                moving: _paneMoving,
+                                visible: _queueVisible,
                                 snapshot: true,
                                 child: QueuePane(
                                   accent: accent,
@@ -743,15 +799,23 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
                                 child: IndexedStack(
                                   index: _landscapeTab,
                                   children: [
-                                    LyricsPane(
-                                      song: song,
-                                      accent: accent,
-                                      paneVisible: _lyricsVisible,
+                                    FrozenPane(
+                                      moving: _paneMoving,
+                                      visible: _lyricsVisible,
+                                      child: LyricsPane(
+                                        song: song,
+                                        accent: accent,
+                                        paneVisible: _lyricsVisible,
+                                      ),
                                     ),
-                                    QueuePane(
-                                      accent: accent,
-                                      initialShowHistory:
-                                          widget.queueShowsHistory,
+                                    FrozenPane(
+                                      moving: _paneMoving,
+                                      visible: _queueVisible,
+                                      child: QueuePane(
+                                        accent: accent,
+                                        initialShowHistory:
+                                            widget.queueShowsHistory,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -903,113 +967,6 @@ class _UnifiedPlayerScreenState extends ConsumerState<UnifiedPlayerScreen>
       ),
     );
   }
-}
-
-/// Pauses the tickers inside [child] while the pager moves it.
-///
-/// With [snapshot], the paused pane is also drawn from one texture for the
-/// length of the swipe. Impeller keeps no raster cache, so otherwise every
-/// frame replays the pane's edge-fade layer, word masks and glow blurs just to
-/// slide content that cannot change while its tickers are off.
-class _FrozenWhileMoving extends StatefulWidget {
-  const _FrozenWhileMoving({
-    required this.paused,
-    required this.child,
-    this.snapshot = false,
-  });
-
-  final ValueListenable<bool> paused;
-  final Widget child;
-  final bool snapshot;
-
-  @override
-  State<_FrozenWhileMoving> createState() => _FrozenWhileMovingState();
-}
-
-class _FrozenWhileMovingState extends State<_FrozenWhileMoving> {
-  final SnapshotController _snapshot = SnapshotController();
-  final _PixelSnappedSnapshotPainter _painter = _PixelSnappedSnapshotPainter();
-
-  @override
-  void initState() {
-    super.initState();
-    widget.paused.addListener(_syncSnapshot);
-    _syncSnapshot();
-  }
-
-  @override
-  void didUpdateWidget(_FrozenWhileMoving oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.paused != widget.paused) {
-      oldWidget.paused.removeListener(_syncSnapshot);
-      widget.paused.addListener(_syncSnapshot);
-    }
-    _syncSnapshot();
-  }
-
-  @override
-  void dispose() {
-    widget.paused.removeListener(_syncSnapshot);
-    _snapshot.dispose();
-    _painter.dispose();
-    super.dispose();
-  }
-
-  void _syncSnapshot() {
-    _snapshot.allowSnapshotting = widget.snapshot && widget.paused.value;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: widget.paused,
-      child: widget.child,
-      builder: (context, paused, child) => SnapshotWidget(
-        controller: _snapshot,
-        // A platform view cannot be captured; such a pane just draws live.
-        mode: SnapshotMode.permissive,
-        autoresize: true,
-        painter: _painter,
-        child: TickerMode(enabled: !paused, child: child!),
-      ),
-    );
-  }
-}
-
-/// Draws the pane texture with nearest sampling. The texture is 1:1 with
-/// device pixels, so this keeps text exactly as crisp as the live pane at
-/// fractional swipe offsets, where bilinear sampling would soften it.
-class _PixelSnappedSnapshotPainter extends SnapshotPainter {
-  @override
-  void paint(
-    PaintingContext context,
-    Offset offset,
-    Size size,
-    PaintingContextCallback painter,
-  ) {
-    painter(context, offset);
-  }
-
-  @override
-  void paintSnapshot(
-    PaintingContext context,
-    Offset offset,
-    Size size,
-    ui.Image image,
-    Size sourceSize,
-    double pixelRatio,
-  ) {
-    context.canvas.drawImageRect(
-      image,
-      Offset.zero & sourceSize,
-      offset & size,
-      Paint()..filterQuality = FilterQuality.none,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _PixelSnappedSnapshotPainter oldPainter) =>
-      false;
 }
 
 /// Cover-derived backdrop shared by all three panes. The accent scrim is driven

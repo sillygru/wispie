@@ -33,6 +33,8 @@ import '../../widgets/lyrics_line.dart';
 import '../../widgets/lyrics_resume_button.dart';
 import 'lyrics_timing_control.dart';
 import 'lyrics_timing_sheet.dart';
+import '../../../services/ui_position_source.dart';
+import '../../motion/paced_ticker.dart';
 
 /// Left pane. Content only — the shell owns the backdrop, header, pill and
 /// transport dock. Do not add a Scaffold, AppBar or background here.
@@ -461,7 +463,10 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
   /// The player reports its position about five times a second, which makes a
   /// word wipe advance in visible steps. Between samples a ticker extrapolates
   /// from the last one so the wipe moves every frame.
-  late final Ticker _frameTicker = createTicker(_onFrame);
+  ///
+  /// 60 updates a second is all a wipe can show, so a faster display is not
+  /// driven at its full rate for it.
+  late final PacedTicker _frameTicker;
   Duration _sampleAt = Duration.zero;
   Duration _sampleElapsed = Duration.zero;
 
@@ -484,7 +489,7 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
   /// The playhead is followed off a subscription rather than a `StreamBuilder`
   /// around the list.
   ///
-  /// `positionStream` emits about five times a second for as long as anything is
+  /// `uiPositionStream` emits about five times a second for as long as anything is
   /// playing, and wrapping the `ListView` in it rebuilt every lyric in the song —
   /// on every screen this pane is alive behind, whether or not anything visible
   /// had changed. What the list actually depends on is the *active line*, which
@@ -495,10 +500,6 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
   LyricTimings _timings = LyricTimings.empty;
   final ValueNotifier<Duration> _playbackPosition =
       ValueNotifier(Duration.zero);
-
-  /// Listened to by lines that do not follow the playhead; never changes.
-  static const ValueListenable<Duration> _stillPosition =
-      AlwaysStoppedAnimation<Duration>(Duration.zero);
 
   /// Index the gap loader is inserted before, or -1 when it is hidden. Changes
   /// once per instrumental break.
@@ -546,6 +547,11 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
   @override
   void initState() {
     super.initState();
+    _frameTicker = PacedTicker(
+      vsync: this,
+      onTick: _onFrame,
+      interval: const Duration(microseconds: 16667),
+    );
     _scrollController.addListener(_onUserScroll);
     WidgetsBinding.instance.addObserver(this);
     _appResumed = WidgetsBinding.instance.lifecycleState == null ||
@@ -581,7 +587,7 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
     }
 
     final player = ref.read(audioPlayerManagerProvider).player;
-    _positionSub = player.positionStream.listen(_onSample);
+    _positionSub = player.uiPositionStream.listen(_onSample);
     _playingSub = player.playingStream.listen((_) => _syncFrameTicker());
     _onSample(player.position);
   }
@@ -1450,6 +1456,13 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
     final delta = target - position.pixels;
     if (delta.abs() < 1) return;
 
+    // Tickers are off while the pager moves: an animation would hold the rows
+    // at their old place until it settles.
+    if (!TickerMode.getValuesNotifier(context).value.enabled) {
+      position.jumpTo(target);
+      return;
+    }
+
     // Only short hops cascade; a long jump or one landing mid-cascade falls
     // back to a plain animated scroll so rows never fight over their offsets.
     if (!_cascade.isAnimating && delta.abs() <= position.viewportDimension) {
@@ -1733,30 +1746,25 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
               final follows =
                   isActive && wordLine != null && wordLine.words.isNotEmpty;
 
-              // One widget shape whether or not the line follows the playhead:
-              // swapping shapes at the hand-off dropped the line's tween state,
-              // so a word-synced line snapped dark instead of easing out.
+              // The playhead goes in as a listenable: only the words being
+              // sung rebuild on it, never the line around them.
               final lyricWidget = KeyedSubtree(
                 key: key,
-                child: ValueListenableBuilder<Duration>(
-                  valueListenable: follows ? _playbackPosition : _stillPosition,
-                  builder: (context, position, _) => LyricsLine(
-                    text: line.text,
-                    translatedText: lineTranslation,
-                    translationMode: settings.lyricsTranslationMode,
-                    isActive: isActive,
-                    isPlayed: follows || activity.isPlayed(index),
-                    hasTime: line.isSynced,
-                    activeColor: widget.accent,
-                    glowIntensity: isActive ? 1.0 : 0.0,
-                    distance: follows ? 0 : activity.distanceFrom(index),
-                    playbackPosition:
-                        follows ? position : _playbackPosition.value,
-                    wordLine: wordLine,
-                    onTap: () => _seekToLyric(lineTime),
-                    compact: widget.compact,
-                    fontSize: fontSize,
-                  ),
+                child: LyricsLine(
+                  text: line.text,
+                  translatedText: lineTranslation,
+                  translationMode: settings.lyricsTranslationMode,
+                  isActive: isActive,
+                  isPlayed: follows || activity.isPlayed(index),
+                  hasTime: line.isSynced,
+                  activeColor: widget.accent,
+                  glowIntensity: isActive ? 1.0 : 0.0,
+                  distance: follows ? 0 : activity.distanceFrom(index),
+                  playback: _playbackPosition,
+                  wordLine: wordLine,
+                  onTap: () => _seekToLyric(lineTime),
+                  compact: widget.compact,
+                  fontSize: fontSize,
                 ),
               );
 
@@ -1781,9 +1789,17 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
                             child: ValueListenableBuilder<double>(
                               valueListenable: _gapProgress,
                               builder: (context, progress, _) =>
-                                  LyricsGapLoader(
-                                progress: progress,
-                                accent: widget.accent,
+                                  ValueListenableBuilder<bool>(
+                                valueListenable: ref
+                                    .read(audioPlayerManagerProvider)
+                                    .playingNotifier,
+                                builder: (context, playing, _) => TickerMode(
+                                  enabled: playing,
+                                  child: LyricsGapLoader(
+                                    progress: progress,
+                                    accent: widget.accent,
+                                  ),
+                                ),
                               ),
                             ),
                           )

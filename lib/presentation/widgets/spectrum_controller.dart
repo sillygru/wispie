@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:just_audio/just_audio.dart';
 
@@ -12,6 +11,8 @@ import '../../domain/services/spectrum_bars.dart';
 import '../../models/song.dart';
 import '../../services/beat_analysis_service.dart';
 import '../../services/power_state_service.dart';
+import '../../services/ui_position_source.dart';
+import '../motion/paced_ticker.dart';
 
 /// Drives every [AudioVisualizer] in the app from one ticker.
 ///
@@ -32,8 +33,12 @@ import '../../services/power_state_service.dart';
 class SpectrumController extends ChangeNotifier {
   /// Shortest gap between emitted frames, at normal power and in power-save.
   /// Same cap, and the same reasoning, as `PlayerMotionController`.
+  ///
+  /// The small bars run at the slower rate too: they are a few pixels wide, but
+  /// each of their frames redraws the whole window. Only a surface holding
+  /// [retainFullRate] gets the faster one.
   static const Duration _frameInterval = Duration(microseconds: 16667);
-  static const Duration _powerSaveFrameInterval = Duration(microseconds: 33333);
+  static const Duration _reducedFrameInterval = Duration(microseconds: 33333);
 
   /// Time constant of the idle random walk, chosen to match the feel of the old
   /// per-widget animation (a 0.2 lerp every 16 ms).
@@ -77,7 +82,8 @@ class SpectrumController extends ChangeNotifier {
   double _gridBlend = 0;
   double _pauseBlend = 0;
 
-  Ticker? _ticker;
+  PacedTicker? _ticker;
+  int _fullRateHolders = 0;
   StreamSubscription<Duration>? _positionSub;
   StreamSubscription<PlayerState>? _stateSub;
   StreamSubscription<String>? _beatMapSub;
@@ -87,7 +93,7 @@ class SpectrumController extends ChangeNotifier {
 
   bool _wired = false;
   bool _appActive = true;
-  Duration _minFrameInterval = _frameInterval;
+  Duration _minFrameInterval = _reducedFrameInterval;
   Duration _elapsed = Duration.zero;
   Duration? _lastEmitted;
 
@@ -164,7 +170,7 @@ class SpectrumController extends ChangeNotifier {
       _clock
         ..reset(player.position)
         ..playing = _playingIntent?.value ?? player.playing;
-      _positionSub = player.positionStream.listen((pos) {
+      _positionSub = player.uiPositionStream.listen((pos) {
         if (!_appActive) return;
         _clock.onPosition(pos);
       });
@@ -184,11 +190,15 @@ class SpectrumController extends ChangeNotifier {
         }
         _beatMap = partial.map;
       });
-      PowerStateService.instance.powerSave.addListener(_onPowerSave);
-      _onPowerSave();
+      PowerStateService.instance.powerSave.addListener(_syncRate);
       _observer = _LifecycleObserver(_onLifecycle);
       WidgetsBinding.instance.addObserver(_observer!);
-      _ticker ??= Ticker(_onTick, debugLabel: 'SpectrumController');
+      _ticker ??= PacedTicker(
+        vsync: const DetachedTickerProvider(),
+        onTick: _onTick,
+        interval: _minFrameInterval,
+      );
+      _syncRate();
       _loadBeatMap();
     } else {
       _positionSub?.cancel();
@@ -201,7 +211,7 @@ class SpectrumController extends ChangeNotifier {
       _beatMapSub = null;
       _partialMapSub?.cancel();
       _partialMapSub = null;
-      PowerStateService.instance.powerSave.removeListener(_onPowerSave);
+      PowerStateService.instance.powerSave.removeListener(_syncRate);
       if (_observer != null) {
         WidgetsBinding.instance.removeObserver(_observer!);
         _observer = null;
@@ -248,10 +258,23 @@ class SpectrumController extends ChangeNotifier {
     _syncTicker();
   }
 
-  void _onPowerSave() {
-    _minFrameInterval = PowerStateService.instance.powerSave.value
-        ? _powerSaveFrameInterval
-        : _frameInterval;
+  /// Pair with [releaseFullRate].
+  void retainFullRate() {
+    _fullRateHolders++;
+    _syncRate();
+  }
+
+  void releaseFullRate() {
+    _fullRateHolders--;
+    _syncRate();
+  }
+
+  void _syncRate() {
+    _minFrameInterval =
+        _fullRateHolders > 0 && !PowerStateService.instance.powerSave.value
+            ? _frameInterval
+            : _reducedFrameInterval;
+    _ticker?.interval = _minFrameInterval;
   }
 
   void _syncTicker() {
@@ -284,7 +307,9 @@ class SpectrumController extends ChangeNotifier {
   /// the player screen does, and shares its de-duplicated service, so opening
   /// the player on a track the bars already requested costs nothing extra.
   Future<void> _loadBeatMap() async {
-    if (!_wired || _mode != VisualizerMode.synced) return;
+    // Nothing is drawn in the background, and analysing there decodes the whole
+    // file; coming back to the foreground loads whatever is playing by then.
+    if (!_wired || !_appActive || _mode != VisualizerMode.synced) return;
     final service = _beatAnalysis;
     final song = _currentSong?.value;
     if (service == null) return;
@@ -324,11 +349,16 @@ class SpectrumController extends ChangeNotifier {
   }
 
   void _onTick(Duration elapsed) {
+    final previous = _elapsed;
     _elapsed = elapsed;
 
     final last = _lastEmitted;
     if (last != null) {
-      if (_elapsed - last < _minFrameInterval) return;
+      // Half a tick of tolerance: a 60Hz display ticks a hair under 16.667ms,
+      // and a plain comparison dropped frames at irregular intervals there.
+      if ((_elapsed - last) + (_elapsed - previous) ~/ 2 < _minFrameInterval) {
+        return;
+      }
     }
     final dt = last == null
         ? 1 / 60
@@ -418,7 +448,7 @@ class SpectrumController extends ChangeNotifier {
     _beatMapSub?.cancel();
     _partialMapSub?.cancel();
     _currentSong?.removeListener(_loadBeatMap);
-    PowerStateService.instance.powerSave.removeListener(_onPowerSave);
+    PowerStateService.instance.powerSave.removeListener(_syncRate);
     if (_observer != null) {
       WidgetsBinding.instance.removeObserver(_observer!);
       _observer = null;

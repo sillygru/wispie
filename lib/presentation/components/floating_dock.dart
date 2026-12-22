@@ -26,6 +26,8 @@ import 'pressable.dart';
 import 'transport_controls.dart';
 import 'track_swipe_switcher.dart';
 import '../tokens/app_icons.dart';
+import '../../services/ui_position_source.dart';
+import '../motion/paced_ticker.dart';
 
 /// Floating bottom chrome for narrow windows: one navigation pill with the mini
 /// player resting above it. Scrolling down morphs the mini player into a cover
@@ -1043,9 +1045,17 @@ class _SpinArtwork extends StatefulWidget {
 
 class _SpinArtworkState extends State<_SpinArtwork>
     with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(
+  static const Duration _interval = Duration(microseconds: 33333);
+
+  final ValueNotifier<double> _turns = ValueNotifier(0);
+  double _turnsAtStart = 0;
+
+  late final PacedTicker _ticker = PacedTicker(
     vsync: this,
-    duration: _SpinArtwork.revolution,
+    interval: _interval,
+    onTick: (elapsed) => _turns.value = (_turnsAtStart +
+            elapsed.inMicroseconds / _SpinArtwork.revolution.inMicroseconds) %
+        1,
   );
 
   @override
@@ -1061,30 +1071,35 @@ class _SpinArtworkState extends State<_SpinArtwork>
   }
 
   void _sync() {
-    // Stopping rather than resetting leaves the controller where it was, so a
+    // The angle is kept across stops, so a
     // paused ball resumes mid-turn instead of snapping back to upright.
     final bool on = widget.enabled &&
         TickerMode.valuesOf(context).enabled &&
         !MotionPolicy.of(context).reduceMotion;
-    if (on && !_c.isAnimating) {
-      _c.repeat();
-    } else if (!on && _c.isAnimating) {
-      _c.stop();
+    if (on && !_ticker.isActive) {
+      _turnsAtStart = _turns.value;
+      _ticker.start();
+    } else if (!on && _ticker.isActive) {
+      _ticker.stop();
     }
   }
 
   @override
   void dispose() {
-    _c.dispose();
+    _ticker.dispose();
+    _turns.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    // Isolated so the turn is a compositor transform on a cached layer rather
-    // than a raster every frame, next to a progress ring that repaints too.
     return RepaintBoundary(
-      child: RotationTransition(turns: _c, child: widget.child),
+      child: ValueListenableBuilder<double>(
+        valueListenable: _turns,
+        child: widget.child,
+        builder: (context, turns, child) =>
+            Transform.rotate(angle: turns * 2 * math.pi, child: child),
+      ),
     );
   }
 }
@@ -1099,7 +1114,7 @@ class _ProgressRing extends ConsumerWidget {
     final player = ref.watch(audioPlayerManagerProvider).player;
     return RepaintBoundary(
       child: StreamBuilder<Duration>(
-        stream: player.positionStream,
+        stream: player.uiPositionStream,
         initialData: player.position,
         builder: (context, snapshot) {
           final total = player.duration ?? Duration.zero;

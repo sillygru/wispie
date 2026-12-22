@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui show Gradient;
 import 'dart:ui' show lerpDouble;
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import '../../domain/models/rich_lyrics.dart';
@@ -31,7 +32,10 @@ class LyricsLine extends StatelessWidget {
   final bool hasTime;
   final Color activeColor;
   final double glowIntensity;
-  final Duration playbackPosition;
+
+  /// The playhead. Only the words of the active line listen to it, so a frame
+  /// of the wipe repaints a word instead of laying out the whole line again.
+  final ValueListenable<Duration> playback;
   final RichLyricLine? wordLine;
   final VoidCallback? onTap;
 
@@ -60,7 +64,7 @@ class LyricsLine extends StatelessWidget {
     required this.hasTime,
     required this.activeColor,
     required this.glowIntensity,
-    this.playbackPosition = Duration.zero,
+    required this.playback,
     this.wordLine,
     this.onTap,
     this.distance = 0,
@@ -137,13 +141,18 @@ class LyricsLine extends StatelessWidget {
     // which bake it into their colours, ease along with plain text.
     // Farther lines settle a beat later, so a line change ripples outward
     // from the active line instead of every row snapping in unison.
-    final Duration ripple = PlayerTokens.dLyricsLine +
-        PlayerTokens.dLyricsLineRipple * math.min(distance.abs(), 6);
-    return TweenAnimationBuilder<double>(
-      tween: Tween<double>(end: targetOpacity),
+    // With tickers off (the pager is moving) every change lands at once, since
+    // an animation would leave the line in its old state until they return.
+    final bool still = !TickerMode.getValuesNotifier(context).value.enabled;
+    final Duration ripple = still
+        ? Duration.zero
+        : PlayerTokens.dLyricsLine +
+            PlayerTokens.dLyricsLineRipple * math.min(distance.abs(), 6);
+    return _LineFade(
+      opacity: targetOpacity,
+      isActive: isActive,
       duration: ripple,
-      curve: PlayerTokens.cLyricsLine,
-      builder: (context, lineOpacity, _) => AnimatedSlide(
+      builder: (context, lineOpacity, baked) => AnimatedSlide(
         offset: isActive ? const Offset(0, -0.04) : Offset.zero,
         duration: ripple,
         curve: PlayerTokens.cLyricsLine,
@@ -154,9 +163,7 @@ class LyricsLine extends StatelessWidget {
           alignment: scaleAlignment,
           duration: ripple,
           curve: PlayerTokens.cLyricsLine,
-          child: AnimatedContainer(
-            duration: PlayerTokens.dLyricsLine,
-            curve: PlayerTokens.cLyricsLine,
+          child: Padding(
             padding: EdgeInsets.symmetric(
               horizontal: compact ? PlayerTokens.s2 : PlayerTokens.s4,
               vertical: compact ? PlayerTokens.s1 : PlayerTokens.s4,
@@ -165,7 +172,7 @@ class LyricsLine extends StatelessWidget {
               onTap: hasTime ? onTap : null,
               borderRadius: PlayerTokens.brMd,
               child: AnimatedDefaultTextStyle(
-                duration: ripple,
+                duration: baked ? Duration.zero : ripple,
                 curve: PlayerTokens.cLyricsLine,
                 style: TextStyle(
                   fontSize: _fontSize,
@@ -195,7 +202,8 @@ class LyricsLine extends StatelessWidget {
                     crossAxisAlignment: crossAxisAlignment,
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      ..._buildLyricLines(primaryText, lineOpacity, textAlign),
+                      ..._buildLyricLines(
+                          primaryText, lineOpacity, textAlign, still),
                       if (showSubtext) ...[
                         const SizedBox(height: PlayerTokens.s1),
                         Text(
@@ -230,6 +238,7 @@ class LyricsLine extends StatelessWidget {
     String primaryText,
     double lineOpacity,
     TextAlign textAlign,
+    bool still,
   ) {
     final isDuetTag = primaryText.trim().startsWith('(Both)') ||
         primaryText.trim().startsWith('(All)') ||
@@ -270,22 +279,22 @@ class LyricsLine extends StatelessWidget {
         if (mainWords.isNotEmpty && backingWords.isNotEmpty) {
           return [
             _buildWordSpans(mainWords, lineOpacity, textAlign,
-                isBacking: false),
+                isBacking: false, still: still),
             const SizedBox(height: PlayerTokens.s1),
             _buildWordSpans(backingWords, lineOpacity * 0.88, textAlign,
-                isBacking: true),
+                isBacking: true, still: still),
           ];
         } else if (mainWords.isEmpty && backingWords.isNotEmpty) {
           return [
             _buildWordSpans(backingWords, lineOpacity * 0.88, textAlign,
-                isBacking: true),
+                isBacking: true, still: still),
           ];
         }
       }
 
       return [
         _buildWordSpans(timedLine.words, lineOpacity, textAlign,
-            isBacking: false),
+            isBacking: false, still: still),
       ];
     }
 
@@ -330,6 +339,7 @@ class LyricsLine extends StatelessWidget {
     double lineOpacity,
     TextAlign textAlign, {
     required bool isBacking,
+    required bool still,
   }) {
     final style = isBacking
         ? TextStyle(
@@ -351,10 +361,13 @@ class LyricsLine extends StatelessWidget {
     // fade back into the resting ink instead of snapping off.
     return TweenAnimationBuilder<double>(
       tween: Tween<double>(end: isActive ? 1.0 : 0.0),
-      duration: isActive ? PlayerTokens.dFast : PlayerTokens.dLyricsLine,
+      duration: still
+          ? Duration.zero
+          : isActive
+              ? PlayerTokens.dFast
+              : PlayerTokens.dLyricsLine,
       curve: PlayerTokens.cLyricsLine,
       builder: (context, focus, _) {
-        final position = playbackPosition;
         final spans = <InlineSpan>[];
         final sustainUntil = _sustainRuns(words);
 
@@ -370,7 +383,8 @@ class LyricsLine extends StatelessWidget {
               baseline: TextBaseline.alphabetic,
               child: _LyricWordWidget(
                 word: word,
-                position: position,
+                playback: playback,
+                live: isActive,
                 activeColor: activeColor,
                 lineOpacity: lineOpacity,
                 focus: focus,
@@ -418,9 +432,106 @@ class LyricsLine extends StatelessWidget {
   }
 }
 
-class _LyricWordWidget extends StatelessWidget {
+/// Eases a line towards its resting opacity.
+///
+/// Baking the opacity into the ink costs a new paragraph per text run, and a
+/// word-synced line has one per word. Doing that for every visible line on each
+/// frame of a line change is what made the pane stutter, so only the line
+/// gaining or losing focus is baked live. The rest fade as a layer over one
+/// bake, and drop the layer when they settle.
+class _LineFade extends StatefulWidget {
+  const _LineFade({
+    required this.opacity,
+    required this.isActive,
+    required this.duration,
+    required this.builder,
+  });
+
+  final double opacity;
+  final bool isActive;
+  final Duration duration;
+
+  /// [baked] is true when the opacity handed over holds still for the fade.
+  final Widget Function(BuildContext context, double opacity, bool baked)
+      builder;
+
+  @override
+  State<_LineFade> createState() => _LineFadeState();
+}
+
+class _LineFadeState extends State<_LineFade>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, value: 1)
+    ..addStatusListener(_onStatus);
+  late double _from = widget.opacity;
+  bool _live = false;
+
+  double get _current => lerpDouble(
+        _from,
+        widget.opacity,
+        PlayerTokens.cLyricsLine.transform(_c.value),
+      )!;
+
+  @override
+  void didUpdateWidget(_LineFade oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.opacity == widget.opacity &&
+        oldWidget.isActive == widget.isActive) {
+      return;
+    }
+    _from = lerpDouble(
+      _from,
+      oldWidget.opacity,
+      PlayerTokens.cLyricsLine.transform(_c.value),
+    )!;
+    _live = oldWidget.isActive || widget.isActive || (_live && _c.isAnimating);
+    if (widget.duration == Duration.zero) {
+      _c.value = 1;
+      return;
+    }
+    _c
+      ..duration = widget.duration
+      ..forward(from: 0);
+  }
+
+  void _onStatus(AnimationStatus status) {
+    // Swaps the brighter bake for the resting one and drops the layer.
+    if (status == AnimationStatus.completed && mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bool fading = _c.isAnimating;
+    final double bake =
+        fading ? math.max(_from, widget.opacity) : widget.opacity;
+    final Widget? held =
+        _live && fading ? null : widget.builder(context, bake, true);
+    return AnimatedBuilder(
+      animation: _c,
+      child: held,
+      // One widget shape throughout, so nothing below loses its state.
+      builder: (context, child) => Opacity(
+        opacity: child == null || !_c.isAnimating || bake <= 0
+            ? 1
+            : (_current / bake).clamp(0.0, 1.0),
+        child: child ?? widget.builder(context, _current, false),
+      ),
+    );
+  }
+}
+
+class _LyricWordWidget extends StatefulWidget {
   final RichLyricWord word;
-  final Duration position;
+  final ValueListenable<Duration> playback;
+
+  /// Follows [playback]; otherwise the word keeps the pose it was built with.
+  final bool live;
   final Color activeColor;
   final double lineOpacity;
   final double focus;
@@ -432,7 +543,8 @@ class _LyricWordWidget extends StatelessWidget {
 
   const _LyricWordWidget({
     required this.word,
-    required this.position,
+    required this.playback,
+    required this.live,
     required this.activeColor,
     required this.lineOpacity,
     required this.focus,
@@ -440,6 +552,67 @@ class _LyricWordWidget extends StatelessWidget {
     required this.textStyle,
     this.sustainUntil,
   });
+
+  @override
+  State<_LyricWordWidget> createState() => _LyricWordWidgetState();
+}
+
+class _LyricWordWidgetState extends State<_LyricWordWidget> {
+  RichLyricWord get word => widget.word;
+  Color get activeColor => widget.activeColor;
+  double get lineOpacity => widget.lineOpacity;
+  double get focus => widget.focus;
+  String get wordSuffix => widget.wordSuffix;
+  TextStyle get textStyle => widget.textStyle;
+  Duration? get sustainUntil => widget.sustainUntil;
+
+  late Duration position = _pose(widget.playback.value);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.live) widget.playback.addListener(_onPlayback);
+  }
+
+  @override
+  void didUpdateWidget(_LyricWordWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.live != widget.live ||
+        oldWidget.playback != widget.playback) {
+      if (oldWidget.live) oldWidget.playback.removeListener(_onPlayback);
+      if (widget.live) widget.playback.addListener(_onPlayback);
+    }
+    // A line letting go keeps its last pose while its light eases out.
+    if (widget.live || !oldWidget.live) position = _pose(widget.playback.value);
+  }
+
+  @override
+  void dispose() {
+    if (widget.live) widget.playback.removeListener(_onPlayback);
+    super.dispose();
+  }
+
+  void _onPlayback() {
+    final next = _pose(widget.playback.value);
+    if (next == position) return;
+    setState(() => position = next);
+  }
+
+  /// Clamps [value] to the span in which this word changes at all, so words
+  /// already sung or still to come skip the frame.
+  Duration _pose(Duration value) {
+    final before = word.start - const Duration(microseconds: 1);
+    if (value <= before) return before;
+    var after = word.end;
+    final floated = word.start + PlayerTokens.dLyricsWordFloat;
+    if (floated > after) after = floated;
+    final hold = sustainUntil;
+    if (hold != null) {
+      final released = hold + PlayerTokens.dLyricsSustainRelease;
+      if (released > after) after = released;
+    }
+    return value >= after ? after : value;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -466,7 +639,9 @@ class _LyricWordWidget extends StatelessWidget {
           alpha:
               lerpDouble(lineOpacity, PlayerTokens.lyricsUnsungOpacity, focus),
         ),
-        shadows: null,
+        // Empty, not null: null inherits the line's shadow and blurs a halo
+        // behind every resting word on every frame.
+        shadows: const <Shadow>[],
       ),
     );
     if (focus <= 0.0 || progress <= 0.0) return base;
@@ -476,18 +651,45 @@ class _LyricWordWidget extends StatelessWidget {
       return _buildSustained(progress, fontSize, holdUntil);
     }
 
+    final bool sung = progress >= 1.0;
+    final Shadow glow = Shadow(
+      color: activeColor.withValues(alpha: sung ? 0.3 : 0.3 * focus),
+      blurRadius: PlayerTokens.lyricsWordGlowBlur * 0.7,
+    );
     Widget lit = Text(
       displayText,
       style: textStyle.copyWith(
         color: lyricsLitInk(activeColor).withValues(alpha: focus),
-        shadows: [
-          Shadow(
-            color: activeColor.withValues(alpha: 0.3 * focus),
-            blurRadius: PlayerTokens.lyricsWordGlowBlur * 0.7,
-          ),
-        ],
+        shadows: sung ? const <Shadow>[] : [glow],
       ),
     );
+    if (sung) {
+      final glowStyle =
+          textStyle.copyWith(color: Colors.transparent, shadows: [glow]);
+      const pad =
+          PlayerTokens.lyricsWordGlowBlur * PlayerTokens.lyricsGlowMaskPad;
+      lit = Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            left: -pad,
+            top: -pad,
+            right: -pad,
+            bottom: -pad,
+            child: Opacity(
+              opacity: focus.clamp(0.0, 1.0),
+              child: _BakedGlow(
+                key: ValueKey((displayText, glowStyle)),
+                pad: pad,
+                text: displayText,
+                style: glowStyle,
+              ),
+            ),
+          ),
+          lit,
+        ],
+      );
+    }
 
     if (progress < 1.0) {
       // The soft edge has a fixed pixel width and sweeps at a constant speed
@@ -639,7 +841,7 @@ class _LyricWordWidget extends StatelessWidget {
                 // Empty, not null: null inherits the line's own shadow and the
                 // halo row would draw that glow a second time.
                 shadows: !glow
-                    ? null
+                    ? (color == dim ? const <Shadow>[] : null)
                     : swell <= 0.01
                         ? const <Shadow>[]
                         : [
@@ -703,4 +905,44 @@ class _LyricWordWidget extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A sung word's halo, blurred once. It holds still for the rest of the line,
+/// and a live text shadow is a fresh blur pass per word per frame.
+class _BakedGlow extends StatefulWidget {
+  const _BakedGlow({
+    super.key,
+    required this.pad,
+    required this.text,
+    required this.style,
+  });
+
+  final double pad;
+  final String text;
+  final TextStyle style;
+
+  @override
+  State<_BakedGlow> createState() => _BakedGlowState();
+}
+
+class _BakedGlowState extends State<_BakedGlow> {
+  final SnapshotController _snapshot =
+      SnapshotController(allowSnapshotting: true);
+
+  @override
+  void dispose() {
+    _snapshot.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => SnapshotWidget(
+        controller: _snapshot,
+        mode: SnapshotMode.permissive,
+        autoresize: true,
+        child: Padding(
+          padding: EdgeInsets.all(widget.pad),
+          child: Text(widget.text, style: widget.style),
+        ),
+      );
 }

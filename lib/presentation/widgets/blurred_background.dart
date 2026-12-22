@@ -3,10 +3,10 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
-import 'package:flutter/scheduler.dart';
 import 'album_art_image.dart';
 import '../../domain/models/cover_key.dart';
 import '../motion/motion.dart';
+import '../motion/paced_ticker.dart';
 import '../../domain/services/media_decode.dart';
 import '../../services/wispie_cache.dart';
 import '../../services/cover_refresh_service.dart';
@@ -263,11 +263,9 @@ class _BlurredBackgroundState extends State<BlurredBackground> {
   }
 }
 
-/// Rotates the cached backdrop at 15Hz. Isolated in its own RepaintBoundary the
-/// rotation is a compositor transform (not a 1.3MP raster), so 15Hz is
-/// indistinguishable from 60Hz at 90s per rotation (0.4deg/frame vs 0.1deg) but
-/// cuts compositor wake-ups by 4x; background stops entirely when backgrounded
-/// or paused, and shards via cacheWidth keep decode cheap.
+/// Rotates the backdrop at 15Hz. At 90s per turn that is indistinguishable from
+/// 60Hz (0.27deg a step), and every step redraws the whole window, so the paced
+/// ticker asks for a quarter of the frames. It stops when paused or hidden.
 class _ThrottledSpin extends StatefulWidget {
   final bool enabled;
   final Widget child;
@@ -292,12 +290,11 @@ class _ThrottledSpinState extends State<_ThrottledSpin>
   /// pause into the resumed tick's elapsed value.
   static const Duration _freezeGap = Duration(milliseconds: 200);
 
-  late final Ticker _ticker;
+  late final PacedTicker _ticker;
 
   /// Accumulated from tick deltas, so a stop or a mute resumes the angle.
   Duration _elapsedTotal = Duration.zero;
   Duration? _lastRawElapsed;
-  Duration? _lastPaintTotal;
   double _value = 0;
   bool _appActive = true;
 
@@ -307,7 +304,11 @@ class _ThrottledSpinState extends State<_ThrottledSpin>
     WidgetsBinding.instance.addObserver(this);
     _appActive = WidgetsBinding.instance.lifecycleState == null ||
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-    _ticker = createTicker(_onTick);
+    _ticker = PacedTicker(
+      vsync: this,
+      onTick: _onTick,
+      interval: _interval,
+    );
     PowerStateService.instance.powerSave.addListener(_onPowerSaveChanged);
     _syncTicker();
   }
@@ -328,7 +329,6 @@ class _ThrottledSpinState extends State<_ThrottledSpin>
 
   void _syncTicker() {
     if (widget.enabled && _appActive) {
-      _lastPaintTotal = null;
       if (!_ticker.isActive) {
         _lastRawElapsed = null;
         _ticker.start();
@@ -339,9 +339,12 @@ class _ThrottledSpinState extends State<_ThrottledSpin>
     }
   }
 
+  static Duration get _interval => PowerStateService.instance.powerSave.value
+      ? _powerSaveInterval
+      : _paintInterval;
+
   void _onPowerSaveChanged() {
-    // No restart needed — interval is checked on next tick.
-    if (mounted) setState(() {});
+    _ticker.interval = _interval;
   }
 
   void _onTick(Duration elapsed) {
@@ -351,13 +354,6 @@ class _ThrottledSpinState extends State<_ThrottledSpin>
       final Duration delta = elapsed - last;
       if (delta < _freezeGap) _elapsedTotal += delta;
     }
-
-    final interval = PowerStateService.instance.powerSave.value
-        ? _powerSaveInterval
-        : _paintInterval;
-    final lastPaint = _lastPaintTotal;
-    if (lastPaint != null && _elapsedTotal - lastPaint < interval) return;
-    _lastPaintTotal = _elapsedTotal;
     _value = (_elapsedTotal.inMicroseconds / _spinDuration.inMicroseconds) % 1;
     if (mounted) setState(() {});
   }

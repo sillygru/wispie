@@ -59,7 +59,20 @@ const int _backgroundCacheBytes = 10 * 1024 * 1024; // 10MB
 enum PlaybackMediaMode { audio, video }
 
 class AudioPlayerManager extends WidgetsBindingObserver {
-  final AudioPlayer _player = AudioPlayer();
+  /// Android tops the default buffer up a sliver at a time, keeping storage,
+  /// the loader thread and a buffer event busy twice a second for the whole
+  /// track. A wide gap between the limits loads in bursts and rests between.
+  final AudioPlayer _player = AudioPlayer(
+    audioLoadConfiguration: Platform.isAndroid
+        ? const AudioLoadConfiguration(
+            androidLoadControl: AndroidLoadControl(
+              minBufferDuration: Duration(seconds: 30),
+              maxBufferDuration: Duration(seconds: 120),
+              targetBufferBytes: 32 * 1024 * 1024,
+            ),
+          )
+        : null,
+  );
   final StatsService _statsService;
   final StorageService _storageService;
   final Ref? _ref;
@@ -202,7 +215,8 @@ class AudioPlayerManager extends WidgetsBindingObserver {
   String? _lastFadedFilename;
   Timer? _fadeTimer;
   Timer? _gapTimer;
-  StreamSubscription<Duration>? _positionSubscription;
+  final List<StreamSubscription<Object?>> _fadeWatch = [];
+  Timer? _fadeCheckTimer;
   StreamSubscription<SequenceState?>? _sequenceSubscription;
   final List<StreamSubscription<dynamic>> _trackedSubscriptions = [];
   SettingsState? _cachedSettings;
@@ -836,8 +850,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
         _player.positionDiscontinuityStream.listen(_onPositionDiscontinuity));
 
     // Listen for seek operations to cancel fade out. The fade-related seek
-    // detection lives in _initFadingListeners, which owns the single
-    // positionStream subscription for this player.
+    // detection lives in _checkFade.
 
     _track(_player.sequenceStateStream.listen(_emitSettledSequence));
     _track(settledSequenceStateStream.listen((state) {
@@ -980,17 +993,71 @@ class AudioPlayerManager extends WidgetsBindingObserver {
   /// changes.
   void _syncPositionListener() {
     final needed = _needsPositionListener(_cachedSettings);
-    if (needed == (_positionSubscription != null)) return;
+    if (needed == _fadeWatch.isNotEmpty) {
+      // The window it sleeps towards may have changed.
+      if (needed) _checkFade();
+      return;
+    }
 
     if (needed) {
-      _positionSubscription = _player.positionStream.listen(_onFadePosition);
+      void check(Object? _) => _checkFade();
+      _fadeWatch.addAll([
+        // Playback errors are handled by the manager's main subscription.
+        _player.playbackEventStream
+            .listen(check, onError: (Object _, StackTrace __) {}),
+        _player.playingStream.listen(check),
+        _player.speedStream.listen(check),
+      ]);
     } else {
-      _positionSubscription?.cancel();
-      _positionSubscription = null;
+      _stopFadeWatch();
       // Nothing is left to finish a fade that is already under way, so put the
       // volume back rather than leaving the track quiet forever.
       if (_isFadingOut) _cancelTransitions();
     }
+  }
+
+  void _stopFadeWatch() {
+    _fadeCheckTimer?.cancel();
+    _fadeCheckTimer = null;
+    for (final sub in _fadeWatch) {
+      sub.cancel();
+    }
+    _fadeWatch.clear();
+  }
+
+  /// Runs the fade rules, then sleeps until they can next matter.
+  ///
+  /// They only act near the end of a track, so polling five times a second
+  /// through all of it just kept the CPU awake with the screen off. Seeks,
+  /// pauses and speed changes all arrive as events and check again.
+  void _checkFade() {
+    _fadeCheckTimer?.cancel();
+    _fadeCheckTimer = null;
+    if (_fadeWatch.isEmpty) return;
+
+    final position = _player.position;
+    _onFadePosition(position);
+
+    final settings = _cachedSettings;
+    if (settings == null || _fadeWatch.isEmpty) return;
+    if (!_player.playing && !_isFadingOut) return;
+
+    const poll = Duration(milliseconds: 200);
+    var delay = poll;
+    final total = _player.duration;
+    if (total != null && !_isFadingOut && !_isInGap) {
+      // Covers the fade, the one-second gap trigger and the stalled-tail
+      // check, with a second to spare.
+      final windowMs = max(settings.fadeOutDuration * 1000, 5000) + 1000;
+      final idleMs = ((total - position).inMilliseconds - windowMs) /
+          max(_player.speed, 0.1);
+      if (idleMs > poll.inMilliseconds) {
+        delay = Duration(milliseconds: idleMs.round());
+      }
+    }
+    // Acting on the rules can re-enter through the player's own events.
+    _fadeCheckTimer?.cancel();
+    _fadeCheckTimer = Timer(delay, _checkFade);
   }
 
   Duration _lastTickPosition = Duration.zero;
@@ -1018,8 +1085,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
   void _onFadePosition(Duration position) {
     if (_ref == null) return;
     // Use the cached settings populated by the settingsProvider listener
-    // (set up in _initVolumeMonitoring). positionStream fires many times
-    // per second, so avoid a Riverpod lookup per tick.
+    // (set up in _initVolumeMonitoring) rather than a Riverpod lookup here.
     final settings = _cachedSettings;
     if (settings == null) return;
 
@@ -1405,7 +1471,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
 
     _setVolumeWithSafety(0.0);
 
-    _fadeTimer = Timer.periodic(const Duration(milliseconds: 16), (timer) {
+    _fadeTimer = Timer.periodic(const Duration(milliseconds: 33), (timer) {
       if (_fadeStartTime == null || _fadeDurationMs == null) {
         timer.cancel();
         return;
@@ -1436,7 +1502,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     _fadeDurationMs = duration * 1000;
     _fadeStartTime = DateTime.now();
 
-    _fadeTimer = Timer.periodic(const Duration(milliseconds: 16), (timer) {
+    _fadeTimer = Timer.periodic(const Duration(milliseconds: 33), (timer) {
       if (_fadeStartTime == null || _fadeDurationMs == null) {
         timer.cancel();
         return;
@@ -4169,7 +4235,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
     unawaited(_settledSequenceController.close());
     unawaited(forceFlushCurrentStats());
     _volumeMonitorService?.dispose();
-    _positionSubscription?.cancel();
+    _stopFadeWatch();
     _sequenceSubscription?.cancel();
     for (final sub in _trackedSubscriptions) {
       sub.cancel();

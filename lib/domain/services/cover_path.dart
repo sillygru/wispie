@@ -16,12 +16,17 @@ class CoverPath {
   static final Map<String, String?> _sharperCache = {};
   static final Map<String, String?> _renditionCache = {};
   static final Map<String, String> _normalizeCache = {};
+  static final Map<String, bool> _localCache = {};
 
   /// True when [value] names local artwork: a plain path, a Windows path, a
   /// `file://` URI or a `content://` MediaStore URI.
   static bool isLocal(String? value) {
     if (value == null) return false;
-    return WispieCore.coverPath(value, wanted: 0, mode: 3) == '1';
+    final hit = _localCache[value];
+    if (hit != null) return hit;
+    if (_localCache.length >= _cacheLimit) _localCache.clear();
+    return _localCache[value] =
+        WispieCore.coverPath(value, wanted: 0, mode: 3) == '1';
   }
 
   /// Strips a `file://` scheme so the result can be handed to `File`.

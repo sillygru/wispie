@@ -7,6 +7,7 @@ import '../../providers/settings_provider.dart';
 import '../widgets/basic_progress_bar.dart';
 import '../widgets/reactive_waveform_progress_bar.dart';
 import '../widgets/waveform_progress_bar.dart';
+import '../../services/ui_position_source.dart';
 
 /// Seek bar shared by both player shells.
 ///
@@ -49,7 +50,7 @@ class TrackProgressBar extends ConsumerWidget {
         youtubeId: streamed ? youtubeId : null,
         progress: player.position,
         total: total,
-        positionStream: player.positionStream,
+        positionStream: player.uiPositionStream,
         onSeek: player.seek,
       );
     }
@@ -60,7 +61,7 @@ class TrackProgressBar extends ConsumerWidget {
       youtubeId: streamed ? youtubeId : null,
       progress: player.position,
       total: total,
-      positionStream: player.positionStream,
+      positionStream: player.uiPositionStream,
       onSeek: player.seek,
     );
   }

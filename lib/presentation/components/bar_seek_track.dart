@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../../l10n/l10n.dart';
+import '../../services/ui_position_source.dart';
 
 /// The bottom bar's progress hairline. Passive by default; with [interactive]
 /// set it seeks — press to jump there, drag to scrub.
@@ -63,7 +64,7 @@ class _BarSeekTrackState extends State<BarSeekTrack> {
   void _listen() {
     _sub?.cancel();
     _sub = widget.live
-        ? widget.player.positionStream.listen((p) {
+        ? widget.player.uiPositionStream.listen((p) {
             final double next = _fractionOf(p);
             if (next != _played) setState(() => _played = next);
           })

@@ -60,6 +60,14 @@ class PlayerTrackRow extends ConsumerWidget {
     final coverFit = coverFitFor(
       ref.watch(settingsProvider.select((s) => s.coverSizingMode)),
     );
+    // Dimmed through the ink: an Opacity around the row is an offscreen pass
+    // per row on every frame of a scroll.
+    final double dim = isPlayed ? PlayerTokens.aPlayed : 1;
+    TextStyle dimmed(TextStyle style) => dim == 1
+        ? style
+        : style.copyWith(
+            color: style.color?.withValues(alpha: style.color!.a * dim),
+          );
     final row = Container(
       height: PlayerTokens.rowHeight,
       padding: const EdgeInsets.symmetric(horizontal: PlayerTokens.s4),
@@ -73,7 +81,7 @@ class PlayerTrackRow extends ConsumerWidget {
           : null,
       child: Row(
         children: [
-          _buildArtwork(coverFit),
+          Opacity(opacity: dim, child: _buildArtwork(coverFit)),
           const SizedBox(width: PlayerTokens.s3),
           Expanded(
             child: Column(
@@ -84,16 +92,16 @@ class PlayerTrackRow extends ConsumerWidget {
                   song.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: PlayerTokens.trackTitle(context).copyWith(
+                  style: dimmed(PlayerTokens.trackTitle(context).copyWith(
                     color: isCurrent ? accent : Colors.white,
-                  ),
+                  )),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   song.artist,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: PlayerTokens.trackSubtitle(context),
+                  style: dimmed(PlayerTokens.trackSubtitle(context)),
                 ),
               ],
             ),
@@ -102,18 +110,18 @@ class PlayerTrackRow extends ConsumerWidget {
             const SizedBox(width: PlayerTokens.s2),
             Text(
               DurationFormatter.format(song.duration),
-              style: PlayerTokens.meta(context),
+              style: dimmed(PlayerTokens.meta(context)),
             ),
           ],
           if (trailing != null) ...[
             const SizedBox(width: PlayerTokens.s1),
-            trailing!,
+            Opacity(opacity: dim, child: trailing!),
           ],
         ],
       ),
     );
 
-    final tappable = Material(
+    return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
@@ -122,9 +130,6 @@ class PlayerTrackRow extends ConsumerWidget {
         child: row,
       ),
     );
-
-    if (!isPlayed) return tappable;
-    return Opacity(opacity: PlayerTokens.aPlayed, child: tappable);
   }
 
   Widget _buildArtwork(BoxFit coverFit) {
