@@ -224,7 +224,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force build/windows/desktop-x64 | Out-Null
           Copy-Item rust/target/release/wispie_desktop.exe build/windows/desktop-x64/wispie.exe
-          & ./build/windows/desktop-x64/wispie.exe --check-library
+          # PowerShell only waits for a GUI app when its output is piped.
+          & ./build/windows/desktop-x64/wispie.exe --check-library 2>&1 | Out-Host
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Compress-Archive -Path build/windows/desktop-x64/wispie.exe `
             -DestinationPath wispie-windows-x64-portable.zip -Force

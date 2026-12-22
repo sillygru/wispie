@@ -1,3 +1,6 @@
+// Release builds are GUI apps, so Windows opens no console whose closing would kill the player.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod app_icon;
 mod artwork;
 mod audio;
@@ -1859,14 +1862,31 @@ fn check_library() -> Result<(), String> {
     Ok(())
 }
 
+/// Shows command-line output in the calling terminal, which GUI apps do not join by themselves.
+#[cfg(windows)]
+fn attach_terminal() {
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn AttachConsole(process_id: u32) -> i32;
+    }
+    const ATTACH_PARENT_PROCESS: u32 = u32::MAX;
+    // SAFETY: takes no pointers, and failing only means there is no terminal to join.
+    unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
+}
+
+#[cfg(not(windows))]
+fn attach_terminal() {}
+
 fn main() {
     let mut args = std::env::args_os().skip(1);
     let folder = match args.next().as_deref().and_then(|arg| arg.to_str()) {
         Some("--version") => {
+            attach_terminal();
             println!("{} {}", labels::APP_NAME, labels::APP_VERSION);
             return;
         }
         Some("--check-library") => {
+            attach_terminal();
             if let Err(error) = check_library() {
                 eprintln!("{} {error}", labels::LIBRARY_ERROR);
                 std::process::exit(1);
