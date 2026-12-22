@@ -83,8 +83,12 @@ icons! {
     RepeatOne => "icons/repeat-one.svg",
     Timer => "icons/timer.svg",
     Edit => "icons/edit.svg",
-    History => "icons/history.svg";
-    // Paths gpui-component loads by name: the dropdown caret and the dialog close.
+    History => "icons/history.svg",
+    Merge => "icons/merge.svg",
+    Info => "icons/info.svg",
+    Star => "icons/star.svg",
+    StarFilled => "icons/star-filled.svg",
+    Close => "icons/close.svg";
+    // The dropdown caret, which gpui-component loads by name, as it does the close icon.
     "icons/chevron-down.svg",
-    "icons/close.svg",
 }

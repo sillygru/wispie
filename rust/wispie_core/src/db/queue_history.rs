@@ -22,7 +22,7 @@ pub struct LocalMoment {
 }
 
 impl LocalMoment {
-    fn new(seconds: f64) -> Option<Self> {
+    pub(super) fn new(seconds: f64) -> Option<Self> {
         let at = Local
             .timestamp_millis_opt((seconds * 1000.0).round() as i64)
             .earliest()?;

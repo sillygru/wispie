@@ -801,7 +801,7 @@
   "@desktopSettingsLayoutSummary": {
     "description": "Desktop settings category subtitle for sidebar and Home visibility."
   },
-  "desktopSettingsLibrarySummary": "Folders and song order",
+  "desktopSettingsLibrarySummary": "Folders, song order and what to leave out",
   "@desktopSettingsLibrarySummary": {
     "description": "Desktop settings category subtitle for the library."
   },
@@ -1015,6 +1015,176 @@
   "desktopRemoveFromPlaylist": "Remove from playlist",
   "@desktopRemoveFromPlaylist": {
     "description": "Desktop song menu item that takes the song out of the open playlist."
+  },
+  "desktopSelect": "Select",
+  "@desktopSelect": {
+    "description": "Desktop song menu item that starts selecting songs, beginning with this one."
+  },
+  "desktopSelectedCount": "{count} selected",
+  "@desktopSelectedCount": {
+    "description": "How many songs are selected in a desktop song list.",
+    "placeholders": { "count": { "type": "String" } }
+  },
+  "desktopClearSelection": "Clear selection",
+  "@desktopClearSelection": {
+    "description": "Tooltip of the button that ends selecting songs in a desktop song list."
+  },
+  "desktopActions": "Actions",
+  "@desktopActions": {
+    "description": "Button that opens the menu of actions for the selected songs on desktop."
+  },
+  "desktopPlaySelected": "Play selected",
+  "@desktopPlaySelected": {
+    "description": "Tooltip of the button that plays the songs selected in a desktop song list."
+  },
+  "desktopHideTracksWarning": "Hide {count} tracks from the library? The files stay on this device.",
+  "@desktopHideTracksWarning": {
+    "description": "Desktop confirmation before hiding the selected songs from the library.",
+    "placeholders": { "count": { "type": "String" } }
+  },
+  "desktopDeleteTracksWarning": "Permanently delete {count} tracks from this device? This cannot be undone.",
+  "@desktopDeleteTracksWarning": {
+    "description": "Desktop confirmation before deleting the files of the selected songs.",
+    "placeholders": { "count": { "type": "String" } }
+  },
+  "desktopDeleteTracksError": "Some tracks could not be deleted.",
+  "@desktopDeleteTracksError": {
+    "description": "Prefix of the error shown when deleting several files on desktop fails part way; details follow."
+  },
+  "desktopMergeVersions": "Merge versions",
+  "@desktopMergeVersions": {
+    "description": "Desktop action that groups the selected songs as versions of one song."
+  },
+  "desktopVersions": "Versions",
+  "@desktopVersions": {
+    "description": "Desktop song menu submenu listing the other versions a song is merged with."
+  },
+  "desktopPreferredVersion": "Shuffle prefers",
+  "@desktopPreferredVersion": {
+    "description": "Heading in the desktop versions submenu, above the versions; the checked one is the one shuffle always picks."
+  },
+  "desktopUnmerge": "Unmerge this track",
+  "@desktopUnmerge": {
+    "description": "Desktop action that takes one song out of its merged group."
+  },
+  "desktopUnmergeAll": "Unmerge all",
+  "@desktopUnmergeAll": {
+    "description": "Desktop action that breaks up a merged group."
+  },
+  "desktopMergeError": "Could not update merged tracks.",
+  "@desktopMergeError": {
+    "description": "Prefix of the error shown when merging or unmerging songs fails on desktop; details follow."
+  },
+  "desktopMergedTracks": "Merged tracks",
+  "@desktopMergedTracks": {
+    "description": "Desktop sidebar item and page title for songs grouped as versions of one another."
+  },
+  "desktopMergedTracksDescription": "Versions of a song share one place in shuffle. Favorites and plays stay separate.",
+  "@desktopMergedTracksDescription": {
+    "description": "Explanation under the title of the desktop merged tracks page."
+  },
+  "desktopMergedGroups": "Merged",
+  "@desktopMergedGroups": {
+    "description": "Heading over the existing groups on the desktop merged tracks page."
+  },
+  "desktopMergeSuggestions": "Suggestions",
+  "@desktopMergeSuggestions": {
+    "description": "Heading over groups of songs that look like versions of one another on the desktop merged tracks page."
+  },
+  "desktopMergesEmpty": "No versions to show. Select tracks in any list to merge them.",
+  "@desktopMergesEmpty": {
+    "description": "Empty state of the desktop merged tracks page."
+  },
+  "desktopMergesLoading": "Looking for versions…",
+  "@desktopMergesLoading": {
+    "description": "Shown on the desktop merged tracks page while the library is searched for versions of the same song."
+  },
+  "desktopMerge": "Merge",
+  "@desktopMerge": {
+    "description": "Button that merges one suggested group of songs on desktop."
+  },
+  "desktopMergeAll": "Merge all",
+  "@desktopMergeAll": {
+    "description": "Button that merges every suggested group of songs on desktop."
+  },
+  "desktopMergeAllWarning": "Merge all {count} suggestions? You can unmerge any of them later.",
+  "@desktopMergeAllWarning": {
+    "description": "Desktop confirmation before merging every suggested group.",
+    "placeholders": { "count": { "type": "String" } }
+  },
+  "desktopPreferVersion": "Prefer in shuffle",
+  "@desktopPreferVersion": {
+    "description": "Tooltip of the star that makes shuffle always pick this version of a merged song on desktop."
+  },
+  "desktopStopPreferringVersion": "Stop preferring",
+  "@desktopStopPreferringVersion": {
+    "description": "Tooltip of the filled star that lets shuffle pick any version of a merged song again on desktop."
+  },
+  "desktopMissingTrack": "Not in this library",
+  "@desktopMissingTrack": {
+    "description": "Shown in place of the artist when a merged song's file is not in the desktop library."
+  },
+  "desktopSongInfo": "Song info",
+  "@desktopSongInfo": {
+    "description": "Desktop song menu item and dialog title for a song's file details and listening stats."
+  },
+  "desktopSongInfoError": "Could not read all of this track's details.",
+  "@desktopSongInfoError": {
+    "description": "Prefix of the error in the desktop song info dialog; details follow."
+  },
+  "desktopInfoPath": "Location",
+  "@desktopInfoPath": {
+    "description": "Label of the file path in the desktop song info dialog."
+  },
+  "desktopInfoLength": "Length",
+  "@desktopInfoLength": {
+    "description": "Label of the song's duration in the desktop song info dialog."
+  },
+  "desktopInfoSize": "Size",
+  "@desktopInfoSize": {
+    "description": "Label of the file size in the desktop song info dialog."
+  },
+  "desktopSampleRate": "{rate} kHz",
+  "@desktopSampleRate": {
+    "description": "Audio sample rate in the desktop song info dialog.",
+    "placeholders": { "rate": { "type": "String" } }
+  },
+  "desktopBitrate": "{rate} kbps",
+  "@desktopBitrate": {
+    "description": "Audio bitrate in the desktop song info dialog.",
+    "placeholders": { "rate": { "type": "String" } }
+  },
+  "desktopLibraryFilters": "Filters",
+  "@desktopLibraryFilters": {
+    "description": "Heading of the desktop settings that keep some files out of the library."
+  },
+  "desktopIncludeVideos": "Include videos",
+  "@desktopIncludeVideos": {
+    "description": "Desktop setting that lists video files in the library."
+  },
+  "desktopIncludeVideosDescription": "List video files alongside your music. Only their sound plays.",
+  "@desktopIncludeVideosDescription": {
+    "description": "Explanation of the desktop setting that lists video files."
+  },
+  "desktopMinFileSize": "Smallest file",
+  "@desktopMinFileSize": {
+    "description": "Desktop setting for the smallest file listed in the library."
+  },
+  "desktopMinFileSizeDescription": "Leave out files smaller than this.",
+  "@desktopMinFileSizeDescription": {
+    "description": "Explanation of the desktop setting for the smallest file listed."
+  },
+  "desktopMinDuration": "Shortest track",
+  "@desktopMinDuration": {
+    "description": "Desktop setting for the shortest song listed in the library."
+  },
+  "desktopMinDurationDescription": "Leave out tracks shorter than this.",
+  "@desktopMinDurationDescription": {
+    "description": "Explanation of the desktop setting for the shortest song listed."
+  },
+  "desktopNoLimit": "No limit",
+  "@desktopNoLimit": {
+    "description": "Value of a desktop library filter that leaves nothing out."
   },
   "settingsLanguageTitle": "Language",
   "@settingsLanguageTitle": {

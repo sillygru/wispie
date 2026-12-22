@@ -8,7 +8,12 @@ use gpui::{
     Pixels, Point, SharedString, Window, anchored, deferred, div, prelude::*, px, rgb,
 };
 
-use super::{CAPTION_SIZE, Desktop, Glyph, MENU_RADIUS, color};
+use gpui_component::{
+    Disableable,
+    button::{Button, ButtonCustomVariant, ButtonRounded, ButtonVariants},
+};
+
+use super::{CAPTION_SIZE, Desktop, Glyph, MENU_RADIUS, PILL_HEIGHT, color, glyph};
 use crate::theme::motion;
 
 const ROW_HEIGHT: f32 = 32.0;
@@ -253,6 +258,60 @@ pub(crate) fn dropdown(
             )
             .into_any_element(),
     )
+}
+
+/// A pill that opens a dropdown of `entries`, showing `label` as the current choice.
+pub(crate) struct DropdownButton {
+    pub id: &'static str,
+    pub icon: Option<Glyph>,
+    pub label: SharedString,
+    pub tooltip: Option<&'static str>,
+    pub width: f32,
+    pub disabled: bool,
+}
+
+impl DropdownButton {
+    pub fn render(
+        self,
+        app: &Desktop,
+        entries: impl Fn(&Desktop) -> Vec<Entry> + 'static,
+        cx: &Context<Desktop>,
+    ) -> gpui::Div {
+        let Self { id, width, .. } = self;
+        let open = app.menu_open_at(id);
+        let style = ButtonCustomVariant::new(cx)
+            .color(
+                rgb(if open {
+                    color::raised()
+                } else {
+                    color::surface()
+                })
+                .into(),
+            )
+            .foreground(rgb(color::TEXT).into())
+            .hover(rgb(color::raised()).into())
+            .active(rgb(color::raised()).into());
+        let button = Button::new(id)
+            .custom(style)
+            .rounded(ButtonRounded::Size(px(PILL_HEIGHT)))
+            .when_some(self.icon, |button, icon| button.icon(glyph(icon)))
+            .label(self.label)
+            .when_some(self.tooltip.filter(|_| !open), |button, tooltip| {
+                button.tooltip(tooltip)
+            })
+            .dropdown_caret(true)
+            .disabled(self.disabled)
+            .on_click(cx.listener(move |app, _, _, cx| {
+                if !app.close_menu(cx) {
+                    app.open_menu(Host::Anchor(id), width, entries(app), cx);
+                }
+            }));
+        div()
+            .relative()
+            .flex_none()
+            .child(button)
+            .children(dropdown(app, id, cx))
+    }
 }
 
 /// Like `dropdown`, but opening upwards, for controls along the window's lower edge.

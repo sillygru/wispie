@@ -5,7 +5,7 @@ use std::{
 };
 
 use serde_json::{Map, Value, json};
-use wispie_core::{SmartShuffleSettings, TrackOrder};
+use wispie_core::{LibraryFilter, SmartShuffleSettings, TrackOrder};
 
 pub const APP_ID: &str = "com.sillygru.wispie";
 const MUSIC_FOLDERS: &str = "flutter.music_folders_list";
@@ -31,6 +31,9 @@ const PLAY_FADE: &str = "flutter.play_fade_duration";
 const PAUSE_FADE: &str = "flutter.pause_fade_duration";
 const PAUSE_ON_MUTE: &str = "flutter.auto_pause_on_volume_zero";
 const RESUME_ON_UNMUTE: &str = "flutter.auto_resume_on_volume_restore";
+const INCLUDE_VIDEOS: &str = "flutter.include_videos";
+const MIN_FILE_SIZE: &str = "flutter.minimum_file_size_bytes";
+const MIN_DURATION: &str = "flutter.minimum_track_duration_ms";
 
 #[cfg(target_os = "macos")]
 const KEYS: &[&str] = &[
@@ -57,6 +60,9 @@ const KEYS: &[&str] = &[
     PAUSE_FADE,
     PAUSE_ON_MUTE,
     RESUME_ON_UNMUTE,
+    INCLUDE_VIDEOS,
+    MIN_FILE_SIZE,
+    MIN_DURATION,
 ];
 
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
@@ -217,16 +223,50 @@ impl Settings {
             ]
         };
         Self::update(|settings| {
-            // The Flutter app has defaults of its own, so untouched settings stay unwritten.
-            values(transitions)
-                .into_iter()
-                .zip(values(Transitions::default()))
-                .filter(|((key, value), (_, default))| {
-                    settings.0.contains_key(*key) || value != default
-                })
-                .map(|((key, value), _)| (key.to_owned(), value))
-                .collect()
+            settings.changed(values(transitions), values(Transitions::default()))
         })
+    }
+
+    /// Shared with the Flutter app, whose scanner applies the same limits.
+    pub fn library_filter(&self) -> LibraryFilter {
+        let default = LibraryFilter::default();
+        let limit = |key: &str| self.0.get(key).and_then(Value::as_f64);
+        LibraryFilter {
+            include_videos: self
+                .0
+                .get(INCLUDE_VIDEOS)
+                .and_then(Value::as_bool)
+                .unwrap_or(default.include_videos),
+            min_file_size: limit(MIN_FILE_SIZE).map_or(default.min_file_size, |size| size as u64),
+            min_duration_ms: limit(MIN_DURATION).map_or(default.min_duration_ms, |ms| ms as i64),
+        }
+    }
+
+    pub fn save_library_filter(filter: LibraryFilter) -> Result<(), String> {
+        // Flutter reads the limits back as integers, so they must be written as integers.
+        let values = |filter: LibraryFilter| {
+            [
+                (INCLUDE_VIDEOS, json!(filter.include_videos)),
+                (MIN_FILE_SIZE, json!(filter.min_file_size)),
+                (MIN_DURATION, json!(filter.min_duration_ms)),
+            ]
+        };
+        Self::update(|settings| settings.changed(values(filter), values(LibraryFilter::default())))
+    }
+
+    /// The values worth writing. The Flutter app has defaults of its own, so settings nobody
+    /// touched stay unwritten.
+    fn changed<const N: usize>(
+        &self,
+        values: [(&str, Value); N],
+        defaults: [(&str, Value); N],
+    ) -> Map<String, Value> {
+        values
+            .into_iter()
+            .zip(defaults)
+            .filter(|((key, value), (_, default))| self.0.contains_key(*key) || value != default)
+            .map(|((key, value), _)| (key.to_owned(), value))
+            .collect()
     }
 
     pub fn ensure_device_id(&self) -> Result<String, String> {
@@ -579,7 +619,10 @@ mod platform {
                         CFPreferencesSetAppValue(&key, Some(CFBoolean::new(value)), &domain)
                     }
                     Value::Number(value) => {
-                        let number = CFNumber::new_f64(value.as_f64().expect("settings number"));
+                        let number = match value.as_i64() {
+                            Some(value) => CFNumber::new_i64(value),
+                            None => CFNumber::new_f64(value.as_f64().expect("settings number")),
+                        };
                         CFPreferencesSetAppValue(&key, Some(&number), &domain);
                     }
                     Value::String(value) => {

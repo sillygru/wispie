@@ -54,7 +54,7 @@ pub fn browse_audio_folder_excluding(
     excluded_folders: &[String],
 ) -> Result<Vec<LibraryTrack>, String> {
     let mut tracks =
-        browse_audio_folder_with_directories(root, excluded_folders, |_| {}, |_| false)?;
+        browse_audio_folder_with_directories(root, excluded_folders, false, |_| {}, |_| false)?;
     // The shared library identifies tracks by filename.
     let mut seen = std::collections::HashSet::new();
     tracks.retain(|track| seen.insert(track.filename.clone()));
@@ -66,6 +66,7 @@ pub fn browse_audio_folder_excluding(
 pub fn browse_audio_folder_with_directories(
     root: &Path,
     excluded_folders: &[String],
+    include_videos: bool,
     visit_directory: impl FnMut(&Path),
     known: impl Fn(&Path) -> bool,
 ) -> Result<Vec<LibraryTrack>, String> {
@@ -75,6 +76,7 @@ pub fn browse_audio_folder_with_directories(
         ScanRequest {
             roots: vec![root.to_str().ok_or("invalid music folder path")?.into()],
             excluded_folders: excluded_folders.to_vec(),
+            include_videos,
             ..Default::default()
         },
         visit_directory,

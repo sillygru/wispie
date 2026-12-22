@@ -4,9 +4,11 @@ mod home;
 mod lyrics_search;
 mod lyrics_stage;
 mod menu;
+mod merges_page;
 mod player_panel;
 mod playlist_menu;
 mod settings_page;
+mod song_info;
 mod song_menu;
 mod stats_page;
 mod tracks_page;
@@ -16,7 +18,7 @@ use std::{path::Path, sync::Arc, time::Duration};
 
 use super::{
     CloseLyrics, CycleRepeat, Desktop, FocusSearch, NextTrack, OpenFolder, OpenSettings, Page,
-    PreviousTrack, Refresh, TogglePlayback, labels,
+    PreviousTrack, Refresh, SelectAll, TogglePlayback, labels,
 };
 use crate::{
     app_icon,
@@ -192,6 +194,7 @@ pub fn render(
             Page::Settings => settings_page::render(app, layout, window, cx).into_any_element(),
             Page::Stats => stats_page::cached(app, layout, cx),
             Page::History => history_page::render(app, cx),
+            Page::Merged => merges_page::render(app, cx),
             Page::Home => home::render(app, layout, window, cx),
             Page::Albums => collections::albums(app, layout, cx),
             Page::Artists => collections::artists(app, layout, cx),
@@ -249,7 +252,10 @@ pub fn render(
         }))
         .on_action(cx.listener(|app, _: &CycleRepeat, _, cx| app.cycle_repeat(cx)))
         .on_action(cx.listener(|app, _: &FocusSearch, window, cx| {
-            if matches!(app.page, Page::Settings | Page::Stats | Page::History) {
+            if matches!(
+                app.page,
+                Page::Settings | Page::Stats | Page::History | Page::Merged
+            ) {
                 app.navigate(Page::Library, window, cx);
             }
             app.search.focus_handle(cx).focus(window);
@@ -267,8 +273,11 @@ pub fn render(
             }
             if app.lyrics_open {
                 app.toggle_lyrics(window, cx);
+                return;
             }
+            app.clear_selection(cx);
         }))
+        .on_action(cx.listener(|app, _: &SelectAll, _, cx| app.select_all(cx)))
         .size_full()
         .bg(rgb(color::frame()))
         .text_color(rgb(color::TEXT))
@@ -326,7 +335,10 @@ fn top_bar(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                 }),
         )
         .when(
-            !matches!(app.page, Page::Settings | Page::Stats | Page::History),
+            !matches!(
+                app.page,
+                Page::Settings | Page::Stats | Page::History | Page::Merged
+            ),
             |bar| {
                 bar.child(
                     div()
@@ -591,6 +603,7 @@ fn sidebar_navigation(
         .child(nav(app, Page::Albums, labels::ALBUMS, None, cx))
         .child(nav(app, Page::Artists, labels::ARTISTS, None, cx))
         .child(nav(app, Page::Favorites, labels::FAVORITES, None, cx))
+        .child(nav(app, Page::Merged, labels::MERGED_TRACKS, None, cx))
         .when(app.folder.is_some() || app.page == Page::Folder, |list| {
             list.child(nav(app, Page::Folder, labels::FOLDER, None, cx))
         })
@@ -862,6 +875,7 @@ fn nav(
         Page::Settings => ("settings".into(), Glyph::Settings),
         Page::Stats => ("stats".into(), Glyph::Stats),
         Page::History => ("history".into(), Glyph::History),
+        Page::Merged => ("merged".into(), Glyph::Merge),
     };
     let icon = match cover {
         Some(cover) => NavIcon::Cover(cover),
@@ -909,11 +923,21 @@ impl Desktop {
             .map_or(0, |(_, presses)| *presses);
         self.favorite_pop = Some((filename.clone(), presses + 1));
         if mark_less && self.saved.suggest_less.contains(&filename) {
-            self.update_song_list(wispie_core::LibraryList::SuggestLess, filename, false, cx);
+            self.update_song_list(
+                wispie_core::LibraryList::SuggestLess,
+                vec![filename],
+                false,
+                cx,
+            );
             return;
         }
         let favorite = self.saved.favorites.contains(&filename);
-        self.update_song_list(wispie_core::LibraryList::Favorites, filename, !favorite, cx);
+        self.update_song_list(
+            wispie_core::LibraryList::Favorites,
+            vec![filename],
+            !favorite,
+            cx,
+        );
     }
 }
 
@@ -1219,6 +1243,20 @@ pub(crate) fn album_count(count: usize) -> String {
 pub(crate) fn minutes(total_ms: i64) -> String {
     let minutes = (total_ms.max(0) + 30_000) / 60_000;
     labels::MINUTES.replace("{count}", &minutes.to_string())
+}
+
+/// Kilobytes and up, with a decimal only where it says something.
+pub(crate) fn file_size(bytes: u64) -> String {
+    let kb = bytes as f64 / 1024.0;
+    let (value, label) = if kb < 1024.0 {
+        (kb, labels::SIZE_KB)
+    } else if kb < 1024.0 * 1024.0 {
+        (kb / 1024.0, labels::SIZE_MB)
+    } else {
+        (kb / (1024.0 * 1024.0), labels::SIZE_GB)
+    };
+    let digits = usize::from(value < 100.0 && value.fract() >= 0.05);
+    label.replace("{value}", &format!("{value:.digits$}"))
 }
 
 /// "a · b · c", skipping blanks.

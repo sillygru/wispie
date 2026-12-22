@@ -6,6 +6,8 @@ use serde_json::{json, Value};
 use std::collections::{HashMap, HashSet};
 use std::sync::OnceLock;
 
+use crate::LibraryTrack;
+
 #[derive(Deserialize, Default)]
 #[serde(default)]
 struct Request {
@@ -21,14 +23,53 @@ struct Song {
     artist: String,
     filename: String,
 }
-struct Candidate {
-    title: String,
-    indices: Vec<usize>,
+
+/// Songs that look like versions of one another but are not merged yet.
+#[derive(Clone, Debug)]
+pub struct MergeSuggestion {
+    pub title: String,
+    /// Positions in the tracks that were searched.
+    pub indices: Vec<usize>,
 }
 
 pub fn run(payload: Value) -> Result<Value, String> {
     let request: Request =
         serde_json::from_value(payload).map_err(|e| format!("merge candidates: {e}"))?;
+    let candidates = find(&request);
+    Ok(
+        json!({ "groups": candidates.into_iter().map(|candidate| json!({
+        "title": candidate.title,
+        "indices": candidate.indices,
+    })).collect::<Vec<_>>() }),
+    )
+}
+
+/// `merged` maps filenames to the group they are already in.
+pub fn suggest_merges(
+    tracks: &[LibraryTrack],
+    merged: &HashMap<String, String>,
+) -> Vec<MergeSuggestion> {
+    let mut existing_groups = HashMap::<String, Vec<String>>::new();
+    for (filename, group) in merged {
+        existing_groups
+            .entry(group.clone())
+            .or_default()
+            .push(filename.clone());
+    }
+    find(&Request {
+        songs: tracks
+            .iter()
+            .map(|track| Song {
+                title: track.title.clone(),
+                artist: track.artist.clone(),
+                filename: track.filename.clone(),
+            })
+            .collect(),
+        existing_groups,
+    })
+}
+
+fn find(request: &Request) -> Vec<MergeSuggestion> {
     let mut memberships: HashMap<&str, HashSet<usize>> = HashMap::new();
     for (group_id, filenames) in request.existing_groups.values().enumerate() {
         for filename in filenames {
@@ -78,15 +119,10 @@ pub fn run(payload: Value) -> Result<Value, String> {
         let title = display_titles
             .remove(&key)
             .unwrap_or_else(|| request.songs[indices[0]].title.clone());
-        candidates.push(Candidate { title, indices });
+        candidates.push(MergeSuggestion { title, indices });
     }
     candidates.sort_by_key(|candidate| candidate.title.to_lowercase());
-    Ok(
-        json!({ "groups": candidates.into_iter().map(|candidate| json!({
-        "title": candidate.title,
-        "indices": candidate.indices,
-    })).collect::<Vec<_>>() }),
-    )
+    candidates
 }
 
 fn clean_title(title: &str) -> String {

@@ -15,6 +15,7 @@ pub(crate) mod files;
 mod identity;
 mod insights;
 mod maintenance;
+mod merges;
 mod mixes;
 pub(crate) mod playback;
 mod queue_history;
@@ -22,11 +23,14 @@ mod restore;
 pub(crate) mod search_index;
 mod smart_queue;
 mod song_files;
+mod song_report;
 mod sync_store;
 mod track_sort;
+pub use merges::MergeGroup;
 pub use mixes::{MixLabel, MixOutcome, MixRequest};
 pub use queue_history::{LocalMoment, PastListen, QueueSnapshot};
 pub use smart_queue::SmartShuffleSettings;
+pub use song_report::SongReport;
 pub use sync_store::SyncApplyResult;
 pub use track_sort::TrackOrder;
 
@@ -870,14 +874,10 @@ impl Library {
         list_filenames(&self.data, list)
     }
 
-    pub fn set_favorite(&mut self, filename: &str, favorite: bool) -> Result<(), String> {
-        self.set_list_item(LibraryList::Favorites, filename, favorite)
-    }
-
-    pub fn set_list_item(
+    pub fn set_list_items(
         &mut self,
         list: LibraryList,
-        filename: &str,
+        filenames: &[String],
         present: bool,
     ) -> Result<(), String> {
         let transaction = self
@@ -885,31 +885,33 @@ impl Library {
             .transaction_with_behavior(TransactionBehavior::Immediate)
             .map_err(|error| error.to_string())?;
         let (table, _, entity) = list.fields();
-        let last: i64 = transaction
-            .query_row(
-                &format!(
-                    "SELECT MAX(
+        for filename in filenames {
+            let last: i64 = transaction
+                .query_row(
+                    &format!(
+                        "SELECT MAX(
                     COALESCE((SELECT hlc FROM {table} WHERE filename = ?1), 0),
                     COALESCE((SELECT hlc FROM sync_tombstone WHERE entity = ?2 AND key = ?1), 0)
                 )"
-                ),
-                rusqlite::params![filename, entity],
-                |row| row.get(0),
-            )
-            .map_err(|error| error.to_string())?;
-        crate::hlc::observe(last);
-        write_user_list_item(
-            &transaction,
-            list,
-            filename,
-            present,
-            crate::hlc::now(),
-            local_timestamp(),
-        )?;
+                    ),
+                    rusqlite::params![filename, entity],
+                    |row| row.get(0),
+                )
+                .map_err(|error| error.to_string())?;
+            crate::hlc::observe(last);
+            write_user_list_item(
+                &transaction,
+                list,
+                filename,
+                present,
+                crate::hlc::now(),
+                local_timestamp(),
+            )?;
+        }
         transaction.commit().map_err(|error| error.to_string())
     }
 
-    pub fn create_playlist(&mut self, name: &str, filename: &str) -> Result<(), String> {
+    pub fn create_playlist(&mut self, name: &str, filenames: &[String]) -> Result<(), String> {
         let name = name.trim();
         if name.is_empty() {
             return Err("playlist name is empty".into());
@@ -923,20 +925,23 @@ impl Library {
                 is_recommendation: 0,
                 created_at: now,
                 updated_at: now,
-                songs: vec![LibraryPlaylistSong {
-                    song_filename: filename.to_owned(),
-                    added_at: now,
-                }],
+                songs: filenames
+                    .iter()
+                    .map(|filename| LibraryPlaylistSong {
+                        song_filename: filename.clone(),
+                        added_at: now,
+                    })
+                    .collect(),
             },
             crate::hlc::now(),
         )
     }
 
-    pub fn add_to_playlist(&mut self, id: &str, filename: &str) -> Result<(), String> {
+    pub fn add_to_playlist(&mut self, id: &str, filenames: &[String]) -> Result<(), String> {
         playlist_add_songs(
             &json!({
                 "playlistId": id,
-                "filenames": [filename],
+                "filenames": filenames,
                 "now": local_timestamp(),
                 "hlc": crate::hlc::now(),
             }),
@@ -971,11 +976,11 @@ impl Library {
         .map(|_| ())
     }
 
-    pub fn remove_from_playlist(&mut self, id: &str, filename: &str) -> Result<(), String> {
+    pub fn remove_from_playlist(&mut self, id: &str, filenames: &[String]) -> Result<(), String> {
         playlist_remove_songs(
             &json!({
                 "playlistId": id,
-                "filenames": [filename],
+                "filenames": filenames,
                 "now": local_timestamp(),
                 "hlc": crate::hlc::now(),
             }),
@@ -989,18 +994,6 @@ impl Library {
             song_files::delete(db, filename)?;
             std::fs::remove_file(path).map_err(|error| format!("{}: {error}", path.display()))
         })
-    }
-
-    pub fn merged_memberships(&self) -> Result<HashMap<String, String>, String> {
-        let mut statement = self
-            .data
-            .prepare("SELECT filename, group_id FROM merged_song WHERE group_id IS NOT NULL")
-            .map_err(|error| error.to_string())?;
-        let rows = statement
-            .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
-            .map_err(|error| error.to_string())?;
-        rows.collect::<Result<_, _>>()
-            .map_err(|error| error.to_string())
     }
 
     pub fn reconcile_song_identity(

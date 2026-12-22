@@ -178,6 +178,30 @@ pub(crate) fn read_extra_tags(path: &Path) -> Result<ExtraTags, String> {
     })
 }
 
+/// Sample rate in hertz and bitrate in kilobits per second, where the file states them.
+pub(crate) fn audio_rates(path: &Path) -> (Option<u32>, Option<u32>) {
+    let read = || {
+        Probe::open(path)
+            .ok()?
+            .options(ParseOptions::new().read_cover_art(false).read_tags(false))
+            .read()
+            .ok()
+    };
+    let Some(file) = read() else {
+        return (None, None);
+    };
+    let properties = file.properties();
+    let known = |value: Option<u32>| value.filter(|value| *value > 0);
+    (
+        known(properties.sample_rate()),
+        known(
+            properties
+                .audio_bitrate()
+                .or_else(|| properties.overall_bitrate()),
+        ),
+    )
+}
+
 fn read_position(number: Option<&str>, total: Option<&str>) -> Option<String> {
     let parse = |value: &str| value.trim().parse::<u32>().ok();
     match number.and_then(|number| number.split_once('/')) {

@@ -4,22 +4,18 @@
 use std::{ops::Range, time::Duration};
 
 use gpui::{
-    AnyElement, Context, FontWeight, IntoElement, MouseButton, MouseDownEvent, SharedString,
-    Window, div, prelude::*, px, rgb, uniform_list,
+    AnyElement, ClickEvent, Context, FontWeight, IntoElement, MouseButton, MouseDownEvent,
+    SharedString, Window, div, prelude::*, px, rgb, uniform_list,
 };
-use gpui_component::{
-    button::{Button, ButtonCustomVariant, ButtonRounded, ButtonVariants},
-    scroll::ScrollableElement,
-    tooltip::Tooltip,
-};
+use gpui_component::{scroll::ScrollableElement, tooltip::Tooltip};
 use wispie_core::SearchFilter;
 
-use super::menu::{self, Entry, Host, Mark};
+use super::menu::{self, DropdownButton, Entry, Host, Mark};
 use super::{
     Columns, DISPLAY_SIZE, Desktop, Glyph, HERO_TITLE_SIZE, Layout, PAGE_PAD, PILL_HEIGHT,
-    PLAY_BUTTON, album_count, artwork, banner, color, equalizer, eyebrow, glyph, labels, link,
-    meta_line, minutes, page_title, panel_empty, pill_button, play_button, portrait, song_menu,
-    time_label, track_count,
+    PLAY_BUTTON, album_count, artwork, banner, color, equalizer, eyebrow, glyph, icon_button,
+    labels, link, meta_line, minutes, page_title, panel_empty, pill_button, play_button, portrait,
+    song_menu, time_label, track_count,
 };
 use crate::{
     Page,
@@ -55,6 +51,7 @@ pub fn render(
         _ => list_hero(app, cx),
     };
     let searching = !app.search.read(cx).value().trim().is_empty();
+    let selecting = !app.selection.is_empty();
     let error = match &app.page {
         Page::Folder => app
             .folder_error
@@ -95,7 +92,8 @@ pub fn render(
                 .flex()
                 .items_center()
                 .gap_3()
-                .when(!app.visible.is_empty(), |row| {
+                .when(selecting, |row| row.child(selection_bar(app, cx)))
+                .when(!selecting && !app.visible.is_empty(), |row| {
                     row.child(play_button(
                         "play-visible",
                         PLAY_BUTTON,
@@ -113,9 +111,11 @@ pub fn render(
                             ),
                     )
                 })
-                .child(div().flex_1())
+                .when(!selecting, |row| row.child(div().flex_1()))
                 .map(|row| {
-                    if searching {
+                    if selecting {
+                        row
+                    } else if searching {
                         row.child(search_filters(app, cx))
                     } else if !app.visible.is_empty() && app.page_sorts() {
                         row.child(sort_menu(app, "track-sort", cx))
@@ -478,40 +478,79 @@ pub(crate) fn sort_menu(
     cx: &Context<Desktop>,
 ) -> impl IntoElement + use<> {
     let sort = app.track_sort;
-    let open = app.menu_open_at(id);
-    let style = ButtonCustomVariant::new(cx)
-        .color(
-            rgb(if open {
-                color::raised()
-            } else {
-                color::surface()
-            })
-            .into(),
-        )
-        .foreground(rgb(color::TEXT).into())
-        .hover(rgb(color::raised()).into())
-        .active(rgb(color::raised()).into());
-    let button = Button::new(id)
-        .custom(style)
-        .rounded(ButtonRounded::Size(px(PILL_HEIGHT)))
-        .icon(glyph(if sort.key.has_direction() && !sort.descending {
+    DropdownButton {
+        id,
+        icon: Some(if sort.key.has_direction() && !sort.descending {
             Glyph::SortAscending
         } else {
             Glyph::Sort
-        }))
-        .label(sort_label(sort.key))
-        .when(!open, |button| button.tooltip(labels::SORT))
-        .dropdown_caret(true)
-        .on_click(cx.listener(move |app, _, _, cx| {
-            if !app.close_menu(cx) {
-                app.open_menu(Host::Anchor(id), SORT_MENU_WIDTH, sort_entries(app), cx);
-            }
-        }));
+        }),
+        label: sort_label(sort.key).into(),
+        tooltip: Some(labels::SORT),
+        width: SORT_MENU_WIDTH,
+        disabled: false,
+    }
+    .render(app, sort_entries, cx)
+}
+
+/// Takes the place of the play row while songs are selected.
+fn selection_bar(app: &Desktop, cx: &Context<Desktop>) -> gpui::Div {
+    let total: i64 = app
+        .selected_tracks()
+        .iter()
+        .map(|track| track.duration_ms.unwrap_or(0).max(0))
+        .sum();
+    let count = labels::SELECTED_COUNT.replace("{count}", &app.selection.len().to_string());
     div()
-        .relative()
-        .flex_none()
-        .child(button)
-        .children(menu::dropdown(app, id, cx))
+        .flex_1()
+        .min_w_0()
+        .flex()
+        .items_center()
+        .gap_3()
+        .child(play_button(
+            "play-selected",
+            PLAY_BUTTON,
+            labels::PLAY_SELECTED,
+            cx.listener(|app, _, window, cx| {
+                let external = app.page == Page::Folder;
+                app.play_tracks(app.selected_tracks().into(), 0, external, window, cx);
+                app.clear_selection(cx);
+            }),
+        ))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .truncate()
+                .font_weight(FontWeight::SEMIBOLD)
+                .child(meta_line(&[&count, &minutes(total)])),
+        )
+        .child(
+            pill_button("select-all", Glyph::Check, labels::SELECT_ALL, false)
+                .on_click(cx.listener(|app, _, _, cx| app.select_all(cx))),
+        )
+        .child(
+            DropdownButton {
+                id: "selection-actions",
+                icon: None,
+                label: labels::ACTIONS.into(),
+                tooltip: None,
+                width: menu::WIDTH,
+                disabled: false,
+            }
+            .render(
+                app,
+                |app| song_menu::selection_entries(app, app.page == Page::Folder),
+                cx,
+            ),
+        )
+        .child(
+            icon_button("clear-selection", Glyph::Close, labels::CLEAR_SELECTION).on_click(
+                cx.listener(|app, _, _, cx| {
+                    app.clear_selection(cx);
+                }),
+            ),
+        )
 }
 
 fn sort_entries(app: &Desktop) -> Vec<Entry> {
@@ -688,6 +727,8 @@ fn track_row(
         .playback
         .current()
         .is_some_and(|current| current.path == track.path);
+    let selected = app.selection.contains(&track);
+    let selecting = !app.selection.is_empty();
     let time = track
         .duration_ms
         .and_then(|ms| u64::try_from(ms).ok())
@@ -743,6 +784,9 @@ fn track_row(
         .items_center()
         .justify_center()
         .map(|cell| {
+            if selected {
+                return cell.child(glyph(Glyph::Check).text_color(rgb(color::accent_text())));
+            }
             if playing {
                 return cell.child(equalizer(animate));
             }
@@ -750,27 +794,31 @@ fn track_row(
                 div()
                     .text_xs()
                     .text_color(rgb(color::DIM))
-                    .group_hover("track-row", |number| number.invisible())
+                    .when(!selecting, |number| {
+                        number.group_hover("track-row", |number| number.invisible())
+                    })
                     .child((index + 1).to_string()),
             )
-            .child(
-                div()
-                    .absolute()
-                    .top_0()
-                    .left_0()
-                    .size_full()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .invisible()
-                    .group_hover("track-row", |play| play.visible())
-                    .child(
-                        Glyph::Play
-                            .icon()
-                            .size(px(14.0))
-                            .text_color(rgb(color::TEXT)),
-                    ),
-            )
+            .when(!selecting, |cell| {
+                cell.child(
+                    div()
+                        .absolute()
+                        .top_0()
+                        .left_0()
+                        .size_full()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .invisible()
+                        .group_hover("track-row", |play| play.visible())
+                        .child(
+                            Glyph::Play
+                                .icon()
+                                .size(px(14.0))
+                                .text_color(rgb(color::TEXT)),
+                        ),
+                )
+            })
         });
 
     let artist_cell = (columns != Columns::Compact).then(|| {
@@ -778,8 +826,11 @@ fn track_row(
         let name = track.artist.clone();
         if artist_linked {
             link(("row-artist", index), name)
-                .on_click(cx.listener(move |app, _, window, cx| {
+                .on_click(cx.listener(move |app, event: &ClickEvent, window, cx| {
                     cx.stop_propagation();
+                    if app.click_selects(event.modifiers()) {
+                        return app.press_row(index, event.modifiers(), window, cx);
+                    }
                     app.navigate(Page::Artist(artist_key.clone()), window, cx)
                 }))
                 .into_any_element()
@@ -791,8 +842,11 @@ fn track_row(
         let name = track.album.clone();
         match album_key.clone() {
             Some(key) => link(("row-album", index), name)
-                .on_click(cx.listener(move |app, _, window, cx| {
+                .on_click(cx.listener(move |app, event: &ClickEvent, window, cx| {
                     cx.stop_propagation();
+                    if app.click_selects(event.modifiers()) {
+                        return app.press_row(index, event.modifiers(), window, cx);
+                    }
                     app.navigate(Page::Album(key.clone()), window, cx)
                 }))
                 .into_any_element(),
@@ -836,15 +890,22 @@ fn track_row(
                     .build(window, cx)
             })
         })
-        .when(playing, |row| row.bg(rgb(color::hover())))
         .cursor_pointer()
-        .hover(|row| row.bg(rgb(color::surface())))
-        .active(|row| row.bg(rgb(color::raised())))
-        .on_click(cx.listener(move |app, _, window, cx| app.play_visible(index, window, cx)));
+        .map(|row| {
+            if selected {
+                return row.bg(rgb(color::selected()));
+            }
+            row.when(playing, |row| row.bg(rgb(color::hover())))
+                .hover(|row| row.bg(rgb(color::surface())))
+                .active(|row| row.bg(rgb(color::raised())))
+        })
+        .on_click(cx.listener(move |app, event: &ClickEvent, window, cx| {
+            app.press_row(index, event.modifiers(), window, cx)
+        }));
     row.on_mouse_down(
         MouseButton::Right,
         cx.listener(move |app, event: &MouseDownEvent, _, cx| {
-            let entries = song_menu::entries(app, &menu_track, external);
+            let entries = song_menu::row_entries(app, &menu_track, external);
             app.open_menu(Host::Pointer(event.position), menu::WIDTH, entries, cx);
         }),
     )

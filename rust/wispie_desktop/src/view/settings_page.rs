@@ -15,8 +15,12 @@ use gpui_component::{
 
 use super::{
     DISPLAY_SIZE, Desktop, Glyph, Layout, PAGE_PAD, artwork, color, enter, glyph, icon_button,
-    labels, page_title, pill_button, track_count,
+    labels,
+    menu::{DropdownButton, Entry, Mark},
+    page_title, pill_button, track_count,
 };
+use wispie_core::LibraryFilter;
+
 use crate::{
     artwork::Size, settings::PlaylistPlace, shuffle::DISCOVERY_DIVISIONS, theme::motion,
     transitions::Length,
@@ -37,6 +41,26 @@ const FOLDER_TILE: f32 = 40.0;
 const PLAYLIST_THUMB: f32 = 36.0;
 /// One column per place a playlist can show, so the switches line up under their captions.
 const PLACE_COLUMN: f32 = 72.0;
+const LIMIT_MENU_WIDTH: f32 = 160.0;
+/// The same steps as the Flutter app.
+const FILE_SIZES: [u64; 13] = [
+    0,
+    10 << 10,
+    50 << 10,
+    100 << 10,
+    200 << 10,
+    500 << 10,
+    1 << 20,
+    2 << 20,
+    5 << 20,
+    10 << 20,
+    25 << 20,
+    50 << 20,
+    100 << 20,
+];
+const DURATIONS_MS: [i64; 10] = [
+    0, 5_000, 10_000, 15_000, 20_000, 30_000, 45_000, 60_000, 120_000, 300_000,
+];
 const LENGTH_CONTROL: f32 = 248.0;
 const LENGTH_READOUT: f32 = 48.0;
 
@@ -724,6 +748,110 @@ fn layout_pane(
     ]
 }
 
+/// What the library leaves out. Each change reloads it, so nothing takes input meanwhile.
+fn filter_settings(app: &Desktop, cx: &Context<Desktop>) -> Vec<gpui::Div> {
+    let filter = app.library_filter;
+    let locked = !app.can_edit_library();
+    let limit = |id, label: String| DropdownButton {
+        id,
+        icon: None,
+        label: label.into(),
+        tooltip: None,
+        width: LIMIT_MENU_WIDTH,
+        disabled: locked,
+    };
+    vec![
+        setting(
+            labels::INCLUDE_VIDEOS,
+            labels::INCLUDE_VIDEOS_DESCRIPTION,
+            Switch::new("include-videos")
+                .checked(filter.include_videos)
+                .disabled(locked)
+                .on_click(cx.listener(|app, include_videos: &bool, _, cx| {
+                    let filter = LibraryFilter {
+                        include_videos: *include_videos,
+                        ..app.library_filter
+                    };
+                    app.set_library_filter(filter, cx)
+                })),
+        ),
+        setting(
+            labels::MIN_FILE_SIZE,
+            labels::MIN_FILE_SIZE_DESCRIPTION,
+            limit("min-file-size", size_limit(filter.min_file_size)).render(
+                app,
+                |app| {
+                    limit_entries(
+                        &FILE_SIZES,
+                        app.library_filter.min_file_size,
+                        size_limit,
+                        |filter, size| filter.min_file_size = size,
+                    )
+                },
+                cx,
+            ),
+        ),
+        setting(
+            labels::MIN_DURATION,
+            labels::MIN_DURATION_DESCRIPTION,
+            limit("min-duration", duration_limit(filter.min_duration_ms)).render(
+                app,
+                |app| {
+                    limit_entries(
+                        &DURATIONS_MS,
+                        app.library_filter.min_duration_ms,
+                        duration_limit,
+                        |filter, ms| filter.min_duration_ms = ms,
+                    )
+                },
+                cx,
+            ),
+        ),
+    ]
+}
+
+fn limit_entries<T: Copy + PartialEq + 'static>(
+    steps: &[T],
+    current: T,
+    label: fn(T) -> String,
+    set: fn(&mut LibraryFilter, T),
+) -> Vec<Entry> {
+    steps
+        .iter()
+        .map(|&step| {
+            Entry::item(
+                label(step),
+                None,
+                Mark::checked(step == current),
+                move |app, _, cx| {
+                    let mut filter = app.library_filter;
+                    set(&mut filter, step);
+                    app.set_library_filter(filter, cx)
+                },
+            )
+        })
+        .collect()
+}
+
+fn size_limit(bytes: u64) -> String {
+    if bytes == 0 {
+        labels::NO_LIMIT.to_owned()
+    } else {
+        super::file_size(bytes)
+    }
+}
+
+fn duration_limit(ms: i64) -> String {
+    let seconds = ms / 1000;
+    if seconds <= 0 {
+        labels::NO_LIMIT.to_owned()
+    } else if seconds % 60 == 0 {
+        labels::DURATION_MINUTES.replace("{minutes}", &(seconds / 60).to_string())
+    } else {
+        labels::DURATION_SECONDS.replace("{seconds}", &seconds.to_string())
+    }
+}
+
 fn library_pane(app: &Desktop, cx: &Context<Desktop>) -> Vec<AnyElement> {
     let busy = app.loading_library || app.loading_folder;
     let playlists = app
@@ -913,6 +1041,10 @@ fn library_pane(app: &Desktop, cx: &Context<Desktop>) -> Vec<AnyElement> {
         block(vec![
             heading(labels::MUSIC_FOLDERS, Some(actions)),
             group(folders),
+        ]),
+        block(vec![
+            heading(labels::LIBRARY_FILTERS, None),
+            group(filter_settings(app, cx)),
         ]),
         block(vec![
             heading(labels::SONG_ORDER, None),

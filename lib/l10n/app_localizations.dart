@@ -1260,7 +1260,7 @@ abstract class AppLocalizations {
   /// Desktop settings category subtitle for the library.
   ///
   /// In en, this message translates to:
-  /// **'Folders and song order'**
+  /// **'Folders, song order and what to leave out'**
   String get desktopSettingsLibrarySummary;
 
   /// Desktop settings readout when the Smart Shuffle slider leans toward familiar songs.
@@ -1574,6 +1574,252 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Remove from playlist'**
   String get desktopRemoveFromPlaylist;
+
+  /// Desktop song menu item that starts selecting songs, beginning with this one.
+  ///
+  /// In en, this message translates to:
+  /// **'Select'**
+  String get desktopSelect;
+
+  /// How many songs are selected in a desktop song list.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} selected'**
+  String desktopSelectedCount(String count);
+
+  /// Tooltip of the button that ends selecting songs in a desktop song list.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear selection'**
+  String get desktopClearSelection;
+
+  /// Button that opens the menu of actions for the selected songs on desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Actions'**
+  String get desktopActions;
+
+  /// Tooltip of the button that plays the songs selected in a desktop song list.
+  ///
+  /// In en, this message translates to:
+  /// **'Play selected'**
+  String get desktopPlaySelected;
+
+  /// Desktop confirmation before hiding the selected songs from the library.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide {count} tracks from the library? The files stay on this device.'**
+  String desktopHideTracksWarning(String count);
+
+  /// Desktop confirmation before deleting the files of the selected songs.
+  ///
+  /// In en, this message translates to:
+  /// **'Permanently delete {count} tracks from this device? This cannot be undone.'**
+  String desktopDeleteTracksWarning(String count);
+
+  /// Prefix of the error shown when deleting several files on desktop fails part way; details follow.
+  ///
+  /// In en, this message translates to:
+  /// **'Some tracks could not be deleted.'**
+  String get desktopDeleteTracksError;
+
+  /// Desktop action that groups the selected songs as versions of one song.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge versions'**
+  String get desktopMergeVersions;
+
+  /// Desktop song menu submenu listing the other versions a song is merged with.
+  ///
+  /// In en, this message translates to:
+  /// **'Versions'**
+  String get desktopVersions;
+
+  /// Heading in the desktop versions submenu, above the versions; the checked one is the one shuffle always picks.
+  ///
+  /// In en, this message translates to:
+  /// **'Shuffle prefers'**
+  String get desktopPreferredVersion;
+
+  /// Desktop action that takes one song out of its merged group.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmerge this track'**
+  String get desktopUnmerge;
+
+  /// Desktop action that breaks up a merged group.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmerge all'**
+  String get desktopUnmergeAll;
+
+  /// Prefix of the error shown when merging or unmerging songs fails on desktop; details follow.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not update merged tracks.'**
+  String get desktopMergeError;
+
+  /// Desktop sidebar item and page title for songs grouped as versions of one another.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged tracks'**
+  String get desktopMergedTracks;
+
+  /// Explanation under the title of the desktop merged tracks page.
+  ///
+  /// In en, this message translates to:
+  /// **'Versions of a song share one place in shuffle. Favorites and plays stay separate.'**
+  String get desktopMergedTracksDescription;
+
+  /// Heading over the existing groups on the desktop merged tracks page.
+  ///
+  /// In en, this message translates to:
+  /// **'Merged'**
+  String get desktopMergedGroups;
+
+  /// Heading over groups of songs that look like versions of one another on the desktop merged tracks page.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggestions'**
+  String get desktopMergeSuggestions;
+
+  /// Empty state of the desktop merged tracks page.
+  ///
+  /// In en, this message translates to:
+  /// **'No versions to show. Select tracks in any list to merge them.'**
+  String get desktopMergesEmpty;
+
+  /// Shown on the desktop merged tracks page while the library is searched for versions of the same song.
+  ///
+  /// In en, this message translates to:
+  /// **'Looking for versions…'**
+  String get desktopMergesLoading;
+
+  /// Button that merges one suggested group of songs on desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge'**
+  String get desktopMerge;
+
+  /// Button that merges every suggested group of songs on desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge all'**
+  String get desktopMergeAll;
+
+  /// Desktop confirmation before merging every suggested group.
+  ///
+  /// In en, this message translates to:
+  /// **'Merge all {count} suggestions? You can unmerge any of them later.'**
+  String desktopMergeAllWarning(String count);
+
+  /// Tooltip of the star that makes shuffle always pick this version of a merged song on desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Prefer in shuffle'**
+  String get desktopPreferVersion;
+
+  /// Tooltip of the filled star that lets shuffle pick any version of a merged song again on desktop.
+  ///
+  /// In en, this message translates to:
+  /// **'Stop preferring'**
+  String get desktopStopPreferringVersion;
+
+  /// Shown in place of the artist when a merged song's file is not in the desktop library.
+  ///
+  /// In en, this message translates to:
+  /// **'Not in this library'**
+  String get desktopMissingTrack;
+
+  /// Desktop song menu item and dialog title for a song's file details and listening stats.
+  ///
+  /// In en, this message translates to:
+  /// **'Song info'**
+  String get desktopSongInfo;
+
+  /// Prefix of the error in the desktop song info dialog; details follow.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read all of this track\'s details.'**
+  String get desktopSongInfoError;
+
+  /// Label of the file path in the desktop song info dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get desktopInfoPath;
+
+  /// Label of the song's duration in the desktop song info dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Length'**
+  String get desktopInfoLength;
+
+  /// Label of the file size in the desktop song info dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get desktopInfoSize;
+
+  /// Audio sample rate in the desktop song info dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'{rate} kHz'**
+  String desktopSampleRate(String rate);
+
+  /// Audio bitrate in the desktop song info dialog.
+  ///
+  /// In en, this message translates to:
+  /// **'{rate} kbps'**
+  String desktopBitrate(String rate);
+
+  /// Heading of the desktop settings that keep some files out of the library.
+  ///
+  /// In en, this message translates to:
+  /// **'Filters'**
+  String get desktopLibraryFilters;
+
+  /// Desktop setting that lists video files in the library.
+  ///
+  /// In en, this message translates to:
+  /// **'Include videos'**
+  String get desktopIncludeVideos;
+
+  /// Explanation of the desktop setting that lists video files.
+  ///
+  /// In en, this message translates to:
+  /// **'List video files alongside your music. Only their sound plays.'**
+  String get desktopIncludeVideosDescription;
+
+  /// Desktop setting for the smallest file listed in the library.
+  ///
+  /// In en, this message translates to:
+  /// **'Smallest file'**
+  String get desktopMinFileSize;
+
+  /// Explanation of the desktop setting for the smallest file listed.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave out files smaller than this.'**
+  String get desktopMinFileSizeDescription;
+
+  /// Desktop setting for the shortest song listed in the library.
+  ///
+  /// In en, this message translates to:
+  /// **'Shortest track'**
+  String get desktopMinDuration;
+
+  /// Explanation of the desktop setting for the shortest song listed.
+  ///
+  /// In en, this message translates to:
+  /// **'Leave out tracks shorter than this.'**
+  String get desktopMinDurationDescription;
+
+  /// Value of a desktop library filter that leaves nothing out.
+  ///
+  /// In en, this message translates to:
+  /// **'No limit'**
+  String get desktopNoLimit;
 
   /// Language label shared by the language picker row/sheet and the settings group header
   ///

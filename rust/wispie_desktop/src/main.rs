@@ -7,6 +7,8 @@ mod icons;
 mod library;
 mod lyrics;
 mod lyrics_search;
+mod merges;
+mod selection;
 mod settings;
 mod shuffle;
 mod song_actions;
@@ -38,7 +40,8 @@ use gpui_component::{
     slider::{SliderEvent, SliderState, SliderValue},
 };
 use wispie_core::{
-    InsightsRange, LIBRARY_DATA_FILE, Library, LibrarySearchHit, LibraryTrack, SearchFilter,
+    InsightsRange, LIBRARY_DATA_FILE, Library, LibraryFilter, LibrarySearchHit, LibraryTrack,
+    SearchFilter,
     playback_session::{RestoredQueue, queue_local_track, restore_local_queue, save_local_queue},
     prune_cover_thumbnails,
 };
@@ -49,6 +52,8 @@ use crate::{
     history::History,
     library::{Catalog, MusicFolder, local_path},
     lyrics::{FindLyrics, LyricsLayout, LyricsLoaded, LyricsPane, LyricsTimed, SeekLyric},
+    merges::Merges,
+    selection::Selection,
     settings::{PlaylistPlace, Repeat, Settings, TrackSort},
     shuffle::Shuffle,
     stats::{ListenStart, Stats},
@@ -71,6 +76,7 @@ actions!(
         NextTrack,
         PreviousTrack,
         CycleRepeat,
+        SelectAll,
         Quit
     ]
 );
@@ -93,6 +99,8 @@ enum Page {
     Stats,
     /// Every listen, newest first.
     History,
+    /// Songs grouped as versions of one another, and suggestions for more.
+    Merged,
     Playlist(String),
     MusicFolder(PathBuf),
     Folder,
@@ -386,6 +394,10 @@ struct Desktop {
     scroll: UniformListScrollHandle,
     past_queue_scroll: UniformListScrollHandle,
     listens_scroll: UniformListScrollHandle,
+    merges_scroll: UniformListScrollHandle,
+    merges: Merges,
+    selection: Selection,
+    library_filter: LibraryFilter,
     playback: Playback,
     shuffle: Shuffle,
     transitions: TransitionControls,
@@ -610,6 +622,10 @@ impl Desktop {
             scroll: UniformListScrollHandle::new(),
             past_queue_scroll: UniformListScrollHandle::new(),
             listens_scroll: UniformListScrollHandle::new(),
+            merges_scroll: UniformListScrollHandle::new(),
+            merges: Merges::default(),
+            selection: Selection::default(),
+            library_filter: settings.library_filter(),
             playback,
             shuffle,
             transitions,
@@ -711,14 +727,16 @@ impl Desktop {
             } else {
                 Ok(None)
             };
-            Ok::<_, String>((directory, catalog, change, settings_error, restore))
+            let filter = settings.library_filter();
+            Ok::<_, String>((directory, catalog, change, filter, settings_error, restore))
         });
         cx.spawn(async move |this, cx| {
             let result = load.await;
             let _ = this.update(cx, |this, cx| {
                 this.loading_library = false;
                 match result {
-                    Ok((directory, catalog, change, settings_error, restore)) => {
+                    Ok((directory, catalog, change, filter, settings_error, restore)) => {
+                        this.library_filter = filter;
                         this.restore_pending = false;
                         this.artwork.invalidate = true;
                         this.lyrics.update(cx, |lyrics, cx| lyrics.invalidate(cx));
@@ -761,6 +779,9 @@ impl Desktop {
                         }
                         if this.page == Page::Stats {
                             this.load_insights(cx);
+                        }
+                        if this.page == Page::Merged {
+                            this.load_merges(cx);
                         }
                         let history = std::mem::take(&mut this.history);
                         this.history = history
@@ -870,7 +891,8 @@ impl Desktop {
             | Page::Artists
             | Page::Settings
             | Page::Stats
-            | Page::History => Vec::new(),
+            | Page::History
+            | Page::Merged => Vec::new(),
             Page::Album(key) => catalog
                 .album(key)
                 .map(|album| album.tracks.clone())
@@ -908,6 +930,7 @@ impl Desktop {
             members[index] = true;
         }
         self.search_members = members.into();
+        self.prune_selection();
         self.visible.clear();
         self.sort_task = None;
         if self.page_sorts() && self.search_scope.len() > 1 {
@@ -1037,10 +1060,15 @@ impl Desktop {
             self.listens_scroll.scroll_to_item(0, ScrollStrategy::Top);
             self.load_listens(cx);
         }
+        if page == Page::Merged {
+            self.merges_scroll.scroll_to_item(0, ScrollStrategy::Top);
+            self.load_merges(cx);
+        }
         if page == Page::Stats {
             self.stats_scroll.set_offset(point(px(0.0), px(0.0)));
             self.load_insights(cx);
         }
+        self.selection = Selection::default();
         self.page = page;
         self.page_epoch = self.page_epoch.wrapping_add(1);
         self.home_scroll.set_offset(point(px(0.0), px(0.0)));
@@ -1356,7 +1384,8 @@ impl Desktop {
             | Page::Album(_)
             | Page::Artist(_)
             | Page::Settings
-            | Page::Stats => "library",
+            | Page::Stats
+            | Page::Merged => "library",
             Page::History => "history",
         }
     }
@@ -1634,6 +1663,23 @@ impl Desktop {
         }
     }
 
+    /// Applies on the next library load, which this starts.
+    fn set_library_filter(&mut self, filter: LibraryFilter, cx: &mut Context<Self>) {
+        if !self.can_edit_library() || filter == self.library_filter {
+            return;
+        }
+        match Settings::save_library_filter(filter) {
+            Ok(()) => {
+                self.library_filter = filter;
+                self.refresh(cx);
+            }
+            Err(error) => {
+                self.settings_error = Some(format!("{} {error}", labels::SETTINGS_ERROR));
+                cx.notify();
+            }
+        }
+    }
+
     fn toggle_panel(&mut self, window: &Window, cx: &mut Context<Self>) {
         let visible = !view::panel_visible(self, window);
         self.panel_override = Some(visible);
@@ -1865,6 +1911,7 @@ fn main() {
                     Some("WispiePlayer && !Input"),
                 ),
                 KeyBinding::new("secondary-t", CycleRepeat, Some("WispiePlayer && !Input")),
+                KeyBinding::new("secondary-a", SelectAll, Some("WispiePlayer && !Input")),
                 KeyBinding::new("secondary-f", FocusSearch, None),
                 KeyBinding::new("secondary-o", OpenFolder, None),
                 KeyBinding::new("secondary-r", Refresh, None),

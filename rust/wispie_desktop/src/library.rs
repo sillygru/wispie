@@ -8,8 +8,8 @@ use url::Url;
 #[cfg(target_os = "macos")]
 use wispie_core::{LIBRARY_DATA_FILE, LIBRARY_STATS_FILE};
 use wispie_core::{
-    Library, LibraryList, LibraryPlaylist, LibrarySearchIndex, LibraryTrack, browse_audio_folder,
-    browse_audio_folder_with_directories,
+    Library, LibraryList, LibraryPlaylist, LibrarySearchIndex, LibraryTrack, MergeGroup,
+    browse_audio_folder, browse_audio_folder_with_directories,
 };
 
 use crate::settings::Settings;
@@ -51,6 +51,8 @@ pub struct Catalog {
     pub favorites: HashSet<String>,
     pub suggest_less: HashSet<String>,
     pub hidden: HashSet<String>,
+    pub merges: Vec<MergeGroup>,
+    /// The group of every merged filename.
     pub merged: HashMap<String, String>,
     pub folder_roots: Vec<PathBuf>,
     pub folders: BTreeMap<PathBuf, MusicFolder>,
@@ -63,6 +65,7 @@ pub struct Catalog {
 impl Catalog {
     pub fn open(directory: &Path, settings: &Settings) -> Result<Self, String> {
         let mut library = Library::open_local(directory)?;
+        let filter = settings.library_filter();
         let excluded = settings.excluded_folders();
         let is_excluded = |path: &Path| excluded.iter().any(|folder| path.starts_with(folder));
         let mut tracks = library.tracks()?;
@@ -82,6 +85,7 @@ impl Catalog {
             let result = browse_audio_folder_with_directories(
                 &root,
                 &excluded,
+                filter.include_videos,
                 |path| directories.push(path.to_path_buf()),
                 |path| track_paths.contains(path),
             );
@@ -101,25 +105,34 @@ impl Catalog {
         }
         let complete = !roots.is_empty() && folders.values().all(|folder| folder.error.is_none());
         let mut files = HashMap::new();
-        let mut missing = HashSet::new();
+        let mut left_out = HashSet::new();
         for track in &tracks {
             let Some(path) = local_path(&track.path) else {
                 continue;
             };
-            if path.is_file() {
-                files
-                    .entry(track.filename.clone())
-                    .or_insert_with(|| path.to_string_lossy().into_owned());
-            } else {
-                missing.insert(track.path.clone());
+            let Some(size) = path
+                .metadata()
+                .ok()
+                .filter(|metadata| metadata.is_file())
+                .map(|metadata| metadata.len())
+            else {
+                left_out.insert(track.path.clone());
+                continue;
+            };
+            // A filtered file still exists, so it keeps its identity and its listening data.
+            if !filter.allows(&path, size, track.duration_ms) {
+                left_out.insert(track.path.clone());
             }
+            files
+                .entry(track.filename.clone())
+                .or_insert_with(|| path.to_string_lossy().into_owned());
         }
         library.reconcile_song_identity(files.into_iter().collect(), complete)?;
         let hidden: HashSet<_> = library
             .filenames(LibraryList::Hidden)?
             .into_iter()
             .collect();
-        tracks.retain(|track| !hidden.contains(&track.filename) && !missing.contains(&track.path));
+        tracks.retain(|track| !hidden.contains(&track.filename) && !left_out.contains(&track.path));
         let mut catalog = Self::from_tracks(tracks, Some(directory));
         catalog.favorites = library
             .filenames(LibraryList::Favorites)?
@@ -130,7 +143,7 @@ impl Catalog {
             .into_iter()
             .collect();
         catalog.hidden = hidden;
-        catalog.merged = library.merged_memberships()?;
+        catalog.set_merges(library.merge_groups()?);
         catalog.set_playlists(library.playlists()?);
         let paths: Vec<_> = folders.keys().cloned().collect();
         for path in paths {
@@ -179,8 +192,27 @@ impl Catalog {
             .collect();
     }
 
-    pub fn remove_track(&mut self, filename: &str) {
-        let keep = |index: &usize| self.tracks[*index].filename != filename;
+    pub fn set_merges(&mut self, merges: Vec<MergeGroup>) {
+        self.merged = merges
+            .iter()
+            .flat_map(|group| {
+                group
+                    .filenames
+                    .iter()
+                    .map(|filename| (filename.clone(), group.id.clone()))
+            })
+            .collect();
+        self.merges = merges;
+    }
+
+    /// The versions of a song, itself included.
+    pub fn versions(&self, filename: &str) -> Option<&MergeGroup> {
+        let id = self.merged.get(filename)?;
+        self.merges.iter().find(|group| &group.id == id)
+    }
+
+    pub fn remove_tracks(&mut self, filenames: &HashSet<String>) {
+        let keep = |index: &usize| !filenames.contains(&self.tracks[*index].filename);
         self.all_tracks.retain(keep);
         for playlist in &mut self.playlists {
             playlist.tracks.retain(keep);

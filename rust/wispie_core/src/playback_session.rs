@@ -1,5 +1,5 @@
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs,
     io::{ErrorKind, Write},
     path::Path,
@@ -189,6 +189,43 @@ pub fn queue_local_track(
     };
     queue.insert(plan["to"].as_u64().unwrap_or_default() as usize, track);
     queue
+}
+
+/// Queues several tracks in their own order, by the same rules as `queue_local_track`: played
+/// next, they replace their own upcoming copies and other versions of the same song.
+pub fn queue_local_tracks(
+    queue: &[LibraryTrack],
+    current: Option<usize>,
+    tracks: &[LibraryTrack],
+    play_next: bool,
+    merged: &HashMap<String, String>,
+) -> Vec<LibraryTrack> {
+    if !play_next {
+        return queue.iter().chain(tracks).cloned().collect();
+    }
+    let song = |track: &LibraryTrack| {
+        merged
+            .get(&track.filename)
+            .unwrap_or(&track.filename)
+            .clone()
+    };
+    let mut songs = HashSet::new();
+    let added: Vec<_> = tracks
+        .iter()
+        .filter(|track| songs.insert(song(track)))
+        .collect();
+    let start = current.map_or(0, |index| index + 1).min(queue.len());
+    let (played, upcoming) = queue.split_at(start);
+    played
+        .iter()
+        .chain(added)
+        .chain(
+            upcoming
+                .iter()
+                .filter(|track| !songs.contains(&song(track))),
+        )
+        .cloned()
+        .collect()
 }
 
 /// Moves an upcoming track from `from` to sit at `to` (the index before removal).

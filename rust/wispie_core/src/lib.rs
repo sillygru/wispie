@@ -25,6 +25,7 @@ mod hlc;
 mod identity;
 mod image_sig;
 mod insights;
+mod library_filter;
 mod library_repair;
 mod library_view;
 pub mod listening;
@@ -77,14 +78,16 @@ pub mod youtube_stream;
 pub use cover_thumbnail::{load_cover_thumbnail, prune_cover_thumbnails};
 pub use db::{
     Library, LibraryList, LibraryPlaylist, LibraryPlaylistSong, LibraryTrack, LocalMoment,
-    MixLabel, MixOutcome, MixRequest, PastListen, QueueSnapshot, SmartShuffleSettings,
-    SyncApplyResult, TrackOrder, LIBRARY_DATA_FILE, LIBRARY_STATS_FILE,
+    MergeGroup, MixLabel, MixOutcome, MixRequest, PastListen, QueueSnapshot, SmartShuffleSettings,
+    SongReport, SyncApplyResult, TrackOrder, LIBRARY_DATA_FILE, LIBRARY_STATS_FILE,
 };
 pub use insights::{
     InsightsBucket, InsightsChange, InsightsDate, InsightsRange, InsightsRanked,
     InsightsTrendPoint, ListeningInsights,
 };
+pub use library_filter::LibraryFilter;
 pub use lyrics_view::{apply_offset, nudge_offset, sync_offset_us, undo_offset};
+pub use merge_finder::{suggest_merges, MergeSuggestion};
 pub use palette::cover_accent;
 pub use recommendations::{Recommendation, RecommendationRefresh};
 

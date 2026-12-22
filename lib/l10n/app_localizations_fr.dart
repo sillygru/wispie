@@ -646,7 +646,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get desktopSettingsLayoutSummary => 'What the sidebar and Home show';
 
   @override
-  String get desktopSettingsLibrarySummary => 'Folders and song order';
+  String get desktopSettingsLibrarySummary =>
+      'Folders, song order and what to leave out';
 
   @override
   String get desktopShuffleLeanFamiliar => 'Mostly songs you love';
@@ -815,6 +816,147 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get desktopRemoveFromPlaylist => 'Remove from playlist';
+
+  @override
+  String get desktopSelect => 'Select';
+
+  @override
+  String desktopSelectedCount(String count) {
+    return '$count selected';
+  }
+
+  @override
+  String get desktopClearSelection => 'Clear selection';
+
+  @override
+  String get desktopActions => 'Actions';
+
+  @override
+  String get desktopPlaySelected => 'Play selected';
+
+  @override
+  String desktopHideTracksWarning(String count) {
+    return 'Hide $count tracks from the library? The files stay on this device.';
+  }
+
+  @override
+  String desktopDeleteTracksWarning(String count) {
+    return 'Permanently delete $count tracks from this device? This cannot be undone.';
+  }
+
+  @override
+  String get desktopDeleteTracksError => 'Some tracks could not be deleted.';
+
+  @override
+  String get desktopMergeVersions => 'Merge versions';
+
+  @override
+  String get desktopVersions => 'Versions';
+
+  @override
+  String get desktopPreferredVersion => 'Shuffle prefers';
+
+  @override
+  String get desktopUnmerge => 'Unmerge this track';
+
+  @override
+  String get desktopUnmergeAll => 'Unmerge all';
+
+  @override
+  String get desktopMergeError => 'Could not update merged tracks.';
+
+  @override
+  String get desktopMergedTracks => 'Merged tracks';
+
+  @override
+  String get desktopMergedTracksDescription =>
+      'Versions of a song share one place in shuffle. Favorites and plays stay separate.';
+
+  @override
+  String get desktopMergedGroups => 'Merged';
+
+  @override
+  String get desktopMergeSuggestions => 'Suggestions';
+
+  @override
+  String get desktopMergesEmpty =>
+      'No versions to show. Select tracks in any list to merge them.';
+
+  @override
+  String get desktopMergesLoading => 'Looking for versions…';
+
+  @override
+  String get desktopMerge => 'Merge';
+
+  @override
+  String get desktopMergeAll => 'Merge all';
+
+  @override
+  String desktopMergeAllWarning(String count) {
+    return 'Merge all $count suggestions? You can unmerge any of them later.';
+  }
+
+  @override
+  String get desktopPreferVersion => 'Prefer in shuffle';
+
+  @override
+  String get desktopStopPreferringVersion => 'Stop preferring';
+
+  @override
+  String get desktopMissingTrack => 'Not in this library';
+
+  @override
+  String get desktopSongInfo => 'Song info';
+
+  @override
+  String get desktopSongInfoError =>
+      'Could not read all of this track\'s details.';
+
+  @override
+  String get desktopInfoPath => 'Location';
+
+  @override
+  String get desktopInfoLength => 'Length';
+
+  @override
+  String get desktopInfoSize => 'Size';
+
+  @override
+  String desktopSampleRate(String rate) {
+    return '$rate kHz';
+  }
+
+  @override
+  String desktopBitrate(String rate) {
+    return '$rate kbps';
+  }
+
+  @override
+  String get desktopLibraryFilters => 'Filters';
+
+  @override
+  String get desktopIncludeVideos => 'Include videos';
+
+  @override
+  String get desktopIncludeVideosDescription =>
+      'List video files alongside your music. Only their sound plays.';
+
+  @override
+  String get desktopMinFileSize => 'Smallest file';
+
+  @override
+  String get desktopMinFileSizeDescription =>
+      'Leave out files smaller than this.';
+
+  @override
+  String get desktopMinDuration => 'Shortest track';
+
+  @override
+  String get desktopMinDurationDescription =>
+      'Leave out tracks shorter than this.';
+
+  @override
+  String get desktopNoLimit => 'No limit';
 
   @override
   String get settingsLanguageTitle => 'Langue';

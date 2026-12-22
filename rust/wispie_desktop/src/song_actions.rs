@@ -1,6 +1,6 @@
 use std::{
-    collections::HashMap,
-    path::{Path, PathBuf},
+    collections::{HashMap, HashSet},
+    path::PathBuf,
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
@@ -9,7 +9,7 @@ use wispie_core::{
     Library, LibraryList, LibraryTrack, MixLabel, MixRequest, Recommendation,
     playback_session::{
         RestoredQueue, clear_local_upcoming, jump_local_track, move_local_track,
-        move_local_track_to_top, queue_local_track, remove_local_track,
+        move_local_track_to_top, queue_local_track, queue_local_tracks, remove_local_track,
     },
 };
 
@@ -58,6 +58,40 @@ impl Desktop {
             self.checkpoint(cx);
             cx.notify();
         }
+    }
+
+    /// Queues several tracks in their own order.
+    pub fn queue_tracks(
+        &mut self,
+        tracks: Vec<LibraryTrack>,
+        play_next: bool,
+        external: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.playback.current.is_none() {
+            self.play_tracks(tracks.into(), 0, external, window, cx);
+            return;
+        }
+        let origin = if play_next {
+            "play_next"
+        } else {
+            "add_to_queue"
+        };
+        for track in &tracks {
+            self.playback
+                .track_origins
+                .insert(track.filename.clone(), origin);
+        }
+        let queue = queue_local_tracks(
+            &self.playback.queue,
+            self.playback.current,
+            &tracks,
+            play_next,
+            &self.saved.merged,
+        );
+        self.queue_scroll.scroll_to_item(0, ScrollStrategy::Top);
+        self.edit_upcoming(Some(queue), cx);
     }
 
     pub fn move_queue_track(&mut self, from: usize, to: usize, cx: &mut Context<Self>) {
@@ -120,45 +154,43 @@ impl Desktop {
     pub fn update_song_list(
         &mut self,
         list: LibraryList,
-        filename: String,
+        filenames: Vec<String>,
         present: bool,
         cx: &mut Context<Self>,
     ) -> bool {
-        let written_filename = filename.clone();
+        let written = filenames.clone();
         let error = match list {
             LibraryList::Favorites => labels::FAVORITE_ERROR,
             _ => labels::SONG_ACTION_ERROR,
         };
         self.write_library(
             error,
-            move |library| match list {
-                LibraryList::Favorites => library.set_favorite(&written_filename, present),
-                _ => library.set_list_item(list, &written_filename, present),
-            },
+            move |library| library.set_list_items(list, &written, present),
             move |app, (), _| {
                 let names = match list {
                     LibraryList::Favorites => &mut app.saved.favorites,
                     LibraryList::SuggestLess => &mut app.saved.suggest_less,
                     LibraryList::Hidden => &mut app.saved.hidden,
                 };
+                let filenames: HashSet<_> = filenames.into_iter().collect();
                 if present {
-                    names.insert(filename.clone());
+                    names.extend(filenames.iter().cloned());
                 } else {
-                    names.remove(&filename);
+                    names.retain(|name| !filenames.contains(name));
                 }
                 if present && matches!(list, LibraryList::Hidden) {
-                    app.saved.remove_track(&filename);
+                    app.saved.remove_tracks(&filenames);
                 }
             },
             cx,
         )
     }
 
-    pub fn add_to_playlist(&mut self, id: String, filename: String, cx: &mut Context<Self>) {
+    pub fn add_to_playlist(&mut self, id: String, filenames: Vec<String>, cx: &mut Context<Self>) {
         self.write_library(
             labels::SONG_ACTION_ERROR,
             move |library| {
-                library.add_to_playlist(&id, &filename)?;
+                library.add_to_playlist(&id, &filenames)?;
                 library.playlists()
             },
             |app, playlists, _| app.saved.set_playlists(playlists),
@@ -166,11 +198,16 @@ impl Desktop {
         );
     }
 
-    pub fn remove_from_playlist(&mut self, id: String, filename: String, cx: &mut Context<Self>) {
+    pub fn remove_from_playlist(
+        &mut self,
+        id: String,
+        filenames: Vec<String>,
+        cx: &mut Context<Self>,
+    ) {
         self.write_library(
             labels::SONG_ACTION_ERROR,
             move |library| {
-                library.remove_from_playlist(&id, &filename)?;
+                library.remove_from_playlist(&id, &filenames)?;
                 library.playlists()
             },
             |app, playlists, _| app.saved.set_playlists(playlists),
@@ -213,13 +250,13 @@ impl Desktop {
     pub fn create_playlist(
         &mut self,
         name: String,
-        filename: String,
+        filenames: Vec<String>,
         cx: &mut Context<Self>,
     ) -> bool {
         self.write_library(
             labels::SONG_ACTION_ERROR,
             move |library| {
-                library.create_playlist(&name, &filename)?;
+                library.create_playlist(&name, &filenames)?;
                 library.playlists()
             },
             |app, playlists, _| app.saved.set_playlists(playlists),
@@ -227,37 +264,50 @@ impl Desktop {
         )
     }
 
-    pub fn delete_track(
-        &mut self,
-        filename: String,
-        path: PathBuf,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let written_filename = filename.clone();
-        let deleted_path = path.clone();
+    /// Deletes files by filename and path. Those deleted before a failure stay deleted.
+    pub fn delete_tracks(&mut self, files: Vec<(String, PathBuf)>, cx: &mut Context<Self>) -> bool {
         self.write_library(
             labels::SONG_ACTION_ERROR,
-            move |library| library.delete_local_file(&written_filename, &path),
-            move |app, (), cx| {
-                app.remove_deleted_from_queue(&deleted_path, cx);
-                app.saved.favorites.remove(&filename);
-                app.saved.suggest_less.remove(&filename);
-                app.saved.merged.remove(&filename);
-                app.saved.remove_track(&filename);
-                if let Some((_, folder)) = &mut app.folder {
-                    folder.remove_track(&filename);
+            move |library| {
+                let mut deleted = Vec::new();
+                let mut failure = None;
+                for (filename, path) in files {
+                    match library.delete_local_file(&filename, &path) {
+                        Ok(()) => deleted.push((filename, path)),
+                        Err(error) => {
+                            failure.get_or_insert(error);
+                        }
+                    }
                 }
+                Ok((deleted, failure, library.merge_groups()?))
+            },
+            move |app, (deleted, failure, merges), cx| {
+                let (filenames, paths): (HashSet<_>, HashSet<_>) = deleted.into_iter().unzip();
+                app.remove_deleted_from_queue(&paths, cx);
+                app.saved.set_merges(merges);
+                app.saved.favorites.retain(|name| !filenames.contains(name));
+                app.saved
+                    .suggest_less
+                    .retain(|name| !filenames.contains(name));
+                app.saved.remove_tracks(&filenames);
+                if let Some((_, folder)) = &mut app.folder {
+                    folder.remove_tracks(&filenames);
+                }
+                app.library_error =
+                    failure.map(|error| format!("{} {error}", labels::DELETE_TRACKS_ERROR));
             },
             cx,
         )
     }
 
-    fn remove_deleted_from_queue(&mut self, path: &Path, cx: &mut Context<Self>) {
+    fn remove_deleted_from_queue(&mut self, paths: &HashSet<PathBuf>, cx: &mut Context<Self>) {
         let playback = &mut self.playback;
         let Some(current) = playback.current else {
             return;
         };
-        let keep = |track: &LibraryTrack| local_path(&track.path).as_deref() != Some(path);
+        let keep = |track: &LibraryTrack| {
+            !local_path(&track.path).is_some_and(|path| paths.contains(&path))
+        };
         let tracks: Vec<_> = playback
             .queue
             .iter()
@@ -351,7 +401,7 @@ impl Desktop {
         }));
     }
 
-    fn write_library<T: Send + 'static>(
+    pub fn write_library<T: Send + 'static>(
         &mut self,
         error_label: &'static str,
         write: impl FnOnce(&mut Library) -> Result<T, String> + Send + 'static,
@@ -376,6 +426,9 @@ impl Desktop {
                 match result {
                     Ok(value) => apply(app, value, cx),
                     Err(error) => app.library_error = Some(format!("{error_label} {error}")),
+                }
+                if app.page == crate::Page::Merged {
+                    app.load_merges(cx);
                 }
                 app.update_visible(cx);
             });
