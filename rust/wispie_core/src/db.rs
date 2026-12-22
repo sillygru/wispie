@@ -24,6 +24,7 @@ pub(crate) mod search_index;
 mod smart_queue;
 mod song_files;
 mod song_report;
+mod sync_library;
 mod sync_store;
 mod track_sort;
 pub use merges::MergeGroup;
@@ -31,6 +32,7 @@ pub use mixes::{MixLabel, MixOutcome, MixRequest};
 pub use queue_history::{LocalMoment, PastListen, QueueSnapshot};
 pub use smart_queue::SmartShuffleSettings;
 pub use song_report::SongReport;
+pub use sync_library::{CurrentQueue, StashedQueue, SyncBatch, SyncBuild, SYNC_CATEGORIES};
 pub use sync_store::SyncApplyResult;
 pub use track_sort::TrackOrder;
 

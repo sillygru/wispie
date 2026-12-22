@@ -76,6 +76,28 @@ fn main() {
             "songMenuFactLyrics" => "InfoLyrics",
             "songMenuFactYes" => "InfoLyricsAvailable",
             "songMenuFactNo" => "InfoLyricsNone",
+            "actionCreate" => "Create",
+            "actionDelete" => "Delete",
+            "actionChange" => "Change",
+            "setupContinue" => "Continue",
+            "settingsPageSyncTitle" => "Sync",
+            // For controls only the Flutter app has.
+            "syncSignedIn"
+            | "syncConnected"
+            | "syncLogOutAndChange"
+            | "syncMergeDeviceHint"
+            | "syncChangeServer"
+            | "syncChangeServerHint"
+            | "syncChangeServerBody"
+            | "syncOverwriteCloudCheckbox"
+            | "syncReplaceDeviceCheckbox"
+            | "syncAuthUnexpectedError"
+            | "syncPhaseSigningIn"
+            | "syncPhaseError"
+            | "syncServerUrl"
+            | "syncResetDefault" => continue,
+            // The sync wording is the Flutter app's, so both clients describe one feature alike.
+            sync if sync.starts_with("sync") => sync,
             // Mix names are saved into the shared database, so both clients use one string.
             mix if mix.starts_with("recommendationMix") => &mix["recommendation".len()..],
             _ => match key.strip_prefix("desktop") {

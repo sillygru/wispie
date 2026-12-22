@@ -202,6 +202,26 @@ impl SleepTimer {
 }
 
 impl Desktop {
+    /// Takes over values another device set, which are saved already.
+    pub fn adopt_transitions(
+        &mut self,
+        values: Transitions,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.transitions.values == values || self.transitions.pending_save.is_some() {
+            return;
+        }
+        self.transitions.values = values;
+        self.transitions.apply(&mut self.playback);
+        for (length, slider) in Length::ALL.into_iter().zip(&self.transitions.sliders) {
+            slider.state.update(cx, |slider, cx| {
+                slider.set_value(length.of(&values), window, cx)
+            });
+        }
+        cx.notify();
+    }
+
     pub fn set_transitions(&mut self, values: Transitions, cx: &mut Context<Self>) {
         if self.transitions.values == values {
             return;

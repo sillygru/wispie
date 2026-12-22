@@ -11,6 +11,8 @@ pub const APP_ID: &str = "com.sillygru.wispie";
 const MUSIC_FOLDERS: &str = "flutter.music_folders_list";
 const LEGACY_FOLDER: &str = "flutter.music_folder_path";
 const EXCLUDED_FOLDERS: &str = "flutter.excluded_folders";
+/// The Flutter plugin puts this before every key it stores.
+const PREFIX: &str = "flutter.";
 const WINDOW_WIDTH: &str = "flutter.desktop_window_width_v1";
 const WINDOW_HEIGHT: &str = "flutter.desktop_window_height_v1";
 const WINDOW_MAXIMIZED: &str = "flutter.desktop_window_maximized_v1";
@@ -65,6 +67,30 @@ const KEYS: &[&str] = &[
     MIN_DURATION,
 ];
 
+/// What the sync code reads through `shared`; preferences here can only be read by name.
+#[cfg(target_os = "macos")]
+const SYNC_KEYS: &[&str] = &[
+    "sync_server_url",
+    "sync_username",
+    "sync_account_id",
+    "sync_epoch",
+    "sync_cursor_seq",
+    "sync_highest_epoch",
+    "sync_highest_head",
+    "sync_initial_done",
+    "sync_snapshot_applied",
+    "sync_epoch_changed",
+    "sync_last_sync_ms",
+    "sync_last_compaction_ms",
+    "sync_settings_seen",
+    "sync_pending_category_pull",
+    "sync_stashed_remote_queue",
+    "sync_categories",
+    "auto_sync_enabled",
+    "sync_queue_priority",
+    "sync_hlc_last",
+];
+
 static WRITE_LOCK: Mutex<()> = Mutex::new(());
 
 #[derive(Default)]
@@ -73,6 +99,22 @@ pub struct Settings(Map<String, Value>);
 impl Settings {
     pub fn load() -> Result<Self, String> {
         platform::load().map(Self)
+    }
+
+    /// A value both apps use, by the name the Flutter app gives it.
+    pub fn shared(&self, key: &str) -> Option<&Value> {
+        self.0.get(&format!("{PREFIX}{key}"))
+    }
+
+    /// Writes shared values; null removes one.
+    pub fn save_shared<K: AsRef<str>>(
+        values: impl IntoIterator<Item = (K, Value)>,
+    ) -> Result<(), String> {
+        let changes = values
+            .into_iter()
+            .map(|(key, value)| (format!("{PREFIX}{}", key.as_ref()), value))
+            .collect();
+        Self::update(|_| changes)
     }
 
     pub fn music_folders(&self) -> impl Iterator<Item = PathBuf> + '_ {
@@ -398,7 +440,7 @@ impl Settings {
         let _guard = WRITE_LOCK.lock().unwrap_or_else(|error| error.into_inner());
         let current = Self::load()?;
         let mut changes = update(&current);
-        changes.retain(|key, value| current.0.get(key) != Some(value));
+        changes.retain(|key, value| current.0.get(key).unwrap_or(&Value::Null) != value);
         if changes.is_empty() {
             return Ok(());
         }
@@ -586,15 +628,22 @@ mod platform {
     };
     use serde_json::{Map, Value, json};
 
-    use super::{APP_ID, KEYS};
+    use super::{APP_ID, KEYS, PREFIX, SYNC_KEYS};
 
     pub fn load() -> Result<Map<String, Value>, String> {
         let domain = CFString::from_str(APP_ID);
+        let shared = SYNC_KEYS
+            .iter()
+            .chain(wispie_core::sync_payload::SYNCABLE_SETTINGS_KEYS)
+            .map(|key| format!("{PREFIX}{key}"));
         Ok(KEYS
             .iter()
-            .filter_map(|&key| {
-                let value = CFPreferencesCopyAppValue(&CFString::from_str(key), &domain)?;
-                Some((key.to_owned(), from_preference(&value)?))
+            .map(|&key| key.to_owned())
+            .chain(shared)
+            .filter_map(|key| {
+                let value = CFPreferencesCopyAppValue(&CFString::from_str(&key), &domain)?;
+                let value = from_preference(&value)?;
+                Some((key, value))
             })
             .collect())
     }
@@ -629,7 +678,8 @@ mod platform {
                         let value = CFString::from_str(&value);
                         CFPreferencesSetAppValue(&key, Some(&value), &domain);
                     }
-                    _ => unreachable!("unsupported setting value"),
+                    Value::Null => CFPreferencesSetAppValue(&key, None, &domain),
+                    Value::Object(_) => unreachable!("unsupported setting value"),
                 }
             }
         }
@@ -659,10 +709,13 @@ mod platform {
         if let Some(value) = value.downcast_ref::<CFBoolean>() {
             return Some(json!(value.as_bool()));
         }
-        value
-            .downcast_ref::<CFNumber>()?
-            .as_f64()
-            .map(|value| json!(value))
+        let number = value.downcast_ref::<CFNumber>()?;
+        // Synced settings are compared by their JSON, where 1 and 1.0 differ.
+        if number.is_float_type() {
+            number.as_f64().map(|value| json!(value))
+        } else {
+            number.as_i64().map(|value| json!(value))
+        }
     }
 }
 
@@ -704,7 +757,13 @@ mod platform {
     ) -> Result<(), String> {
         let path = preferences_file()?;
         let directory = path.parent().expect("preferences directory");
-        current.extend(changes);
+        for (key, value) in changes {
+            if value.is_null() {
+                current.remove(&key);
+            } else {
+                current.insert(key, value);
+            }
+        }
         let write = || -> io::Result<()> {
             fs::create_dir_all(directory)?;
             let mut file = tempfile::NamedTempFile::new_in(directory)?;

@@ -132,8 +132,12 @@ fn clock(record: &Value) -> i64 {
 }
 
 pub(super) fn run(payload: &Value) -> Result<Value, String> {
+    with(payload, |db| run_on(db, payload))
+}
+
+pub(super) fn run_on(db: &mut Connection, payload: &Value) -> Result<Value, String> {
     let op = text_field(payload, "op")?;
-    with(payload, |db| match op {
+    match op {
         "collect" => collect(db, payload),
         "setting_can_apply" => {
             let key = text_field(payload, "key")?;
@@ -202,7 +206,7 @@ pub(super) fn run(payload: &Value) -> Result<Value, String> {
             _ => apply_records(db, payload, op == "bulk"),
         }),
         _ => Err(format!("unknown sync store operation {op}")),
-    })
+    }
 }
 
 fn collect(db: &Connection, payload: &Value) -> Result<Value, String> {
@@ -675,7 +679,7 @@ fn merge_play(name: &str, a: &Value, b: &Value) -> Value {
     merged
 }
 
-const APPLY_ENTITIES: [(&str, &str, bool); 13] = [
+pub(super) const APPLY_ENTITIES: [(&str, &str, bool); 13] = [
     ("play_sessions", "play_stats", true),
     ("play_events", "play_stats", true),
     ("favorites", "favorites", false),
@@ -1045,7 +1049,7 @@ pub(super) fn build_payloads(
     Ok(json!({"batches": result}))
 }
 
-fn tombstone_cutoff(now_ms: i64) -> i64 {
+pub(super) fn tombstone_cutoff(now_ms: i64) -> i64 {
     now_ms
         .saturating_sub(180 * 86_400_000)
         .saturating_mul(1 << 16)

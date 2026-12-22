@@ -805,6 +805,88 @@
   "@desktopSettingsLibrarySummary": {
     "description": "Desktop settings category subtitle for the library."
   },
+  "desktopSettingsSyncSummary": "Your library on every device, encrypted",
+  "@desktopSettingsSyncSummary": {
+    "description": "Desktop settings category subtitle for sync."
+  },
+  "desktopSyncBadResponse": "The server sent an answer this app does not understand.",
+  "@desktopSyncBadResponse": {
+    "description": "Desktop sync error when a server reply is malformed."
+  },
+  "desktopSyncServerError": "The server answered with error {status}.",
+  "@desktopSyncServerError": {
+    "description": "Desktop sync error when the server refuses without saying why; {status} is an HTTP status code.",
+    "placeholders": {
+      "status": {}
+    }
+  },
+  "desktopSyncBadServerUrl": "That is not a valid server address.",
+  "@desktopSyncBadServerUrl": {
+    "description": "Desktop sync error for a server address that cannot be parsed."
+  },
+  "desktopSyncInsecureUrl": "Public servers need https. Plain http only works on a private network.",
+  "@desktopSyncInsecureUrl": {
+    "description": "Desktop sync error when a public server address uses http."
+  },
+  "desktopSyncSessionExpired": "Your session has ended. Log out and log in again.",
+  "@desktopSyncSessionExpired": {
+    "description": "Desktop sync error when the server no longer accepts the saved session."
+  },
+  "desktopSyncNotWispie": "That server is not a Wispie sync server.",
+  "@desktopSyncNotWispie": {
+    "description": "Desktop sync error when the address answers but is something else."
+  },
+  "desktopSyncBadUsername": "Use 3 to 32 letters, digits, dots, dashes or underscores.",
+  "@desktopSyncBadUsername": {
+    "description": "Desktop sync sign-in error for a username the server would refuse."
+  },
+  "desktopSyncPasswordShort": "Use at least 10 characters.",
+  "@desktopSyncPasswordShort": {
+    "description": "Desktop sync sign-in error for a short password."
+  },
+  "desktopSyncPasswordCommon": "That password is too common.",
+  "@desktopSyncPasswordCommon": {
+    "description": "Desktop sync sign-in error for a password on the common list."
+  },
+  "desktopSyncRegistrationClosed": "This server is not taking new accounts.",
+  "@desktopSyncRegistrationClosed": {
+    "description": "Desktop sync error when registration is closed."
+  },
+  "desktopSyncNotReady": "Finish setting up sync on this device first.",
+  "@desktopSyncNotReady": {
+    "description": "Desktop sync error when a sync runs before the first setup."
+  },
+  "desktopSyncRolledBack": "The server went back to an older state. Sync stopped to protect your data.",
+  "@desktopSyncRolledBack": {
+    "description": "Desktop sync error when the server state is older than one already seen."
+  },
+  "desktopSyncCloudBusy": "Other devices kept changing the cloud. Try again in a moment.",
+  "@desktopSyncCloudBusy": {
+    "description": "Desktop sync error when uploads kept losing to other devices."
+  },
+  "desktopSyncUnreadable": "The cloud data could not be decrypted with this account's key.",
+  "@desktopSyncUnreadable": {
+    "description": "Desktop sync error when downloaded data fails to decrypt."
+  },
+  "desktopKeychainError": "The system keychain is not available: {error}",
+  "@desktopKeychainError": {
+    "description": "Desktop error when secrets cannot be saved or read; {error} is the system's own message.",
+    "placeholders": {
+      "error": {}
+    }
+  },
+  "desktopSyncLoading": "Checking your account...",
+  "@desktopSyncLoading": {
+    "description": "Shown on the desktop sync page while the saved account loads."
+  },
+  "desktopSyncQueued": "Another sync will follow",
+  "@desktopSyncQueued": {
+    "description": "Shown on the desktop sync page when changes arrived during a sync."
+  },
+  "desktopSyncChangePasswordHint": "Your recovery key keeps working. Other devices have to log in again.",
+  "@desktopSyncChangePasswordHint": {
+    "description": "Desktop sync page subtitle of the change password row."
+  },
   "desktopShuffleLeanFamiliar": "Mostly songs you love",
   "@desktopShuffleLeanFamiliar": {
     "description": "Desktop settings readout when the Smart Shuffle slider leans toward familiar songs."

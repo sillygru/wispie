@@ -20,11 +20,11 @@ use std::collections::HashSet;
 use std::io::{Read, Write};
 use unicode_normalization::UnicodeNormalization;
 
-const CTX_AUTH: &str = "wispie/auth/v1";
-const CTX_KEK: &str = "wispie/kek/v1";
-const CTX_DATA: &str = "wispie/data/v1";
-const CTX_RECOVERY_AUTH: &str = "wispie/rauth/v1";
-const CTX_RECOVERY_KEK: &str = "wispie/rkek/v1";
+pub(crate) const CTX_AUTH: &str = "wispie/auth/v1";
+pub(crate) const CTX_KEK: &str = "wispie/kek/v1";
+pub(crate) const CTX_DATA: &str = "wispie/data/v1";
+pub(crate) const CTX_RECOVERY_AUTH: &str = "wispie/rauth/v1";
+pub(crate) const CTX_RECOVERY_KEK: &str = "wispie/rkek/v1";
 const AAD_ACCOUNT_KEY: &str = "wispie/ak/v1|";
 const AAD_ACCOUNT_KEY_RECOVERY: &str = "wispie/ak-rk/v1|";
 
@@ -39,7 +39,7 @@ const BLOB_PREFIX_LEN: usize = 26;
 const BLOB_HEADER_LEN: usize = BLOB_PREFIX_LEN + NONCE_BYTES;
 
 const RECOVERY_ALPHABET: &[u8; 32] = b"0123456789ABCDEFGHJKMNPQRSTVWXYZ";
-const RECOVERY_BYTES: usize = 20;
+pub(crate) const RECOVERY_BYTES: usize = 20;
 
 const NAME_FIELD: &[(&str, &str)] = &[
     ("favorites", "filename"),
@@ -91,7 +91,7 @@ fn json_reply(payload: &Value) -> Result<Value, String> {
                 .and_then(Value::as_bool)
                 .unwrap_or(false);
             let normalized = if username {
-                value.trim().nfkc().collect::<String>().to_lowercase()
+                normalize_username(value)
             } else {
                 value.nfkc().collect::<String>()
             };
@@ -126,28 +126,19 @@ fn json_reply(payload: &Value) -> Result<Value, String> {
             let kek = unhex(text(payload, "keyHex")?)?;
             let account_key = unhex(text(payload, "accountKeyHex")?)?;
             let id = text(payload, "accountId")?;
-            let aad = format!("{AAD_ACCOUNT_KEY}{id}");
-            let nonce = random(NONCE_BYTES)?;
-            Ok(json!({
-                "sealedHex": hex(&seal(&kek, &account_key, aad.as_bytes(), &nonce)?),
-            }))
+            Ok(json!({ "sealedHex": hex(&wrap_account_key(&kek, &account_key, id)?) }))
         }
         "unwrap_account_key" => {
             let kek = unhex(text(payload, "keyHex")?)?;
             let sealed = unhex(text(payload, "sealedHex")?)?;
             let id = text(payload, "accountId")?;
-            let aad = format!("{AAD_ACCOUNT_KEY}{id}");
-            Ok(json!({ "accountKeyHex": hex(&open(&kek, &sealed, aad.as_bytes())?) }))
+            Ok(json!({ "accountKeyHex": hex(&unwrap_account_key(&kek, &sealed, id)?) }))
         }
         "wrap_account_key_recovery" => {
             let kek = unhex(text(payload, "keyHex")?)?;
             let account_key = unhex(text(payload, "accountKeyHex")?)?;
             let id = text(payload, "accountId")?;
-            let aad = format!("{AAD_ACCOUNT_KEY_RECOVERY}{id}");
-            let nonce = random(NONCE_BYTES)?;
-            Ok(json!({
-                "sealedHex": hex(&seal(&kek, &account_key, aad.as_bytes(), &nonce)?),
-            }))
+            Ok(json!({ "sealedHex": hex(&wrap_account_key_recovery(&kek, &account_key, id)?) }))
         }
         "recovery_encode" => {
             let key = unhex(text(payload, "keyHex")?)?;
@@ -155,6 +146,28 @@ fn json_reply(payload: &Value) -> Result<Value, String> {
         }
         other => Err(format!("unknown sync action: {other}")),
     }
+}
+
+pub fn normalize_username(name: &str) -> String {
+    name.trim().nfkc().collect::<String>().to_lowercase()
+}
+
+pub fn wrap_account_key(kek: &[u8], account_key: &[u8], id: &str) -> Result<Vec<u8>, String> {
+    let aad = format!("{AAD_ACCOUNT_KEY}{id}");
+    seal(kek, account_key, aad.as_bytes(), &random(NONCE_BYTES)?)
+}
+
+pub fn unwrap_account_key(kek: &[u8], sealed: &[u8], id: &str) -> Result<Vec<u8>, String> {
+    open(kek, sealed, format!("{AAD_ACCOUNT_KEY}{id}").as_bytes())
+}
+
+pub fn wrap_account_key_recovery(
+    kek: &[u8],
+    account_key: &[u8],
+    id: &str,
+) -> Result<Vec<u8>, String> {
+    let aad = format!("{AAD_ACCOUNT_KEY_RECOVERY}{id}");
+    seal(kek, account_key, aad.as_bytes(), &random(NONCE_BYTES)?)
 }
 
 pub(crate) fn prepare_recovery(text: &str) -> Result<Value, String> {
@@ -221,7 +234,7 @@ fn argon2(payload: &Value) -> Result<Value, String> {
     Ok(json!({ "keyHex": hex(&password_master(payload, &salt)?) }))
 }
 
-fn password_master(payload: &Value, salt: &[u8]) -> Result<[u8; 32], String> {
+pub(crate) fn password_master(payload: &Value, salt: &[u8]) -> Result<[u8; 32], String> {
     let password = text(payload, "password")?.nfkc().collect::<String>();
     let params = Params::new(
         integer(payload, "mKiB")?.max(1) as u32,
@@ -238,7 +251,7 @@ fn password_master(payload: &Value, salt: &[u8]) -> Result<[u8; 32], String> {
     Ok(out)
 }
 
-fn derive(key: &[u8], context: &str) -> Result<Vec<u8>, String> {
+pub(crate) fn derive(key: &[u8], context: &str) -> Result<Vec<u8>, String> {
     let mut mac = <Hmac<Sha256> as Mac>::new_from_slice(key)
         .map_err(|error| format!("crypto: hmac key: {error}"))?;
     mac.update(context.as_bytes());
@@ -299,7 +312,7 @@ fn leading_zero_bits(digest: &[u8]) -> u32 {
     count
 }
 
-fn recovery_encode(key: &[u8]) -> Result<String, String> {
+pub fn recovery_encode(key: &[u8]) -> Result<String, String> {
     if key.len() != RECOVERY_BYTES {
         return Err(format!(
             "crypto: recovery key must be {RECOVERY_BYTES} bytes"
@@ -810,7 +823,7 @@ fn integer(payload: &Value, key: &str) -> Result<i64, String> {
         .ok_or_else(|| format!("missing integer: {key}"))
 }
 
-fn random(count: usize) -> Result<Vec<u8>, String> {
+pub(crate) fn random(count: usize) -> Result<Vec<u8>, String> {
     let mut bytes = vec![0u8; count];
     getrandom::getrandom(&mut bytes).map_err(|error| format!("crypto: random: {error}"))?;
     Ok(bytes)
@@ -824,7 +837,7 @@ pub(crate) fn hex(bytes: &[u8]) -> String {
     out
 }
 
-pub(crate) fn unhex(text: &str) -> Result<Vec<u8>, String> {
+pub fn unhex(text: &str) -> Result<Vec<u8>, String> {
     if !text.len().is_multiple_of(2) {
         return Err("crypto: odd-length hex".to_string());
     }

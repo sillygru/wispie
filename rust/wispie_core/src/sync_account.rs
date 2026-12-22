@@ -171,3 +171,93 @@ fn field<'a>(value: &'a Value, key: &str) -> Result<&'a str, String> {
 fn wire_hex(value: &Value, key: &str) -> Result<String, String> {
     Ok(URL_SAFE_NO_PAD.encode(crate::sync::unhex(field(value, key)?)?))
 }
+
+const PASSWORD_MIN: usize = 10;
+const COMMON_PASSWORDS: &[&str] = &[
+    "password",
+    "password1",
+    "password123",
+    "1234567890",
+    "0123456789",
+    "12345678910",
+    "qwertyuiop",
+    "qwerty12345",
+    "qwerty123456",
+    "iloveyou123",
+    "letmein1234",
+    "welcome1234",
+    "admin12345",
+    "abc1234567",
+    "abcdefghij",
+    "passw0rd123",
+    "changeme123",
+    "trustno1234",
+    "monkey12345",
+    "dragon12345",
+    "football123",
+    "baseball123",
+    "superman123",
+    "master12345",
+    "princess123",
+    "sunshine123",
+    "1q2w3e4r5t",
+    "1qaz2wsx3edc",
+    "asdfghjkl1",
+    "zxcvbnm1234",
+];
+
+pub enum PasswordProblem {
+    TooShort,
+    TooCommon,
+}
+
+/// Why a new password is refused; the server never sees it, so only the client can check.
+pub fn password_problem(password: &str) -> Option<PasswordProblem> {
+    if password.encode_utf16().count() < PASSWORD_MIN {
+        return Some(PasswordProblem::TooShort);
+    }
+    let mut letters = password.chars();
+    let first = letters.next();
+    let repeated = letters.all(|letter| Some(letter) == first);
+    (repeated || COMMON_PASSWORDS.contains(&password.to_lowercase().as_str()))
+        .then_some(PasswordProblem::TooCommon)
+}
+
+/// Checks a name that `normalize_username` already cleaned.
+pub fn valid_username(name: &str) -> bool {
+    (3..=32).contains(&name.len())
+        && name
+            .bytes()
+            .all(|byte| matches!(byte, b'a'..=b'z' | b'0'..=b'9' | b'.' | b'_' | b'-'))
+}
+
+/// Hosts that may be reached over plain http: this machine and private networks.
+pub fn private_host(host: &str) -> bool {
+    use std::net::IpAddr;
+    let host = host
+        .trim_start_matches('[')
+        .trim_end_matches(']')
+        .to_lowercase();
+    if host == "localhost"
+        || [".localhost", ".local", ".ts.net"]
+            .iter()
+            .any(|suffix| host.ends_with(suffix))
+    {
+        return true;
+    }
+    match host.parse::<IpAddr>() {
+        Ok(IpAddr::V4(ip)) => {
+            let [a, b, ..] = ip.octets();
+            // 100.64/10 is where Tailscale puts its nodes; it is not publicly routable.
+            ip.is_loopback()
+                || ip.is_private()
+                || ip.is_link_local()
+                || (a == 100 && (64..=127).contains(&b))
+        }
+        Ok(IpAddr::V6(ip)) => {
+            let first = ip.segments()[0];
+            ip.is_loopback() || (first & 0xfe00) == 0xfc00 || (first & 0xffc0) == 0xfe80
+        }
+        Err(_) => false,
+    }
+}

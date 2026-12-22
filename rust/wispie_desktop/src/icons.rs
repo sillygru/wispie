@@ -57,6 +57,7 @@ icons! {
     Folder => "icons/folder.svg",
     FolderAdd => "icons/folder-add.svg",
     Refresh => "icons/refresh.svg",
+    Cloud => "icons/cloud.svg",
     Search => "icons/search.svg",
     ArrowUp => "icons/arrow-up.svg",
     ArrowDown => "icons/arrow-down.svg",

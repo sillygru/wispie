@@ -66,7 +66,7 @@ import 'app_localizations_pt.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -89,11 +89,11 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-    delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
-  ];
+        delegate,
+        GlobalMaterialLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
@@ -102,7 +102,7 @@ abstract class AppLocalizations {
     Locale('es'),
     Locale('fr'),
     Locale('pt'),
-    Locale('pt', 'PT')
+    Locale('pt', 'PT'),
   ];
 
   /// Application name shown in the desktop window and desktop UI.
@@ -1262,6 +1262,120 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Folders, song order and what to leave out'**
   String get desktopSettingsLibrarySummary;
+
+  /// Desktop settings category subtitle for sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Your library on every device, encrypted'**
+  String get desktopSettingsSyncSummary;
+
+  /// Desktop sync error when a server reply is malformed.
+  ///
+  /// In en, this message translates to:
+  /// **'The server sent an answer this app does not understand.'**
+  String get desktopSyncBadResponse;
+
+  /// Desktop sync error when the server refuses without saying why; {status} is an HTTP status code.
+  ///
+  /// In en, this message translates to:
+  /// **'The server answered with error {status}.'**
+  String desktopSyncServerError(Object status);
+
+  /// Desktop sync error for a server address that cannot be parsed.
+  ///
+  /// In en, this message translates to:
+  /// **'That is not a valid server address.'**
+  String get desktopSyncBadServerUrl;
+
+  /// Desktop sync error when a public server address uses http.
+  ///
+  /// In en, this message translates to:
+  /// **'Public servers need https. Plain http only works on a private network.'**
+  String get desktopSyncInsecureUrl;
+
+  /// Desktop sync error when the server no longer accepts the saved session.
+  ///
+  /// In en, this message translates to:
+  /// **'Your session has ended. Log out and log in again.'**
+  String get desktopSyncSessionExpired;
+
+  /// Desktop sync error when the address answers but is something else.
+  ///
+  /// In en, this message translates to:
+  /// **'That server is not a Wispie sync server.'**
+  String get desktopSyncNotWispie;
+
+  /// Desktop sync sign-in error for a username the server would refuse.
+  ///
+  /// In en, this message translates to:
+  /// **'Use 3 to 32 letters, digits, dots, dashes or underscores.'**
+  String get desktopSyncBadUsername;
+
+  /// Desktop sync sign-in error for a short password.
+  ///
+  /// In en, this message translates to:
+  /// **'Use at least 10 characters.'**
+  String get desktopSyncPasswordShort;
+
+  /// Desktop sync sign-in error for a password on the common list.
+  ///
+  /// In en, this message translates to:
+  /// **'That password is too common.'**
+  String get desktopSyncPasswordCommon;
+
+  /// Desktop sync error when registration is closed.
+  ///
+  /// In en, this message translates to:
+  /// **'This server is not taking new accounts.'**
+  String get desktopSyncRegistrationClosed;
+
+  /// Desktop sync error when a sync runs before the first setup.
+  ///
+  /// In en, this message translates to:
+  /// **'Finish setting up sync on this device first.'**
+  String get desktopSyncNotReady;
+
+  /// Desktop sync error when the server state is older than one already seen.
+  ///
+  /// In en, this message translates to:
+  /// **'The server went back to an older state. Sync stopped to protect your data.'**
+  String get desktopSyncRolledBack;
+
+  /// Desktop sync error when uploads kept losing to other devices.
+  ///
+  /// In en, this message translates to:
+  /// **'Other devices kept changing the cloud. Try again in a moment.'**
+  String get desktopSyncCloudBusy;
+
+  /// Desktop sync error when downloaded data fails to decrypt.
+  ///
+  /// In en, this message translates to:
+  /// **'The cloud data could not be decrypted with this account\'s key.'**
+  String get desktopSyncUnreadable;
+
+  /// Desktop error when secrets cannot be saved or read; {error} is the system's own message.
+  ///
+  /// In en, this message translates to:
+  /// **'The system keychain is not available: {error}'**
+  String desktopKeychainError(Object error);
+
+  /// Shown on the desktop sync page while the saved account loads.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking your account...'**
+  String get desktopSyncLoading;
+
+  /// Shown on the desktop sync page when changes arrived during a sync.
+  ///
+  /// In en, this message translates to:
+  /// **'Another sync will follow'**
+  String get desktopSyncQueued;
+
+  /// Desktop sync page subtitle of the change password row.
+  ///
+  /// In en, this message translates to:
+  /// **'Your recovery key keeps working. Other devices have to log in again.'**
+  String get desktopSyncChangePasswordHint;
 
   /// Desktop settings readout when the Smart Shuffle slider leans toward familiar songs.
   ///
@@ -8552,7 +8666,10 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{duration} · track {trackDuration} ({difference})'**
   String lyricsDurationDifference(
-      String duration, String trackDuration, String difference);
+    String duration,
+    String trackDuration,
+    String difference,
+  );
 
   /// Duration label for a lyrics result whose length matches exactly
   ///
@@ -11780,8 +11897,9 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-      'an issue with the localizations generation tool. Please file an issue '
-      'on GitHub with a reproducible sample app and the gen-l10n configuration '
-      'that was used.');
+    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+    'an issue with the localizations generation tool. Please file an issue '
+    'on GitHub with a reproducible sample app and the gen-l10n configuration '
+    'that was used.',
+  );
 }

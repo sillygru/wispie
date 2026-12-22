@@ -62,6 +62,7 @@ mod storage_probe;
 mod sync;
 pub mod sync_account;
 mod sync_checkpoint;
+pub mod sync_crypto;
 pub mod sync_payload;
 pub mod sync_transport;
 pub mod sync_workflow;
@@ -77,9 +78,10 @@ pub mod youtube_stream;
 
 pub use cover_thumbnail::{load_cover_thumbnail, prune_cover_thumbnails};
 pub use db::{
-    Library, LibraryList, LibraryPlaylist, LibraryPlaylistSong, LibraryTrack, LocalMoment,
-    MergeGroup, MixLabel, MixOutcome, MixRequest, PastListen, QueueSnapshot, SmartShuffleSettings,
-    SongReport, SyncApplyResult, TrackOrder, LIBRARY_DATA_FILE, LIBRARY_STATS_FILE,
+    CurrentQueue, Library, LibraryList, LibraryPlaylist, LibraryPlaylistSong, LibraryTrack,
+    LocalMoment, MergeGroup, MixLabel, MixOutcome, MixRequest, PastListen, QueueSnapshot,
+    SmartShuffleSettings, SongReport, StashedQueue, SyncApplyResult, SyncBatch, SyncBuild,
+    TrackOrder, LIBRARY_DATA_FILE, LIBRARY_STATS_FILE, SYNC_CATEGORIES,
 };
 pub use insights::{
     InsightsBucket, InsightsChange, InsightsDate, InsightsRange, InsightsRanked,
@@ -96,6 +98,16 @@ pub use scan::{
 };
 pub use search::{LibrarySearchHit, LibrarySearchIndex, SearchFilter};
 pub use sync_checkpoint::{CheckpointGuard, CloudCheckpoint, LocalCheckpoint};
+
+/// Raises the library clock to a value kept from an earlier run or seen on another device.
+pub fn observe_clock(value: i64) {
+    hlc::observe(value);
+}
+
+/// The clock to keep, so stamps stay in order across restarts.
+pub fn library_clock() -> i64 {
+    hlc::now()
+}
 
 pub use youtube::{catalogue_request, page_request};
 

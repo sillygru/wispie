@@ -203,6 +203,15 @@ counts. This uses the same schema upgrades as launching the app. Append
 UI strings use the `desktop*` entries in `lib/l10n/app_en.arb`, generated into
 Rust constants by the desktop crate's build script.
 
+Desktop sync (`src/sync/`) shares the database and the `sync_*` preferences with
+the Flutter app, so both must agree on their names and types. The account key and
+tokens live only in the system keychain (`src/secrets.rs`), with no plaintext
+fallback; each app has its own entry. Steps, retries, crypto and record rules come
+from `wispie_core` (`sync_workflow`, `sync_transport`, `sync_crypto`,
+`Library::sync_*`). Network work runs through `http::worker`, never on GPUI's
+background threads. To test it, run two instances with separate `HOME`s against
+`server/` on localhost.
+
 ## Rust core (`rust/`)
 
 The implementation lives in `rust/wispie_core/`. The Dart bindings in

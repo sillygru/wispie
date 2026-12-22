@@ -20,17 +20,11 @@ pub(super) fn run(payload: &Value) -> Result<Value, String> {
             "repair" => return repair(db, payload),
             "device_counts" => {
                 let device = text_field(payload, "device")?;
-                return db.query_row(
-                    "SELECT COUNT(*) AS total,
-                     COUNT(CASE WHEN COALESCE(ps.device_id, ?1) IN (?1, 'unknown') THEN 1 END) AS local
-                     FROM playevent pe LEFT JOIN playsession ps ON pe.session_id = ps.id",
-                    [device], |row| {
-                        let total: i64 = row.get(0)?;
-                        let local: i64 = row.get(1)?;
-                        Ok(json!({"localPlayCount": local, "remotePlayCount": total - local,
-                                  "totalPlayCount": total}))
-                    },
-                ).map_err(|error| error.to_string());
+                let (total, local) = device_counts(db, device)?;
+                return Ok(
+                    json!({"localPlayCount": local, "remotePlayCount": total - local,
+                                 "totalPlayCount": total}),
+                );
             }
             "clear" => {
                 in_transaction(db, |db| {
@@ -406,4 +400,16 @@ fn repair(db: &mut Connection, payload: &Value) -> Result<Value, String> {
         }
         Ok(json!({"count": count}))
     })
+}
+
+/// Every recorded play, and how many of them `device` recorded.
+pub(super) fn device_counts(db: &Connection, device: &str) -> Result<(i64, i64), String> {
+    db.query_row(
+        "SELECT COUNT(*) AS total,
+         COUNT(CASE WHEN COALESCE(ps.device_id, ?1) IN (?1, 'unknown') THEN 1 END) AS local
+         FROM playevent pe LEFT JOIN playsession ps ON pe.session_id = ps.id",
+        [device],
+        |row| Ok((row.get(0)?, row.get(1)?)),
+    )
+    .map_err(|error| error.to_string())
 }

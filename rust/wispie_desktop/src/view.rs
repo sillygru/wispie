@@ -11,6 +11,7 @@ mod settings_page;
 mod song_info;
 mod song_menu;
 mod stats_page;
+mod sync_page;
 mod tracks_page;
 mod transport;
 
@@ -44,6 +45,7 @@ pub(crate) use lyrics_search::LyricsSearchView;
 pub(crate) use menu::OpenMenu;
 pub(crate) use settings_page::SettingsTab;
 pub(crate) use stats_page::{StatsModel, StatsView, TopList};
+pub(crate) use sync_page::SyncForm;
 
 const SIDEBAR_WIDTH: f32 = 240.0;
 pub(crate) const PLAYER_WIDTH: f32 = 340.0;

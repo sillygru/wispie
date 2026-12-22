@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -649,6 +650,78 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get desktopSettingsLibrarySummary =>
       'Folders, song order and what to leave out';
+
+  @override
+  String get desktopSettingsSyncSummary =>
+      'Your library on every device, encrypted';
+
+  @override
+  String get desktopSyncBadResponse =>
+      'The server sent an answer this app does not understand.';
+
+  @override
+  String desktopSyncServerError(Object status) {
+    return 'The server answered with error $status.';
+  }
+
+  @override
+  String get desktopSyncBadServerUrl => 'That is not a valid server address.';
+
+  @override
+  String get desktopSyncInsecureUrl =>
+      'Public servers need https. Plain http only works on a private network.';
+
+  @override
+  String get desktopSyncSessionExpired =>
+      'Your session has ended. Log out and log in again.';
+
+  @override
+  String get desktopSyncNotWispie => 'That server is not a Wispie sync server.';
+
+  @override
+  String get desktopSyncBadUsername =>
+      'Use 3 to 32 letters, digits, dots, dashes or underscores.';
+
+  @override
+  String get desktopSyncPasswordShort => 'Use at least 10 characters.';
+
+  @override
+  String get desktopSyncPasswordCommon => 'That password is too common.';
+
+  @override
+  String get desktopSyncRegistrationClosed =>
+      'This server is not taking new accounts.';
+
+  @override
+  String get desktopSyncNotReady =>
+      'Finish setting up sync on this device first.';
+
+  @override
+  String get desktopSyncRolledBack =>
+      'The server went back to an older state. Sync stopped to protect your data.';
+
+  @override
+  String get desktopSyncCloudBusy =>
+      'Other devices kept changing the cloud. Try again in a moment.';
+
+  @override
+  String get desktopSyncUnreadable =>
+      'The cloud data could not be decrypted with this account\'s key.';
+
+  @override
+  String desktopKeychainError(Object error) {
+    return 'The system keychain is not available: $error';
+  }
+
+  @override
+  String get desktopSyncLoading => 'Checking your account...';
+
+  @override
+  String get desktopSyncQueued => 'Another sync will follow';
+
+  @override
+  String get desktopSyncChangePasswordHint =>
+      'Your recovery key keeps working. Other devices have to log in again.';
 
   @override
   String get desktopShuffleLeanFamiliar => 'Mostly songs you love';
@@ -5045,7 +5118,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String lyricsDurationDifference(
-      String duration, String trackDuration, String difference) {
+    String duration,
+    String trackDuration,
+    String difference,
+  ) {
     return '$duration · faixa $trackDuration ($difference)';
   }
 
@@ -6772,8 +6848,7 @@ class AppLocalizationsPt extends AppLocalizations {
       locale: localeName,
       other:
           '$count arquivos de substituição já existem no local em que seriam copiados. Quer substituí-los ou ignorá-los?',
-      one:
-          'Um arquivo de substituição já existe no local em que seria copiado. Quer substituí-lo ou ignorá-lo?',
+      one: 'Um arquivo de substituição já existe no local em que seria copiado. Quer substituí-lo ou ignorá-lo?',
     );
     return '$_temp0';
   }
@@ -11061,7 +11136,10 @@ class AppLocalizationsPtPt extends AppLocalizationsPt {
 
   @override
   String lyricsDurationDifference(
-      String duration, String trackDuration, String difference) {
+    String duration,
+    String trackDuration,
+    String difference,
+  ) {
     return '$duration · faixa $trackDuration ($difference)';
   }
 
@@ -12741,8 +12819,7 @@ class AppLocalizationsPtPt extends AppLocalizationsPt {
       locale: localeName,
       other:
           'Já existem $count ficheiros de substituição no local para onde seriam copiados. Queres substituí-los ou ignorá-los?',
-      one:
-          'Já existe um ficheiro de substituição no local para onde seria copiado. Queres substituí-lo ou ignorá-lo?',
+      one: 'Já existe um ficheiro de substituição no local para onde seria copiado. Queres substituí-lo ou ignorá-lo?',
     );
     return '$_temp0';
   }

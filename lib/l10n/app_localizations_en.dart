@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -644,6 +645,78 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get desktopSettingsLibrarySummary =>
       'Folders, song order and what to leave out';
+
+  @override
+  String get desktopSettingsSyncSummary =>
+      'Your library on every device, encrypted';
+
+  @override
+  String get desktopSyncBadResponse =>
+      'The server sent an answer this app does not understand.';
+
+  @override
+  String desktopSyncServerError(Object status) {
+    return 'The server answered with error $status.';
+  }
+
+  @override
+  String get desktopSyncBadServerUrl => 'That is not a valid server address.';
+
+  @override
+  String get desktopSyncInsecureUrl =>
+      'Public servers need https. Plain http only works on a private network.';
+
+  @override
+  String get desktopSyncSessionExpired =>
+      'Your session has ended. Log out and log in again.';
+
+  @override
+  String get desktopSyncNotWispie => 'That server is not a Wispie sync server.';
+
+  @override
+  String get desktopSyncBadUsername =>
+      'Use 3 to 32 letters, digits, dots, dashes or underscores.';
+
+  @override
+  String get desktopSyncPasswordShort => 'Use at least 10 characters.';
+
+  @override
+  String get desktopSyncPasswordCommon => 'That password is too common.';
+
+  @override
+  String get desktopSyncRegistrationClosed =>
+      'This server is not taking new accounts.';
+
+  @override
+  String get desktopSyncNotReady =>
+      'Finish setting up sync on this device first.';
+
+  @override
+  String get desktopSyncRolledBack =>
+      'The server went back to an older state. Sync stopped to protect your data.';
+
+  @override
+  String get desktopSyncCloudBusy =>
+      'Other devices kept changing the cloud. Try again in a moment.';
+
+  @override
+  String get desktopSyncUnreadable =>
+      'The cloud data could not be decrypted with this account\'s key.';
+
+  @override
+  String desktopKeychainError(Object error) {
+    return 'The system keychain is not available: $error';
+  }
+
+  @override
+  String get desktopSyncLoading => 'Checking your account...';
+
+  @override
+  String get desktopSyncQueued => 'Another sync will follow';
+
+  @override
+  String get desktopSyncChangePasswordHint =>
+      'Your recovery key keeps working. Other devices have to log in again.';
 
   @override
   String get desktopShuffleLeanFamiliar => 'Mostly songs you love';
@@ -4962,7 +5035,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String lyricsDurationDifference(
-      String duration, String trackDuration, String difference) {
+    String duration,
+    String trackDuration,
+    String difference,
+  ) {
     return '$duration · track $trackDuration ($difference)';
   }
 
@@ -6665,8 +6741,7 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other:
           '$count replacement files already exist where they would be copied. Replace them or skip them?',
-      one:
-          'One replacement file already exists where it would be copied. Replace it or skip it?',
+      one: 'One replacement file already exists where it would be copied. Replace it or skip it?',
     );
     return '$_temp0';
   }

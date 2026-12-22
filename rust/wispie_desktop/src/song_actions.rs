@@ -424,7 +424,10 @@ impl Desktop {
             let _ = entity.update(cx, |app, cx| {
                 app.loading_library = false;
                 match result {
-                    Ok(value) => apply(app, value, cx),
+                    Ok(value) => {
+                        apply(app, value, cx);
+                        app.sync_changed(cx);
+                    }
                     Err(error) => app.library_error = Some(format!("{error_label} {error}")),
                 }
                 if app.page == crate::Page::Merged {

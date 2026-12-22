@@ -6,16 +6,19 @@ mod artwork;
 mod audio;
 mod fades;
 mod history;
+mod http;
 mod icons;
 mod library;
 mod lyrics;
 mod lyrics_search;
 mod merges;
+mod secrets;
 mod selection;
 mod settings;
 mod shuffle;
 mod song_actions;
 mod stats;
+mod sync;
 mod theme;
 mod transitions;
 mod view;
@@ -60,6 +63,7 @@ use crate::{
     settings::{PlaylistPlace, Repeat, Settings, TrackSort},
     shuffle::Shuffle,
     stats::{ListenStart, Stats},
+    sync::Sync,
     transitions::TransitionControls,
     view::SettingsTab,
 };
@@ -426,6 +430,8 @@ struct Desktop {
     queue_scroll: UniformListScrollHandle,
     settings_scroll: ScrollHandle,
     settings_tab: SettingsTab,
+    sync: Sync,
+    sync_form: view::SyncForm,
     stats_scroll: ScrollHandle,
     stats_range: InsightsRange,
     stats_top: view::TopList,
@@ -537,6 +543,7 @@ impl Desktop {
                 }
                 if active {
                     this.refresh_playlists(cx);
+                    this.sync_on_focus(cx);
                 }
                 if !active && this.playback.scrub_changed.take().is_some() {
                     this.sync_seek(window, cx);
@@ -651,6 +658,8 @@ impl Desktop {
             queue_scroll: UniformListScrollHandle::new(),
             settings_scroll: ScrollHandle::new(),
             settings_tab: SettingsTab::default(),
+            sync: Sync::new(settings, window, cx),
+            sync_form: view::SyncForm::new(settings, window, cx),
             stats_scroll: ScrollHandle::new(),
             stats_range: InsightsRange::default(),
             stats_top: view::TopList::default(),
@@ -668,6 +677,7 @@ impl Desktop {
             audible_volume,
         };
         desktop.refresh(cx);
+        desktop.start_sync(cx);
         if let Some(cache) = artwork::cache_directory() {
             cx.background_spawn(async move { prune_cover_thumbnails(&cache) })
                 .detach();

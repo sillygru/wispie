@@ -1,9 +1,6 @@
 //! Asking the lyrics providers, and saving what the listener picked.
 
-use std::{
-    sync::{Arc, OnceLock},
-    time::Duration,
-};
+use std::{sync::Arc, time::Duration};
 
 use gpui::{App, AppContext, Context, Task, Window};
 use serde_json::Value;
@@ -15,7 +12,14 @@ use wispie_core::{
     },
 };
 
-use crate::{Desktop, labels, lyrics::LyricsTimed, settings::support_directory, view};
+use crate::{
+    Desktop,
+    http::{Http, describe, http},
+    labels,
+    lyrics::LyricsTimed,
+    settings::support_directory,
+    view,
+};
 
 const UNIFIED_API: &str = match option_env!("WISPIE_MUSIC_UTILS_BASE_URL") {
     Some(url) => url,
@@ -24,47 +28,15 @@ const UNIFIED_API: &str = match option_env!("WISPIE_MUSIC_UTILS_BASE_URL") {
 const LRCLIB: &str = "https://lrclib.net";
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(8);
 
-struct Transport {
-    // Requests come from plain threads; the client still needs a runtime for its sockets.
-    runtime: tokio::runtime::Runtime,
-    client: reqwest::Client,
-}
-
-fn transport() -> Result<&'static Transport, String> {
-    static TRANSPORT: OnceLock<Result<Transport, String>> = OnceLock::new();
-    TRANSPORT
-        .get_or_init(|| {
-            let runtime = tokio::runtime::Builder::new_current_thread()
-                .enable_all()
-                .build()
-                .map_err(|error| error.to_string())?;
-            let version = labels::APP_VERSION
-                .rsplit(' ')
-                .next()
-                .unwrap_or(labels::APP_VERSION);
-            let client = reqwest::Client::builder()
-                .user_agent(format!(
-                    "Wispie/{version} (https://github.com/sillygru/wispie)"
-                ))
-                .timeout(REQUEST_TIMEOUT)
-                .build()
-                .map_err(|error| error.to_string())?;
-            Ok(Transport { runtime, client })
-        })
-        .as_ref()
-        .map_err(Clone::clone)
-}
-
 fn fetch(request: &LyricsRequest) -> Result<Option<Value>, String> {
-    let Transport { runtime, client } = transport()?;
+    let Http { runtime, client } = http()?;
     let base = if request.unified { UNIFIED_API } else { LRCLIB };
     let call = client
         .get(format!("{base}{}", request.path))
+        .timeout(REQUEST_TIMEOUT)
         .header("Accept", "application/json")
         .query(&request.params);
     runtime.block_on(async {
-        // The address holds the track's tags, which do not belong in an error message.
-        let describe = |error: reqwest::Error| error.without_url().to_string();
         let response = call.send().await.map_err(describe)?;
         if response.status() == reqwest::StatusCode::NOT_FOUND {
             return Ok(None);

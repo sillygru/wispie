@@ -17,7 +17,7 @@ use super::{
     DISPLAY_SIZE, Desktop, Glyph, Layout, PAGE_PAD, artwork, color, enter, glyph, icon_button,
     labels,
     menu::{DropdownButton, Entry, Mark},
-    page_title, pill_button, track_count,
+    page_title, pill_button, sync_page, track_count,
 };
 use wispie_core::LibraryFilter;
 
@@ -72,15 +72,17 @@ pub(crate) enum SettingsTab {
     Lyrics,
     Layout,
     Library,
+    Sync,
 }
 
 impl SettingsTab {
-    const ALL: [Self; 5] = [
+    const ALL: [Self; 6] = [
         Self::Playback,
         Self::Shuffle,
         Self::Lyrics,
         Self::Layout,
         Self::Library,
+        Self::Sync,
     ];
 
     fn id(self) -> &'static str {
@@ -90,6 +92,7 @@ impl SettingsTab {
             Self::Lyrics => "settings-tab-lyrics",
             Self::Layout => "settings-tab-layout",
             Self::Library => "settings-tab-library",
+            Self::Sync => "settings-tab-sync",
         }
     }
 
@@ -100,6 +103,7 @@ impl SettingsTab {
             Self::Lyrics => Glyph::Lyrics,
             Self::Layout => Glyph::Layout,
             Self::Library => Glyph::Folder,
+            Self::Sync => Glyph::Cloud,
         }
     }
 
@@ -110,6 +114,7 @@ impl SettingsTab {
             Self::Lyrics => labels::LYRICS,
             Self::Layout => labels::SIDEBAR_AND_HOME,
             Self::Library => labels::LIBRARY,
+            Self::Sync => labels::SYNC,
         }
     }
 
@@ -120,6 +125,7 @@ impl SettingsTab {
             Self::Lyrics => labels::SETTINGS_LYRICS_SUMMARY,
             Self::Layout => labels::SETTINGS_LAYOUT_SUMMARY,
             Self::Library => labels::SETTINGS_LIBRARY_SUMMARY,
+            Self::Sync => labels::SETTINGS_SYNC_SUMMARY,
         }
     }
 }
@@ -138,6 +144,7 @@ pub fn render(
         SettingsTab::Lyrics => lyrics_pane(app, cx),
         SettingsTab::Layout => layout_pane(app, window, cx),
         SettingsTab::Library => library_pane(app, cx),
+        SettingsTab::Sync => sync_page::pane(app, cx),
     };
     let pane = div()
         // Stacked, growing would run down the page: the pane would be sized as if it had no
@@ -347,7 +354,7 @@ fn hero(tab: SettingsTab) -> gpui::Div {
 
 /// Rows that read as one block; the hairline gaps between them are the canvas showing
 /// through, not drawn lines.
-fn group<E: Styled + IntoElement>(rows: Vec<E>) -> AnyElement {
+pub(super) fn group<E: Styled + IntoElement>(rows: Vec<E>) -> AnyElement {
     let last = rows.len().saturating_sub(1);
     // GPUI clips to rectangles, so the outer rows carry the block's corners themselves.
     let rows = rows.into_iter().enumerate().map(|(index, row)| {
@@ -364,7 +371,7 @@ fn group<E: Styled + IntoElement>(rows: Vec<E>) -> AnyElement {
 }
 
 /// A small heading over a group, with room for actions on the right.
-fn heading(title: &'static str, actions: Option<AnyElement>) -> AnyElement {
+pub(super) fn heading(title: &'static str, actions: Option<AnyElement>) -> AnyElement {
     div()
         .flex()
         .items_center()
@@ -382,7 +389,7 @@ fn heading(title: &'static str, actions: Option<AnyElement>) -> AnyElement {
         .into_any_element()
 }
 
-fn block(children: Vec<AnyElement>) -> AnyElement {
+pub(super) fn block(children: Vec<AnyElement>) -> AnyElement {
     div()
         .flex()
         .flex_col()
@@ -391,12 +398,16 @@ fn block(children: Vec<AnyElement>) -> AnyElement {
         .into_any_element()
 }
 
-fn row() -> gpui::Div {
+pub(super) fn row() -> gpui::Div {
     div().px_5().py_4().bg(rgb(color::sidebar()))
 }
 
 /// A setting's name and explanation on the left, its control on the right.
-fn setting(title: &'static str, description: &'static str, control: impl IntoElement) -> gpui::Div {
+pub(super) fn setting(
+    title: impl Into<SharedString>,
+    description: impl Into<SharedString>,
+    control: impl IntoElement,
+) -> gpui::Div {
     row()
         .flex()
         .items_center()
@@ -408,12 +419,12 @@ fn setting(title: &'static str, description: &'static str, control: impl IntoEle
                 .flex()
                 .flex_col()
                 .gap_1()
-                .child(div().font_weight(FontWeight::SEMIBOLD).child(title))
+                .child(div().font_weight(FontWeight::SEMIBOLD).child(title.into()))
                 .child(
                     div()
                         .text_sm()
                         .text_color(rgb(color::MUTED))
-                        .child(description),
+                        .child(description.into()),
                 ),
         )
         .child(div().flex_none().child(control))
