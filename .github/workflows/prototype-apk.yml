@@ -1,0 +1,31 @@
+name: Prototype APK
+
+# Builds only the APKs for the redesign branch. Kept apart from ci-builds.yml
+# because a release reuses that workflow's runs and needs every binary.
+
+on:
+  push:
+    branches: [prototype-ui-redesign]
+    paths:
+      - 'lib/**'
+      - 'rust/**'
+      - 'android/**'
+      - 'assets/**'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: prototype-apk
+  cancel-in-progress: true
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+    secrets: inherit
+    with:
+      ref: ${{ github.sha }}
+      retention-days: 7
+      android-only: true

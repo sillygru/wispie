@@ -20,6 +20,11 @@ on:
         required: false
         default: 7
         type: number
+      android-only:
+        description: 'Skip every binary except the APKs'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -139,6 +144,7 @@ jobs:
           retention-days: ${{ inputs.retention-days }}
 
   linux-x64:
+    if: ${{ !inputs.android-only }}
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
@@ -193,6 +199,7 @@ jobs:
           retention-days: ${{ inputs.retention-days }}
 
   windows-x64:
+    if: ${{ !inputs.android-only }}
     runs-on: windows-2022
     steps:
       - uses: actions/checkout@v4
@@ -275,6 +282,7 @@ jobs:
           retention-days: ${{ inputs.retention-days }}
 
   macos:
+    if: ${{ !inputs.android-only }}
     strategy:
       matrix:
         include:
@@ -321,6 +329,7 @@ jobs:
           retention-days: ${{ inputs.retention-days }}
 
   ios:
+    if: ${{ !inputs.android-only }}
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
