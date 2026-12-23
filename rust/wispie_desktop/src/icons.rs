@@ -91,7 +91,6 @@ icons! {
     StarFilled => "icons/star-filled.svg",
     Close => "icons/close.svg",
     Tune => "icons/tune.svg",
-    Minus => "icons/minus.svg",
     Image => "icons/image.svg",
     Crop => "icons/crop.svg",
     Download => "icons/download.svg",
