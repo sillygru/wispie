@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
@@ -44,15 +45,19 @@ class QueuePane extends ConsumerStatefulWidget {
   final Color accent;
   final bool initialShowHistory;
 
-  /// Which list is open, where the page around the pane draws the tabs. Without
-  /// it the pane draws its own.
+  /// Which list is open, where the page around the pane draws the tabs, the
+  /// queue's actions and the playing song. Without it the pane draws its own.
   final ValueNotifier<bool>? history;
+
+  /// Each time this turns true the list goes back to what is up next.
+  final ValueListenable<bool>? paneVisible;
 
   const QueuePane({
     super.key,
     required this.accent,
     this.initialShowHistory = false,
     this.history,
+    this.paneVisible,
   });
 
   @override
@@ -229,6 +234,8 @@ class _QueuePaneState extends ConsumerState<QueuePane>
                       key: const ValueKey('upnext'),
                       accent: widget.accent,
                       chrome: _chromeCurve,
+                      framed: widget.history != null,
+                      paneVisible: widget.paneVisible,
                     ),
             ),
           ),
@@ -267,10 +274,16 @@ class _UpNextList extends ConsumerStatefulWidget {
   /// step with the segment pill.
   final Animation<double> chrome;
 
+  /// The page around the list already shows the actions and the playing song.
+  final bool framed;
+  final ValueListenable<bool>? paneVisible;
+
   const _UpNextList({
     super.key,
     required this.accent,
     required this.chrome,
+    required this.framed,
+    this.paneVisible,
   });
 
   @override
@@ -313,9 +326,15 @@ class _UpNextListState extends ConsumerState<_UpNextList>
   String? _poppedId;
   DateTime? _poppedAt;
 
+  void _onPaneVisible() {
+    if (!(widget.paneVisible?.value ?? false)) return;
+    setState(() => _didAutoScroll = false);
+  }
+
   @override
   void initState() {
     super.initState();
+    widget.paneVisible?.addListener(_onPaneVisible);
     _undoLeft.addStatusListener((status) {
       if (status == AnimationStatus.dismissed) _dismissUndo();
     });
@@ -323,6 +342,7 @@ class _UpNextListState extends ConsumerState<_UpNextList>
 
   @override
   void dispose() {
+    widget.paneVisible?.removeListener(_onPaneVisible);
     _undoLeft.dispose();
     _undoIn.dispose();
     _scrollController.dispose();
@@ -635,19 +655,6 @@ class _UpNextListState extends ConsumerState<_UpNextList>
     _dismissUndo();
   }
 
-  Future<void> _confirmClear(AudioPlayerManager audioManager) async {
-    final l10n = AppLocalizations.of(context);
-    final confirmed = await showAppConfirm(
-      context,
-      title: l10n.queueClearDialogTitle,
-      message: l10n.queueClearDialogMessage,
-      confirmLabel: l10n.queueClearAll,
-      isDanger: true,
-    );
-    if (confirmed != true || !mounted) return;
-    unawaited(Future.sync(audioManager.clearUpcoming));
-  }
-
   @override
   Widget build(BuildContext context) {
     final audioManager = ref.watch(audioPlayerManagerProvider);
@@ -694,10 +701,11 @@ class _UpNextListState extends ConsumerState<_UpNextList>
 
             return Column(
               children: [
-                _CollapsibleChrome(
-                  animation: widget.chrome,
-                  child: _buildSummary(context, upcoming, audioManager),
-                ),
+                if (!widget.framed)
+                  _CollapsibleChrome(
+                    animation: widget.chrome,
+                    child: _buildSummary(context, upcoming, audioManager),
+                  ),
                 Expanded(
                   child: Stack(
                     children: [
@@ -738,12 +746,13 @@ class _UpNextListState extends ConsumerState<_UpNextList>
                                   );
                                 },
                               ),
-                              SliverToBoxAdapter(
-                                child: PlayerSectionHeader(
-                                    label: l10n.queueSectionNowPlaying),
-                              ),
+                              if (!widget.framed)
+                                SliverToBoxAdapter(
+                                  child: PlayerSectionHeader(
+                                      label: l10n.queueSectionNowPlaying),
+                                ),
                             ],
-                            if (current != null)
+                            if (current != null && !widget.framed)
                               SliverToBoxAdapter(
                                 child: StreamBuilder<PlayerState>(
                                   stream: audioManager.player.playerStateStream,
@@ -781,7 +790,11 @@ class _UpNextListState extends ConsumerState<_UpNextList>
                             if (upcoming.isNotEmpty) ...[
                               SliverToBoxAdapter(
                                 child: PlayerSectionHeader(
-                                    label: l10n.queueSectionUpNext),
+                                  key: widget.framed ? _currentRowKey : null,
+                                  label: widget.framed
+                                      ? _upcomingTotals(upcoming)
+                                      : l10n.queueSectionUpNext,
+                                ),
                               ),
                               SliverReorderableList(
                                 itemCount: upcoming.length,
@@ -1008,16 +1021,24 @@ class _UpNextListState extends ConsumerState<_UpNextList>
     _jumpTo(audioManager, item);
   }
 
+  static int _secondsOf(List<QueueItem> items) => items.fold<int>(
+        0,
+        (total, item) => total + (item.song.duration?.inSeconds ?? 0),
+      );
+
+  String _upcomingTotals(List<QueueItem> upcoming) {
+    final l10n = AppLocalizations.of(context);
+    final remaining = DurationFormatter.formatRemaining(_secondsOf(upcoming));
+    return l10n.queueSongCount(upcoming.length) +
+        (remaining.isEmpty ? '' : l10n.queueRemainingSuffix(remaining));
+  }
+
   Widget _buildSummary(
     BuildContext context,
     List<QueueItem> upcoming,
     AudioPlayerManager audioManager,
   ) {
-    final seconds = upcoming.fold<int>(
-      0,
-      (total, item) => total + (item.song.duration?.inSeconds ?? 0),
-    );
-    final remaining = DurationFormatter.formatRemaining(seconds);
+    final remaining = DurationFormatter.formatRemaining(_secondsOf(upcoming));
     final count = upcoming.length;
 
     return Padding(
@@ -1074,7 +1095,7 @@ class _UpNextListState extends ConsumerState<_UpNextList>
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.delete_sweep_rounded, size: 20),
             color: Colors.white.withValues(alpha: PlayerTokens.aSecondary),
-            onPressed: () => _confirmClear(audioManager),
+            onPressed: () => confirmClearUpcoming(context, ref),
           ),
         ],
       ),

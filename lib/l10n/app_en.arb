@@ -2385,7 +2385,7 @@
   "@gradientDetailShowAll": {
     "description": "Chip that clears the album filter on an artist page"
   },
-  "gradientDetailAlbumCount": "{count} albums",
+  "gradientDetailAlbumCount": "{count, plural, =1{1 album} other{{count} albums}}",
   "@gradientDetailAlbumCount": {
     "description": "Album count shown under the stats on an artist page",
     "placeholders": {
@@ -2877,7 +2877,7 @@
   "@appearanceImmersiveTitle": {
     "description": "Title for the immersive full-bleed design toggle"
   },
-  "appearanceImmersiveSubtitle": "Full-bleed player cover and gradient detail screens",
+  "appearanceImmersiveSubtitle": "Colour from the cover on the player, album and artist pages",
   "@appearanceImmersiveSubtitle": {
     "description": "Subtitle for the immersive full-bleed design toggle"
   },
@@ -2885,7 +2885,7 @@
   "@appearancePlayerSwipeTitle": {
     "description": "Title for the toggle that chooses what a horizontal swipe in the player does"
   },
-  "appearancePlayerSwipeSubtitle": "Left and right swipes move between lyrics, player and queue. Turn off to switch tracks instead.",
+  "appearancePlayerSwipeSubtitle": "Left and right swipes move between the lyrics and the cover. Turn off to switch tracks instead.",
   "@appearancePlayerSwipeSubtitle": {
     "description": "Subtitle for the toggle that chooses what a horizontal swipe in the player does"
   },
@@ -4552,7 +4552,7 @@
   "@setupAppearanceSubtitle": {
     "description": "Subtitle of the appearance step in first-run setup"
   },
-  "setupImmersiveSubtitle": "A full-bleed cover player and gradient detail screens.",
+  "setupImmersiveSubtitle": "Colour from the cover on the player, album and artist pages.",
   "@setupImmersiveSubtitle": {
     "description": "Subtitle for the immersive design toggle in setup appearance step"
   },
@@ -9267,5 +9267,33 @@
   "bulkRangeHint": "Hold another song to select everything in between",
   "@bulkRangeHint": {
     "description": "Tip in the selection bar while exactly one song is selected"
+  },
+  "playerQueueOptions": "Queue options",
+  "@playerQueueOptions": {
+    "description": "Tooltip of the menu button in the player's queue drawer, holding save, shuffle and clear"
+  },
+  "detailMostPlayed": "Most played",
+  "@detailMostPlayed": {
+    "description": "Tab on an artist page listing the artist's most played songs"
+  },
+  "detailAllSongs": "All songs",
+  "@detailAllSongs": {
+    "description": "Tab on an artist page listing every song by the artist"
+  },
+  "detailMoreOptions": "More options",
+  "@detailMoreOptions": {
+    "description": "Tooltip of the button on an album, artist or playlist page that opens its actions, such as sorting and changing the cover"
+  },
+  "detailFactPair": "{first}, {second}",
+  "@detailFactPair": {
+    "description": "Two short facts on one line of an album or artist page, such as an artist and a year, or an album count and a song count",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      },
+      "second": {
+        "type": "String"
+      }
+    }
   }
 }

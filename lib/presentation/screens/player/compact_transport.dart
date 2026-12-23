@@ -23,11 +23,11 @@ class CompactTransport extends ConsumerWidget {
       alpha: PlayerTokens.aTertiary,
     );
     return Padding(
-      padding: EdgeInsets.fromLTRB(
+      padding: const EdgeInsets.fromLTRB(
         PlayerTokens.gutter,
         PlayerTokens.s1,
         PlayerTokens.gutter,
-        PlayerTokens.s4 + MediaQuery.paddingOf(context).bottom,
+        PlayerTokens.s3,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,

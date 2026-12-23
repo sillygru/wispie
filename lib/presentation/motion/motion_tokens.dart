@@ -10,24 +10,24 @@ abstract final class MotionTokens {
   static const Duration fast = Duration(milliseconds: 180);
 
   /// Default for a surface that appears or rearranges itself.
-  static const Duration base = Duration(milliseconds: 260);
+  static const Duration base = Duration(milliseconds: 220);
 
-  static const Duration medium = Duration(milliseconds: 300);
+  static const Duration medium = Duration(milliseconds: 240);
 
   /// Page, drawer and list-item entrances.
-  static const Duration standard = Duration(milliseconds: 400);
+  static const Duration standard = Duration(milliseconds: 300);
 
   /// A long settle, still short enough not to feel sluggish.
-  static const Duration slow = Duration(milliseconds: 420);
+  static const Duration slow = Duration(milliseconds: 320);
 
   /// Track switches and other two-stage moves.
-  static const Duration long = Duration(milliseconds: 600);
+  static const Duration long = Duration(milliseconds: 460);
 
   /// Ambient loops, tooltips that linger, deliberate reveals.
   static const Duration linger = Duration(milliseconds: 800);
 
   static const Duration theme = Duration(milliseconds: 250);
-  static const Duration exit = Duration(milliseconds: 220);
+  static const Duration exit = Duration(milliseconds: 170);
 
   // ------------------------------------------------------------------ curves
   /// Default motion: quick launch, soft landing.

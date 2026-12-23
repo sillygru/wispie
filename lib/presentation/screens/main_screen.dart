@@ -12,6 +12,7 @@ import 'search_screen.dart';
 import 'settings_screen.dart';
 import 'sleep_timer_screen.dart';
 import '../routes/app_page_route.dart';
+import '../routes/shell_tab_navigator.dart';
 import '../widgets/now_playing_bar.dart';
 import '../widgets/app_drawer.dart';
 import '../motion/drawer_geometry.dart';
@@ -162,14 +163,23 @@ class _MainScreenState extends ConsumerState<MainScreen>
 
   // One instance each, so a rebuild of the shell (a tab change, an open drawer)
   // stops here instead of rebuilding every page.
-  late final Widget _homeScreen =
-      HomeScreen(scrollController: _scrollControllers[0]);
-  late final Widget _libraryScreen =
-      LibraryTabNavigator(scrollController: _scrollControllers[1]);
-  late final Widget _onlineScreen =
-      OnlineScreen(scrollController: _scrollControllers[2]);
-  late final Widget _profileScreen =
-      ProfileScreen(scrollController: _scrollControllers[3]);
+  late final Widget _homeScreen = ShellTabNavigator(
+    id: 'home',
+    child: HomeScreen(scrollController: _scrollControllers[0]),
+  );
+  late final Widget _libraryScreen = ShellTabNavigator(
+    id: 'library',
+    hostsEveryPage: true,
+    child: LibraryScreen(scrollController: _scrollControllers[1]),
+  );
+  late final Widget _onlineScreen = ShellTabNavigator(
+    id: 'online',
+    child: OnlineScreen(scrollController: _scrollControllers[2]),
+  );
+  late final Widget _profileScreen = ShellTabNavigator(
+    id: 'profile',
+    child: ProfileScreen(scrollController: _scrollControllers[3]),
+  );
 
   /// Builds the library while Home sits idle, so the first switch to it only
   /// has to animate.
@@ -182,6 +192,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
     if (index < 0 || index >= _visibleTabs.length) return;
     final tab = _visibleTabs[index];
     if (index == _selectedIndex) {
+      if (ShellTabNavigator.popToFirst(tab.id)) return;
       if (tab.controller.hasClients) {
         tab.controller.animateTo(
           0,
@@ -368,6 +379,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
     // The online tab can disappear; whatever was last in the list is always a
     // valid landing spot for an index that no longer exists.
     if (_selectedIndex >= tabs.length) _selectedIndex = tabs.length - 1;
+    ShellTabNavigator.activeId = tabs[_selectedIndex].id;
 
     ref.listen(settingsProvider.select((s) => s.youtubeEnabled),
         (previous, next) {

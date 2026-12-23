@@ -3372,7 +3372,7 @@ abstract class AppLocalizations {
   /// Album count shown under the stats on an artist page
   ///
   /// In en, this message translates to:
-  /// **'{count} albums'**
+  /// **'{count, plural, =1{1 album} other{{count} albums}}'**
   String gradientDetailAlbumCount(int count);
 
   /// Title of sync category toggle for play stats
@@ -4044,7 +4044,7 @@ abstract class AppLocalizations {
   /// Subtitle for the immersive full-bleed design toggle
   ///
   /// In en, this message translates to:
-  /// **'Full-bleed player cover and gradient detail screens'**
+  /// **'Colour from the cover on the player, album and artist pages'**
   String get appearanceImmersiveSubtitle;
 
   /// Title for the toggle that chooses what a horizontal swipe in the player does
@@ -4056,7 +4056,7 @@ abstract class AppLocalizations {
   /// Subtitle for the toggle that chooses what a horizontal swipe in the player does
   ///
   /// In en, this message translates to:
-  /// **'Left and right swipes move between lyrics, player and queue. Turn off to switch tracks instead.'**
+  /// **'Left and right swipes move between the lyrics and the cover. Turn off to switch tracks instead.'**
   String get appearancePlayerSwipeSubtitle;
 
   /// Group header label for player motion settings
@@ -6348,7 +6348,7 @@ abstract class AppLocalizations {
   /// Subtitle for the immersive design toggle in setup appearance step
   ///
   /// In en, this message translates to:
-  /// **'A full-bleed cover player and gradient detail screens.'**
+  /// **'Colour from the cover on the player, album and artist pages.'**
   String get setupImmersiveSubtitle;
 
   /// Subtitle for the audio visualizer toggle in setup appearance step
@@ -12063,6 +12063,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Hold another song to select everything in between'**
   String get bulkRangeHint;
+
+  /// Tooltip of the menu button in the player's queue drawer, holding save, shuffle and clear
+  ///
+  /// In en, this message translates to:
+  /// **'Queue options'**
+  String get playerQueueOptions;
+
+  /// Tab on an artist page listing the artist's most played songs
+  ///
+  /// In en, this message translates to:
+  /// **'Most played'**
+  String get detailMostPlayed;
+
+  /// Tab on an artist page listing every song by the artist
+  ///
+  /// In en, this message translates to:
+  /// **'All songs'**
+  String get detailAllSongs;
+
+  /// Tooltip of the button on an album, artist or playlist page that opens its actions, such as sorting and changing the cover
+  ///
+  /// In en, this message translates to:
+  /// **'More options'**
+  String get detailMoreOptions;
+
+  /// Two short facts on one line of an album or artist page, such as an artist and a year, or an album count and a song count
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, {second}'**
+  String detailFactPair(String first, String second);
 }
 
 class _AppLocalizationsDelegate

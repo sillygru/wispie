@@ -20,6 +20,7 @@ import '../components/ambient_scaffold.dart';
 import '../components/app_feedback.dart';
 import '../components/app_icon.dart';
 import '../components/app_list_row.dart';
+import '../utils/wide_layout.dart';
 import '../tokens/app_icons.dart';
 import '../tokens/app_tokens.dart';
 import '../widgets/beat_particle_field.dart';
@@ -674,6 +675,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen>
           live: live,
         );
 
+    final coverBleeds =
+        settings.fullBleedDesignEnabled && WideLayout.isWide(context);
+
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
       children: [
@@ -732,26 +736,22 @@ class _SetupScreenState extends ConsumerState<SetupScreen>
           child: _SettingBlock(
             solids: solids,
             title: l10n.appearanceBeatCoverTitle,
-            subtitle: settings.fullBleedDesignEnabled
+            subtitle: coverBleeds
                 ? l10n.appearanceBeatCoverUnavailable
                 : l10n.setupBeatCoverSubtitle,
             preview: demo(
               _DemoKind.cover,
-              settings.beatReactiveCoverEnabled &&
-                  !settings.fullBleedDesignEnabled,
+              settings.beatReactiveCoverEnabled && !coverBleeds,
               intensity: settings.coverMotionIntensity,
               customIntensity: settings.coverMotionCustomIntensity,
             ),
             trailing: _Toggle(
               accent: accent,
-              value: settings.beatReactiveCoverEnabled &&
-                  !settings.fullBleedDesignEnabled,
-              onChanged: settings.fullBleedDesignEnabled
-                  ? null
-                  : notifier.setBeatReactiveCoverEnabled,
+              value: settings.beatReactiveCoverEnabled && !coverBleeds,
+              onChanged:
+                  coverBleeds ? null : notifier.setBeatReactiveCoverEnabled,
             ),
-            child: settings.beatReactiveCoverEnabled &&
-                    !settings.fullBleedDesignEnabled
+            child: settings.beatReactiveCoverEnabled && !coverBleeds
                 ? _Choice<PlayerMotionIntensity>(
                     accent: accent,
                     solids: solids,

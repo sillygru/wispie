@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../routes/app_page_route.dart';
 import '../../domain/services/youtube_library.dart';
 import '../../l10n/l10n.dart';
 import '../../presentation/components/ambient_scaffold.dart';
@@ -95,27 +96,22 @@ class _OnlineScreenState extends ConsumerState<OnlineScreen> {
   }
 
   void _openCollection(OnlineCollection collection) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => switch (collection.kind) {
-          OnlineCollectionKind.album => YouTubeCollectionScreen(
-              kind: OnlineCollectionKind.album,
-              id: collection.id,
-              title: collection.title,
-            ),
-          OnlineCollectionKind.playlist => YouTubeCollectionScreen(
-              kind: OnlineCollectionKind.playlist,
-              id: collection.id,
-              title: collection.title,
-            ),
-          OnlineCollectionKind.artist => YouTubeArtistScreen(
-              id: collection.id,
-              name: collection.title,
-            ),
-        },
-      ),
-    );
+    context.pushApp(switch (collection.kind) {
+      OnlineCollectionKind.album => YouTubeCollectionScreen(
+          kind: OnlineCollectionKind.album,
+          id: collection.id,
+          title: collection.title,
+        ),
+      OnlineCollectionKind.playlist => YouTubeCollectionScreen(
+          kind: OnlineCollectionKind.playlist,
+          id: collection.id,
+          title: collection.title,
+        ),
+      OnlineCollectionKind.artist => YouTubeArtistScreen(
+          id: collection.id,
+          name: collection.title,
+        ),
+    });
   }
 
   Widget _message(AppIconData icon, String text) => Center(
@@ -255,12 +251,7 @@ class _OnlineScreenState extends ConsumerState<OnlineScreen> {
             ),
             const SizedBox(height: AppTokens.s3),
             FilledButton.icon(
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const YouTubeAccountScreen(),
-                ),
-              ),
+              onPressed: () => context.pushApp(const YouTubeAccountScreen()),
               icon: const AppIcon(AppIcons.person),
               label: Text(l10n.youtubeFeedSignInAction),
             ),
@@ -273,6 +264,7 @@ class _OnlineScreenState extends ConsumerState<OnlineScreen> {
   Future<void> _showPlaylistFilter(List<YouTubeAccountPlaylist> items) async {
     final l10n = context.l10n;
     await showModalBottomSheet<void>(
+      useRootNavigator: true,
       context: context,
       showDragHandle: true,
       builder: (sheetContext) => SafeArea(
@@ -399,13 +391,8 @@ class _OnlineScreenState extends ConsumerState<OnlineScreen> {
                       width: 132,
                       child: InkWell(
                         borderRadius: AppTokens.brMd,
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => YouTubePlaylistPreviewScreen(
-                              playlist: playlist,
-                            ),
-                          ),
+                        onTap: () => context.pushApp(
+                          YouTubePlaylistPreviewScreen(playlist: playlist),
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -524,12 +511,7 @@ class _OnlineScreenState extends ConsumerState<OnlineScreen> {
         actions: [
           IconButton(
             tooltip: context.l10n.youtubeAccountTitle,
-            onPressed: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => const YouTubeAccountScreen(),
-              ),
-            ),
+            onPressed: () => context.pushApp(const YouTubeAccountScreen()),
             icon: AppIcon(
               AppIcons.person,
               size: AppTokens.iconMd,

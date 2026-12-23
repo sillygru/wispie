@@ -7,7 +7,6 @@ import '../../providers/settings_provider.dart';
 import '../../services/sleep_timer_service.dart';
 import '../../l10n/l10n.dart';
 import '../components/app_icon.dart';
-import '../components/player_page_header.dart';
 import '../components/player_segmented_pill.dart';
 import '../cover_gradient/full_bleed_player_screen.dart';
 import '../player_panel/player_panel.dart';
@@ -23,7 +22,6 @@ import '../widgets/smooth_color_builder.dart';
 import '../widgets/song_options_menu.dart';
 import 'player/lyrics_pane.dart';
 import 'player/now_playing_pane.dart';
-import 'player/player_page_links.dart';
 import 'player/player_pages.dart';
 import 'player/player_shell_state.dart';
 import 'player/transport_dock.dart';
@@ -90,7 +88,7 @@ class _ClassicPlayerScreenState extends PlayerShellState<_ClassicPlayerScreen> {
   @override
   Color get backgroundColor => Colors.transparent;
 
-  Widget _buildDock(Song song, Color accent, {Widget? footer}) {
+  Widget _buildDock(Song song, Color accent) {
     // Narrow windows pull the gutters and the bottom slack in so the seek bar
     // and controls keep their share of a short portrait window.
     final compact = WideLayout.isCompact(context);
@@ -98,52 +96,13 @@ class _ClassicPlayerScreenState extends PlayerShellState<_ClassicPlayerScreen> {
     return PlayerTransportDock(
       song: song,
       accent: accent,
-      footer: footer,
       idleColor: Colors.white.withValues(alpha: PlayerTokens.aTertiary),
       padding: EdgeInsets.fromLTRB(
         gutter,
         PlayerTokens.s2,
         gutter,
-        footer != null
-            ? PlayerTokens.s3
-            : compact
-                ? PlayerTokens.s4
-                : PlayerTokens.s6,
+        compact ? PlayerTokens.s4 : PlayerTokens.s6,
       ),
-    );
-  }
-
-  Widget _buildCoverPage(Song song, Color accent) {
-    return Column(
-      children: [
-        PlayerRouteEntrance(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: PlayerTokens.s4,
-              vertical: PlayerTokens.s2,
-            ),
-            child: PlayerTopBar(
-              song: song,
-              closeTooltip: context.l10n.actionClose,
-            ),
-          ),
-        ),
-        Expanded(
-          child: NowPlayingPane(
-            song: song,
-            accent: accent,
-            motion: motion,
-            coverKey: coverKey,
-            paneVisible: nowPlayingVisible,
-            showLyricPeek: false,
-          ),
-        ),
-        _buildDock(
-          song,
-          accent,
-          footer: PlayerPageLinks(shell: this, song: song, accent: accent),
-        ),
-      ],
     );
   }
 
@@ -193,16 +152,10 @@ class _ClassicPlayerScreenState extends PlayerShellState<_ClassicPlayerScreen> {
           Positioned.fill(
             child: BeatParticleField(controller: motion, accent: accent),
           ),
-        SafeArea(
-          child: isWide
-              ? _buildWideContent(context, song, accent)
-              : PlayerPages(
-                  shell: this,
-                  song: song,
-                  accent: accent,
-                  cover: _buildCoverPage(song, accent),
-                ),
-        ),
+        if (isWide)
+          SafeArea(child: _buildWideContent(context, song, accent))
+        else
+          PlayerPages(shell: this, song: song, accent: accent),
       ],
     );
   }

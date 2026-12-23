@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/song.dart';
 import '../services/library_logic.dart';
 import 'providers.dart';
+import 'track_positions_provider.dart';
 
 /// The library in a given order, sorted off the UI thread.
 ///
@@ -12,6 +13,7 @@ final sortedSongsProvider = FutureProvider.autoDispose
     .family<({List<Song> source, List<Song> sorted}), SongSortOrder>(
   (ref, order) async {
     final songs = ref.watch(songsProvider).value ?? const <Song>[];
+    ref.watch(trackPositionsProvider);
     final recommended = order == SongSortOrder.recommended;
     final sorted = await LibraryLogic.sortSongsInBackground(
       songs,

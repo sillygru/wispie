@@ -8,6 +8,7 @@ import '../domain/services/smart_weights.dart';
 import '../domain/services/song_affinity.dart';
 import '../domain/services/taste_model.dart';
 import '../providers/user_data_provider.dart';
+import 'track_positions.dart';
 
 class LibraryFolderContent {
   final List<String> subFolders;
@@ -65,6 +66,7 @@ class LibraryLogic {
         affinities: affinities,
         tasteSnapshot: tasteSnapshot,
       ),
+      sortOrder,
     );
   }
 
@@ -89,7 +91,7 @@ class LibraryLogic {
         tasteSnapshot: tasteSnapshot,
       ),
     );
-    return _applyOrder(songs, indices);
+    return _applyOrder(songs, indices, sortOrder);
   }
 
   static List<dynamic> _sortedIndices(
@@ -148,12 +150,13 @@ class LibraryLogic {
       subFolders: [
         for (final name in reply['subFolders'] as List) name as String
       ],
-      immediateSongs: _applyOrder(allSongs, reply['immediate'] as List),
-      allSongsInFolder: _applyOrder(allSongs, reply['all'] as List),
+      immediateSongs:
+          _applyOrder(allSongs, reply['immediate'] as List, sortOrder),
+      allSongsInFolder: _applyOrder(allSongs, reply['all'] as List, sortOrder),
       subFolderSongs: {
         for (final entry
             in (reply['subFolderSongs'] as Map<String, dynamic>).entries)
-          entry.key: _applyOrder(allSongs, entry.value as List),
+          entry.key: _applyOrder(allSongs, entry.value as List, sortOrder),
       },
     );
   }
@@ -363,9 +366,67 @@ class LibraryLogic {
         SongSortOrder.recentlyPlayed => const ['title'],
       };
 
-  static List<Song> _applyOrder(List<Song> songs, List<dynamic> order) => [
-        for (final index in order) songs[(index as num).toInt()],
-      ];
+  static List<Song> _applyOrder(
+    List<Song> songs,
+    List<dynamic> order, [
+    SongSortOrder? sortOrder,
+  ]) {
+    final ordered = [
+      for (final index in order) songs[(index as num).toInt()],
+    ];
+    return switch (sortOrder) {
+      SongSortOrder.songDateNewOld ||
+      SongSortOrder.songDateOldNew =>
+        _settleEqualDates(ordered),
+      _ => ordered,
+    };
+  }
+
+  /// Song dates are often only a year, so whole albums share one. Songs of the
+  /// same date go album by album, in track order.
+  static List<Song> _settleEqualDates(List<Song> songs) {
+    final settled = <Song>[];
+    var start = 0;
+    while (start < songs.length) {
+      final date = songs[start].songDateEpochSec;
+      var end = start + 1;
+      while (end < songs.length && songs[end].songDateEpochSec == date) {
+        end++;
+      }
+      if (end - start == 1) {
+        settled.add(songs[start]);
+      } else {
+        settled.addAll(_byAlbumAndTrack(songs.sublist(start, end)));
+      }
+      start = end;
+    }
+    return settled;
+  }
+
+  static List<Song> _byAlbumAndTrack(List<Song> songs) {
+    TrackPositions.instance.request(songs);
+    final rows = [
+      for (final (index, song) in songs.indexed)
+        (
+          song: song,
+          index: index,
+          album: song.album.trim().toLowerCase(),
+          at: TrackPositions.instance.of(song),
+        ),
+    ];
+    rows.sort((a, b) {
+      if (a.album != b.album) {
+        if (a.album.isEmpty) return 1;
+        if (b.album.isEmpty) return -1;
+        return a.album.compareTo(b.album);
+      }
+      final disc = a.at.disc.compareTo(b.at.disc);
+      if (disc != 0) return disc;
+      final track = a.at.track.compareTo(b.at.track);
+      return track != 0 ? track : a.index.compareTo(b.index);
+    });
+    return [for (final row in rows) row.song];
+  }
 
   static Map<String, List<Song>> _groups(
     Map<String, dynamic> reply,
@@ -470,6 +531,7 @@ class CollectionViewCache {
       shuffleConfig,
       playCounts,
       lastPlayedTimestamps,
+      TrackPositions.instance.revision.value,
     );
     final cached = _sorted;
     if (cached != null && _sortKey == key) return cached;

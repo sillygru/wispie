@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../components/ambient_scaffold.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/song.dart';
+import '../../providers/track_positions_provider.dart';
 import '../../providers/providers.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/library_logic.dart';
@@ -54,6 +55,7 @@ class _SelectSongsScreenState extends ConsumerState<SelectSongsScreen> {
     final lastPlayedAsync = ref.watch(lastPlayedTimestampsProvider);
     final lastPlayedTimestamps = lastPlayedAsync.asData?.value ?? const {};
 
+    ref.watch(trackPositionsProvider);
     final sortedSongs = _view.sortSongs(
       widget.songs,
       sortOrder,

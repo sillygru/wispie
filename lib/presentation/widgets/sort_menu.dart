@@ -44,11 +44,11 @@ class SortMenu extends ConsumerWidget {
         }
       },
       itemBuilder: (context) => [
-        for (final order in _orders)
+        for (final order in orders)
           CheckedPopupMenuItem(
             value: order,
             checked: order == effectiveSort,
-            child: Text(_label(context, order)),
+            child: Text(labelOf(context, order)),
           ),
       ],
       child: showLabel
@@ -58,7 +58,7 @@ class SortMenu extends ConsumerWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    _label(context, effectiveSort ?? SongSortOrder.title),
+                    labelOf(context, effectiveSort ?? SongSortOrder.title),
                     style: AppTokens.rowTitle(context).copyWith(fontSize: 14.5),
                   ),
                   const SizedBox(width: AppTokens.s2),
@@ -70,7 +70,7 @@ class SortMenu extends ConsumerWidget {
     );
   }
 
-  static const List<SongSortOrder> _orders = [
+  static const List<SongSortOrder> orders = [
     SongSortOrder.title,
     SongSortOrder.artist,
     SongSortOrder.album,
@@ -82,7 +82,7 @@ class SortMenu extends ConsumerWidget {
     SongSortOrder.recommended,
   ];
 
-  static String _label(BuildContext context, SongSortOrder order) =>
+  static String labelOf(BuildContext context, SongSortOrder order) =>
       switch (order) {
         SongSortOrder.title => context.l10n.sortTitleAZ,
         SongSortOrder.artist => context.l10n.metadataArtistLabel,

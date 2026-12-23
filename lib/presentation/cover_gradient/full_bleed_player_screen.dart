@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -22,22 +21,19 @@ import '../tokens/player_tokens.dart';
 import '../../l10n/l10n.dart';
 import '../utils/wide_layout.dart';
 import '../widgets/album_art_image.dart';
+import '../widgets/ambient_background.dart';
 import '../widgets/beat_particle_field.dart';
-import '../widgets/blurred_background.dart';
 import '../widgets/blurred_cover_raster.dart';
-import '../widgets/smooth_color_builder.dart';
 import '../widgets/clickable_artist_text.dart';
 import '../widgets/now_playing_lyric_peek.dart';
 import '../widgets/shrink_then_wrap_text.dart';
 import '../screens/player/lyrics_pane.dart';
-import '../screens/player/player_page_links.dart';
 import '../screens/player/player_pages.dart';
 import '../screens/player/queue_pane.dart';
 import '../screens/player/player_shell_state.dart';
 import '../screens/player/transport_dock.dart';
 import '../screens/player/video_surface.dart';
 import 'cover_blur_background.dart';
-import 'cover_gradient_palette.dart';
 
 /// Single kill-switch for the full-bleed particle layer.
 const bool kFullBleedParticlesEnabled = true;
@@ -65,24 +61,19 @@ class _FullBleedPlayerScreenState
   @override
   Color get backgroundColor => Colors.black;
 
-  Widget _buildDock(Song song, Color accent, {Widget? footer}) {
+  Widget _buildDock(Song song, Color accent) {
     final compact = WideLayout.isCompact(context);
     final gutter = WideLayoutGutter.of(context);
     return PlayerTransportDock(
       song: song,
       accent: accent,
-      footer: footer,
       // Brighter than a disabled skip button, so these don't read as disabled.
       idleColor: Colors.white.withValues(alpha: PlayerTokens.aSecondary),
       padding: EdgeInsets.fromLTRB(
         gutter,
         PlayerTokens.s2,
         gutter,
-        (footer != null
-                ? PlayerTokens.s3
-                : compact
-                    ? PlayerTokens.s4
-                    : PlayerTokens.s6) +
+        (compact ? PlayerTokens.s4 : PlayerTokens.s6) +
             MediaQuery.paddingOf(context).bottom,
       ),
     );
@@ -96,6 +87,7 @@ class _FullBleedPlayerScreenState
             settingsProvider.select((s) => s.beatReactiveParticlesEnabled));
     final bool isWide = WideLayout.isWide(context);
     syncLayout(isWide: isWide);
+    if (!isWide) return _buildPhone(song, accent, particles: particlesAllowed);
     final bool isNeutral = ref.watch(
       themeProvider.select((t) => t.isTrackNeutral),
     );
@@ -118,18 +110,6 @@ class _FullBleedPlayerScreenState
                 isNeutral: isNeutral,
               ),
             ),
-            if (!isWide)
-              Positioned.fill(
-                child: _SideBackdrop(
-                  song: song,
-                  accent: accent,
-                  position: pagePosition,
-                  playing: manager.playingNotifier,
-                  allowSpin: !reduceMotion,
-                  visible: lyricsVisible,
-                  moving: paneMoving,
-                ),
-              ),
             if (particlesAllowed)
               Positioned(
                 top: coverH,
@@ -149,14 +129,7 @@ class _FullBleedPlayerScreenState
             SafeArea(
               top: false,
               bottom: false,
-              child: isWide
-                  ? _buildWideContent(context, song, accent, coverH)
-                  : PlayerPages(
-                      shell: this,
-                      song: song,
-                      accent: accent,
-                      cover: _buildCoverPage(song, accent),
-                    ),
+              child: _buildWideContent(context, song, accent, coverH),
             ),
           ],
         );
@@ -164,46 +137,25 @@ class _FullBleedPlayerScreenState
     );
   }
 
-  Widget _buildCoverPage(Song song, Color accent) {
+  /// Phones get the plain page colour: the cover is whole, so a second blurred
+  /// copy behind it only takes away from it.
+  Widget _buildPhone(Song song, Color accent, {required bool particles}) {
     return Stack(
       children: [
-        Positioned.fill(
-          child: Column(
-            children: [
-              Expanded(
-                child: _FullBleedPlayerPane(
-                  song: song,
+        const Positioned.fill(child: AmbientLayer()),
+        if (particles)
+          Positioned.fill(
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: BeatParticleField(
+                  controller: motion,
                   accent: accent,
-                  coverKey: coverKey,
-                  paneVisible: nowPlayingVisible,
-                  audioManager: manager,
-                  pagePosition: pagePosition,
-                  paneMoving: paneMoving,
-                  showLyricPeek: false,
+                  opacity: 0.55,
                 ),
               ),
-              FrozenPane(
-                moving: paneMoving,
-                snapshot: true,
-                child: _buildDock(
-                  song,
-                  accent,
-                  footer: PlayerPageLinks(
-                    shell: this,
-                    song: song,
-                    accent: accent,
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: _buildFloatingHeader(context, song, accent),
-        ),
+        PlayerPages(shell: this, song: song, accent: accent),
       ],
     );
   }
@@ -319,70 +271,26 @@ class _FullBleedPlayerScreenState
           top: 0,
           left: 0,
           right: 0,
-          child: _buildFloatingHeader(
-            context,
-            song,
-            accent,
-            wide: true,
-          ),
+          child: _buildFloatingHeader(context, song),
         ),
       ],
     );
   }
 
-  /// Chevron + menu floating over the cover with a top scrim. The centered
-  /// title/artist text is intentionally omitted here because the info block
-  /// below the cover already carries it.
-  Widget _buildFloatingHeader(
-    BuildContext context,
-    Song song,
-    Color accent, {
-    bool wide = false,
-  }) {
-    final double topPad = MediaQuery.paddingOf(context).top;
+  /// Close and menu, floating over the cover and the Lyrics/Queue switch, so
+  /// taps between them pass through.
+  Widget _buildFloatingHeader(BuildContext context, Song song) {
     return PlayerRouteEntrance(
-      child: GestureDetector(
-        // Wide: the header floats over the Lyrics/Queue switch, so it must let
-        // taps through to it.
-        behavior: wide ? HitTestBehavior.deferToChild : HitTestBehavior.opaque,
-        dragStartBehavior: DragStartBehavior.down,
-        onVerticalDragStart: wide ? null : onDismissDragStart,
-        onVerticalDragUpdate: wide ? null : onDismissDragUpdate,
-        onVerticalDragEnd: wide ? null : onDismissDragEnd,
-        onVerticalDragCancel: wide ? null : onDismissDragCancel,
-        child: Stack(
-          children: [
-            if (!wide)
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: CoverGradientPalette.topScrim(),
-                    ),
-                  ),
-                ),
-              ),
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                WideLayoutGutter.of(context),
-                topPad + PlayerTokens.s1,
-                PlayerTokens.s3,
-                2,
-              ),
-              child: Column(
-                children: [
-                  PlayerTopBar(
-                    song: song,
-                    closeTooltip: wide
-                        ? context.l10n.playerCloseEsc
-                        : context.l10n.actionClose,
-                  ),
-                ],
-              ),
-            ),
-          ],
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          WideLayoutGutter.of(context),
+          MediaQuery.paddingOf(context).top + PlayerTokens.s1,
+          PlayerTokens.s3,
+          2,
+        ),
+        child: PlayerTopBar(
+          song: song,
+          closeTooltip: context.l10n.playerCloseEsc,
         ),
       ),
     );
@@ -398,26 +306,12 @@ class _FullBleedPlayerPane extends ConsumerWidget {
   final ValueListenable<bool> paneVisible;
   final AudioPlayerManager audioManager;
 
-  /// Page position in pane units (1.0 = this pane). When given, the cover
-  /// dissolves into the shell's blurred backdrop while swiping away instead
-  /// of sliding off sharp. Null in the wide layout, where nothing swipes.
-  final ValueListenable<double>? pagePosition;
-
-  /// The cover's fade masks are drawn from one texture while this is true.
-  final ValueListenable<bool>? paneMoving;
-
-  /// Off where the page has its own way into the lyrics.
-  final bool showLyricPeek;
-
   const _FullBleedPlayerPane({
     required this.song,
     required this.accent,
     required this.coverKey,
     required this.paneVisible,
     required this.audioManager,
-    this.pagePosition,
-    this.paneMoving,
-    this.showLyricPeek = true,
   });
 
   @override
@@ -444,7 +338,7 @@ class _FullBleedPlayerPane extends ConsumerWidget {
                 ContentGutter(
                   child: _FullBleedInfoBlock(song: song, accent: accent),
                 ),
-                if (showLyricPeek) _buildLyricPeek(),
+                _buildLyricPeek(),
                 if (song.hasVideo)
                   Center(
                     child: VideoModeToggle(
@@ -460,59 +354,56 @@ class _FullBleedPlayerPane extends ConsumerWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Expanded(
-              child: _SwipeFade(
-                position: pagePosition,
-                child: _frozenCover(LayoutBuilder(
-                  builder: (context, c) {
-                    // Tall windows: the sharp art stops at a mild crop so it is
-                    // never zoomed far, and the space above is filled by a
-                    // heavily blurred copy of the same art. The sharp cover's
-                    // top edge feathers into it, so the artwork still reads
-                    // as reaching the top with no band or seam.
-                    final double cap = MediaQuery.sizeOf(context).width * 1.2;
-                    final bool capped = c.maxHeight > cap;
-                    final double h = capped ? cap : c.maxHeight;
-                    return Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (capped)
-                          _CoverExtension(song: song, height: c.maxHeight),
-                        _CoverPrefetch(
-                          audioManager: audioManager,
-                          song: song,
-                          height: h,
-                        ),
-                        TrackSwipeSwitcher<Song>(
-                          item: song,
-                          idOf: (s) => s.filename,
-                          audioManager: audioManager,
-                          fade: 0,
-                          swipeEnabled: !swipePanes,
-                          canSwipe: (direction) => direction > 0
-                              ? audioManager.player.hasNext
-                              : audioManager.player.hasPrevious,
-                          onSwipe: (direction) {
-                            if (direction > 0) {
-                              audioManager.player.seekToNext();
-                            } else {
-                              audioManager.player.seekToPrevious();
-                            }
-                          },
-                          builder: (context, s, current) => Align(
-                            alignment: Alignment.bottomCenter,
-                            child: _buildCover(
-                              context,
-                              h,
-                              fadeTop: capped,
-                              forSong: s,
-                              current: current,
-                            ),
+              child: LayoutBuilder(
+                builder: (context, c) {
+                  // Tall windows: the sharp art stops at a mild crop so it is
+                  // never zoomed far, and the space above is filled by a
+                  // heavily blurred copy of the same art. The sharp cover's
+                  // top edge feathers into it, so the artwork still reads
+                  // as reaching the top with no band or seam.
+                  final double cap = MediaQuery.sizeOf(context).width * 1.2;
+                  final bool capped = c.maxHeight > cap;
+                  final double h = capped ? cap : c.maxHeight;
+                  return Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      if (capped)
+                        _CoverExtension(song: song, height: c.maxHeight),
+                      _CoverPrefetch(
+                        audioManager: audioManager,
+                        song: song,
+                        height: h,
+                      ),
+                      TrackSwipeSwitcher<Song>(
+                        item: song,
+                        idOf: (s) => s.filename,
+                        audioManager: audioManager,
+                        fade: 0,
+                        swipeEnabled: !swipePanes,
+                        canSwipe: (direction) => direction > 0
+                            ? audioManager.player.hasNext
+                            : audioManager.player.hasPrevious,
+                        onSwipe: (direction) {
+                          if (direction > 0) {
+                            audioManager.player.seekToNext();
+                          } else {
+                            audioManager.player.seekToPrevious();
+                          }
+                        },
+                        builder: (context, s, current) => Align(
+                          alignment: Alignment.bottomCenter,
+                          child: _buildCover(
+                            context,
+                            h,
+                            fadeTop: capped,
+                            forSong: s,
+                            current: current,
                           ),
                         ),
-                      ],
-                    );
-                  },
-                )),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
             ContentGutter(
@@ -526,10 +417,7 @@ class _FullBleedPlayerPane extends ConsumerWidget {
                     _FullBleedInfoBlock(song: s, accent: accent),
               ),
             ),
-            if (showLyricPeek)
-              _buildLyricPeek()
-            else
-              const SizedBox(height: PlayerTokens.s2),
+            _buildLyricPeek(),
           ],
         );
       },
@@ -546,12 +434,6 @@ class _FullBleedPlayerPane extends ConsumerWidget {
           ),
         ),
       );
-
-  Widget _frozenCover(Widget cover) {
-    final moving = paneMoving;
-    if (moving == null) return cover;
-    return FrozenPane(moving: moving, snapshot: true, child: cover);
-  }
 
   Widget _buildCover(BuildContext context, double height,
       {bool fadeTop = false, Song? forSong, bool current = true}) {
@@ -778,102 +660,6 @@ class _CoverPrefetch extends StatelessWidget {
               ),
         ],
       ),
-    );
-  }
-}
-
-/// The classic blurred backdrop, faded in over the full-bleed one as either
-/// side page comes into view. Text reads better on it than on a sharp-edged
-/// cover blur.
-class _SideBackdrop extends StatelessWidget {
-  final Song song;
-  final Color accent;
-  final ValueListenable<double> position;
-  final ValueListenable<bool> playing;
-  final bool allowSpin;
-  final ValueListenable<bool> visible;
-  final ValueListenable<bool> moving;
-
-  const _SideBackdrop({
-    required this.song,
-    required this.accent,
-    required this.position,
-    required this.playing,
-    required this.allowSpin,
-    required this.visible,
-    required this.moving,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: ValueListenableBuilder<double>(
-        valueListenable: position,
-        // The blur stack is the expensive half and nothing in it changes while
-        // a pane moves, so the fade works on one texture of it. It spins only
-        // on the Lyrics page: turning at zero opacity still cost whole frames.
-        child: FrozenPane(
-            moving: moving,
-            snapshot: true,
-            child: ListenableBuilder(
-              listenable: Listenable.merge([playing, visible]),
-              builder: (context, _) => SmoothColorBuilder(
-                targetColor: accent,
-                builder: (context, color) => BlurredBackground(
-                  url: song.coverUrl ?? '',
-                  filename: song.filename,
-                  slowSpin: playing.value && visible.value && allowSpin,
-                  gradientColors: [
-                    Color.alphaBlend(
-                      color.withValues(alpha: 0.18),
-                      Colors.black.withValues(alpha: 0.68),
-                    ),
-                    Colors.black.withValues(alpha: 0.94),
-                  ],
-                ),
-              ),
-            )),
-        builder: (context, pos, child) => RepaintBoundary(
-          child: Opacity(
-            opacity:
-                Curves.easeOut.transform((1.0 - pos).abs().clamp(0.0, 1.0)),
-            child: child,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Fades its child out as [position] moves away from the Player page (1.0).
-/// At rest the opacity is 1.0, so it costs nothing outside a swipe.
-class _SwipeFade extends StatelessWidget {
-  final ValueListenable<double>? position;
-  final Widget child;
-
-  const _SwipeFade({required this.position, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final ValueListenable<double>? p = position;
-    if (p == null) return child;
-    return ValueListenableBuilder<double>(
-      valueListenable: p,
-      child: child,
-      builder: (context, value, child) {
-        final double signed = (value - 1.0).clamp(-1.0, 1.0);
-        final double away = (signed.abs() * 1.6).clamp(0.0, 1.0);
-        // Cancel the page's horizontal travel (PageView slide minus the
-        // PlayerPages parallax) so the edge-to-edge cover dissolves in
-        // place instead of dragging its hard side edges across the screen.
-        return FractionalTranslation(
-          translation: Offset(signed * 0.8, 0),
-          child: Opacity(
-            opacity: 1.0 - Curves.easeOut.transform(away),
-            child: child,
-          ),
-        );
-      },
     );
   }
 }

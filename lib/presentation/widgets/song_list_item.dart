@@ -43,6 +43,10 @@ class SongListItem extends ConsumerWidget {
   /// Replaces the artist line, for lists where the artist is a given.
   final String? subtitle;
 
+  /// Shows this instead of the cover, for the songs of a single album. The
+  /// second line then only appears with a [subtitle].
+  final int? trackNumber;
+
   const SongListItem({
     super.key,
     required this.song,
@@ -54,6 +58,7 @@ class SongListItem extends ConsumerWidget {
     this.selectionScope,
     this.accent,
     this.subtitle,
+    this.trackNumber,
   });
 
   @override
@@ -118,18 +123,32 @@ class SongListItem extends ConsumerWidget {
                   context, ref, song.filename, song.title,
                   song: song, playlistId: playlistId),
             ),
-            leading: _Artwork(
-              song: song,
-              heroTag: heroTag,
-              isPlaying: effectiveIsPlaying,
-              isCurrent: isCurrent,
-              audioManager: audioManager,
-              visualizerMode: settings.visualizerMode,
-              coverFit: coverFitFor(settings.coverSizingMode),
-            ),
-            tall: true,
-            subtitleWidget:
-                _SongMeta(song: song, lead: subtitle ?? song.artist),
+            leading: trackNumber != null
+                ? _TrackNumber(
+                    number: trackNumber!,
+                    accent: accent,
+                    isCurrent: effectiveIsPlaying,
+                    audioManager: audioManager,
+                    visualizerMode: settings.visualizerMode,
+                  )
+                : _Artwork(
+                    song: song,
+                    heroTag: heroTag,
+                    isPlaying: effectiveIsPlaying,
+                    isCurrent: isCurrent,
+                    audioManager: audioManager,
+                    visualizerMode: settings.visualizerMode,
+                    coverFit: coverFitFor(settings.coverSizingMode),
+                  ),
+            tall: trackNumber == null,
+            dense: trackNumber != null,
+            subtitleWidget: trackNumber != null && subtitle == null
+                ? null
+                : _SongMeta(
+                    song: song,
+                    lead: subtitle ?? song.artist,
+                    showYear: trackNumber == null,
+                  ),
             trailing: !showMenu && !isSelectionMode
                 ? null
                 : SelectionTrailing(
@@ -139,9 +158,11 @@ class SongListItem extends ConsumerWidget {
                         ? _Actions(
                             song: song,
                             isFavorite: isFavorite,
-                            showDuration: settings.showSongDuration,
+                            showDuration: settings.showSongDuration ||
+                                trackNumber != null,
                             accent: accent,
                             playlistId: playlistId,
+                            showMenuButton: trackNumber == null,
                           )
                         : null,
                   ),
@@ -157,12 +178,18 @@ class _SongMeta extends StatelessWidget {
   final Song song;
   final String lead;
 
-  const _SongMeta({required this.song, required this.lead});
+  final bool showYear;
+
+  const _SongMeta({
+    required this.song,
+    required this.lead,
+    required this.showYear,
+  });
 
   @override
   Widget build(BuildContext context) {
     final double? epoch = song.songDateEpochSec;
-    final int? year = epoch == null || epoch <= 0
+    final int? year = !showYear || epoch == null || epoch <= 0
         ? null
         : DateTime.fromMillisecondsSinceEpoch((epoch * 1000).round()).year;
     return Text.rich(
@@ -183,6 +210,53 @@ class _SongMeta extends StatelessWidget {
       ),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
+    );
+  }
+}
+
+class _TrackNumber extends StatelessWidget {
+  final int number;
+  final Color accent;
+  final bool isCurrent;
+  final AudioPlayerManager audioManager;
+  final VisualizerMode visualizerMode;
+
+  const _TrackNumber({
+    required this.number,
+    required this.accent,
+    required this.isCurrent,
+    required this.audioManager,
+    required this.visualizerMode,
+  });
+
+  static const double _width = 26;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: _width,
+      child: Center(
+        child: isCurrent && visualizerMode != VisualizerMode.off
+            ? ValueListenableBuilder<bool>(
+                valueListenable: audioManager.playingNotifier,
+                builder: (context, playing, _) => AudioVisualizer(
+                  color: accent,
+                  width: AppTokens.iconSm,
+                  height: AppTokens.iconSm,
+                  isPlaying: playing,
+                  mode: visualizerMode,
+                ),
+              )
+            : Text(
+                '$number',
+                maxLines: 1,
+                style: AppTokens.rowSubtitle(context).copyWith(
+                  fontSize: 15,
+                  color: isCurrent ? accent : null,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+      ),
     );
   }
 }
@@ -253,12 +327,16 @@ class _Actions extends ConsumerWidget {
   final Color accent;
   final String? playlistId;
 
+  /// Off for numbered rows, which keep the menu on a long press.
+  final bool showMenuButton;
+
   const _Actions({
     required this.song,
     required this.isFavorite,
     required this.showDuration,
     required this.accent,
     required this.playlistId,
+    required this.showMenuButton,
   });
 
   @override
@@ -287,26 +365,27 @@ class _Actions extends ConsumerWidget {
               ),
             ),
           ),
-        Builder(
-          builder: (btnContext) => IconButton(
-            iconSize: 20,
-            visualDensity: VisualDensity.compact,
-            icon: AppIcon(
-              AppIcons.moreVert,
-              color: AppTokens.fgSecondary,
+        if (showMenuButton)
+          Builder(
+            builder: (btnContext) => IconButton(
+              iconSize: 20,
+              visualDensity: VisualDensity.compact,
+              icon: AppIcon(
+                AppIcons.moreVert,
+                color: AppTokens.fgSecondary,
+              ),
+              onPressed: () {
+                showSongOptionsMenu(
+                  context,
+                  ref,
+                  song.filename,
+                  song.title,
+                  song: song,
+                  playlistId: playlistId,
+                );
+              },
             ),
-            onPressed: () {
-              showSongOptionsMenu(
-                context,
-                ref,
-                song.filename,
-                song.title,
-                song: song,
-                playlistId: playlistId,
-              );
-            },
           ),
-        ),
       ],
     );
   }

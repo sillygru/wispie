@@ -1888,7 +1888,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String gradientDetailAlbumCount(int count) {
-    return '$count albums';
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count albums',
+      one: '1 album',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -2269,14 +2275,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appearanceImmersiveSubtitle =>
-      'Full-bleed player cover and gradient detail screens';
+      'Colour from the cover on the player, album and artist pages';
 
   @override
   String get appearancePlayerSwipeTitle => 'Swipe changes pane';
 
   @override
   String get appearancePlayerSwipeSubtitle =>
-      'Left and right swipes move between lyrics, player and queue. Turn off to switch tracks instead.';
+      'Left and right swipes move between the lyrics and the cover. Turn off to switch tracks instead.';
 
   @override
   String get appearanceGroupPlayerMotion => 'Player motion';
@@ -3599,7 +3605,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupImmersiveSubtitle =>
-      'A full-bleed cover player and gradient detail screens.';
+      'Colour from the cover on the player, album and artist pages.';
 
   @override
   String get setupVisualizerSubtitle =>
@@ -7122,4 +7128,21 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get bulkRangeHint =>
       'Hold another song to select everything in between';
+
+  @override
+  String get playerQueueOptions => 'Queue options';
+
+  @override
+  String get detailMostPlayed => 'Most played';
+
+  @override
+  String get detailAllSongs => 'All songs';
+
+  @override
+  String get detailMoreOptions => 'More options';
+
+  @override
+  String detailFactPair(String first, String second) {
+    return '$first, $second';
+  }
 }

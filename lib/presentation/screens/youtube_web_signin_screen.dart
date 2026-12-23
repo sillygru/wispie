@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
+import '../routes/app_page_route.dart';
 import '../../domain/services/youtube_library.dart' show kYouTubeWebUserAgent;
 import '../../domain/services/youtube_session.dart';
 import '../../l10n/l10n.dart';
@@ -243,7 +244,7 @@ class _YouTubeWebSignInScreenState extends State<YouTubeWebSignInScreen> {
     // behind this one is already happy, so this screen has nothing left to do.
     final imported = await Navigator.push<bool>(
       context,
-      MaterialPageRoute(
+      AppPageRoute(
         builder: (_) => const YouTubeCookieImportScreen(),
       ),
     );

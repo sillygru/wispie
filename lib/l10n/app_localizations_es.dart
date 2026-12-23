@@ -7279,4 +7279,21 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get bulkRangeHint =>
       'Hold another song to select everything in between';
+
+  @override
+  String get playerQueueOptions => 'Queue options';
+
+  @override
+  String get detailMostPlayed => 'Most played';
+
+  @override
+  String get detailAllSongs => 'All songs';
+
+  @override
+  String get detailMoreOptions => 'More options';
+
+  @override
+  String detailFactPair(String first, String second) {
+    return '$first, $second';
+  }
 }

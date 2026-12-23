@@ -45,6 +45,9 @@ class PlayerCoverAnchor extends StatelessWidget {
   static final GlobalKey barKey = GlobalKey(debugLabel: 'mini player cover');
   static final GlobalKey panelKey = GlobalKey(debugLabel: 'full player cover');
 
+  /// The queue covers the player's artwork, so nothing may fly to or from it.
+  static bool panelHidden = false;
+
   final Widget child;
   final double radius;
   final BoxFit fit;

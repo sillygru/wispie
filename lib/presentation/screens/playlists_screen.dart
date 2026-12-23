@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../routes/app_page_route.dart';
 import '../components/ambient_scaffold.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/models/youtube_playlist_link.dart';
@@ -135,7 +136,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
                     onTap: () {
                       Navigator.push(
                         context,
-                        MaterialPageRoute(
+                        AppPageRoute(
                           builder: (_) => SongListScreen(
                             title: playlist.name,
                             songs: playlistSongs,
@@ -266,7 +267,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
 
     final result = await Navigator.push<Map<String, dynamic>>(
       context,
-      MaterialPageRoute(
+      AppPageRoute(
         builder: (_) => SelectSongsScreen(
           songs: songs,
           title: context.l10n.playlistsCreate,

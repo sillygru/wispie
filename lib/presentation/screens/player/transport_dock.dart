@@ -27,11 +27,7 @@ class PlayerTransportDock extends ConsumerWidget {
     required this.accent,
     required this.padding,
     required this.idleColor,
-    this.footer,
   });
-
-  /// Drawn under the controls.
-  final Widget? footer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -64,10 +60,6 @@ class PlayerTransportDock extends ConsumerWidget {
           ),
           const SizedBox(height: PlayerTokens.s1),
           _buildControls(context, audioManager, player),
-          if (footer != null) ...[
-            const SizedBox(height: PlayerTokens.s4),
-            footer!,
-          ],
         ],
       ),
     );

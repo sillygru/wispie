@@ -39,6 +39,8 @@ class _AppearanceSettingsScreenState
     final notifier = ref.read(settingsProvider.notifier);
     final accent = AppTokens.accentOf(context, ref);
     final l10n = AppLocalizations.of(context);
+    final coverBleeds =
+        settings.fullBleedDesignEnabled && WideLayout.isWide(context);
 
     final content = AppSettingsList(
       highlightId: widget.highlightId,
@@ -189,25 +191,22 @@ class _AppearanceSettingsScreenState
           label: l10n.appearanceGroupPlayerMotion,
           icon: AppIcons.graphicEq,
           children: [
-            // The immersive player bleeds the artwork off three sides and
-            // dissolves its lower third, so a scale has nowhere to go but under
-            // that fade. The pulse is genuinely unavailable there, so the row
-            // goes dead rather than sitting there pretending to work.
+            // The wide immersive player bleeds the artwork off three sides, so
+            // a pulse has nowhere to go. Phones show the whole cover in both
+            // designs.
             AppSettingsSwitch(
               icon: AppIcons.album,
               searchId: 'appearance.beat_cover',
               title: l10n.appearanceBeatCoverTitle,
-              subtitle: settings.fullBleedDesignEnabled
+              subtitle: coverBleeds
                   ? l10n.appearanceBeatCoverUnavailable
                   : l10n.appearanceBeatCoverSubtitle,
               value: settings.beatReactiveCoverEnabled,
-              onChanged: settings.fullBleedDesignEnabled
-                  ? null
-                  : notifier.setBeatReactiveCoverEnabled,
+              onChanged:
+                  coverBleeds ? null : notifier.setBeatReactiveCoverEnabled,
             ),
             // Cover intensity — only visible when the cover toggle is on.
-            if (settings.beatReactiveCoverEnabled &&
-                !settings.fullBleedDesignEnabled)
+            if (settings.beatReactiveCoverEnabled && !coverBleeds)
               _MotionIntensityRow(
                 id: 'appearance.cover_intensity',
                 accent: accent,

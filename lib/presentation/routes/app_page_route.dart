@@ -1,15 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../motion/motion_tokens.dart';
+import '../motion/frozen_pane.dart';
+import '../motion/motion.dart';
+import '../player_panel/player_panel.dart';
+import '../utils/wide_layout.dart';
+import 'shell_tab_navigator.dart';
 
-/// The one sub-screen transition for the whole app.
+/// The one sub-screen transition for the whole app: the new page fades in over
+/// a short slide, and the page under it stays still.
 ///
-/// Every pushed screen — settings pages, detail views, pickers — used the stock
-/// [MaterialPageRoute] slide, which is the platform default and reads as
-/// "generic app." This is the counterpart to the player's [PlayerPageRoute]: the
-/// incoming screen *rises into place* (fade + a short lift + a hair of scale)
-/// and the screen it covers recedes a touch, so navigation feels like one
-/// continuous surface rather than cards sliding over each other.
+/// Both pages are drawn from one texture while it runs, so the cost of a frame
+/// does not depend on how much either page draws.
 ///
 /// Push with `context.pushApp(SomeScreen())`.
 class AppPageRoute<T> extends PageRoute<T> {
@@ -54,64 +55,134 @@ class AppPageRoute<T> extends PageRoute<T> {
     Animation<double> animation,
     Animation<double> secondaryAnimation,
     Widget child,
-  ) {
-    final incoming = CurvedAnimation(
-      parent: animation,
-      curve: MotionTokens.emphasized,
-      reverseCurve: MotionTokens.emphasizedAccel,
-    );
-    final slide = Tween<Offset>(
-      begin: const Offset(0, 0.03),
-      end: Offset.zero,
-    ).animate(incoming);
-    final scale = Tween<double>(begin: 0.98, end: 1.0).animate(incoming);
+  ) =>
+      _PageTransition(
+        animation: animation,
+        secondaryAnimation: secondaryAnimation,
+        child: child,
+      );
+}
 
-    // The screen underneath eases back and dims slightly as this one arrives,
-    // then comes forward again on pop — the sense of depth between screens.
-    final receding = CurvedAnimation(
-      parent: secondaryAnimation,
+class _PageTransition extends StatefulWidget {
+  final Animation<double> animation;
+  final Animation<double> secondaryAnimation;
+  final Widget child;
+
+  const _PageTransition({
+    required this.animation,
+    required this.secondaryAnimation,
+    required this.child,
+  });
+
+  @override
+  State<_PageTransition> createState() => _PageTransitionState();
+}
+
+class _PageTransitionState extends State<_PageTransition> {
+  static const double _travel = 28;
+
+  late final ValueNotifier<bool> _moving = ValueNotifier(_isMoving);
+  late CurvedAnimation _slide;
+  late CurvedAnimation _fade;
+
+  bool get _isMoving =>
+      widget.animation.isAnimating || widget.secondaryAnimation.isAnimating;
+
+  @override
+  void initState() {
+    super.initState();
+    _attach();
+  }
+
+  @override
+  void didUpdateWidget(_PageTransition oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animation == widget.animation &&
+        oldWidget.secondaryAnimation == widget.secondaryAnimation) {
+      return;
+    }
+    _detach(oldWidget);
+    _attach();
+  }
+
+  @override
+  void dispose() {
+    _detach(widget);
+    _moving.dispose();
+    super.dispose();
+  }
+
+  void _attach() {
+    widget.animation.addStatusListener(_onStatus);
+    widget.secondaryAnimation.addStatusListener(_onStatus);
+    _slide = CurvedAnimation(
+      parent: widget.animation,
       curve: MotionTokens.standardCurve,
-      reverseCurve: MotionTokens.emphasizedAccel,
+      reverseCurve: Curves.easeInCubic,
     );
-    final underScale = Tween<double>(begin: 1.0, end: 0.985).animate(receding);
-    final underFade = Tween<double>(begin: 1.0, end: 0.55).animate(receding);
+    // Solid well before the slide lands, so two pages are never read at once.
+    _fade = CurvedAnimation(
+      parent: widget.animation,
+      curve: const Interval(0, 0.6, curve: Curves.easeOut),
+    );
+  }
 
+  void _detach(_PageTransition from) {
+    from.animation.removeStatusListener(_onStatus);
+    from.secondaryAnimation.removeStatusListener(_onStatus);
+    _slide.dispose();
+    _fade.dispose();
+  }
+
+  void _onStatus(AnimationStatus _) => _moving.value = _isMoving;
+
+  @override
+  Widget build(BuildContext context) {
     return FadeTransition(
-      opacity: underFade,
-      child: ScaleTransition(
-        scale: underScale,
-        child: FadeTransition(
-          opacity: incoming,
-          child: SlideTransition(
-            position: slide,
-            child: ScaleTransition(scale: scale, child: child),
-          ),
+      opacity: _fade,
+      child: AnimatedBuilder(
+        animation: _slide,
+        builder: (context, child) => Transform.translate(
+          offset: Offset((1 - _slide.value) * _travel, 0),
+          child: child,
+        ),
+        child: FrozenPane(
+          moving: _moving,
+          snapshot: true,
+          child: widget.child,
         ),
       ),
     );
   }
 }
 
-/// Marks the subtree of the library tab's own navigator. Pages in there sit
-/// under the shell's dock and mini player, so they must not draw their own.
-class LibraryTabScope extends InheritedWidget {
-  const LibraryTabScope({super.key, required super.child});
-
-  static bool isEmbedded(BuildContext context) =>
-      context.getInheritedWidgetOfExactType<LibraryTabScope>() != null;
-
-  @override
-  bool updateShouldNotify(LibraryTabScope oldWidget) => false;
-}
+/// A page that belongs to the tab it was opened from: it opens under the
+/// shell's dock, so search and the tabs stay in reach.
+abstract interface class ShellPage {}
 
 /// Push [page] with the app's shared [AppPageRoute] transition.
 extension AppNavigation on BuildContext {
   Future<T?> pushApp<T>(Widget page, {bool fullscreenDialog = false}) {
-    return Navigator.of(this).push<T>(
+    return _navigatorFor(page).push<T>(
       AppPageRoute<T>(
         builder: (_) => page,
         fullscreenDialog: fullscreenDialog,
       ),
     );
+  }
+
+  NavigatorState _navigatorFor(Widget page) {
+    final scope = ShellTabScope.maybeOf(this);
+    if (scope != null && scope.hostsEveryPage) return Navigator.of(this);
+    final root = Navigator.of(this, rootNavigator: true);
+    if (page is! ShellPage || WideLayout.isWide(this)) return root;
+    if (scope != null) return Navigator.of(this);
+    // From the player or its menus, which sit over the shell. A page pushed
+    // above the shell keeps its own stack.
+    if (!(ModalRoute.of(this)?.isFirst ?? true)) return root;
+    final tab = ShellTabNavigator.active;
+    if (tab == null) return root;
+    if (PlayerPanel.isOpen) PlayerPanel.close();
+    return tab;
   }
 }

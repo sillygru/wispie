@@ -217,7 +217,7 @@ void songActionEditMetadata(BuildContext host, Song song) {
   if (!song.isLocal) return;
   Navigator.push(
     host,
-    MaterialPageRoute(builder: (_) => EditMetadataScreen(song: song)),
+    AppPageRoute(builder: (_) => EditMetadataScreen(song: song)),
   );
 }
 

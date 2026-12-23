@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../routes/app_page_route.dart';
 import '../../l10n/l10n.dart';
 import '../components/ambient_scaffold.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -188,7 +189,7 @@ class SessionHistoryScreen extends ConsumerWidget {
           onTap: () {
             Navigator.push(
               context,
-              MaterialPageRoute(
+              AppPageRoute(
                 builder: (_) => SessionDetailScreen(session: session),
               ),
             );

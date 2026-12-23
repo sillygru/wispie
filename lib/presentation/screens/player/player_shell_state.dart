@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -39,7 +40,7 @@ abstract class PlayerShell extends ConsumerStatefulWidget {
 /// A design only lays the panes out, in [buildBody].
 abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
     with
-        SingleTickerProviderStateMixin,
+        TickerProviderStateMixin,
         WidgetsBindingObserver,
         RouteSettledMixin<T> {
   /// Distinct per design: both can be mounted for a moment when switching.
@@ -77,6 +78,18 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
   /// True while the pager carries a pane across the screen: the panes and the
   /// decorative layers are paused so the swipe moves cached rasters.
   final ValueNotifier<bool> paneMoving = ValueNotifier(false);
+
+  /// The phone's queue drawer: 0 peeks over the bottom edge, 1 is pulled up.
+  late final AnimationController drawer = AnimationController(
+    vsync: this,
+    duration: MotionTokens.medium,
+    value: widget.initialPane == PlayerPane.queue ? 1 : 0,
+  )..addListener(_onDrawerTick);
+
+  /// How far the drawer moves between its two rests, set by the layout.
+  double drawerTravel = 1;
+  bool _drawerMoving = false;
+  double _drawerDragFrom = 0;
 
   // Shared with the panel, which flies the artwork in from the dock's bar.
   final GlobalKey coverKey = PlayerCoverAnchor.panelKey;
@@ -118,7 +131,9 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
   @override
   void initState() {
     super.initState();
-    _pane = widget.initialPane.index;
+    _pane = widget.initialPane == PlayerPane.lyrics
+        ? PlayerPane.lyrics.index
+        : PlayerPane.player.index;
     pagePosition.value = _pane.toDouble();
     landscapeTab = switch (widget.initialPane) {
       PlayerPane.queue => 1,
@@ -127,6 +142,7 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
     landscapePosition.value = landscapeTab.toDouble();
     pageController = PageController(initialPage: _pane);
     pageController.addListener(_onPageScroll);
+    PlayerCoverAnchor.panelHidden = drawer.value > 0.5;
     _syncPaneVisibility();
     PlayerPanel.onScreen.addListener(_syncActive);
     PlayerPanel.coversScreen.addListener(_warmNeighbours);
@@ -172,6 +188,8 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
     manager.playingNotifier.removeListener(_syncRefresh);
     PowerStateService.instance.powerSave.removeListener(_syncMotionSettings);
     PowerStateService.instance.powerSave.removeListener(_syncRefresh);
+    PlayerCoverAnchor.panelHidden = false;
+    drawer.dispose();
     motion.dispose();
     pageController.removeListener(_onPageScroll);
     pageController.dispose();
@@ -217,7 +235,12 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
       if (motion.beatMap == null) _onSongChanged();
     } else {
       // A swipe cut short by the app going away never reports its end.
+      _drawerMoving = false;
       _setPaneMoving(false);
+      // The next opening starts where the player was asked to open.
+      if (!PlayerPanel.onScreen.value) {
+        drawer.value = widget.initialPane == PlayerPane.queue ? 1 : 0;
+      }
       _syncPaneVisibility();
       DisplayRefreshService.instance.leavePlayer();
       _releaseWakeLock();
@@ -255,9 +278,13 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
     // shows, so it has caught up by the time it is drawn.
     final page = pagePosition.value;
     final reach = paneMoving.value ? 1.1 : 0.6;
-    nowPlayingVisible.value = (page - PlayerPane.player.index).abs() <= 0.6;
-    lyricsVisible.value = (page - PlayerPane.lyrics.index).abs() <= reach;
-    queueVisible.value = (page - PlayerPane.queue.index).abs() <= reach;
+    // The drawer hides the pages from halfway up.
+    final covered = drawer.value > 0.5 && !_drawerMoving;
+    nowPlayingVisible.value =
+        !covered && (page - PlayerPane.player.index).abs() <= 0.6;
+    lyricsVisible.value =
+        !covered && (page - PlayerPane.lyrics.index).abs() <= reach;
+    queueVisible.value = _drawerMoving || drawer.value > 0;
   }
 
   /// Loads the beat map for whatever is now playing.
@@ -386,7 +413,7 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
     if (!mounted || !_active) return;
     final playing = manager.playingNotifier.value;
     final lyricsSelected =
-        showingWide ? landscapeTab == 0 : _pane == PlayerPane.lyrics.index;
+        showingWide ? landscapeTab == 0 : openPane == PlayerPane.lyrics;
     final wanted = lyricsSelected &&
         ref.read(settingsProvider).keepScreenAwakeOnLyrics &&
         playing;
@@ -405,17 +432,95 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
     ScreenWakeLockService.instance.release(wakeLockReason);
   }
 
-  void goToPane(int index) {
+  /// What a phone is showing right now.
+  PlayerPane get openPane => drawer.value > 0.5
+      ? PlayerPane.queue
+      : _pane == PlayerPane.lyrics.index
+          ? PlayerPane.lyrics
+          : PlayerPane.player;
+
+  void goToPane(PlayerPane pane) {
     DisplayRefreshService.instance.boost120();
+    if (pane == PlayerPane.queue) {
+      _settleDrawer(1);
+      return;
+    }
+    if (drawer.value > 0) {
+      // The page behind the drawer is out of sight, so it needs no travel.
+      if (_pane != pane.index) pageController.jumpToPage(pane.index);
+      closeDrawer();
+      return;
+    }
     pageController.animateToPage(
-      index,
+      pane.index,
       duration: PlayerTokens.dPaneSwitch,
       curve: PlayerTokens.cPaneSwitch,
     );
   }
 
-  /// Swaps pages without travel, for pages that share their surroundings.
-  void jumpToPane(int index) => pageController.jumpToPage(index);
+  void closeDrawer() => _settleDrawer(0);
+
+  void _onDrawerTick() {
+    PlayerCoverAnchor.panelHidden = !showingWide && drawer.value > 0.5;
+  }
+
+  void _startDrawer() {
+    if (_drawerMoving) return;
+    _drawerMoving = true;
+    // The list first, so the picture taken of it is of a list on its feet.
+    _syncPaneVisibility();
+    _setPaneMoving(true);
+  }
+
+  void _settleDrawer(double target, {double velocity = 0}) {
+    if (MotionPolicy.read(context).reduceMotion) {
+      drawer.value = target;
+      _finishDrawer();
+      return;
+    }
+    _startDrawer();
+    drawer
+        .animateWith(
+          SpringSimulation(MotionSprings.panel, drawer.value, target, velocity),
+        )
+        .whenComplete(_finishDrawer);
+  }
+
+  void _finishDrawer() {
+    if (!mounted) return;
+    // A spring stops within a hair of its seat.
+    drawer.value = drawer.value.roundToDouble();
+    _drawerMoving = false;
+    _setPaneMoving(false);
+    _syncPaneVisibility();
+    _syncWakeLock();
+  }
+
+  void onDrawerDragStart(DragStartDetails details) {
+    drawer.stop();
+    _drawerDragFrom = drawer.value;
+    _startDrawer();
+  }
+
+  void onDrawerDragUpdate(DragUpdateDetails details) {
+    DisplayRefreshService.instance.boost120();
+    drawer.value -= (details.primaryDelta ?? 0) / drawerTravel;
+  }
+
+  void onDrawerDragEnd(DragEndDetails details) {
+    final velocity = -(details.primaryVelocity ?? 0) / drawerTravel;
+    final moved = drawer.value - _drawerDragFrom;
+    final double target = velocity.abs() > 0.6
+        ? (velocity > 0 ? 1 : 0)
+        : moved.abs() > 0.2
+            ? (moved > 0 ? 1 : 0)
+            : _drawerDragFrom.roundToDouble();
+    _settleDrawer(target, velocity: velocity);
+  }
+
+  void onDrawerDragCancel() {
+    if (_drawerMoving) _settleDrawer(_drawerDragFrom.roundToDouble());
+  }
 
   void selectLandscapeTab(int index) {
     if (index == landscapeTab) return;

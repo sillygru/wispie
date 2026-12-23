@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../routes/app_page_route.dart';
 import '../../l10n/l10n.dart';
 import '../../models/song.dart';
 import '../../providers/providers.dart';
@@ -19,7 +20,7 @@ import 'youtube_collection_screen.dart';
 ///
 /// The row list is the app's own [Song] list, so the immersive artist layout
 /// (grouped by album, sorted locally) draws a YouTube artist too.
-class YouTubeArtistScreen extends ConsumerStatefulWidget {
+class YouTubeArtistScreen extends ConsumerStatefulWidget implements ShellPage {
   final String id;
 
   /// What the catalogue row already knew, shown while the page loads.
@@ -81,15 +82,9 @@ class _YouTubeArtistScreenState extends ConsumerState<YouTubeArtistScreen> {
   String get _title => _name.isEmpty ? widget.name : _name;
 
   void _openAlbum(OnlineAlbumCard album) {
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => YouTubeCollectionScreen(
-          kind: OnlineCollectionKind.album,
-          id: album.id,
-          title: album.title,
-        ),
-      ),
+    context.pushApp(
+      YouTubeCollectionScreen(
+          kind: OnlineCollectionKind.album, id: album.id, title: album.title),
     );
   }
 

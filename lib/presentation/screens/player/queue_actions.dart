@@ -38,3 +38,17 @@ Future<void> saveQueueAsPlaylist(BuildContext context, WidgetRef ref) async {
     tone: AppTone.success,
   );
 }
+
+/// Empties everything after the current song, once confirmed.
+Future<void> confirmClearUpcoming(BuildContext context, WidgetRef ref) async {
+  final l10n = context.l10n;
+  final confirmed = await showAppConfirm(
+    context,
+    title: l10n.queueClearDialogTitle,
+    message: l10n.queueClearDialogMessage,
+    confirmLabel: l10n.queueClearAll,
+    isDanger: true,
+  );
+  if (confirmed != true || !context.mounted) return;
+  ref.read(audioPlayerManagerProvider).clearUpcoming();
+}

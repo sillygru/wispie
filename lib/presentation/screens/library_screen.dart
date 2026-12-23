@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import '../../models/playlist.dart';
 import '../../models/song.dart';
 import '../../models/shuffle_config.dart';
+import '../../providers/track_positions_provider.dart';
 import '../../providers/artist_album_art_provider.dart';
 import '../../providers/providers.dart';
 import '../../providers/settings_provider.dart';
@@ -41,71 +42,6 @@ import '../components/animated_removal.dart';
 import '../components/library_list_bar.dart';
 import '../motion/motion.dart';
 import '../../domain/models/play_source.dart';
-
-/// Gives the library tab its own navigator, so artist, album, playlist and
-/// folder drill-downs push inside the tab and the shell's dock stays on top.
-class LibraryTabNavigator extends StatefulWidget {
-  final ScrollController? scrollController;
-
-  const LibraryTabNavigator({super.key, this.scrollController});
-
-  @override
-  State<LibraryTabNavigator> createState() => _LibraryTabNavigatorState();
-}
-
-class _LibraryTabNavigatorState extends State<LibraryTabNavigator> {
-  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
-  late final _StackChangeObserver _observer =
-      _StackChangeObserver(_onStackChanged);
-  bool _hasInnerRoutes = false;
-
-  void _onStackChanged() {
-    final hasInnerRoutes = _navigatorKey.currentState?.canPop() ?? false;
-    if (hasInnerRoutes != _hasInnerRoutes && mounted) {
-      setState(() => _hasInnerRoutes = hasInnerRoutes);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    // Off while another tab or the player is in front: back belongs to them.
-    final bool visible = TickerMode.valuesOf(context).enabled;
-    return PopScope(
-      canPop: !_hasInnerRoutes || !visible,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && visible) _navigatorKey.currentState?.maybePop();
-      },
-      child: LibraryTabScope(
-        child: Navigator(
-          key: _navigatorKey,
-          observers: [_observer],
-          onGenerateRoute: (_) => AppPageRoute<void>(
-            builder: (_) =>
-                LibraryScreen(scrollController: widget.scrollController),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StackChangeObserver extends NavigatorObserver {
-  _StackChangeObserver(this.onChanged);
-
-  final VoidCallback onChanged;
-
-  @override
-  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      onChanged();
-
-  @override
-  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      onChanged();
-
-  @override
-  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
-      onChanged();
-}
 
 class LibraryScreen extends ConsumerStatefulWidget {
   final String? relativePath;
@@ -148,6 +84,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final audioManager = ref.watch(audioPlayerManagerProvider);
     final sortOrder = ref.watch(settingsProvider.select((s) => s.sortOrder));
     final shuffleConfig = audioManager.shuffleStateNotifier.value.config;
+    ref.watch(trackPositionsProvider);
     final playCounts = ref.watch(playCountsProvider);
     final lastPlayedAsync = ref.watch(lastPlayedTimestampsProvider);
     final lastPlayedTimestamps = lastPlayedAsync.asData?.value ?? const {};
@@ -369,6 +306,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       userData.suggestLess,
       userData.playlists,
       currentFullPath,
+      ref.watch(trackPositionsProvider),
     );
     _FolderContentCache cache;
     final cached = _folderContentCache;

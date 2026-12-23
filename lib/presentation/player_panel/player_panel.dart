@@ -663,7 +663,7 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
   /// streak across the screen.
   bool _panelAnchorOnPage(PlayerMorphSlot slot) {
     final anchor = PlayerMorph.anchorOf(slot, PlayerMorphSurface.panel);
-    if (anchor == null) return false;
+    if (anchor == null || PlayerCoverAnchor.panelHidden) return false;
     final sheet = _sheetKey.currentContext?.findRenderObject() as RenderBox?;
     final rect = anchor.rectIn(sheet);
     if (sheet == null || rect == null) return true;
@@ -677,7 +677,9 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
 
   PlayerCoverGeometry? _panelCover() {
     final sheet = _sheetKey.currentContext?.findRenderObject() as RenderBox?;
-    if (sheet == null || !sheet.hasSize) return null;
+    if (sheet == null || !sheet.hasSize || PlayerCoverAnchor.panelHidden) {
+      return null;
+    }
     final cover = PlayerCoverAnchor.measure(PlayerCoverAnchor.panelKey, sheet);
     if (cover == null ||
         !(Offset.zero & sheet.size).contains(cover.rect.center)) {

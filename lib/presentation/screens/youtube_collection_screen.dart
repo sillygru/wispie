@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../routes/app_page_route.dart';
 import '../../l10n/l10n.dart';
 import '../../models/song.dart';
 import '../../providers/providers.dart';
@@ -17,7 +18,8 @@ import '../utils/youtube_error_message.dart';
 ///
 /// There is no online-only layout: the tracks are the same [Song] rows the rest
 /// of the app draws, so the immersive album screen renders them as-is.
-class YouTubeCollectionScreen extends ConsumerStatefulWidget {
+class YouTubeCollectionScreen extends ConsumerStatefulWidget
+    implements ShellPage {
   final OnlineCollectionKind kind;
   final String id;
 

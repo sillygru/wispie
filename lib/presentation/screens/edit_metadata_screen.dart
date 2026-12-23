@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
 import 'package:file_picker/file_picker.dart';
+import '../routes/app_page_route.dart';
 import '../../domain/models/lrclib_result.dart';
 import '../../domain/models/metadata_field.dart';
 import '../../domain/models/online_search_result.dart';
@@ -1013,7 +1014,7 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
               onTap: () {
                 Navigator.push(
                   context,
-                  MaterialPageRoute(
+                  AppPageRoute(
                     builder: (context) => LyricsEditorScreen(song: currentSong),
                   ),
                 );

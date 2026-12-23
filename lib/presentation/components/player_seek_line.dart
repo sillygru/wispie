@@ -20,7 +20,7 @@ class PlayerSeekLine extends StatelessWidget {
     this.fallbackTotal,
   });
 
-  static const double _hitHeight = 28;
+  static const double height = 28;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +29,7 @@ class PlayerSeekLine extends StatelessWidget {
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     return SizedBox(
-      height: _hitHeight,
+      height: height,
       child: Row(
         children: [
           StreamBuilder<Duration>(

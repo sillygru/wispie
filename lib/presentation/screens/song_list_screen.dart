@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/app_localizations.dart';
 import '../../models/song.dart';
+import '../../providers/track_positions_provider.dart';
 import '../../providers/artist_album_art_provider.dart';
 import '../../providers/providers.dart';
 import '../../providers/selection_provider.dart';
@@ -20,6 +21,7 @@ import '../components/app_icon.dart';
 import '../components/app_screen_header.dart';
 import '../components/app_sheet.dart';
 import '../routes/app_page_route.dart';
+import '../routes/shell_tab_navigator.dart';
 import '../tokens/app_icons.dart';
 import '../tokens/app_tokens.dart';
 import '../utils/youtube_error_message.dart';
@@ -38,7 +40,7 @@ import 'select_songs_screen.dart';
 import '../components/animated_removal.dart';
 import '../../domain/models/play_source.dart';
 
-class SongListScreen extends ConsumerStatefulWidget {
+class SongListScreen extends ConsumerStatefulWidget implements ShellPage {
   final String title;
   final List<Song> songs;
   final String? playlistId;
@@ -194,6 +196,7 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
         );
       }
     }
+    ref.watch(trackPositionsProvider);
     final audioManager = ref.watch(audioPlayerManagerProvider);
     final isSelectionMode =
         ref.watch(selectionProvider.select((s) => s.isSelectionMode));
@@ -687,7 +690,7 @@ class _SongListScreenState extends ConsumerState<SongListScreen> {
                 ),
               ),
               // Inside the library tab the shell's own bar serves this page.
-              if (!LibraryTabScope.isEmbedded(context))
+              if (!ShellTabScope.isEmbedded(context))
                 const Positioned(
                   left: 0,
                   right: 0,

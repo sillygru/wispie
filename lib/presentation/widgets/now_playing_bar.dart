@@ -259,17 +259,18 @@ class _NowPlayingContent extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (desktopBar) shuffle,
-        Pressable(
-          onTap: player.hasPrevious ? player.seekToPrevious : null,
-          child: Padding(
-            padding: const EdgeInsets.all(8),
-            child: AppIcon(
-              AppIcons.skipPrevious,
-              size: compact ? 22 : 28,
-              color: Colors.white,
+        if (!compact)
+          Pressable(
+            onTap: player.hasPrevious ? player.seekToPrevious : null,
+            child: Padding(
+              padding: const EdgeInsets.all(8),
+              child: AppIcon(
+                AppIcons.skipPrevious,
+                size: compact ? 22 : 28,
+                color: Colors.white,
+              ),
             ),
           ),
-        ),
         ValueListenableBuilder<bool>(
           valueListenable: audioManager.playingNotifier,
           builder: (context, playing, _) => StreamBuilder<PlayerState>(
@@ -292,9 +293,9 @@ class _NowPlayingContent extends ConsumerWidget {
                 );
               }
 
-              // Solid accent disc: the one primary action gets
-              // the one strong colour block in the bar.
-              final double disc = compact ? 34 : 42;
+              // The compact bar matches the dock's: a plain glyph. The wide
+              // one gives its main action the accent.
+              const double disc = 42;
               return Tooltip(
                 message: playing ? l10n.songListPause : l10n.songListPlay,
                 child: Pressable(
@@ -306,14 +307,18 @@ class _NowPlayingContent extends ConsumerWidget {
                       width: disc,
                       height: disc,
                       alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: accent,
-                        shape: BoxShape.circle,
-                      ),
+                      decoration: compact
+                          ? null
+                          : BoxDecoration(
+                              color: accent,
+                              shape: BoxShape.circle,
+                            ),
                       child: PlayPauseMorphIcon(
                         playing: playing,
-                        size: compact ? 18 : 22,
-                        color: AppTokens.onAccent(accent),
+                        size: compact ? 28 : 22,
+                        color: compact
+                            ? AppTokens.fgPrimary
+                            : AppTokens.onAccent(accent),
                       ),
                     ),
                   ),

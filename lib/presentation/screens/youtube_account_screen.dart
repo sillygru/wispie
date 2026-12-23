@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../routes/app_page_route.dart';
 import '../../domain/models/youtube_playlist_link.dart';
 import '../../domain/services/youtube_library.dart';
 import '../../l10n/l10n.dart';
@@ -66,7 +67,7 @@ class _YouTubeAccountScreenState extends ConsumerState<YouTubeAccountScreen> {
         // tells us whether to keep showing the signed-out card.
         await Navigator.push<bool>(
           context,
-          MaterialPageRoute(
+          AppPageRoute(
             builder: (_) => const YouTubeCookieImportScreen(),
           ),
         );
@@ -74,7 +75,7 @@ class _YouTubeAccountScreenState extends ConsumerState<YouTubeAccountScreen> {
       }
       final cookies = await Navigator.push<Map<String, String>>(
         context,
-        MaterialPageRoute(
+        AppPageRoute(
           builder: (_) => const YouTubeWebSignInScreen(),
         ),
       );
@@ -598,7 +599,7 @@ class _PlaylistsSection extends ConsumerWidget {
       subtitleMaxLines: 1,
       onTap: () => Navigator.push(
         context,
-        MaterialPageRoute(
+        AppPageRoute(
           builder: (_) => YouTubePlaylistPreviewScreen(playlist: playlist),
         ),
       ),

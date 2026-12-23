@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../routes/app_page_route.dart';
 import '../../models/song.dart';
 import '../../l10n/l10n.dart';
 import '../../providers/providers.dart';
@@ -50,7 +51,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
       if (mounted) {
         Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => screen),
+          AppPageRoute(builder: (_) => screen),
         );
       }
     });
