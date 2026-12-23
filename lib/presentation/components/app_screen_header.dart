@@ -11,6 +11,9 @@ import '../tokens/app_tokens.dart';
 class AppSliverHeader extends ConsumerWidget {
   final String title;
 
+  /// Drawn in place of [title].
+  final Widget? heading;
+
   /// Whether the content beneath has scrolled — drives the background.
   final bool isScrolled;
 
@@ -32,6 +35,7 @@ class AppSliverHeader extends ConsumerWidget {
   const AppSliverHeader({
     super.key,
     required this.title,
+    this.heading,
     this.isScrolled = false,
     this.actions = const [],
     this.bottom,
@@ -72,12 +76,13 @@ class AppSliverHeader extends ConsumerWidget {
       elevation: 0,
       titleSpacing: AppTokens.gutter,
       flexibleSpace: scrim,
-      title: Text(
-        title,
-        style: large
-            ? AppTokens.screenTitle(context)
-            : AppTokens.paneTitle(context),
-      ),
+      title: heading ??
+          Text(
+            title,
+            style: large
+                ? AppTokens.screenTitle(context)
+                : AppTokens.paneTitle(context),
+          ),
       actions: [
         ...actions,
         const SizedBox(width: AppTokens.s2),

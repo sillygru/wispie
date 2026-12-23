@@ -121,6 +121,7 @@ Adding a settings key means editing `StorageService._settingsKeys` **and** claim
 - Semantic widgets (`ListTile`, `IconButton`), proper labels, managed focus.
 - `UnifiedPlayerScreen` picks one of two player designs around three panes (`lib/presentation/screens/player/`: lyrics / now-playing / queue). Keep chrome out of the panes. On phones both designs hand their cover page to `player_pages.dart`, which pages between lyrics and cover and lays the queue over them as a drawer (`player_drawer.dart`). Open a pane through `PlayerShellState`, not by driving the pager or drawer directly.
 - Pages open with `context.pushApp` or `AppPageRoute`, never `MaterialPageRoute`. Each shell tab has its own navigator (`routes/shell_tab_navigator.dart`); a page that implements `ShellPage` opens inside it, under the dock, and any other page covers the shell. Sheets use the root navigator.
+- On phones YouTube is the second page of the library tab (`screens/library_hub.dart`), not a dock destination. Wide windows keep it in the rail.
 - On phones, album, artist and playlist pages are built from `cover_gradient/phone_detail.dart`; wide layouts keep their own body in `gradient_detail_screen.dart`.
 - Theme changes land in one frame. Do not animate a `Theme` or an inherited accent: every step rebuilds the whole screen. Fade a backdrop instead (`AmbientLayer`).
 - Shell tabs stay mounted. Keep their wrapper widgets the same whether active or not, or the page is rebuilt from scratch on every switch.

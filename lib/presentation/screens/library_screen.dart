@@ -47,10 +47,14 @@ class LibraryScreen extends ConsumerStatefulWidget {
   final String? relativePath;
   final ScrollController? scrollController;
 
+  /// Takes the place of the page's title.
+  final Widget? heading;
+
   const LibraryScreen({
     super.key,
     this.relativePath,
     this.scrollController,
+    this.heading,
   });
 
   @override
@@ -187,6 +191,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 return [
                   AppSliverHeader(
                     title: context.l10n.libraryTitle,
+                    heading: widget.heading,
                     isScrolled: innerBoxIsScrolled,
                     floating: !wideHeader,
                     snap: !wideHeader,

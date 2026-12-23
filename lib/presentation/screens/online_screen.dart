@@ -8,6 +8,7 @@ import '../routes/app_page_route.dart';
 import '../../domain/services/youtube_library.dart';
 import '../../l10n/l10n.dart';
 import '../../presentation/components/ambient_scaffold.dart';
+import '../components/app_search_field.dart';
 import '../../presentation/components/app_icon.dart';
 import '../../presentation/components/app_list_row.dart';
 import '../../presentation/screens/youtube_account_screen.dart';
@@ -33,7 +34,10 @@ import '../components/app_surface.dart';
 class OnlineScreen extends ConsumerStatefulWidget {
   final ScrollController? scrollController;
 
-  const OnlineScreen({super.key, this.scrollController});
+  /// Takes the place of the page's title.
+  final Widget? heading;
+
+  const OnlineScreen({super.key, this.scrollController, this.heading});
 
   @override
   ConsumerState<OnlineScreen> createState() => _OnlineScreenState();
@@ -88,11 +92,6 @@ class _OnlineScreenState extends ConsumerState<OnlineScreen> {
         _loading = false;
       });
     }
-  }
-
-  void _clearSearch() {
-    _searchController.clear();
-    _onSearchChanged('');
   }
 
   void _openCollection(OnlineCollection collection) {
@@ -481,7 +480,10 @@ class _OnlineScreenState extends ConsumerState<OnlineScreen> {
     // one needs an account session the app does not have.
     return ListView(
       controller: widget.scrollController,
-      padding: const EdgeInsets.only(top: AppTokens.s2, bottom: AppTokens.s6),
+      padding: const EdgeInsets.only(
+        top: AppTokens.s2,
+        bottom: AppTokens.scrollBottomInset,
+      ),
       children: [
         if (results.tracks.isNotEmpty) ...[
           _sectionHeader(context.l10n.youtubeSearchSongs),
@@ -507,7 +509,8 @@ class _OnlineScreenState extends ConsumerState<OnlineScreen> {
 
     return AmbientScaffold(
       appBar: AppBar(
-        title: Text(context.l10n.onlineTab),
+        titleSpacing: widget.heading == null ? null : AppTokens.gutter,
+        title: widget.heading ?? Text(context.l10n.onlineTab),
         actions: [
           IconButton(
             tooltip: context.l10n.youtubeAccountTitle,
@@ -524,36 +527,15 @@ class _OnlineScreenState extends ConsumerState<OnlineScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(
-              AppTokens.s3,
+              AppTokens.gutter,
               AppTokens.s2,
-              AppTokens.s3,
+              AppTokens.gutter,
               AppTokens.s2,
             ),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                color: AppTokens.surface(1),
-                borderRadius: AppTokens.brMd,
-              ),
-              child: TextField(
-                controller: _searchController,
-                textInputAction: TextInputAction.search,
-                onChanged: _onSearchChanged,
-                decoration: InputDecoration(
-                  hintText: context.l10n.onlineSearchHint,
-                  prefixIcon: const AppIcon(AppIcons.search),
-                  suffixIcon: _text.isEmpty
-                      ? null
-                      : IconButton(
-                          tooltip: context.l10n.actionClose,
-                          onPressed: _clearSearch,
-                          icon: const AppIcon(AppIcons.close),
-                        ),
-                  border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(
-                    vertical: AppTokens.s3,
-                  ),
-                ),
-              ),
+            child: AppSearchField(
+              controller: _searchController,
+              hint: context.l10n.onlineSearchHint,
+              onChanged: _onSearchChanged,
             ),
           ),
           Expanded(

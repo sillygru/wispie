@@ -10,11 +10,15 @@ class HeadingTabs extends StatelessWidget {
   final int selected;
   final ValueChanged<int> onSelected;
 
+  /// Defaults to the heading of a pane.
+  final TextStyle? style;
+
   const HeadingTabs({
     super.key,
     required this.labels,
     required this.selected,
     required this.onSelected,
+    this.style,
   });
 
   @override
@@ -42,7 +46,7 @@ class HeadingTabs extends StatelessWidget {
                   ),
                   child: AnimatedDefaultTextStyle(
                     duration: PlayerTokens.dFast,
-                    style: PlayerTokens.paneTitle(context).copyWith(
+                    style: (style ?? PlayerTokens.paneTitle(context)).copyWith(
                       color: Colors.white.withValues(
                         alpha: i == selected
                             ? PlayerTokens.aPrimary

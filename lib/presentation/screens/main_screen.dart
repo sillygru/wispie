@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'home_screen.dart';
-import 'library_screen.dart';
+import 'library_hub.dart';
 import 'online_screen.dart';
 import 'profile_screen.dart';
 import 'search_screen.dart';
@@ -158,6 +158,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
   /// The destinations for the current build, so tap handlers index the same
   /// list the dock and rail drew.
   List<_ShellTab> _visibleTabs = const [];
+  int _tabCount = 0;
 
   late final List<ScrollController> _scrollControllers;
 
@@ -170,7 +171,11 @@ class _MainScreenState extends ConsumerState<MainScreen>
   late final Widget _libraryScreen = ShellTabNavigator(
     id: 'library',
     hostsEveryPage: true,
-    child: LibraryScreen(scrollController: _scrollControllers[1]),
+    child: LibraryHub(
+      libraryScroll: _scrollControllers[1],
+      youtubeScroll: _scrollControllers[2],
+      showsYouTube: _libraryShowsYouTube,
+    ),
   );
   late final Widget _onlineScreen = ShellTabNavigator(
     id: 'online',
@@ -180,6 +185,8 @@ class _MainScreenState extends ConsumerState<MainScreen>
     id: 'profile',
     child: ProfileScreen(scrollController: _scrollControllers[3]),
   );
+
+  final ValueNotifier<bool> _libraryShowsYouTube = ValueNotifier(false);
 
   /// Builds the library while Home sits idle, so the first switch to it only
   /// has to animate.
@@ -193,8 +200,11 @@ class _MainScreenState extends ConsumerState<MainScreen>
     final tab = _visibleTabs[index];
     if (index == _selectedIndex) {
       if (ShellTabNavigator.popToFirst(tab.id)) return;
-      if (tab.controller.hasClients) {
-        tab.controller.animateTo(
+      final controller = tab.id == 'library' && _libraryShowsYouTube.value
+          ? _scrollControllers[2]
+          : tab.controller;
+      if (controller.hasClients) {
+        controller.animateTo(
           0,
           duration: MotionPolicy.read(context).duration(MotionTokens.medium),
           curve: MotionTokens.standardCurve,
@@ -334,6 +344,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
   @override
   void dispose() {
     _warmLibrary?.cancel();
+    _libraryShowsYouTube.dispose();
     PlayerPanel.openState.removeListener(_applyGestureExclusion);
     GestureExclusionService.setLeftEdge(null, _devicePixelRatio);
     _drawerGeometry.dispose();
@@ -375,7 +386,20 @@ class _MainScreenState extends ConsumerState<MainScreen>
         )));
     final sidePanelOpen = ref.watch(_sidePanelOpenProvider);
 
-    final tabs = _visibleTabs = _tabs(context, settings.youtubeEnabled);
+    final String? openId = _visibleTabs.isEmpty
+        ? null
+        : _visibleTabs[_selectedIndex.clamp(0, _visibleTabs.length - 1)].id;
+    // Phones reach YouTube from the library page instead.
+    final tabs = _visibleTabs = _tabs(
+      context,
+      settings.youtubeEnabled && WideLayout.isWide(context),
+    );
+    if (_tabCount != tabs.length) {
+      // A tab came or went: stay on the page that was open.
+      final int moved = tabs.indexWhere((tab) => tab.id == openId);
+      if (_tabCount != 0) _selectedIndex = moved < 0 ? 1 : moved;
+      _tabCount = tabs.length;
+    }
     // The online tab can disappear; whatever was last in the list is always a
     // valid landing spot for an index that no longer exists.
     if (_selectedIndex >= tabs.length) _selectedIndex = tabs.length - 1;
