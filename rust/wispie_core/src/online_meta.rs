@@ -85,7 +85,7 @@ fn clean_tag(value: Option<&Value>) -> Option<String> {
     clean_tag_text(value.and_then(Value::as_str)?).map(str::to_owned)
 }
 
-fn clean_tag_text(raw: &str) -> Option<&str> {
+pub(crate) fn clean_tag_text(raw: &str) -> Option<&str> {
     let raw = raw.trim();
     if raw.is_empty() {
         return None;
@@ -99,7 +99,7 @@ fn clean_tag_text(raw: &str) -> Option<&str> {
 /// A title stripped of the decoration that would only hurt a search query:
 /// file extension, `(Official Video)`-style markers, a leading `Artist - ` and
 /// a trailing feature credit.
-fn clean_search_title(raw: &str, artist: Option<&str>) -> String {
+pub(crate) fn clean_search_title(raw: &str, artist: Option<&str>) -> String {
     let mut title = raw.trim().to_string();
     if title.is_empty() {
         return title;
@@ -213,7 +213,7 @@ fn provider_position(item: &Value, number: &str, total: &str) -> Option<String> 
     )
 }
 
-fn music_utils_results(decoded: Option<&Value>) -> Vec<Value> {
+pub(crate) fn music_utils_results(decoded: Option<&Value>) -> Vec<Value> {
     let mut results = Vec::new();
     for entry in decoded
         .and_then(Value::as_array)
@@ -252,7 +252,7 @@ fn music_utils_results(decoded: Option<&Value>) -> Vec<Value> {
     results
 }
 
-fn deezer_tracks(decoded: Option<&Value>) -> Vec<Value> {
+pub(crate) fn deezer_tracks(decoded: Option<&Value>) -> Vec<Value> {
     let Some(items) = decoded
         .filter(|value| value.is_object())
         .and_then(|value| value.get("data"))
@@ -317,7 +317,7 @@ fn deezer_image(decoded: Option<&Value>, kind: &str) -> Option<String> {
     None
 }
 
-fn itunes_tracks(decoded: Option<&Value>) -> Vec<Value> {
+pub(crate) fn itunes_tracks(decoded: Option<&Value>) -> Vec<Value> {
     let rows = itunes_rows(decoded);
     let mut results = Vec::new();
     for item in rows {
@@ -434,7 +434,7 @@ fn upgrade_lastfm_artwork(url: &str) -> String {
 
 /// Interleaves the provider lists and drops the same title by the same artist,
 /// so the first rows of every source stay near the top.
-fn merge_results(groups: Option<&Value>, include_releases: bool) -> Vec<Value> {
+pub(crate) fn merge_results(groups: Option<&Value>, include_releases: bool) -> Vec<Value> {
     let groups = groups
         .and_then(Value::as_array)
         .cloned()

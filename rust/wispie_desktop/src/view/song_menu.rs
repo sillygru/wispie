@@ -2,7 +2,7 @@ use std::{collections::HashSet, path::PathBuf, rc::Rc};
 
 use gpui::{Context, ParentElement, SharedString, Styled, Window, div, rgb};
 use gpui_component::{WindowExt, button::ButtonVariant, dialog::DialogButtonProps};
-use wispie_core::{LibraryList, LibraryTrack};
+use wispie_core::{LibraryList, LibraryTrack, song_edit::can_edit};
 
 use crate::{
     Desktop, labels,
@@ -13,6 +13,7 @@ use super::{
     Glyph, color,
     menu::{Entry, Mark},
     playlist_menu::name_dialog,
+    song_editor::SongEditorView,
     song_info::SongInfoView,
 };
 
@@ -47,12 +48,13 @@ fn single_entries(
     ];
     entries.extend(songs.remove_from_playlist(app));
     entries.push(songs.suggest_less(app));
-    let lyrics_track = track.clone();
+    let taggable = editable && local_path(&track.path).is_some_and(|path| can_edit(&path));
+    let edit_track = track.clone();
     entries.push(Entry::item(
-        labels::FIND_LYRICS,
-        Some(Glyph::Lyrics),
-        Mark::default(),
-        move |app, window, cx| app.find_lyrics(lyrics_track.clone(), window, cx),
+        labels::EDIT_METADATA,
+        Some(Glyph::Edit),
+        Mark::disabled(!taggable),
+        move |_, window, cx| SongEditorView::open(edit_track.clone(), window, cx),
     ));
     entries.extend(versions(app, &track.filename, locked));
     entries.push(Entry::Gap);

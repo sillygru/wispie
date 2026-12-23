@@ -314,7 +314,7 @@ impl DropdownButton {
     }
 }
 
-/// Like `dropdown`, but opening upwards, for controls along the window's lower edge.
+/// Like `dropdown`, but opening up and to the right, for controls along the window's lower edge.
 pub(crate) fn dropup(app: &Desktop, id: &'static str, cx: &Context<Desktop>) -> Option<AnyElement> {
     let menu = app
         .menu
@@ -323,16 +323,16 @@ pub(crate) fn dropup(app: &Desktop, id: &'static str, cx: &Context<Desktop>) -> 
     Some(
         div()
             .absolute()
-            .right_0()
+            .left_0()
             .top_0()
             .child(
                 deferred(
                     anchored()
-                        .anchor(Corner::BottomRight)
+                        .anchor(Corner::BottomLeft)
                         .snap_to_window_with_margin(px(EDGE))
                         .child(div().pb(px(DROP_GAP)).child(panel(
                             menu,
-                            true,
+                            false,
                             true,
                             Drift::Up,
                             cx,

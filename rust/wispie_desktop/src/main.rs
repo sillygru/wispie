@@ -17,6 +17,7 @@ mod selection;
 mod settings;
 mod shuffle;
 mod song_actions;
+mod song_editor;
 mod stats;
 mod sync;
 mod theme;

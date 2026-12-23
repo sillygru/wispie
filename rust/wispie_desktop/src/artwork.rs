@@ -178,6 +178,7 @@ impl Artwork {
                     cx.drop_image(image, Some(window));
                 }
                 cx.remove_asset::<Thumbnail>(source);
+                cx.remove_asset::<Accent>(source);
                 return false;
             }
             true

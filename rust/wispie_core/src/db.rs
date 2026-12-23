@@ -22,6 +22,7 @@ mod queue_history;
 mod restore;
 pub(crate) mod search_index;
 mod smart_queue;
+mod song_edit;
 mod song_files;
 mod song_report;
 mod sync_library;

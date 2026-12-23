@@ -62,6 +62,10 @@ impl Stats {
         self.session.seek(from, to);
     }
 
+    pub fn rename(&mut self, from: &str, to: &str) {
+        self.session.rename(from, to);
+    }
+
     pub fn pause(&mut self) {
         self.session.pause();
     }

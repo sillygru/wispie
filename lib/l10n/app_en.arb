@@ -327,9 +327,9 @@
   "@desktopLyricsTimingError": {
     "description": "Prefix of the desktop error shown when a track's lyric timing cannot be saved."
   },
-  "desktopLyricsTimingHint": "Click the line being sung to line it up, or nudge it here. Plus shows the words later.",
+  "desktopLyricsTimingHint": "Click the line being sung",
   "@desktopLyricsTimingHint": {
-    "description": "Explanation in the desktop lyric timing bar, under the nudge buttons."
+    "description": "Short hint in the desktop lyric timing bar while the lyrics are not shifted: clicking a line times the lyrics to it. Must fit in about 25 characters."
   },
   "desktopLyricsTimingClose": "Finish timing",
   "@desktopLyricsTimingClose": {
@@ -1159,7 +1159,7 @@
   },
   "desktopMergedTracks": "Merged tracks",
   "@desktopMergedTracks": {
-    "description": "Desktop sidebar item and page title for songs grouped as versions of one another."
+    "description": "Desktop page title, and tooltip on the All tracks button that opens it, for songs grouped as versions of one another."
   },
   "desktopMergedTracksDescription": "Versions of a song share one place in shuffle. Favorites and plays stay separate.",
   "@desktopMergedTracksDescription": {
@@ -1205,6 +1205,94 @@
   "desktopMissingTrack": "Not in this library",
   "@desktopMissingTrack": {
     "description": "Shown in place of the artist when a merged song's file is not in the desktop library."
+  },
+  "desktopLyricsTimingSooner": "Lyrics show sooner",
+  "@desktopLyricsTimingSooner": {
+    "description": "Caption under the shift in the desktop lyric timing bar when lyrics are shown earlier than their file says."
+  },
+  "desktopLyricsTimingLater": "Lyrics show later",
+  "@desktopLyricsTimingLater": {
+    "description": "Caption under the shift in the desktop lyric timing bar when lyrics are shown later than their file says."
+  },
+  "desktopLyricsTimingShowSooner": "Show lyrics sooner",
+  "@desktopLyricsTimingShowSooner": {
+    "description": "Tooltip on the minus button of the desktop lyric timing bar."
+  },
+  "desktopLyricsTimingShowLater": "Show lyrics later",
+  "@desktopLyricsTimingShowLater": {
+    "description": "Tooltip on the plus button of the desktop lyric timing bar."
+  },
+  "desktopEditMetadata": "Edit metadata",
+  "@desktopEditMetadata": {
+    "description": "Desktop song menu item and dialog title for editing a song's tags, cover and filename."
+  },
+  "desktopMetadataFilename": "Filename",
+  "@desktopMetadataFilename": {
+    "description": "Label of the filename field in the desktop metadata editor. The extension is shown beside the field."
+  },
+  "desktopMetadataSave": "Save",
+  "@desktopMetadataSave": {
+    "description": "Button that writes the changes in the desktop metadata editor to the file."
+  },
+  "desktopMetadataSaving": "Saving…",
+  "@desktopMetadataSaving": {
+    "description": "Label of the save button in the desktop metadata editor while the file is written."
+  },
+  "desktopMetadataFindOnline": "Find online",
+  "@desktopMetadataFindOnline": {
+    "description": "Button in the desktop metadata editor that looks up tags and covers online."
+  },
+  "desktopMetadataSearching": "Searching for matches…",
+  "@desktopMetadataSearching": {
+    "description": "Shown in the desktop metadata editor while online providers are asked."
+  },
+  "desktopMetadataSearchError": "Could not search for matches.",
+  "@desktopMetadataSearchError": {
+    "description": "Prefix of the error when no online metadata provider answered the desktop metadata editor; details follow."
+  },
+  "desktopMetadataReadError": "Could not read this file's tags.",
+  "@desktopMetadataReadError": {
+    "description": "Prefix of the error when the desktop metadata editor cannot open a file; details follow."
+  },
+  "desktopMetadataSaveError": "Could not save the changes.",
+  "@desktopMetadataSaveError": {
+    "description": "Prefix of the error when the desktop metadata editor fails to write; details follow."
+  },
+  "desktopMetadataBusy": "The library is busy. Try again in a moment.",
+  "@desktopMetadataBusy": {
+    "description": "Shown in the desktop metadata editor when saving is not possible because the library is loading or being changed."
+  },
+  "desktopMetadataFilenameInvalid": "Enter a filename without slashes or a leading dot.",
+  "@desktopMetadataFilenameInvalid": {
+    "description": "Shown in the desktop metadata editor when the new filename cannot be used."
+  },
+  "desktopMetadataFilenameTaken": "Another track in your library uses this filename.",
+  "@desktopMetadataFilenameTaken": {
+    "description": "Shown in the desktop metadata editor when a rename would clash with another track."
+  },
+  "desktopMetadataCoverOnly": "Use only this cover",
+  "@desktopMetadataCoverOnly": {
+    "description": "Tooltip on the button of an online match in the desktop metadata editor that takes its cover but not its tags."
+  },
+  "desktopMetadataCoverChange": "Choose cover",
+  "@desktopMetadataCoverChange": {
+    "description": "Tooltip on the button that picks an image file as the cover in the desktop metadata editor."
+  },
+  "desktopMetadataCoverTrim": "Trim borders and crop to a square",
+  "@desktopMetadataCoverTrim": {
+    "description": "Tooltip on the button that cleans up the cover in the desktop metadata editor."
+  },
+  "desktopMetadataCoverExport": "Export cover",
+  "@desktopMetadataCoverExport": {
+    "description": "Tooltip on the button that saves the cover as an image file from the desktop metadata editor."
+  },
+  "desktopMetadataCoverRemove": "Remove cover",
+  "@desktopMetadataCoverRemove": {
+    "description": "Tooltip on the button that removes the cover in the desktop metadata editor."
+  },
+  "desktopMetadataCoverError": "Could not use this cover.",
+  "@desktopMetadataCoverError": {
+    "description": "Prefix of the error when a cover cannot be read, downloaded or exported in the desktop metadata editor; details follow."
   },
   "desktopSongInfo": "Song info",
   "@desktopSongInfo": {

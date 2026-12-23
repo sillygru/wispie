@@ -9,7 +9,10 @@ use gpui::{
     Context, EventEmitter, FontWeight, HighlightStyle, ListAlignment, ListOffset, ListState,
     Render, Rgba, SharedString, StyledText, Task, Window, div, list, prelude::*, px, rgb,
 };
-use gpui_component::button::{Button, ButtonVariants};
+use gpui_component::{
+    button::{Button, ButtonVariants},
+    tooltip::Tooltip,
+};
 use wispie_core::{
     Library, LibraryTrack, apply_offset,
     lyrics_online::{choice_path, read_choice},
@@ -49,13 +52,14 @@ const STAGGER_LINES: isize = 7;
 const SPRING_OMEGA: f32 = 12.0;
 const SPRING_DAMPING: f32 = 0.74;
 const SPRING_SETTLE: f32 = 0.9;
-/// Nudges offered by the timing bar, in seconds.
-const NUDGES: [f64; 4] = [-0.5, -0.1, 0.1, 0.5];
+/// How far one press in the timing bar shifts the lyrics, in seconds.
+const NUDGE: f64 = 0.1;
 /// Half the grid that offsets are kept on.
 const OFFSET_ROUNDING_US: i64 = 5_000;
-const TIMING_BAR_WIDTH: f32 = 380.0;
+const TIMING_BAR_WIDTH: f32 = 300.0;
+const NUDGE_BUTTON: f32 = 36.0;
 /// How far the follow button moves up to clear the timing bar.
-const TIMING_BAR_CLEARANCE: f32 = 148.0;
+const TIMING_BAR_CLEARANCE: f32 = 72.0;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum LyricsLayout {
@@ -571,8 +575,43 @@ fn offset_label(seconds: f64) -> String {
 }
 
 impl LyricsPane {
+    fn nudge_button(
+        &self,
+        id: &'static str,
+        icon: Glyph,
+        tooltip: &'static str,
+        step: f64,
+        cx: &Context<Self>,
+    ) -> impl IntoElement {
+        div()
+            .id(id)
+            .size(px(NUDGE_BUTTON))
+            .flex_none()
+            .rounded_full()
+            .flex()
+            .items_center()
+            .justify_center()
+            .bg(rgb(view::color::surface()))
+            .cursor_pointer()
+            .hover(|button| button.bg(rgb(view::color::hover())))
+            .active(|button| button.opacity(0.75))
+            .child(view::glyph(icon).text_color(rgb(view::color::TEXT)))
+            .tooltip(move |window, cx| Tooltip::new(tooltip).build(window, cx))
+            .on_click(cx.listener(move |pane, _, _, cx| {
+                pane.set_offset(nudge_offset(pane.offset, step), cx);
+            }))
+    }
+
+    /// One pill: sooner, the current shift, later, then reset and done.
     fn timing_bar(&self, cx: &Context<Self>) -> impl IntoElement {
         let shifted = self.offset != 0.0;
+        let caption = if !shifted {
+            labels::LYRICS_TIMING_HINT
+        } else if self.offset < 0.0 {
+            labels::LYRICS_TIMING_SOONER
+        } else {
+            labels::LYRICS_TIMING_LATER
+        };
         div()
             .absolute()
             .bottom_2()
@@ -584,23 +623,31 @@ impl LyricsPane {
                     .occlude()
                     .w_full()
                     .max_w(px(TIMING_BAR_WIDTH))
-                    .p_3()
-                    .rounded_xl()
+                    .p_1p5()
+                    .rounded_full()
                     .shadow_lg()
                     .bg(rgb(view::color::raised()))
                     .flex()
-                    .flex_col()
-                    .gap_2()
+                    .items_center()
+                    .gap_1()
+                    .child(self.nudge_button(
+                        "timing-sooner",
+                        Glyph::Minus,
+                        labels::LYRICS_TIMING_SHOW_SOONER,
+                        -NUDGE,
+                        cx,
+                    ))
                     .child(
                         div()
+                            .flex_1()
+                            .min_w_0()
                             .flex()
+                            .flex_col()
                             .items_center()
-                            .gap_1()
                             .child(
                                 div()
-                                    .flex_1()
-                                    .pl_1()
-                                    .text_lg()
+                                    .text_sm()
+                                    .line_height(px(18.0))
                                     .font_weight(FontWeight::BOLD)
                                     .text_color(rgb(if shifted {
                                         view::color::accent_text()
@@ -609,57 +656,39 @@ impl LyricsPane {
                                     }))
                                     .child(offset_label(self.offset)),
                             )
-                            .when(shifted, |header| {
-                                header.child(
-                                    view::icon_button(
-                                        "timing-reset",
-                                        Glyph::Refresh,
-                                        labels::LYRICS_TIMING_RESET,
-                                    )
-                                    .on_click(cx.listener(
-                                        |pane, _, _, cx| {
-                                            pane.set_offset(0.0, cx);
-                                        },
-                                    )),
-                                )
-                            })
                             .child(
-                                view::icon_button(
-                                    "timing-close",
-                                    Glyph::Check,
-                                    labels::LYRICS_TIMING_CLOSE,
-                                )
-                                .on_click(cx.listener(|pane, _, _, cx| pane.toggle_timing(cx))),
+                                div()
+                                    .text_size(px(view::CAPTION_SIZE))
+                                    .line_height(px(14.0))
+                                    .whitespace_nowrap()
+                                    .text_color(rgb(view::color::MUTED))
+                                    .child(caption),
                             ),
                     )
-                    .child(div().flex().gap_1().children(NUDGES.iter().enumerate().map(
-                        |(index, &step)| {
-                            div()
-                                .id(("nudge", index))
-                                .flex_1()
-                                .h_8()
-                                .rounded_lg()
-                                .flex()
-                                .items_center()
-                                .justify_center()
-                                .text_sm()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(rgb(view::color::TEXT))
-                                .bg(rgb(view::color::surface()))
-                                .cursor_pointer()
-                                .hover(|nudge| nudge.bg(rgb(view::color::hover())))
-                                .child(offset_label(step))
-                                .on_click(cx.listener(move |pane, _, _, cx| {
-                                    pane.set_offset(nudge_offset(pane.offset, step), cx);
-                                }))
-                        },
-                    )))
+                    .child(self.nudge_button(
+                        "timing-later",
+                        Glyph::Add,
+                        labels::LYRICS_TIMING_SHOW_LATER,
+                        NUDGE,
+                        cx,
+                    ))
+                    .when(shifted, |bar| {
+                        bar.child(
+                            view::icon_button(
+                                "timing-reset",
+                                Glyph::Refresh,
+                                labels::LYRICS_TIMING_RESET,
+                            )
+                            .on_click(cx.listener(|pane, _, _, cx| pane.set_offset(0.0, cx))),
+                        )
+                    })
                     .child(
-                        div()
-                            .px_1()
-                            .text_xs()
-                            .text_color(rgb(view::color::MUTED))
-                            .child(labels::LYRICS_TIMING_HINT),
+                        view::icon_button(
+                            "timing-close",
+                            Glyph::Check,
+                            labels::LYRICS_TIMING_CLOSE,
+                        )
+                        .on_click(cx.listener(|pane, _, _, cx| pane.toggle_timing(cx))),
                     ),
             )
     }

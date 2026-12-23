@@ -251,7 +251,7 @@ fn shrink_to_fit(decoded: &DynamicImage) -> DynamicImage {
     DynamicImage::ImageRgb8(resized)
 }
 
-fn encode_jpeg(image: &DynamicImage) -> Result<Vec<u8>, String> {
+pub(crate) fn encode_jpeg(image: &DynamicImage) -> Result<Vec<u8>, String> {
     let rgb = image.to_rgb8();
     let mut buffer = Vec::new();
     let mut encoder = JpegEncoder::new_with_quality(&mut buffer, JPEG_QUALITY);

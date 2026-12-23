@@ -89,11 +89,11 @@ pub(crate) fn normalize_genres<'a>(texts: impl IntoIterator<Item = &'a str>) -> 
 
 #[derive(Default, serde::Deserialize, serde::Serialize)]
 pub(crate) struct ExtraTags {
-    album_artist: Option<String>,
-    genre: Option<String>,
-    date: Option<String>,
-    track: Option<String>,
-    disc: Option<String>,
+    pub(crate) album_artist: Option<String>,
+    pub(crate) genre: Option<String>,
+    pub(crate) date: Option<String>,
+    pub(crate) track: Option<String>,
+    pub(crate) disc: Option<String>,
 }
 
 impl ExtraTags {
@@ -317,6 +317,16 @@ pub struct TagEdit {
     pub(crate) extra: ExtraTags,
     #[serde(default)]
     pub remove_picture: bool,
+}
+
+impl TagEdit {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.title.is_none()
+            && self.artist.is_none()
+            && self.album.is_none()
+            && self.extra.is_empty()
+            && !self.remove_picture
+    }
 }
 
 /// Updates a staged file before the caller commits it to the library.

@@ -14,8 +14,8 @@ use super::menu::{self, DropdownButton, Entry, Host, Mark};
 use super::{
     Columns, DISPLAY_SIZE, Desktop, Glyph, HERO_TITLE_SIZE, Layout, PAGE_PAD, PILL_HEIGHT,
     PLAY_BUTTON, album_count, artwork, banner, color, equalizer, eyebrow, glyph, icon_button,
-    labels, link, meta_line, minutes, page_title, panel_empty, pill_button, play_button, portrait,
-    song_menu, time_label, track_count,
+    labels, link, meta_line, minutes, page_button, page_title, panel_empty, pill_button,
+    play_button, portrait, song_menu, time_label, track_count,
 };
 use crate::{
     Page,
@@ -112,6 +112,9 @@ pub fn render(
                     )
                 })
                 .when(!selecting, |row| row.child(div().flex_1()))
+                .when(!selecting && app.page == Page::Library, |row| {
+                    row.child(page_button(app, Page::Merged, labels::MERGED_TRACKS, cx))
+                })
                 .map(|row| {
                     if selecting {
                         row

@@ -89,7 +89,13 @@ icons! {
     Info => "icons/info.svg",
     Star => "icons/star.svg",
     StarFilled => "icons/star-filled.svg",
-    Close => "icons/close.svg";
+    Close => "icons/close.svg",
+    Tune => "icons/tune.svg",
+    Minus => "icons/minus.svg",
+    Image => "icons/image.svg",
+    Crop => "icons/crop.svg",
+    Download => "icons/download.svg",
+    GlobalSearch => "icons/global-search.svg";
     // The dropdown caret, which gpui-component loads by name, as it does the close icon.
     "icons/chevron-down.svg",
 }

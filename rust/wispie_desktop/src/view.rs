@@ -8,6 +8,7 @@ mod merges_page;
 mod player_panel;
 mod playlist_menu;
 mod settings_page;
+mod song_editor;
 mod song_info;
 mod song_menu;
 mod stats_page;
@@ -361,6 +362,36 @@ fn top_bar(app: &Desktop, cx: &Context<Desktop>) -> impl IntoElement {
                 )
             },
         )
+        .child(div().flex_1())
+        .child(
+            div()
+                .flex_none()
+                .flex()
+                .items_center()
+                .gap_1()
+                .child(page_button(app, Page::History, labels::HISTORY, cx))
+                .child(page_button(app, Page::Stats, labels::STATS, cx)),
+        )
+}
+
+/// Opens a page kept out of the sidebar.
+pub(crate) fn page_button(
+    app: &Desktop,
+    page: Page,
+    label: &'static str,
+    cx: &Context<Desktop>,
+) -> Button {
+    let (id, icon) = match page {
+        Page::History => ("open-history", Glyph::History),
+        Page::Stats => ("open-stats", Glyph::Stats),
+        Page::Merged => ("open-merged", Glyph::Merge),
+        _ => ("open-page", Glyph::Library),
+    };
+    icon_button(id, icon, label)
+        .when(app.page == page, |button| {
+            button.text_color(rgb(color::accent()))
+        })
+        .on_click(cx.listener(move |app, _, window, cx| app.navigate(page.clone(), window, cx)))
 }
 
 fn page_scrolled(app: &Desktop) -> bool {
@@ -598,14 +629,11 @@ fn sidebar_navigation(
         .track_scroll(&app.sidebar_scroll)
         .overflow_y_scroll()
         .child(nav(app, Page::Home, labels::HOME, None, cx))
-        .child(nav(app, Page::Stats, labels::STATS, None, cx))
-        .child(nav(app, Page::History, labels::HISTORY, None, cx))
         .child(section_label(labels::LIBRARY))
         .child(nav(app, Page::Library, labels::ALL_TRACKS, None, cx))
         .child(nav(app, Page::Albums, labels::ALBUMS, None, cx))
         .child(nav(app, Page::Artists, labels::ARTISTS, None, cx))
         .child(nav(app, Page::Favorites, labels::FAVORITES, None, cx))
-        .child(nav(app, Page::Merged, labels::MERGED_TRACKS, None, cx))
         .when(app.folder.is_some() || app.page == Page::Folder, |list| {
             list.child(nav(app, Page::Folder, labels::FOLDER, None, cx))
         })

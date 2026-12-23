@@ -175,7 +175,7 @@ fn encode_thumbnail(image: &RgbaImage, stamp: [u8; 20]) -> Option<Vec<u8>> {
     Some(encoded)
 }
 
-fn decode_thumbnail(bytes: &[u8], edge: u32) -> Option<RgbaImage> {
+pub(crate) fn decode_thumbnail(bytes: &[u8], edge: u32) -> Option<RgbaImage> {
     let decoded = (bytes.starts_with(&[0xff, 0xd8]))
         .then(|| decode_jpeg(bytes, edge))
         .flatten()

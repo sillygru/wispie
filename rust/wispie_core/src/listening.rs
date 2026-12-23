@@ -120,6 +120,17 @@ impl ListeningSession {
         Ok(())
     }
 
+    /// Follows the song being heard to its new filename.
+    pub fn rename(&mut self, from: &str, to: &str) {
+        if let Some(listen) = self
+            .current
+            .as_mut()
+            .filter(|listen| listen.filename == from)
+        {
+            listen.filename = to.to_owned();
+        }
+    }
+
     /// A playhead jump within the current listen.
     pub fn seek(&mut self, from: Duration, to: Duration) {
         if let Some(listen) = &mut self.current {

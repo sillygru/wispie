@@ -21,7 +21,7 @@ use crate::{
     view,
 };
 
-const UNIFIED_API: &str = match option_env!("WISPIE_MUSIC_UTILS_BASE_URL") {
+pub const UNIFIED_API: &str = match option_env!("WISPIE_MUSIC_UTILS_BASE_URL") {
     Some(url) => url,
     None => "https://music.gru0.dev/api",
 };

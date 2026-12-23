@@ -40,7 +40,7 @@ pub(super) fn controls(app: &Desktop, cx: &Context<Desktop>) -> Vec<gpui::AnyEle
     let mut controls = Vec::new();
     if lyrics.timed() {
         controls.push(
-            icon_button("lyrics-timing", Glyph::Timer, labels::LYRICS_TIMING)
+            icon_button("lyrics-timing", Glyph::Tune, labels::LYRICS_TIMING)
                 .when(timing, |button| button.text_color(rgb(color::accent())))
                 .on_click(cx.listener(|app, _, _, cx| {
                     app.lyrics.update(cx, |lyrics, cx| lyrics.toggle_timing(cx));

@@ -58,6 +58,7 @@ mod search;
 mod search_index;
 mod shuffle;
 pub mod shuffle_pool;
+pub mod song_edit;
 mod storage_probe;
 mod sync;
 pub mod sync_account;

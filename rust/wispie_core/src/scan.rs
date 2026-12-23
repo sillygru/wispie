@@ -389,7 +389,7 @@ fn now_epoch_sec() -> f64 {
         .unwrap_or(0.0)
 }
 
-fn mtime_secs(metadata: &fs::Metadata) -> Option<f64> {
+pub(crate) fn mtime_secs(metadata: &fs::Metadata) -> Option<f64> {
     metadata
         .modified()
         .ok()
