@@ -96,7 +96,6 @@ class SearchResultItem extends ConsumerWidget {
         : AppTokens.fg(
             isSuggestLess ? AppTokens.aTertiary : AppTokens.aPrimary);
     final titleStyle = AppTokens.rowTitle(context).copyWith(
-      fontSize: 16.5,
       color: titleColor,
       decoration: isSuggestLess ? TextDecoration.lineThrough : null,
       decorationColor: titleColor,
@@ -107,8 +106,8 @@ class SearchResultItem extends ConsumerWidget {
       ),
     );
     final emphasis = TextStyle(
-      fontWeight: FontWeight.w800,
-      color: isActive ? accent : AppTokens.fgPrimary,
+      fontWeight: FontWeight.w700,
+      color: accent,
     );
     final byline = [
       song.artist,
@@ -124,7 +123,8 @@ class SearchResultItem extends ConsumerWidget {
         );
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppTokens.s3),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.gutter - AppTokens.s3),
       child: AppListRow(
         accent: accent,
         isActive: isActive,
@@ -312,7 +312,8 @@ class ArtistSearchResultItem extends ConsumerWidget {
     final label = context.l10n.artistLabel(artistName);
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppTokens.s3),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.gutter - AppTokens.s3),
       child: AppListRow(
         tall: true,
         leading: artwork,
@@ -362,7 +363,8 @@ class AlbumSearchResultItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final label = context.l10n.albumLabel(albumName);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: AppTokens.s3),
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.gutter - AppTokens.s3),
       child: AppListRow(
         tall: true,
         leading: AppRowArt(

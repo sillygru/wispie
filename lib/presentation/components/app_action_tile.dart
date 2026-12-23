@@ -1,0 +1,57 @@
+import 'package:flutter/material.dart';
+
+import '../tokens/app_icons.dart';
+import '../tokens/app_tokens.dart';
+import 'app_icon.dart';
+import 'pressable.dart';
+
+/// Icon over a label on a tonal block, for the few main actions of a sheet.
+class AppActionTile extends StatelessWidget {
+  final AppIconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const AppActionTile({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  static const double height = 72;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Pressable(
+        onTap: onTap,
+        child: Container(
+          height: height,
+          padding: const EdgeInsets.symmetric(horizontal: AppTokens.s2),
+          decoration: BoxDecoration(
+            color: AppTokens.surface(2),
+            borderRadius: AppTokens.brMd,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AppIcon(icon, size: AppTokens.iconMd),
+              const SizedBox(height: AppTokens.s2),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textScaler:
+                    MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                style: AppTokens.cardTitle(context),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../tokens/app_palette.dart';
+
 /// The app-wide backdrop.
 ///
-/// A single solid fill in the scaffold colour. Radial cover-tinted blooms and a
-/// vertical darkening wash were removed: they read as generic gradient haze
-/// rather than as a surface, and the flat fill lets the colour blocks on top
-/// carry the hierarchy the same way the setup flow does.
+/// The page colour, lit by the cover's hue at the top of the screen and settled
+/// before the middle, so content below sits on one flat tone.
 ///
 /// [colorOverride] and [intensity] are kept so existing call sites compile.
 class AmbientLayer extends StatelessWidget {
@@ -23,7 +23,23 @@ class AmbientLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(color: Theme.of(context).scaffoldBackgroundColor);
+    final AppPalette palette = context.palette;
+    return RepaintBoundary(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              palette.pageTop,
+              Color.lerp(palette.pageTop, palette.page, 0.6)!,
+              palette.page,
+            ],
+            stops: const [0, 0.28, 0.6],
+          ),
+        ),
+      ),
+    );
   }
 }
 

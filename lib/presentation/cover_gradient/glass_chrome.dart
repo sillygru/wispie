@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../tokens/app_palette.dart';
+import '../tokens/app_tokens.dart';
+
 /// Solid helpers for the cover-gradient screens.
 ///
 /// Same shape and fill as the old frosted variants, without the live blur:
@@ -41,8 +44,8 @@ class GlassCircleButton extends StatelessWidget {
   }
 }
 
-/// Floating glass pill used only inside the gradient detail screen to wrap
-/// the existing mini player / bottom navigation without editing them.
+/// The dock's solid block, for pages pushed over the shell that carry their
+/// own mini player.
 class GlassPill extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry margin;
@@ -59,8 +62,8 @@ class GlassPill extends StatelessWidget {
       padding: margin,
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(24),
-          color: Colors.black.withValues(alpha: 0.42),
+          borderRadius: AppTokens.brMd,
+          color: context.palette.panel,
         ),
         child: child,
       ),

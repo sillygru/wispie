@@ -110,10 +110,13 @@ class _NowPlayingPaneState extends ConsumerState<NowPlayingPane>
             const SizedBox(height: PlayerTokens.s4),
             _buildTitleBlock(context),
             const SizedBox(height: PlayerTokens.s2),
-            NowPlayingLyricPeek(
-              song: widget.song,
-              accent: widget.accent,
-              paneVisible: widget.paneVisible,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: PlayerTokens.s5),
+              child: NowPlayingLyricPeek(
+                song: widget.song,
+                accent: widget.accent,
+                paneVisible: widget.paneVisible,
+              ),
             ),
             const SizedBox(height: PlayerTokens.s2),
           ],

@@ -166,7 +166,7 @@ class AppStatTile extends StatelessWidget {
         Text(value, style: AppTokens.stat(context)),
         const SizedBox(height: 2),
         Text(
-          label.toUpperCase(),
+          label,
           textAlign: TextAlign.center,
           style: AppTokens.sectionLabel(context),
         ),

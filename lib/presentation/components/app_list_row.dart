@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../tokens/app_palette.dart';
 import '../tokens/app_tokens.dart';
 import 'press_highlight.dart';
 import '../tokens/app_icons.dart';
@@ -9,7 +10,8 @@ import 'app_icon.dart';
 /// [PlayerTrackRow], with the same anatomy so a song in a library list and a
 /// song in the queue read as the same object.
 ///
-/// Active state is an accent wash plus an accent title. Never an outline.
+/// Active state is the accent on the title alone. The row never gets a box of
+/// its own.
 class AppListRow extends StatelessWidget {
   /// Artwork or icon. Sized by the caller; [AppRowIcon] and
   /// [AppRowArt] cover the common cases.
@@ -92,18 +94,11 @@ class AppListRow extends StatelessWidget {
         vertical:
             dense ? AppTokens.s2 : (tall ? AppTokens.s3 : AppTokens.s2 + 2),
       ),
-      decoration: isActive
-          ? BoxDecoration(
-              color:
-                  effectiveAccent.withValues(alpha: AppTokens.accentWashAlpha),
-              borderRadius: AppTokens.brMd,
-            )
-          : null,
       child: Row(
         children: [
           if (leading != null) ...[
             leading!,
-            SizedBox(width: tall ? AppTokens.s4 : AppTokens.s3),
+            const SizedBox(width: AppTokens.s3),
           ],
           Expanded(
             child: Column(
@@ -118,7 +113,6 @@ class AppListRow extends StatelessWidget {
                       overflow:
                           titleMaxLines == null ? null : TextOverflow.ellipsis,
                       style: AppTokens.rowTitle(context).copyWith(
-                        fontSize: tall ? 16.5 : null,
                         color: titleColor,
                         decoration:
                             strikeThrough ? TextDecoration.lineThrough : null,
@@ -126,7 +120,7 @@ class AppListRow extends StatelessWidget {
                       ),
                     ),
                 if (hasSubtitle) ...[
-                  SizedBox(height: tall ? AppTokens.s1 : 2),
+                  const SizedBox(height: 2),
                   DefaultTextStyle(
                     style: AppTokens.rowSubtitle(context).copyWith(
                       color: AppTokens.fg(
@@ -183,7 +177,7 @@ class AppRowIcon extends StatelessWidget {
   final Color? color;
 
   /// Whether this row is selected / currently in effect. Draws a heavier stroke;
-  /// the row's own [AppListRow.isActive] wash carries the rest.
+  /// the row's own [AppListRow.isActive] title carries the rest.
   final bool active;
 
   /// Width of the leading slot. The glyph is centred inside it.
@@ -221,6 +215,34 @@ class AppRowIcon extends StatelessWidget {
           strokeWidth: active ? AppTokens.iconStrokeEmphasis : null,
         ),
       ),
+    );
+  }
+}
+
+/// Icon on a cover-coloured block, for collections with no artwork of their
+/// own in a list where the other rows have covers.
+class AppRowTile extends StatelessWidget {
+  final AppIconData icon;
+  final double size;
+
+  const AppRowTile({
+    super.key,
+    required this.icon,
+    this.size = AppTokens.artSizeCollection,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: palette.panel,
+        borderRadius: AppTokens.brSm,
+      ),
+      child: AppIcon(icon, size: size * 0.42, color: palette.accent),
     );
   }
 }

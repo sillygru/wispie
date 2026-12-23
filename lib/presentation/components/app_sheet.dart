@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../motion/motion_tokens.dart';
+import '../tokens/app_palette.dart';
 import '../tokens/app_tokens.dart';
 import 'press_highlight.dart';
 import '../tokens/app_icons.dart';
@@ -58,7 +58,7 @@ Future<T?> showAppSheet<T>(
 }
 
 /// The sheet shell: grab handle, optional title, flat fill, large top corners.
-class AppSheet extends ConsumerWidget {
+class AppSheet extends StatelessWidget {
   final Widget child;
   final String? title;
   final bool showHandle;
@@ -75,24 +75,14 @@ class AppSheet extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final accent = AppTokens.accentOf(context, ref);
+  Widget build(BuildContext context) {
     const sheetRadius = BorderRadius.vertical(
       top: Radius.circular(AppTokens.rLg),
     );
 
     return Container(
       decoration: BoxDecoration(
-        // Flat, no glass — a near-scaffold fill lifted by a hint of the current
-        // cover colour so the sheet reads as part of the immersive surface.
-        color: Color.alphaBlend(
-          accent.withValues(alpha: 0.10),
-          Color.alphaBlend(
-            AppTokens.surface(1),
-            theme.scaffoldBackgroundColor,
-          ),
-        ),
+        color: context.palette.sheet,
         borderRadius: sheetRadius,
         boxShadow: AppTokens.shadowFloating,
       ),
@@ -192,7 +182,7 @@ class AppSheetAction extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(
           horizontal: AppTokens.s5,
-          vertical: AppTokens.s3,
+          vertical: AppTokens.s3 + 2,
         ),
         child: Row(
           children: [
@@ -207,7 +197,6 @@ class AppSheetAction extends StatelessWidget {
                     label,
                     style: AppTokens.rowTitle(context).copyWith(
                       color: color,
-                      fontSize: 15,
                     ),
                   ),
                   if (description != null) ...[

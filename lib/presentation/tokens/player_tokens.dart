@@ -14,6 +14,10 @@ import '../widgets/collection_accent_scope.dart';
 class PlayerTokens {
   const PlayerTokens._();
 
+  /// The bundled house typeface. Styles that replace the inherited one, as
+  /// button and app bar themes do, have to name it themselves.
+  static const String fontFamily = 'Archivo';
+
   // Spacing scale
   static const double s1 = 4;
   static const double s2 = 8;
@@ -22,10 +26,13 @@ class PlayerTokens {
   static const double s5 = 24;
   static const double s6 = 32;
 
+  /// Side margin of page content.
+  static const double gutter = 18;
+
   // Corner radii
-  static const double rSm = 12;
-  static const double rMd = 18;
-  static const double rLg = 26;
+  static const double rSm = 7;
+  static const double rMd = 14;
+  static const double rLg = 20;
   static const double rSheetFlight = 24;
 
   static const double barCoverHandoff = 0.024;
@@ -150,8 +157,8 @@ class PlayerTokens {
 
   /// Artwork slot inside the dock bar and the collapsed ball, so the cover
   /// flight can start on exactly the pixels the bar draws.
-  static const double dockArtInset = 10;
-  static const double dockArtSize = 44;
+  static const double dockArtInset = 9;
+  static const double dockArtSize = 46;
   static const double dockBallInset = 4;
   static const double dockBarHeight = 64;
   static const Duration dTrackSwitch = MotionTokens.long;
@@ -181,8 +188,8 @@ class PlayerTokens {
   static const Duration dScrollbarFadeOut = MotionTokens.medium;
   static const Duration dScrollbarIdle = Duration(milliseconds: 1500);
 
-  /// Song row height when the row carries title, artist and a meta line.
-  static const double rowHeightTall = 80;
+  /// Song rows in the library and in search results.
+  static const double rowHeightTall = 66;
 
   // Glass recipe — one fill, used by every raised surface.
   // Previously a BackdropFilter blur on top; removed because the backdrop
@@ -194,7 +201,7 @@ class PlayerTokens {
   // Shared opacity ladder for foreground text and icons
   static const double aPrimary = 1.0;
   static const double aSecondary = 0.66;
-  static const double aTertiary = 0.42;
+  static const double aTertiary = 0.5;
   static const double aPlayed = 0.42;
 
   /// Tint for an accent-filled surface that has to stay a background — the
@@ -206,7 +213,7 @@ class PlayerTokens {
 
   // Layout
   static const double coverMaxFraction = 0.72;
-  static const double rowHeight = 68;
+  static const double rowHeight = 64;
   static const double artSize = 48;
   static const double lyricsFontSize = 32;
 
@@ -222,10 +229,10 @@ class PlayerTokens {
   // Transport dock. The compact rung is used below
   // WideLayout.compactBreakpoint so the control row breathes in a narrow
   // portrait window instead of spanning edge to edge.
-  static const double playControlSize = 62;
-  static const double playControlSizeCompact = 56;
-  static const double skipIconSize = 34;
-  static const double skipIconSizeCompact = 30;
+  static const double playControlSize = 72;
+  static const double playControlSizeCompact = 64;
+  static const double skipIconSize = 38;
+  static const double skipIconSizeCompact = 34;
 
   /// The accent colour for the whole screen: the palette extracted from the
   /// current cover, falling back to the theme primary.
@@ -262,39 +269,44 @@ class PlayerTokens {
   static TextStyle paneTitle(BuildContext context) =>
       (Theme.of(context).textTheme.titleLarge ?? const TextStyle()).copyWith(
         fontWeight: FontWeight.w700,
-        fontSize: 20,
-        letterSpacing: -0.3,
-        color: Colors.white,
-      );
-
-  static TextStyle trackTitle(BuildContext context) => const TextStyle(
-        fontWeight: FontWeight.w600,
-        fontSize: 16,
+        fontSize: 21,
         letterSpacing: -0.2,
         color: Colors.white,
       );
 
+  /// The playing song's name on the player page.
+  static TextStyle nowPlayingTitle(BuildContext context) =>
+      paneTitle(context).copyWith(fontSize: 31, height: 1.08);
+
+  static TextStyle trackTitle(BuildContext context) => const TextStyle(
+        fontFamily: fontFamily,
+        fontWeight: FontWeight.w600,
+        fontSize: 16.5,
+        letterSpacing: -0.1,
+        color: Colors.white,
+      );
+
   static TextStyle trackSubtitle(BuildContext context) => TextStyle(
+        fontFamily: fontFamily,
         fontWeight: FontWeight.w500,
-        fontSize: 13,
+        fontSize: 14,
         letterSpacing: 0,
         color: Colors.white.withValues(alpha: aSecondary),
       );
 
   static TextStyle meta(BuildContext context) => TextStyle(
+        fontFamily: fontFamily,
         fontWeight: FontWeight.w500,
-        fontSize: 12,
+        fontSize: 13,
         letterSpacing: 0.1,
         color: Colors.white.withValues(alpha: aTertiary),
       );
 
-  // Small-caps group label. Keeps its wide positive tracking — at 11px in caps
-  // that spacing is what makes it legible, and it is the one place in the ramp
-  // where letter-spacing works *with* the icons' openness.
+  /// Quiet label above a group of rows. Sentence case, like all other text.
   static TextStyle sectionLabel(BuildContext context) => TextStyle(
+        fontFamily: fontFamily,
         fontWeight: FontWeight.w600,
-        fontSize: 11,
-        letterSpacing: 1.2,
-        color: Colors.white.withValues(alpha: aTertiary),
+        fontSize: 14.5,
+        color: Colors.white.withValues(alpha: aSecondary),
       );
 }

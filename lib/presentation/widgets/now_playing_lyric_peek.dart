@@ -36,11 +36,15 @@ class NowPlayingLyricPeek extends ConsumerStatefulWidget {
   final Color accent;
   final ValueListenable<bool> paneVisible;
 
+  /// Drawn instead when the song has no synced lyrics.
+  final Widget placeholder;
+
   const NowPlayingLyricPeek({
     super.key,
     required this.song,
     required this.accent,
     required this.paneVisible,
+    this.placeholder = const SizedBox.shrink(),
   });
 
   @override
@@ -341,63 +345,59 @@ class _NowPlayingLyricPeekState extends ConsumerState<NowPlayingLyricPeek> {
       (_, __) => _refreshActiveLine(),
     );
 
-    if (!_hasSynced) return const SizedBox.shrink();
+    if (!_hasSynced) return widget.placeholder;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: PlayerTokens.s5),
-      child: SizedBox(
-        height: 24,
-        child: ListenableBuilder(
-          listenable: Listenable.merge([_line, _gapVisible]),
-          builder: (context, _) {
-            final showingGap = _gapVisible.value;
-            final text = _line.value;
+    return SizedBox(
+      height: 24,
+      child: ListenableBuilder(
+        listenable: Listenable.merge([_line, _gapVisible]),
+        builder: (context, _) {
+          final showingGap = _gapVisible.value;
+          final text = _line.value;
 
-            return AnimatedSwitcher(
-              duration: PlayerTokens.dBase,
-              switchInCurve: PlayerTokens.cStandard,
-              switchOutCurve: PlayerTokens.cStandard,
-              transitionBuilder: (child, animation) => FadeTransition(
-                opacity: animation,
-                child: SlideTransition(
-                  position: Tween<Offset>(
-                    begin: const Offset(0, 0.35),
-                    end: Offset.zero,
-                  ).animate(animation),
-                  child: child,
-                ),
+          return AnimatedSwitcher(
+            duration: PlayerTokens.dBase,
+            switchInCurve: PlayerTokens.cStandard,
+            switchOutCurve: PlayerTokens.cStandard,
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: SlideTransition(
+                position: Tween<Offset>(
+                  begin: const Offset(0, 0.35),
+                  end: Offset.zero,
+                ).animate(animation),
+                child: child,
               ),
-              child: showingGap
-                  ? ValueListenableBuilder<double>(
-                      key: const ValueKey('lyric-peek-gap'),
-                      valueListenable: _gapProgress,
-                      builder: (context, progress, _) => _whileWatched(
-                        LyricsGapLoader(
-                          progress: progress,
-                          accent: widget.accent,
-                          compact: true,
-                        ),
+            ),
+            child: showingGap
+                ? ValueListenableBuilder<double>(
+                    key: const ValueKey('lyric-peek-gap'),
+                    valueListenable: _gapProgress,
+                    builder: (context, progress, _) => _whileWatched(
+                      LyricsGapLoader(
+                        progress: progress,
+                        accent: widget.accent,
+                        compact: true,
                       ),
-                    )
-                  : text.isEmpty
-                      ? const SizedBox.shrink(key: ValueKey('lyric-peek-empty'))
-                      : KeyedSubtree(
-                          key: ValueKey(text),
-                          child: _whileWatched(
-                            _MarqueeText(
-                              text: text,
-                              style:
-                                  PlayerTokens.trackSubtitle(context).copyWith(
-                                color: widget.accent,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 14,
-                              ),
+                    ),
+                  )
+                : text.isEmpty
+                    ? const SizedBox.shrink(key: ValueKey('lyric-peek-empty'))
+                    : KeyedSubtree(
+                        key: ValueKey(text),
+                        child: _whileWatched(
+                          _MarqueeText(
+                            text: text,
+                            style: PlayerTokens.trackSubtitle(context).copyWith(
+                              color: widget.accent,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 16.5,
                             ),
                           ),
                         ),
-            );
-          },
-        ),
+                      ),
+          );
+        },
       ),
     );
   }

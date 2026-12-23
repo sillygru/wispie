@@ -24,6 +24,7 @@ import '../tokens/app_icons.dart';
 import '../utils/wide_layout.dart';
 import '../widgets/shuffle_discovery_slider.dart';
 import '../widgets/stats/insights_summary_row.dart';
+import '../widgets/stats/listening_glance.dart';
 
 class ProfileScreen extends ConsumerStatefulWidget {
   final ScrollController? scrollController;
@@ -96,197 +97,128 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
               physics: physics,
               slivers: [
                 AppSliverHeader(
-                    title: l10n.profileTitle, isScrolled: isScrolled),
-
-                // Identity — a plain avatar and name, sitting on the background
-                // rather than on a gradient banner.
+                  title: authState.username ?? l10n.profileDefaultName,
+                  isScrolled: isScrolled,
+                  actions: [
+                    IconButton(
+                      tooltip: l10n.settingsTitle,
+                      icon: const AppIcon(AppIcons.settings),
+                      onPressed: () => context.pushApp(const SettingsScreen()),
+                    ),
+                    const SizedBox(width: AppTokens.s2),
+                  ],
+                ),
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: AppTokens.s2),
+                    child: ListeningGlance(),
+                  ),
+                ),
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(
-                      AppTokens.s5,
-                      AppTokens.s2,
-                      AppTokens.s5,
-                      AppTokens.s5,
+                      AppTokens.gutter,
+                      AppTokens.s6,
+                      AppTokens.gutter,
+                      0,
                     ),
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Container(
-                          width: 64,
-                          height: 64,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: accent.withValues(
-                              alpha: AppTokens.accentWashAlpha,
-                            ),
-                            shape: BoxShape.circle,
+                        for (final (label, value) in [
+                          (l10n.libraryFavorites, userData.favorites.length),
+                          (
+                            l10n.playlistsTitle,
+                            userData.playlists
+                                .where((p) => !p.isRecommendation)
+                                .length,
                           ),
-                          child: Text(
-                            (authState.username ?? l10n.profileAvatarFallback)
-                                .substring(0, 1)
-                                .toUpperCase(),
-                            style: AppTokens.screenTitle(context)
-                                .copyWith(color: accent),
+                          (l10n.profileHidden, userData.hidden.length),
+                          (
+                            l10n.profileSuggestLess,
+                            userData.suggestLess.length
                           ),
-                        ),
-                        const SizedBox(width: AppTokens.s4),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                authState.username ?? l10n.profileDefaultName,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: AppTokens.screenTitle(context),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                l10n.profileAppVersion(_appVersion),
-                                style: AppTokens.meta(context),
-                              ),
-                            ],
+                        ])
+                          Expanded(
+                            child: AppStatTile(label: label, value: '$value'),
                           ),
-                        ),
                       ],
                     ),
                   ),
                 ),
-
-                // Stats
                 SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppTokens.s4,
-                    ),
-                    child: AppSurface(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppTokens.s4,
-                      ),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                        children: [
-                          AppStatTile(
-                            label: l10n.libraryFavorites,
-                            value: '${userData.favorites.length}',
-                          ),
-                          AppStatTile(
-                            label: l10n.playlistsTitle,
-                            value:
-                                '${userData.playlists.where((p) => !p.isRecommendation).length}',
-                          ),
-                          AppStatTile(
-                            label: l10n.profileHidden,
-                            value: '${userData.hidden.length}',
-                          ),
-                          AppStatTile(
-                            label: l10n.profileSuggestLess,
-                            value: '${userData.suggestLess.length}',
-                          ),
-                        ],
-                      ),
-                    ),
+                  child: AppSectionHeader(
+                    label: l10n.profileShuffleSection,
+                    large: true,
                   ),
                 ),
-
-                // Listening insights — the entry point to the stats screen.
+                SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppTokens.gutter,
+                        ),
+                        child: Text(
+                          l10n.profileSmartSubtitle,
+                          style: AppTokens.rowSubtitle(context),
+                        ),
+                      ),
+                      ValueListenableBuilder<ShuffleState>(
+                        valueListenable: audioManager.shuffleStateNotifier,
+                        builder: (context, shuffleState, _) =>
+                            _discoveryControl(audioManager, shuffleState),
+                      ),
+                    ],
+                  ),
+                ),
                 SliverToBoxAdapter(
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(
+                      AppTokens.gutter - AppTokens.s3,
                       AppTokens.s4,
-                      AppTokens.s4,
-                      AppTokens.s4,
+                      AppTokens.gutter - AppTokens.s3,
                       0,
                     ),
-                    child: const InsightsSummaryRow(),
-                  ),
-                ),
-
-                // Shuffle
-                SliverToBoxAdapter(
-                  child: AppSectionHeader(label: l10n.profileShuffleSection),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppTokens.s4,
-                    ),
-                    child: ValueListenableBuilder<ShuffleState>(
-                      valueListenable: audioManager.shuffleStateNotifier,
-                      builder: (context, shuffleState, child) => AppSurface(
-                        padding: const EdgeInsets.only(bottom: AppTokens.s1),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(
-                                AppTokens.s4,
-                                AppTokens.s3,
-                                AppTokens.s4,
-                                0,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    l10n.profileSmart,
-                                    style: AppTokens.rowTitle(context),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    l10n.profileSmartSubtitle,
-                                    style: AppTokens.rowSubtitle(context),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            _discoveryControl(audioManager, shuffleState),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-
-                // Profile / Data / App
-                SliverToBoxAdapter(
-                  child: AppSectionHeader(label: l10n.profileTitle),
-                ),
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: AppTokens.s4),
-                    child: AppSurfaceGroup(
+                    child: Column(
                       children: [
-                        _navRow(
-                          icon: AppIcons.person,
+                        AppListRow(
                           title: l10n.profileChangeName,
                           subtitle:
                               l10n.profileCurrentName(authState.username ?? ''),
-                          accent: accent,
                           onTap: () =>
                               _showChangeUsernameDialog(authState.username),
                         ),
-                        _navRow(
-                          icon: AppIcons.cloudUpload,
+                        AppListRow(
                           title: l10n.backupManageBackups,
                           subtitle: l10n.backupManageBackupsSubtitle,
-                          accent: accent,
                           onTap: () =>
                               context.pushApp(const BackupManagementScreen()),
                         ),
-                        _navRow(
-                          icon: AppIcons.settings,
+                        AppListRow(
                           title: l10n.settingsTitle,
                           subtitle: l10n.profileThemeStorage,
-                          accent: accent,
                           onTap: () => context.pushApp(const SettingsScreen()),
                         ),
                       ],
                     ),
                   ),
                 ),
-
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppTokens.gutter,
+                      AppTokens.s4,
+                      AppTokens.gutter,
+                      0,
+                    ),
+                    child: Text(
+                      l10n.profileAppVersion(_appVersion),
+                      style: AppTokens.meta(context),
+                    ),
+                  ),
+                ),
                 const SliverPadding(
                   padding: EdgeInsets.only(bottom: AppTokens.scrollBottomInset),
                 ),

@@ -6,12 +6,13 @@ import '../widgets/album_art_image.dart';
 import '../widgets/song_list_item.dart';
 import '../../providers/providers.dart';
 import '../../providers/settings_provider.dart';
-import '../../services/library_logic.dart';
 import '../../services/storage_service.dart';
 import '../../models/song.dart';
 import '../../models/queue_snapshot.dart';
 import '../../services/audio_player_manager.dart';
 import '../../providers/queue_history_provider.dart';
+import '../../providers/recent_albums_provider.dart';
+import '../../providers/sorted_songs_provider.dart';
 import '../../providers/mixed_playlists_provider.dart';
 import '../../models/playlist.dart';
 import 'song_list_screen.dart';
@@ -21,6 +22,7 @@ import 'search_screen.dart';
 import 'unified_player_screen.dart';
 import '../routes/app_page_route.dart';
 import '../player_panel/player_panel.dart';
+import '../components/cover_mosaic.dart';
 import '../components/app_dialog.dart';
 import '../components/app_feedback.dart';
 import '../components/app_media_card.dart';
@@ -40,33 +42,6 @@ import '../tokens/app_icons.dart';
 import '../utils/wide_layout.dart';
 import '../../domain/models/play_source.dart';
 
-final _homeSortedSongsProvider = FutureProvider.autoDispose
-    .family<({List<Song> source, List<Song> sorted}), SongSortOrder>(
-  (ref, order) async {
-    final songs = ref.watch(songsProvider).value ?? const <Song>[];
-    final recommended = order == SongSortOrder.recommended;
-    final sorted = await LibraryLogic.sortSongsInBackground(
-      songs,
-      order,
-      userData: recommended ? ref.watch(userDataProvider) : null,
-      shuffleConfig: recommended
-          ? ref
-              .watch(audioPlayerManagerProvider)
-              .shuffleStateNotifier
-              .value
-              .config
-          : null,
-      lastPlayedTimestamps: order == SongSortOrder.recentlyPlayed
-          ? ref.watch(lastPlayedTimestampsProvider).value
-          : null,
-      affinities: recommended ? ref.watch(songAffinitiesProvider).value : null,
-      tasteSnapshot:
-          recommended ? ref.watch(tasteSnapshotProvider).value : null,
-    );
-    return (source: songs, sorted: sorted);
-  },
-);
-
 class HomeScreen extends ConsumerStatefulWidget {
   final ScrollController? scrollController;
 
@@ -78,8 +53,10 @@ class HomeScreen extends ConsumerStatefulWidget {
 
 class _HomeScreenState extends ConsumerState<HomeScreen>
     with ScrollChromeMixin {
-  static const double _cardSize = 168;
-  static const double _queueCardSize = 120;
+  static const double _cardSize = 148;
+  static const double _queueCardSize = 116;
+  static const int _weekAlbums = 9;
+  static const int _earlierAlbums = 6;
   static const double _queueSheetListHeight = 360;
 
   /// Local to the home library list so the default is most played without
@@ -132,6 +109,46 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   // ------------------------------------------------------------------ tiles
 
+  Widget _albumsSection({
+    required String label,
+    required List<RecentAlbum> albums,
+    required int shown,
+    required AudioPlayerManager audioManager,
+    bool featured = false,
+  }) {
+    return SliverToBoxAdapter(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppSectionHeader(
+            label: label,
+            large: true,
+            detail: context.l10n.libraryAlbumCount(albums.length),
+            trailing: IconButton(
+              tooltip: context.l10n.homeShuffleAlbums,
+              icon: const Icon(Icons.play_arrow_rounded, size: 28),
+              onPressed: () => audioManager.shuffleAndPlay(
+                [for (final album in albums) ...album.songs],
+                origin: PlayOrigin.home,
+              ),
+            ),
+          ),
+          CoverMosaic(
+            featured: featured,
+            items: [
+              for (final album in albums.take(shown))
+                MosaicItem.album(
+                  context,
+                  name: album.name,
+                  songs: album.songs,
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildQuickPickTile(
     Song song,
     AudioPlayerManager audioManager,
@@ -173,7 +190,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                   song.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTokens.rowTitle(context).copyWith(fontSize: 14),
+                  style: AppTokens.cardTitle(context),
                 ),
                 const SizedBox(height: 2),
                 Text(
@@ -211,7 +228,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (playlistSongs.isEmpty) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.only(right: AppTokens.s4),
+      padding: const EdgeInsets.only(right: AppTokens.s3),
       child: AppMediaCard(
         size: _cardSize,
         title: playlist.name,
@@ -219,6 +236,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
         artwork: CollectionCover(
           songs: playlistSongs,
           size: _cardSize,
+          collage: true,
         ),
         badge: isPinned
             ? AppIcon(
@@ -261,12 +279,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     if (playlistSongs.isEmpty) return const SizedBox.shrink();
 
     return Padding(
-      padding: const EdgeInsets.only(right: AppTokens.s4),
+      padding: const EdgeInsets.only(right: AppTokens.s3),
       child: AppMediaCard(
         size: _cardSize,
         title: playlist.name,
         subtitle: context.l10n.libraryTrackCount(playlistSongs.length),
-        artwork: CollectionCover(songs: playlistSongs, size: _cardSize),
+        artwork: CollectionCover(
+          songs: playlistSongs,
+          size: _cardSize,
+          collage: true,
+        ),
         onTap: () => context.pushApp(
           SongListScreen(
             title: playlist.name,
@@ -328,9 +350,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             error: (_, __) => const SizedBox(height: 80),
             data: (songs) => Padding(
               padding: const EdgeInsets.fromLTRB(
-                AppTokens.s5,
+                AppTokens.gutter,
                 0,
-                AppTokens.s5,
+                AppTokens.gutter,
                 AppTokens.s4,
               ),
               child: Column(
@@ -559,7 +581,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             );
           }
 
-          final sort = ref.watch(_homeSortedSongsProvider(_homeSort)).value;
+          final sort = ref.watch(sortedSongsProvider(_homeSort)).value;
           final sortedSongs =
               identical(sort?.source, songs) ? sort!.sorted : songs;
 
@@ -571,6 +593,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
               .watch(userDataProvider.select((data) => data.playlists))
               .where((playlist) => !playlist.isRecommendation)
               .toList();
+          final recent = ref.watch(recentAlbumsProvider);
+          final wide = WideLayout.isWide(context);
+          final shuffleButton = HeaderShuffleButton(
+            tooltip: context.l10n.actionShuffleAll,
+            color: accent,
+            onShufflePressed: () => audioManager.shuffleAndPlay(songs),
+            onShuffleAfterSong: () =>
+                audioManager.shuffleAfterCurrentSong(songs),
+            onShuffleAfterQueue: () =>
+                audioManager.shuffleAfterCurrentQueue(songs),
+          );
           final quickPickColumns = WideLayout.gridColumns(context, base: 2);
 
           Widget buildLibrary(ScrollPhysics physics) => NotificationListener(
@@ -580,51 +613,61 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     controller: widget.scrollController,
                     physics: physics,
                     slivers: [
-                      AppSliverHeader(
-                        title: 'wispie',
-                        isScrolled: isScrolled,
-                        actions: [
-                          HeaderShuffleButton(
-                            tooltip: context.l10n.actionShuffleAll,
-                            color: accent,
-                            onShufflePressed: () =>
-                                audioManager.shuffleAndPlay(songs),
-                            onShuffleAfterSong: () =>
-                                audioManager.shuffleAfterCurrentSong(songs),
-                            onShuffleAfterQueue: () =>
-                                audioManager.shuffleAfterCurrentQueue(songs),
+                      // On a phone the dock carries search and the page opens
+                      // straight on the covers.
+                      if (!wide)
+                        SliverPadding(
+                          padding: EdgeInsets.only(
+                            top: MediaQuery.paddingOf(context).top,
                           ),
-                          IconButton(
-                            tooltip: context.l10n.actionSearch,
-                            icon: const AppIcon(AppIcons.search),
-                            onPressed: () =>
-                                context.pushApp(const SearchScreen()),
-                          ),
-                        ],
-                      ),
+                        )
+                      else
+                        AppSliverHeader(
+                          title: 'wispie',
+                          isScrolled: isScrolled,
+                          actions: [
+                            shuffleButton,
+                            IconButton(
+                              tooltip: context.l10n.actionSearch,
+                              icon: const AppIcon(AppIcons.search),
+                              onPressed: () =>
+                                  context.pushApp(const SearchScreen()),
+                            ),
+                          ],
+                        ),
+
+                      if (recent.week.isNotEmpty)
+                        _albumsSection(
+                          label: context.l10n.homeThisWeek,
+                          albums: recent.week,
+                          shown: _weekAlbums,
+                          audioManager: audioManager,
+                          featured: true,
+                        ),
 
                       // Quick Picks
                       if (settings.showQuickPicks &&
                           topRecommendations.isNotEmpty) ...[
                         SliverToBoxAdapter(
                           child: AppSectionHeader(
+                            large: true,
                             label: context.l10n.homeQuickPicks,
                           ),
                         ),
                         SliverPadding(
                           padding: const EdgeInsets.fromLTRB(
-                            AppTokens.s5,
+                            AppTokens.gutter,
                             0,
-                            AppTokens.s5,
+                            AppTokens.gutter,
                             AppTokens.s2,
                           ),
                           sliver: SliverGrid(
                             gridDelegate:
                                 SliverGridDelegateWithFixedCrossAxisCount(
                               crossAxisCount: quickPickColumns,
-                              mainAxisExtent: 64,
-                              crossAxisSpacing: AppTokens.s3,
-                              mainAxisSpacing: AppTokens.s3,
+                              mainAxisExtent: 60,
+                              crossAxisSpacing: AppTokens.s2,
+                              mainAxisSpacing: AppTokens.s2,
                             ),
                             delegate: SliverChildBuilderDelegate(
                               (context, index) => _buildQuickPickTile(
@@ -638,11 +681,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                         ),
                       ],
 
+                      if (recent.earlier.isNotEmpty)
+                        _albumsSection(
+                          label: context.l10n.homeEarlier,
+                          albums: recent.earlier,
+                          shown: _earlierAlbums,
+                          audioManager: audioManager,
+                        ),
+
                       // Recent Queues
                       if (settings.showRecentQueues &&
                           displayQueues.isNotEmpty) ...[
                         SliverToBoxAdapter(
                           child: AppSectionHeader(
+                            large: true,
                             label: context.l10n.homeRecentQueues,
                             actionLabel: context.l10n.actionSeeAll,
                             onActionTap: () => PlayerPanel.open(
@@ -660,7 +712,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                             child: ListView.builder(
                               scrollDirection: Axis.horizontal,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: AppTokens.s5,
+                                horizontal: AppTokens.gutter,
                               ),
                               itemCount: displayQueues.length,
                               itemBuilder: (context, index) => _buildQueueCard(
@@ -679,6 +731,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       if (userPlaylists.isNotEmpty) ...[
                         SliverToBoxAdapter(
                           child: AppSectionHeader(
+                            large: true,
                             label: context.l10n.homePlaylists,
                           ),
                         ),
@@ -691,7 +744,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                             child: ListView.builder(
                               scrollDirection: Axis.horizontal,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: AppTokens.s5,
+                                horizontal: AppTokens.gutter,
                               ),
                               itemCount: userPlaylists.length,
                               itemBuilder: (context, index) =>
@@ -706,9 +759,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                       ],
 
                       // For You
-                      if (settings.showForYou) ...[
+                      if (settings.showForYou && mixedPlaylists.isNotEmpty) ...[
                         SliverToBoxAdapter(
                           child: AppSectionHeader(
+                            large: true,
                             label: context.l10n.homeForYou,
                           ),
                         ),
@@ -721,7 +775,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                             child: ListView.builder(
                               scrollDirection: Axis.horizontal,
                               padding: const EdgeInsets.symmetric(
-                                horizontal: AppTokens.s5,
+                                horizontal: AppTokens.gutter,
                               ),
                               itemCount: mixedPlaylists.length,
                               itemBuilder: (context, index) {
@@ -746,7 +800,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                             children: [
                               Expanded(
                                 child: AppSectionHeader(
+                                  large: true,
                                   label: context.l10n.libraryTitle,
+                                  detail: context.l10n
+                                      .libraryTrackCount(songs.length),
                                 ),
                               ),
                               SortMenu(
@@ -754,17 +811,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                 onSelected: (order) =>
                                     setState(() => _homeSort = order),
                               ),
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: AppTokens.s2,
-                                  right: AppTokens.s5,
-                                  top: AppTokens.s2,
-                                ),
-                                child: Text(
-                                  context.l10n.libraryTrackCount(songs.length),
-                                  style: AppTokens.meta(context),
-                                ),
-                              ),
+                              if (!wide) shuffleButton,
+                              const SizedBox(width: AppTokens.s2),
                             ],
                           ),
                         ),

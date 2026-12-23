@@ -1048,7 +1048,7 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
 
   Widget _buildSectionTitle(String title) {
     return Text(
-      title.toUpperCase(),
+      title,
       style: TextStyle(
         fontSize: 12,
         fontWeight: FontWeight.bold,

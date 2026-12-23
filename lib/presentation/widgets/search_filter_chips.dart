@@ -17,7 +17,7 @@ class SearchFilterChips extends ConsumerWidget {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.symmetric(horizontal: AppTokens.s5),
+      padding: const EdgeInsets.symmetric(horizontal: AppTokens.gutter),
       child: Row(
         children: [
           AppChip(

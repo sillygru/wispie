@@ -7,8 +7,8 @@ import '../components/app_feedback.dart';
 import '../components/app_list_row.dart';
 import '../components/app_screen_header.dart';
 import '../components/app_settings.dart';
+import '../components/app_search_field.dart';
 import '../components/app_surface.dart';
-import '../components/app_icon.dart';
 import '../motion/motion.dart';
 import '../tokens/app_tokens.dart';
 import '../../domain/services/settings_search_service.dart';
@@ -134,44 +134,10 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                 constraints: BoxConstraints(
                   maxWidth: isWide ? 480 : double.infinity,
                 ),
-                child: AppSurface(
-                  depth: AppDepth.well,
-                  borderRadius: AppTokens.brPill,
-                  padding: const EdgeInsets.symmetric(horizontal: AppTokens.s4),
-                  child: Row(
-                    children: [
-                      AppIcon(
-                        AppIcons.search,
-                        size: AppTokens.iconSm,
-                        color: AppTokens.fgTertiary,
-                      ),
-                      const SizedBox(width: AppTokens.s3),
-                      Expanded(
-                        child: TextField(
-                          controller: _controller,
-                          textInputAction: TextInputAction.search,
-                          decoration: InputDecoration(
-                            isDense: true,
-                            border: InputBorder.none,
-                            hintText: context.l10n.settingsSearchHint,
-                            hintStyle: AppTokens.rowSubtitle(context),
-                          ),
-                          style: AppTokens.rowTitle(context),
-                          onChanged: (value) => setState(() => _query = value),
-                        ),
-                      ),
-                      if (_query.isNotEmpty)
-                        IconButton(
-                          icon: const AppIcon(AppIcons.close,
-                              size: AppTokens.iconSm),
-                          tooltip: context.l10n.actionClear,
-                          onPressed: () {
-                            _controller.clear();
-                            setState(() => _query = '');
-                          },
-                        ),
-                    ],
-                  ),
+                child: AppSearchField(
+                  controller: _controller,
+                  hint: context.l10n.settingsSearchHint,
+                  onChanged: (value) => setState(() => _query = value),
                 ),
               ),
             ),

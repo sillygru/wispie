@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../tokens/player_tokens.dart';
 
-/// Small-caps section label with an optional trailing action.
-/// Used by both Queue segments so their headers match exactly.
+/// Heading above a list in the player, with an optional trailing action.
 class PlayerSectionHeader extends StatelessWidget {
   final String label;
   final String? trailingLabel;
@@ -22,7 +21,7 @@ class PlayerSectionHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        PlayerTokens.s5,
+        PlayerTokens.gutter,
         PlayerTokens.s4,
         PlayerTokens.s3,
         PlayerTokens.s2,
@@ -31,7 +30,7 @@ class PlayerSectionHeader extends StatelessWidget {
         children: [
           Expanded(
             child: Text(
-              label.toUpperCase(),
+              label,
               style: PlayerTokens.sectionLabel(context),
             ),
           ),

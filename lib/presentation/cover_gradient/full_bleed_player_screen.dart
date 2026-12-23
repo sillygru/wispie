@@ -9,15 +9,20 @@ import '../../models/song.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/audio_player_manager.dart';
+import '../components/app_icon.dart';
+import '../components/player_page_header.dart';
+import '../components/player_seek_line.dart';
 import '../components/player_segmented_pill.dart';
 import '../components/pressable.dart';
 import '../components/favorite_heart_button.dart';
 import '../components/song_actions.dart';
 import '../components/track_swipe_switcher.dart';
+import '../components/transport_controls.dart';
 import '../motion/frozen_pane.dart';
 import '../motion/motion.dart';
 import '../player_panel/player_morph.dart';
 import '../player_panel/player_panel.dart';
+import '../tokens/app_icons.dart';
 import '../tokens/player_tokens.dart';
 import '../../l10n/l10n.dart';
 import '../utils/wide_layout.dart';
@@ -30,7 +35,9 @@ import '../widgets/clickable_artist_text.dart';
 import '../widgets/now_playing_lyric_peek.dart';
 import '../widgets/shrink_then_wrap_text.dart';
 import '../widgets/song_options_menu.dart';
+import '../screens/player/compact_transport.dart';
 import '../screens/player/lyrics_pane.dart';
+import '../screens/player/queue_actions.dart';
 import '../screens/player/queue_pane.dart';
 import '../screens/player/player_shell_state.dart';
 import '../screens/player/transport_dock.dart';
@@ -65,19 +72,24 @@ class _FullBleedPlayerScreenState
   @override
   Color get backgroundColor => Colors.black;
 
-  Widget _buildDock(Song song, Color accent) {
+  Widget _buildDock(Song song, Color accent, {VoidCallback? onOpenQueue}) {
     final compact = WideLayout.isCompact(context);
-    final gutter = compact ? PlayerTokens.s3 : WideLayoutGutter.of(context);
+    final gutter = WideLayoutGutter.of(context);
     return PlayerTransportDock(
       song: song,
       accent: accent,
+      onOpenQueue: onOpenQueue,
       // Brighter than a disabled skip button, so these don't read as disabled.
       idleColor: Colors.white.withValues(alpha: PlayerTokens.aSecondary),
       padding: EdgeInsets.fromLTRB(
         gutter,
         PlayerTokens.s2,
         gutter,
-        (compact ? PlayerTokens.s4 : PlayerTokens.s6) +
+        (onOpenQueue != null
+                ? PlayerTokens.s2
+                : compact
+                    ? PlayerTokens.s4
+                    : PlayerTokens.s6) +
             MediaQuery.paddingOf(context).bottom,
       ),
     );
@@ -148,7 +160,7 @@ class _FullBleedPlayerScreenState
               bottom: false,
               child: isWide
                   ? _buildWideContent(context, song, accent, coverH)
-                  : _buildNarrowContent(context, song, accent, coverH),
+                  : _buildNarrowContent(context, song, accent),
             ),
           ],
         );
@@ -156,150 +168,151 @@ class _FullBleedPlayerScreenState
     );
   }
 
-  /// Narrow layout: cover extends under the status bar with header/tabs
-  /// floating over it. Lyrics/Queue get top padding so rows start below the
-  /// chrome; the Player pane stays full-bleed.
-  Widget _buildNarrowContent(
-    BuildContext context,
-    Song song,
-    Color accent,
-    double coverH,
-  ) {
-    final double chromeHeight = MediaQuery.paddingOf(context).top + 100;
+  /// Pulls the whole player down when dragged. Every page's header carries it.
+  Widget _dismissDrag({required Widget child}) => GestureDetector(
+        behavior: HitTestBehavior.translucent,
+        dragStartBehavior: DragStartBehavior.down,
+        onVerticalDragStart: onDismissDragStart,
+        onVerticalDragUpdate: onDismissDragUpdate,
+        onVerticalDragEnd: onDismissDragEnd,
+        onVerticalDragCancel: onDismissDragCancel,
+        child: child,
+      );
+
+  /// Phones: three pages side by side, each with its own controls. The cover
+  /// page has the full transport; lyrics and queue get only what they need.
+  Widget _buildNarrowContent(BuildContext context, Song song, Color accent) {
     final swipePanes =
         ref.watch(settingsProvider.select((s) => s.playerSwipeChangesPane));
+    final double topPad = MediaQuery.paddingOf(context).top;
+    return NotificationListener<ScrollNotification>(
+      onNotification: onPagerNotification,
+      child: PageView(
+        controller: pageController,
+        allowImplicitScrolling: neighboursWarm,
+        // Tracks mode hands swipes to the cover; pages open from their own
+        // rows on the cover page.
+        physics: swipePanes
+            ? const ClampingScrollPhysics()
+            : const NeverScrollableScrollPhysics(),
+        children: [
+          _PaneTransition(
+            position: pagePosition,
+            index: 0,
+            child: FrozenPane(
+              moving: paneMoving,
+              visible: lyricsVisible,
+              snapshot: true,
+              child: Padding(
+                padding: EdgeInsets.only(top: topPad),
+                child: Column(
+                  children: [
+                    _dismissDrag(
+                      child: PlayerPageHeader(
+                        song: song,
+                        onBack: () => goToPane(1),
+                      ),
+                    ),
+                    Expanded(
+                      child: LyricsPane(
+                        song: song,
+                        accent: accent,
+                        paneVisible: lyricsVisible,
+                      ),
+                    ),
+                    CompactTransport(song: song, accent: accent),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          _PaneTransition(
+            position: pagePosition,
+            index: 1,
+            child: FrozenPane(
+              moving: paneMoving,
+              // Not gated on visibility: a track change on another pane must
+              // finish its cover animation.
+              child: _dismissDrag(child: _buildCoverPage(song, accent)),
+            ),
+          ),
+          _PaneTransition(
+            position: pagePosition,
+            index: 2,
+            child: FrozenPane(
+              moving: paneMoving,
+              visible: queueVisible,
+              snapshot: true,
+              child: Padding(
+                padding: EdgeInsets.only(top: topPad),
+                child: Column(
+                  children: [
+                    _dismissDrag(
+                      child: PlayerPageHeader(
+                        song: song,
+                        action: PlayPauseDisc(
+                          audioManager: manager,
+                          size: 44,
+                          travels: false,
+                        ),
+                        onBack: () => goToPane(1),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: PlayerTokens.gutter,
+                      ),
+                      child: PlayerSeekLine(
+                        player: manager.player,
+                        accent: accent,
+                        fallbackTotal: song.duration,
+                      ),
+                    ),
+                    Expanded(
+                      child: QueuePane(
+                        accent: accent,
+                        initialShowHistory: widget.queueShowsHistory,
+                        showShuffle: false,
+                      ),
+                    ),
+                    QueueActions(accent: accent),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCoverPage(Song song, Color accent) {
     return Stack(
       children: [
         Positioned.fill(
           child: Column(
             children: [
               Expanded(
-                child: NotificationListener<ScrollNotification>(
-                    onNotification: onPagerNotification,
-                    child: PageView(
-                      controller: pageController,
-                      allowImplicitScrolling: neighboursWarm,
-                      // Tracks mode hands swipes to the cover; panes move by pill.
-                      physics: swipePanes
-                          ? const ClampingScrollPhysics()
-                          : const NeverScrollableScrollPhysics(),
-                      children: [
-                        _PaneTransition(
-                          position: pagePosition,
-                          index: 0,
-                          child: FrozenPane(
-                            moving: paneMoving,
-                            visible: lyricsVisible,
-                            snapshot: true,
-                            child: Padding(
-                              padding: EdgeInsets.only(top: chromeHeight),
-                              child: LyricsPane(
-                                song: song,
-                                accent: accent,
-                                paneVisible: lyricsVisible,
-                              ),
-                            ),
-                          ),
-                        ),
-                        _PaneTransition(
-                          position: pagePosition,
-                          index: 1,
-                          child: FrozenPane(
-                              moving: paneMoving,
-                              // Not gated on visibility: a track change on another
-                              // pane must finish its cover animation.
-                              child: GestureDetector(
-                                behavior: HitTestBehavior.translucent,
-                                dragStartBehavior: DragStartBehavior.down,
-                                onVerticalDragStart: onDismissDragStart,
-                                onVerticalDragUpdate: onDismissDragUpdate,
-                                onVerticalDragEnd: onDismissDragEnd,
-                                onVerticalDragCancel: onDismissDragCancel,
-                                child: _FullBleedPlayerPane(
-                                  song: song,
-                                  accent: accent,
-                                  coverKey: coverKey,
-                                  paneVisible: nowPlayingVisible,
-                                  audioManager: manager,
-                                  pagePosition: pagePosition,
-                                  paneMoving: paneMoving,
-                                ),
-                              )),
-                        ),
-                        _PaneTransition(
-                          position: pagePosition,
-                          index: 2,
-                          child: FrozenPane(
-                            moving: paneMoving,
-                            visible: queueVisible,
-                            snapshot: true,
-                            child: Padding(
-                              padding: EdgeInsets.only(top: chromeHeight),
-                              child: QueuePane(
-                                accent: accent,
-                                initialShowHistory: widget.queueShowsHistory,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    )),
-              ),
-              _buildDock(song, accent),
-            ],
-          ),
-        ),
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          height: chromeHeight + 28,
-          // Eased legibility scrim: a smooth ramp instead of four linear
-          // stops, so no band shows where the chrome sits over bright art.
-          child: IgnorePointer(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: <Color>[
-                    for (var i = 0; i <= 6; i++)
-                      Colors.black.withValues(
-                        alpha: 0.32 * (1 - Curves.easeOut.transform(i / 6)),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _buildFloatingHeader(context, song, accent, scrim: false),
-              Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: WideLayoutGutter.of(context),
-                  vertical: PlayerTokens.s1,
-                ),
-                child: PlayerSegmentedPill(
-                  labels: <String>[
-                    context.l10n.settingsPageLyricsTitle,
-                    context.l10n.playerPanePlayer,
-                    context.l10n.playerPaneQueue,
-                  ],
-                  position: pagePosition,
-                  onSelected: goToPane,
+                child: _FullBleedPlayerPane(
+                  song: song,
                   accent: accent,
-                  overCover: true,
+                  coverKey: coverKey,
+                  paneVisible: nowPlayingVisible,
+                  audioManager: manager,
+                  pagePosition: pagePosition,
+                  paneMoving: paneMoving,
+                  onOpenLyrics: () => goToPane(0),
                 ),
               ),
+              _buildDock(song, accent, onOpenQueue: () => goToPane(2)),
             ],
           ),
+        ),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: _buildFloatingHeader(context, song, accent),
         ),
       ],
     );
@@ -420,7 +433,6 @@ class _FullBleedPlayerScreenState
             context,
             song,
             accent,
-            scrim: false,
             wide: true,
           ),
         ),
@@ -435,7 +447,6 @@ class _FullBleedPlayerScreenState
     BuildContext context,
     Song song,
     Color accent, {
-    bool scrim = true,
     bool wide = false,
   }) {
     final double topPad = MediaQuery.paddingOf(context).top;
@@ -451,9 +462,7 @@ class _FullBleedPlayerScreenState
         onVerticalDragCancel: wide ? null : onDismissDragCancel,
         child: Stack(
           children: [
-            // The narrow layout lays its own eased scrim under the whole chrome
-            // block; stacking this one on top read as a dark band over the art.
-            if (scrim)
+            if (!wide)
               Positioned.fill(
                 child: DecoratedBox(
                   decoration: BoxDecoration(
@@ -474,16 +483,6 @@ class _FullBleedPlayerScreenState
               ),
               child: Column(
                 children: [
-                  if (!wide)
-                    Container(
-                      width: 38,
-                      height: 4,
-                      margin: const EdgeInsets.only(bottom: PlayerTokens.s1),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.38),
-                        borderRadius: PlayerTokens.brPill,
-                      ),
-                    ),
                   Row(
                     children: [
                       GlassCircleButton(
@@ -534,6 +533,10 @@ class _FullBleedPlayerPane extends ConsumerWidget {
   /// The cover's fade masks are drawn from one texture while this is true.
   final ValueListenable<bool>? paneMoving;
 
+  /// Makes the lyric line open the lyrics page. Null where they already sit
+  /// beside the cover.
+  final VoidCallback? onOpenLyrics;
+
   const _FullBleedPlayerPane({
     required this.song,
     required this.accent,
@@ -542,6 +545,7 @@ class _FullBleedPlayerPane extends ConsumerWidget {
     required this.audioManager,
     this.pagePosition,
     this.paneMoving,
+    this.onOpenLyrics,
   });
 
   @override
@@ -568,21 +572,7 @@ class _FullBleedPlayerPane extends ConsumerWidget {
                 ContentGutter(
                   child: _FullBleedInfoBlock(song: song, accent: accent),
                 ),
-                const SizedBox(height: PlayerTokens.s1),
-                SizedBox(
-                  height: 24,
-                  child: ContentGutter(
-                    child: Transform.translate(
-                      offset: const Offset(-PlayerTokens.s5, 0),
-                      child: NowPlayingLyricPeek(
-                        song: song,
-                        accent: accent,
-                        paneVisible: paneVisible,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: PlayerTokens.s1),
+                _buildLyricRow(context),
                 if (song.hasVideo)
                   Center(
                     child: VideoModeToggle(
@@ -664,24 +654,44 @@ class _FullBleedPlayerPane extends ConsumerWidget {
                     _FullBleedInfoBlock(song: s, accent: accent),
               ),
             ),
-            const SizedBox(height: PlayerTokens.s1),
-            SizedBox(
-              height: 24,
-              child: ContentGutter(
-                child: Transform.translate(
-                  offset: const Offset(-PlayerTokens.s5, 0),
-                  child: NowPlayingLyricPeek(
-                    song: song,
-                    accent: accent,
-                    paneVisible: paneVisible,
-                  ),
-                ),
-              ),
-            ),
-            const SizedBox(height: PlayerTokens.s1),
+            _buildLyricRow(context),
           ],
         );
       },
+    );
+  }
+
+  Widget _buildLyricRow(BuildContext context) {
+    final VoidCallback? open = onOpenLyrics;
+    final TextStyle style = PlayerTokens.trackSubtitle(context);
+    final Widget peek = NowPlayingLyricPeek(
+      song: song,
+      accent: accent,
+      paneVisible: paneVisible,
+      placeholder: open == null
+          ? const SizedBox.shrink()
+          : Text(context.l10n.settingsPageLyricsTitle, style: style),
+    );
+    if (open == null) {
+      return ContentGutter(child: SizedBox(height: 32, child: peek));
+    }
+    return Tooltip(
+      message: context.l10n.playerOpenLyrics,
+      child: Pressable(
+        onTap: open,
+        child: ContentGutter(
+          child: SizedBox(
+            height: 48,
+            child: Row(
+              children: [
+                Expanded(child: peek),
+                const SizedBox(width: PlayerTokens.s3),
+                AppIcon(AppIcons.lyrics, size: 22, color: style.color),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -1065,6 +1075,8 @@ class _FullBleedInfoBlock extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final TextStyle subtitle =
+        PlayerTokens.trackSubtitle(context).copyWith(fontSize: 16);
     return Row(
       children: [
         Expanded(
@@ -1074,34 +1086,41 @@ class _FullBleedInfoBlock extends ConsumerWidget {
               ShrinkThenWrapText(
                 song.title,
                 maxLines: 2,
-                minFontSize: 16,
-                style: PlayerTokens.paneTitle(context).copyWith(fontSize: 22),
+                minFontSize: 22,
+                style: PlayerTokens.nowPlayingTitle(context),
               ),
               const SizedBox(height: PlayerTokens.s1),
-              ClickableArtistText(
-                artist: song.artist,
-                style:
-                    PlayerTokens.trackSubtitle(context).copyWith(fontSize: 14),
-                onArtistTap: (artistName) => songActionGoToArtistByName(
-                  context,
-                  ref,
-                  artistName,
-                  remote: song.isRemote,
-                ),
-              ),
-              if (song.album.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Pressable(
-                  alignment: Alignment.centerLeft,
-                  onTap: () => songActionGoToAlbum(context, ref, song),
-                  child: Text(
-                    song.album,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: PlayerTokens.meta(context),
+              Row(
+                children: [
+                  Flexible(
+                    child: ClickableArtistText(
+                      artist: song.artist,
+                      style: subtitle,
+                      onArtistTap: (artistName) => songActionGoToArtistByName(
+                        context,
+                        ref,
+                        artistName,
+                        remote: song.isRemote,
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                  if (song.album.isNotEmpty) ...[
+                    Text(', ', style: subtitle),
+                    Flexible(
+                      child: Pressable(
+                        alignment: Alignment.centerLeft,
+                        onTap: () => songActionGoToAlbum(context, ref, song),
+                        child: Text(
+                          song.album,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: subtitle,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
             ],
           ),
         ),

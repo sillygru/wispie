@@ -19,7 +19,7 @@ import '../widgets/duration_display.dart' show DurationFormatter;
 class PlayerTrackRow extends ConsumerWidget {
   final Song song;
 
-  /// The currently playing track: accent-tinted, with a visualizer or bars.
+  /// The currently playing track: accent title, with a visualizer or bars.
   final bool isCurrent;
 
   /// Already played — dimmed back.
@@ -70,15 +70,7 @@ class PlayerTrackRow extends ConsumerWidget {
           );
     final row = Container(
       height: PlayerTokens.rowHeight,
-      padding: const EdgeInsets.symmetric(horizontal: PlayerTokens.s4),
-      // No outline — the current row is marked by an accent wash and accent
-      // title text, not by a border drawn around it.
-      decoration: isCurrent
-          ? BoxDecoration(
-              color: accent.withValues(alpha: 0.14),
-              borderRadius: PlayerTokens.brMd,
-            )
-          : null,
+      padding: const EdgeInsets.symmetric(horizontal: PlayerTokens.gutter),
       child: Row(
         children: [
           Opacity(opacity: dim, child: _buildArtwork(coverFit)),

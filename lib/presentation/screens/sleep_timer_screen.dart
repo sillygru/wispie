@@ -175,7 +175,7 @@ class _SleepTimerScreenState extends ConsumerState<SleepTimerScreen> {
             children: [
               Expanded(
                 child: Text(
-                  label.toUpperCase(),
+                  label,
                   style: AppTokens.sectionLabel(context),
                 ),
               ),
@@ -268,7 +268,7 @@ class _SleepTimerScreenState extends ConsumerState<SleepTimerScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              context.l10n.sleepTimerCurrentSongLabel.toUpperCase(),
+              context.l10n.sleepTimerCurrentSongLabel,
               style: AppTokens.sectionLabel(context),
             ),
             const SizedBox(height: AppTokens.s2),

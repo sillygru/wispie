@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../providers/theme_provider.dart';
+import '../presentation/tokens/app_palette.dart';
 import '../presentation/tokens/app_tokens.dart';
 
 /// The app is dark-only and always matches the current cover. There are no
@@ -11,11 +12,6 @@ import '../presentation/tokens/app_tokens.dart';
 /// which is how the app drifted into several visual languages in the first
 /// place.
 class AppTheme {
-  static const Color _surfaceDark = Color(0xFF0F0F0F);
-  static const Color _surfaceOled = Colors.black;
-  static const Color _containerDark = Color(0xFF1A1A1A);
-  static const Color _containerOled = Color(0xFF121212);
-
   // Signature accent used when no cover colour is driving the theme. The old
   // default was Material's stock lavender (0xFFBB86FC) — the single most
   // recognisable "untouched Flutter / generated app" tell there is. This warm
@@ -50,8 +46,7 @@ class AppTheme {
   /// No cover colour yet: the signature accent the app starts on.
   static ThemeData _identityTheme() => _buildTheme(
         seed: _defaultSeed,
-        background: _surfaceDark,
-        container: _containerDark,
+        palette: AppPalette.fromAccent(_defaultSeed),
       );
 
   /// Theme for a page that has its own artwork to match — an artist or album
@@ -72,31 +67,29 @@ class AppTheme {
   static ThemeData _coverTheme(Color accent) {
     return _buildTheme(
       seed: accent,
-      background: _surfaceDark,
-      container: Color.alphaBlend(accent.withAlpha(20), _containerDark),
+      palette: AppPalette.fromAccent(accent),
     );
   }
 
   static ThemeData _oledTheme() {
     return _buildTheme(
       seed: Colors.white,
-      background: _surfaceOled,
-      container: _containerOled,
+      palette: AppPalette.fromAccent(Colors.white, neutral: true),
     );
   }
 
   static ThemeData _buildTheme({
     required Color seed,
-    required Color background,
-    required Color container,
+    required AppPalette palette,
   }) {
+    final Color background = palette.page;
     final colorScheme = ColorScheme.fromSeed(
       seedColor: seed,
       brightness: Brightness.dark,
       surface: background,
     ).copyWith(
       primary: seed,
-      surfaceContainerHighest: container,
+      surfaceContainerHighest: palette.sheet,
       // Backstop: any Material widget that still reaches for an outline colour
       // of its own draws nothing.
       outline: Colors.transparent,
@@ -108,47 +101,51 @@ class AppTheme {
 
     return ThemeData(
       useMaterial3: true,
+      fontFamily: AppTokens.fontFamily,
+      extensions: [palette],
       colorScheme: colorScheme,
       scaffoldBackgroundColor: background,
       splashFactory: InkSparkle.splashFactory,
 
-      // The ramp is pitched to the icon set. Hugeicons stroke-rounded is an
-      // even hairline, and next to w800/w900 type at -0.8 tracking it read as
-      // anemic — two products on one row. w700 is the heaviest rung a stroke
-      // icon can stand beside, and tracking stays near -0.2/-0.3 so headings
-      // keep the icons' open, airy spacing rather than fighting it.
       textTheme: const TextTheme(
         headlineLarge: TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
           fontSize: 32,
         ),
         headlineMedium: TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
           fontSize: 28,
         ),
         headlineSmall: TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
           fontSize: 26,
         ),
         titleLarge: TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
           fontSize: 20,
         ),
         titleMedium: TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w600,
           letterSpacing: -0.2,
           fontSize: 16,
         ),
         bodyMedium: TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w500,
           letterSpacing: 0,
           fontSize: 14,
         ),
         bodySmall: TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w500,
           letterSpacing: 0.1,
           fontSize: 12,
@@ -162,6 +159,7 @@ class AppTheme {
         elevation: 0,
         centerTitle: false,
         titleTextStyle: TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w700,
           fontSize: 24,
           letterSpacing: -0.3,
@@ -191,12 +189,14 @@ class AppTheme {
         iconColor: onSurfaceVariant,
         textColor: Colors.white,
         titleTextStyle: const TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w600,
           fontSize: 16,
           letterSpacing: -0.2,
           color: Colors.white,
         ),
         subtitleTextStyle: TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w500,
           fontSize: 13,
           letterSpacing: 0,
@@ -215,7 +215,7 @@ class AppTheme {
       ),
 
       dialogTheme: DialogThemeData(
-        backgroundColor: Color.alphaBlend(AppTokens.surface(2), background),
+        backgroundColor: palette.sheet,
         surfaceTintColor: Colors.transparent,
         // A dialog is the top-most L2 plane — let it cast a soft shadow so it
         // clearly floats above the scrim.
@@ -223,12 +223,14 @@ class AppTheme {
         shadowColor: const Color(0x4D000000),
         shape: RoundedRectangleBorder(borderRadius: AppTokens.brLg),
         titleTextStyle: const TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w700,
           fontSize: 20,
           letterSpacing: -0.3,
           color: Colors.white,
         ),
         contentTextStyle: TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w500,
           fontSize: 14,
           letterSpacing: 0,
@@ -237,9 +239,8 @@ class AppTheme {
       ),
 
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: Color.alphaBlend(AppTokens.surface(1), background),
-        modalBackgroundColor:
-            Color.alphaBlend(AppTokens.surface(1), background),
+        backgroundColor: palette.sheet,
+        modalBackgroundColor: palette.sheet,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         modalElevation: 0,
@@ -253,11 +254,9 @@ class AppTheme {
 
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
-        backgroundColor: Color.alphaBlend(
-          Colors.white.withValues(alpha: 0.12),
-          background,
-        ),
+        backgroundColor: palette.panel,
         contentTextStyle: const TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w500,
           fontSize: 14,
           letterSpacing: 0,
@@ -270,11 +269,12 @@ class AppTheme {
       ),
 
       popupMenuTheme: PopupMenuThemeData(
-        color: Color.alphaBlend(AppTokens.surface(2), background),
+        color: palette.sheet,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         shape: RoundedRectangleBorder(borderRadius: AppTokens.brMd),
         textStyle: const TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w500,
           fontSize: 14,
           color: Colors.white,
@@ -284,7 +284,7 @@ class AppTheme {
       menuTheme: MenuThemeData(
         style: MenuStyle(
           backgroundColor: WidgetStatePropertyAll(
-            Color.alphaBlend(AppTokens.surface(2), background),
+            palette.sheet,
           ),
           surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
           elevation: const WidgetStatePropertyAll(0),
@@ -296,15 +296,16 @@ class AppTheme {
 
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          backgroundColor: seed,
-          foregroundColor: AppTokens.onAccent(seed),
+          backgroundColor: palette.ink,
+          foregroundColor: palette.onInk,
           elevation: 0,
           padding: const EdgeInsets.symmetric(
             horizontal: AppTokens.s5,
             vertical: AppTokens.s3,
           ),
-          shape: RoundedRectangleBorder(borderRadius: AppTokens.brPill),
+          shape: RoundedRectangleBorder(borderRadius: AppTokens.brMd),
           textStyle: const TextStyle(
+            fontFamily: AppTokens.fontFamily,
             fontWeight: FontWeight.w700,
             fontSize: 14,
             letterSpacing: -0.1,
@@ -319,8 +320,9 @@ class AppTheme {
             horizontal: AppTokens.s3,
             vertical: AppTokens.s2,
           ),
-          shape: RoundedRectangleBorder(borderRadius: AppTokens.brPill),
+          shape: RoundedRectangleBorder(borderRadius: AppTokens.brMd),
           textStyle: const TextStyle(
+            fontFamily: AppTokens.fontFamily,
             fontWeight: FontWeight.w600,
             fontSize: 14,
             letterSpacing: -0.1,
@@ -338,8 +340,9 @@ class AppTheme {
             horizontal: AppTokens.s5,
             vertical: AppTokens.s3,
           ),
-          shape: RoundedRectangleBorder(borderRadius: AppTokens.brPill),
+          shape: RoundedRectangleBorder(borderRadius: AppTokens.brMd),
           textStyle: const TextStyle(
+            fontFamily: AppTokens.fontFamily,
             fontWeight: FontWeight.w600,
             fontSize: 14,
             letterSpacing: -0.1,
@@ -367,12 +370,10 @@ class AppTheme {
         ),
       ),
 
-      // Filled, never outlined — this is what kills every text-field box. The
-      // fill is a *recessed well* (darker than the canvas), so a field reads as
-      // sunk into the page rather than sitting on it.
+      // Filled, never outlined.
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppTokens.wellFill,
+        fillColor: AppTokens.surface(1),
         border: InputBorder.none,
         enabledBorder: InputBorder.none,
         focusedBorder: InputBorder.none,
@@ -384,6 +385,7 @@ class AppTheme {
           vertical: AppTokens.s3,
         ),
         hintStyle: TextStyle(
+          fontFamily: AppTokens.fontFamily,
           color: Colors.white.withValues(alpha: AppTokens.aTertiary),
           fontWeight: FontWeight.w500,
         ),
@@ -405,12 +407,14 @@ class AppTheme {
         ),
         shape: RoundedRectangleBorder(borderRadius: AppTokens.brPill),
         labelStyle: const TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w600,
           fontSize: 13,
           letterSpacing: -0.1,
           color: Colors.white,
         ),
         secondaryLabelStyle: TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w600,
           fontSize: 13,
           color: seed,
@@ -428,6 +432,7 @@ class AppTheme {
         trackShape: const RoundedRectSliderTrackShape(),
         valueIndicatorColor: seed,
         valueIndicatorTextStyle: TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w800,
           color: AppTokens.onAccent(seed),
         ),
@@ -478,11 +483,13 @@ class AppTheme {
             Colors.white.withValues(alpha: AppTokens.aTertiary),
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         labelStyle: const TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w700,
           fontSize: 15,
           letterSpacing: -0.2,
         ),
         unselectedLabelStyle: const TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w500,
           fontSize: 15,
           letterSpacing: -0.2,
@@ -508,6 +515,7 @@ class AppTheme {
         ),
         labelTextStyle: WidgetStateProperty.resolveWith(
           (states) => TextStyle(
+            fontFamily: AppTokens.fontFamily,
             fontSize: 11,
             fontWeight: FontWeight.w600,
             letterSpacing: 0,
@@ -527,10 +535,11 @@ class AppTheme {
 
       tooltipTheme: TooltipThemeData(
         decoration: BoxDecoration(
-          color: Color.alphaBlend(AppTokens.surface(2), background),
+          color: palette.sheet,
           borderRadius: AppTokens.brSm,
         ),
         textStyle: const TextStyle(
+          fontFamily: AppTokens.fontFamily,
           fontWeight: FontWeight.w500,
           fontSize: 12,
           color: Colors.white,

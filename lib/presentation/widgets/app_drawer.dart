@@ -70,10 +70,10 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
 
   /// Jump to the Library bottom-nav tab on Artists / Albums instead of pushing
   /// a second LibraryScreen that lacks the shell chrome.
-  void _openLibrarySubTab(int subTabIndex) {
+  void _openLibraryTab(LibraryTab tab) {
     _closeDrawer().then((_) {
       if (!mounted) return;
-      ref.read(libraryNavigationProvider.notifier).openSubTab(subTabIndex);
+      ref.read(libraryNavigationProvider.notifier).openTab(tab);
     });
   }
 
@@ -158,7 +158,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                   iconSize: iconSize,
                   fontSize: textFontSize,
                   accent: accent,
-                  onTap: () => _openLibrarySubTab(2),
+                  onTap: () => _openLibraryTab(LibraryTab.albums),
                 ),
                 _buildNavButton(
                   icon: AppIcons.person,
@@ -166,7 +166,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                   iconSize: iconSize,
                   fontSize: textFontSize,
                   accent: accent,
-                  onTap: () => _openLibrarySubTab(1),
+                  onTap: () => _openLibraryTab(LibraryTab.artists),
                 ),
                 AppSectionHeader(
                   label: l10n.queueTabHistory,

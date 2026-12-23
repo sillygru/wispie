@@ -145,7 +145,7 @@ class _PlayHistoryScreenState extends ConsumerState<PlayHistoryScreen> {
         AppIcon(icon, color: color, size: 15),
         const SizedBox(width: AppTokens.s1),
         Text(
-          label.toUpperCase(),
+          label,
           style: AppTokens.sectionLabel(context).copyWith(color: color),
         ),
       ],
@@ -282,7 +282,7 @@ class _PlayHistoryScreenState extends ConsumerState<PlayHistoryScreen> {
             Text(timeStr, style: AppTokens.meta(context)),
             const SizedBox(height: 2),
             Text(
-              statusText.toUpperCase(),
+              statusText,
               style: AppTokens.sectionLabel(context).copyWith(
                 color: statusColor,
               ),

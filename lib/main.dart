@@ -1,10 +1,16 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'l10n/app_localizations.dart';
 import 'providers/locale_provider.dart';
 import 'presentation/widgets/collection_accent_scope.dart';
 import 'package:flutter/services.dart'
-    show HardwareKeyboard, KeyEvent, LogicalKeyboardKey, SystemNavigator;
+    show
+        HardwareKeyboard,
+        KeyEvent,
+        LogicalKeyboardKey,
+        SystemNavigator,
+        rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio_background/just_audio_background.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
@@ -47,6 +53,13 @@ import 'theme/app_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await DebugSandbox.init();
+
+  LicenseRegistry.addLicense(() async* {
+    yield LicenseEntryWithLineBreaks(
+      const ['Archivo'],
+      await rootBundle.loadString('assets/fonts/Archivo-OFL.txt'),
+    );
+  });
 
   // Touch samples don't align with 120 Hz vsync; unresampled scrolling judders.
   if (Platform.isAndroid || Platform.isIOS) {

@@ -444,7 +444,7 @@ class ParticleSystem {
       headingY: math.sin(heading) * headingWeight,
       steerTau: 0.6 + _random.nextDouble() * 1.0,
       excitationTau: 0.18 + _random.nextDouble() * 0.27,
-      baseRadius: 0.9 + _random.nextDouble() * 2.1,
+      baseRadius: 0.6 + _random.nextDouble() * 0.85,
       glowRate: 0.12 + _random.nextDouble() * 0.33,
       glowPhase: _random.nextDouble() * math.pi * 2,
       twinklePhase: _random.nextDouble() * math.pi * 2,
@@ -871,28 +871,12 @@ class _ParticlePainter extends CustomPainter {
   // work in tile memory. A full-screen saveLayer+plus would be 1.25MB
   // read+write 60×/s. Opacity is premultiplied into color instead.
   final Paint _corePaint = Paint()..blendMode = BlendMode.srcOver;
-  final Paint _haloPaint = Paint()..blendMode = BlendMode.srcOver;
-
-  /// Accent split into two hue-shifted tints. Drawing the same mote in both,
-  /// slightly offset, is what reads as light refracting — and it costs two
-  /// extra circles rather than a shader or a blur.
-  late final Color _warmTint;
-  late final Color _coolTint;
 
   _ParticlePainter({
     required this.controller,
     required this.system,
     required this.accent,
-  }) : super(repaint: controller.decorativeRepaint) {
-    final hsl = HSLColor.fromColor(accent);
-    _warmTint = hsl.withHue((hsl.hue + 22) % 360).toColor();
-    _coolTint = hsl.withHue((hsl.hue - 22 + 360) % 360).toColor();
-  }
-
-  /// Below this depth a mote's halo lands under half a percent of alpha, which
-  /// is nothing on screen and a full extra blended circle per mote per frame in
-  /// the raster. The near motes — the ones the halo was drawn for — keep it.
-  static const double _haloDepthFloor = 0.35;
+  }) : super(repaint: controller.decorativeRepaint);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -954,25 +938,6 @@ class _ParticlePainter extends CustomPainter {
               fade)
           .clamp(0.0, 1.0);
       if (alpha < 0.01) continue;
-
-      if (particle.depth > _haloDepthFloor) {
-        _haloPaint.color = accent.withValues(alpha: alpha * 0.16);
-        canvas.drawCircle(position, radius * 2.6, _haloPaint);
-      }
-
-      // Gate chromatic splits to near-field flaring motes only: far/dim motes
-      // at flare 0.08-0.12 are barely visible but cost 2 extra circles each.
-      if (flare > 0.12 && particle.depth > 0.45) {
-        // Thrown along this mote's own axis, so a flare is a scatter of little
-        // prisms rather than one diagonal smear repeated across the screen.
-        final split = radius * 0.9 * flare;
-        final dx = particle.splitCos * split;
-        final dy = particle.splitSin * split;
-        _corePaint.color = _warmTint.withValues(alpha: alpha * 0.55 * flare);
-        canvas.drawCircle(position.translate(dx, dy), radius, _corePaint);
-        _corePaint.color = _coolTint.withValues(alpha: alpha * 0.55 * flare);
-        canvas.drawCircle(position.translate(-dx, -dy), radius, _corePaint);
-      }
 
       _corePaint.color = accent.withValues(alpha: alpha);
       canvas.drawCircle(position, radius, _corePaint);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../tokens/app_palette.dart';
 import '../tokens/app_tokens.dart';
 import 'pressable.dart';
 import '../tokens/app_icons.dart';
@@ -7,10 +8,8 @@ import 'app_icon.dart';
 
 /// A selectable pill — filter chips, choice chips, tag toggles.
 ///
-/// Replaces Material's [FilterChip]/[ChoiceChip], whose selected state is an
-/// outline. Here selection is an accent wash with accent text (the same active
-/// language as a list row), the resting state is a flat tonal fill, and the tap
-/// springs. Never an outline.
+/// The selected chip is a solid off-white block, so the choice reads at a
+/// glance on any cover colour. The others are quiet tonal fills.
 class AppChip extends StatelessWidget {
   final String label;
   final bool selected;
@@ -19,58 +18,51 @@ class AppChip extends StatelessWidget {
   /// Leading glyph, e.g. a filter icon.
   final AppIconData? icon;
 
-  /// Accent for the selected state. Defaults to the theme (cover) accent.
-  final Color? accent;
-
   const AppChip({
     super.key,
     required this.label,
     required this.selected,
     required this.onTap,
     this.icon,
-    this.accent,
   });
 
   @override
   Widget build(BuildContext context) {
-    final acc = accent ?? Theme.of(context).colorScheme.primary;
-    final fg = selected ? acc : AppTokens.fg(AppTokens.aSecondary);
+    final palette = context.palette;
+    final fg = selected ? palette.onInk : AppTokens.fgPrimary;
 
-    return Pressable(
-      onTap: onTap,
-      haptic: PressHaptic.selection,
-      child: AnimatedContainer(
-        duration: AppTokens.dFast,
-        curve: AppTokens.cStandard,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.s3,
-          vertical: AppTokens.s2,
-        ),
-        decoration: BoxDecoration(
-          color: selected
-              ? acc.withValues(alpha: AppTokens.accentWashAlpha)
-              : AppTokens.surface(1),
-          borderRadius: AppTokens.brPill,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              AppIcon(icon!, size: 16, color: fg),
-              const SizedBox(width: AppTokens.s1),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13,
-                letterSpacing: -0.1,
-                fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                color: fg,
-              ),
+    return Semantics(
+        button: true,
+        selected: selected,
+        child: Pressable(
+          onTap: onTap,
+          haptic: PressHaptic.selection,
+          child: AnimatedContainer(
+            duration: AppTokens.dFast,
+            curve: AppTokens.cStandard,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTokens.s4,
+              vertical: AppTokens.s2 + 2,
             ),
-          ],
-        ),
-      ),
-    );
+            decoration: BoxDecoration(
+              color: selected ? palette.ink : AppTokens.surface(2),
+              borderRadius: AppTokens.brPill,
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  AppIcon(icon!, size: 16, color: fg),
+                  const SizedBox(width: AppTokens.s1),
+                ],
+                Text(
+                  label,
+                  style: AppTokens.rowTitle(context)
+                      .copyWith(fontSize: 14.5, height: 1.2, color: fg),
+                ),
+              ],
+            ),
+          ),
+        ));
   }
 }

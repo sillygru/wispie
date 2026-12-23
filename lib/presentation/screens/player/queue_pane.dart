@@ -18,9 +18,9 @@ import '../../../services/audio_player_manager.dart';
 import '../../../services/display_refresh_service.dart';
 import '../../components/animated_removal.dart';
 import '../../components/app_feedback.dart';
+import '../../components/heading_tabs.dart';
 import '../../components/player_glass_surface.dart';
 import '../../components/player_section_header.dart';
-import '../../components/player_segmented_pill.dart';
 import '../../components/player_track_row.dart';
 import '../../components/progressive_edge_fade.dart';
 import '../../components/queue_cover_mosaic.dart';
@@ -42,10 +42,14 @@ class QueuePane extends ConsumerStatefulWidget {
   final Color accent;
   final bool initialShowHistory;
 
+  /// Off where the page draws its own shuffle action.
+  final bool showShuffle;
+
   const QueuePane({
     super.key,
     required this.accent,
     this.initialShowHistory = false,
+    this.showShuffle = true,
   });
 
   @override
@@ -54,7 +58,6 @@ class QueuePane extends ConsumerStatefulWidget {
 
 class _QueuePaneState extends ConsumerState<QueuePane>
     with AutomaticKeepAliveClientMixin, SingleTickerProviderStateMixin {
-  late final ValueNotifier<double> _segment;
   late bool _showHistory;
 
   /// 1 = chrome (segment pill + summary row) shown, 0 = collapsed. Driven by
@@ -81,7 +84,6 @@ class _QueuePaneState extends ConsumerState<QueuePane>
   void initState() {
     super.initState();
     _showHistory = widget.initialShowHistory;
-    _segment = ValueNotifier(_showHistory ? 1 : 0);
     _chrome = AnimationController(
       vsync: this,
       duration: PlayerTokens.dFast,
@@ -113,14 +115,12 @@ class _QueuePaneState extends ConsumerState<QueuePane>
   void dispose() {
     _playedSource?.queuePlayedRevision.removeListener(_reloadPlayed);
     _cancelChromeSettle();
-    _segment.dispose();
     _chrome.dispose();
     super.dispose();
   }
 
   void _select(int index) {
     setState(() => _showHistory = index == 1);
-    _segment.value = index.toDouble();
     _chrome.forward();
   }
 
@@ -193,17 +193,18 @@ class _QueuePaneState extends ConsumerState<QueuePane>
           animation: _chromeCurve,
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
-              PlayerTokens.s6,
-              PlayerTokens.s2,
-              PlayerTokens.s6,
-              PlayerTokens.s2,
+              PlayerTokens.gutter,
+              PlayerTokens.s1,
+              PlayerTokens.gutter,
+              0,
             ),
-            child: PlayerSegmentedPill(
-              labels: [l10n.queueTabUpNext, l10n.queueTabHistory],
-              position: _segment,
-              onSelected: _select,
-              accent: widget.accent,
-              compact: true,
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: HeadingTabs(
+                labels: [l10n.queueTabUpNext, l10n.queueTabHistory],
+                selected: _showHistory ? 1 : 0,
+                onSelected: _select,
+              ),
             ),
           ),
         ),
@@ -221,6 +222,7 @@ class _QueuePaneState extends ConsumerState<QueuePane>
                       key: const ValueKey('upnext'),
                       accent: widget.accent,
                       chrome: _chromeCurve,
+                      showShuffle: widget.showShuffle,
                     ),
             ),
           ),
@@ -258,11 +260,13 @@ class _UpNextList extends ConsumerStatefulWidget {
   /// The pane's collapse animation — the summary row rides it so it hides in
   /// step with the segment pill.
   final Animation<double> chrome;
+  final bool showShuffle;
 
   const _UpNextList({
     super.key,
     required this.accent,
     required this.chrome,
+    required this.showShuffle,
   });
 
   @override
@@ -722,27 +726,22 @@ class _UpNextListState extends ConsumerState<_UpNextList>
                                 itemCount: played.length,
                                 itemBuilder: (context, index) {
                                   final listen = played[index];
-                                  return Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: PlayerTokens.s3,
-                                    ),
-                                    child: _coverScoped(
-                                      (rowContext) => PlayerTrackRow(
-                                        song: listen.song,
-                                        accent: widget.accent,
-                                        isPlayed: true,
-                                        // One row per listen, so the time is what
-                                        // separates a repeated track from a
-                                        // duplicate row.
-                                        trailing: Text(
-                                          _listenTime(context, listen.playedAt),
-                                          style: PlayerTokens.meta(context),
-                                        ),
-                                        onTap: () => _jumpToPlayed(
-                                            audioManager, listen.song),
-                                        onLongPress: () => _showSongOptions(
-                                            rowContext, listen.song),
+                                  return _coverScoped(
+                                    (rowContext) => PlayerTrackRow(
+                                      song: listen.song,
+                                      accent: widget.accent,
+                                      isPlayed: true,
+                                      // One row per listen, so the time is what
+                                      // separates a repeated track from a
+                                      // duplicate row.
+                                      trailing: Text(
+                                        _listenTime(context, listen.playedAt),
+                                        style: PlayerTokens.meta(context),
                                       ),
+                                      onTap: () => _jumpToPlayed(
+                                          audioManager, listen.song),
+                                      onLongPress: () => _showSongOptions(
+                                          rowContext, listen.song),
                                     ),
                                   );
                                 },
@@ -763,7 +762,6 @@ class _UpNextListState extends ConsumerState<_UpNextList>
                                     return Padding(
                                       key: _currentRowKey,
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: PlayerTokens.s3,
                                         vertical: PlayerTokens.s1,
                                       ),
                                       child: _coverScoped(
@@ -930,7 +928,7 @@ class _UpNextListState extends ConsumerState<_UpNextList>
           _remove(audioManager, item);
         }
       },
-      padding: const EdgeInsets.symmetric(horizontal: PlayerTokens.s3),
+      padding: EdgeInsets.zero,
       child: MotionPop(
         trigger: popTrigger,
         child: _coverScoped(
@@ -1032,9 +1030,9 @@ class _UpNextListState extends ConsumerState<_UpNextList>
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        PlayerTokens.s5,
+        PlayerTokens.gutter,
+        0,
         PlayerTokens.s2,
-        PlayerTokens.s3,
         0,
       ),
       child: Row(
@@ -1060,18 +1058,19 @@ class _UpNextListState extends ConsumerState<_UpNextList>
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          IconButton(
-            tooltip: AppLocalizations.of(context).queueShuffleUpcomingTooltip,
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.shuffle_rounded, size: 20),
-            color: Colors.white.withValues(alpha: PlayerTokens.aSecondary),
-            onPressed: () {
-              MotionHaptics.selection();
-              // A one-off reshuffle of what is already queued — this does not
-              // touch the shuffle/ordered mode, which lives on the player pane.
-              audioManager.shuffleUpcoming();
-            },
-          ),
+          if (widget.showShuffle)
+            IconButton(
+              tooltip: AppLocalizations.of(context).queueShuffleUpcomingTooltip,
+              visualDensity: VisualDensity.compact,
+              icon: const Icon(Icons.shuffle_rounded, size: 20),
+              color: Colors.white.withValues(alpha: PlayerTokens.aSecondary),
+              onPressed: () {
+                MotionHaptics.selection();
+                // A one-off reshuffle of what is already queued — this does not
+                // touch the shuffle/ordered mode, which lives on the player pane.
+                audioManager.shuffleUpcoming();
+              },
+            ),
           IconButton(
             tooltip: AppLocalizations.of(context).queueClearUpcomingTooltip,
             visualDensity: VisualDensity.compact,

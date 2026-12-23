@@ -54,6 +54,21 @@ flutter:
     - assets/app_icon.png
     - assets/icons/new/
     - assets/icons/classic/
+    - assets/fonts/Archivo-OFL.txt
+  # Semi-condensed cuts of the variable font, at width 92.
+  fonts:
+    - family: Archivo
+      fonts:
+        - asset: assets/fonts/Archivo-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Archivo-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Archivo-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Archivo-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Archivo-ExtraBold.ttf
+          weight: 800
 
 dependency_overrides:
   # Vendored: upstream sets no notification category, delays media session

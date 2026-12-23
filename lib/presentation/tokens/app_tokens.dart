@@ -30,11 +30,17 @@ class AppTokens {
   static const double s5 = PlayerTokens.s5; // 24
   static const double s6 = PlayerTokens.s6; // 32
 
+  /// Side margin of page content. Full-width rows, headers, grids and the
+  /// dock all start here.
+  static const double gutter = PlayerTokens.gutter;
+
+  static const String fontFamily = PlayerTokens.fontFamily;
+
   // ----------------------------------------------------------------- radii
   // Four radii, and only four. Anything else reads as a different system.
-  static const double rSm = PlayerTokens.rSm; // 12
-  static const double rMd = PlayerTokens.rMd; // 18
-  static const double rLg = PlayerTokens.rLg; // 26
+  static const double rSm = PlayerTokens.rSm; // 7
+  static const double rMd = PlayerTokens.rMd; // 14
+  static const double rLg = PlayerTokens.rLg; // 20
   static const double rPill = PlayerTokens.rPill;
 
   static BorderRadius get brSm => PlayerTokens.brSm;
@@ -73,10 +79,10 @@ class AppTokens {
 
   // --------------------------------------------------------- tonal surfaces
   /// Resting raised surface — grouped row blocks, cards, tiles.
-  static const double surface1Alpha = 0.04;
+  static const double surface1Alpha = 0.07;
 
   /// Pressed, hovered or selected. One step, not a ramp of five.
-  static const double surface2Alpha = 0.08;
+  static const double surface2Alpha = 0.13;
 
   /// The active/now-playing row. Accent-tinted wash, never a border.
   static const double accentWashAlpha = 0.12;
@@ -123,7 +129,7 @@ class AppTokens {
 
   /// A recessed well is *darker* than the canvas — a black wash, not a white
   /// one — so it reads as sunk in rather than lifted.
-  static const double wellAlpha = 0.16;
+  static const double wellAlpha = 0.22;
   static Color get wellFill => Colors.black.withValues(alpha: wellAlpha);
 
   static const double floatingAlpha = 0.075;
@@ -170,7 +176,7 @@ class AppTokens {
   // ------------------------------------------------------- foreground ladder
   static const double aPrimary = PlayerTokens.aPrimary; // 1.0
   static const double aSecondary = PlayerTokens.aSecondary; // 0.66
-  static const double aTertiary = PlayerTokens.aTertiary; // 0.42
+  static const double aTertiary = PlayerTokens.aTertiary; // 0.5
 
   static Color fg([double alpha = aPrimary]) =>
       Colors.white.withValues(alpha: alpha);
@@ -179,7 +185,7 @@ class AppTokens {
   // method call is not allowed.
   static const Color fgPrimary = Color(0xFFFFFFFF);
   static const Color fgSecondary = Color(0xA8FFFFFF); // 0.66
-  static const Color fgTertiary = Color(0x6BFFFFFF); // 0.42
+  static const Color fgTertiary = Color(0x80FFFFFF); // 0.5
 
   // ------------------------------------------------------------- semantics
   // Named roles instead of Colors.red / Colors.orange / Colors.green literals,
@@ -204,18 +210,18 @@ class AppTokens {
   static Color onAccent(Color background) => PlayerTokens.onAccent(background);
 
   // -------------------------------------------------------------- type ramp
-  /// Large screen title — the app's loudest text, used once per screen. Calmer
-  /// than a display face (w700, gentle tracking): refined, not shouting.
+  /// Large screen title, used once per screen.
   ///
   /// The whole ramp is pitched one step lighter than it once was, and tracking
   /// is much less negative. Near-black type at tight tracking sat beside a
   /// hairline icon like two different products; w700 is the heaviest rung the
   /// icon set can hold its own against.
   static TextStyle screenTitle(BuildContext context) => const TextStyle(
-        fontWeight: FontWeight.w800,
-        fontSize: 34,
+        fontFamily: fontFamily,
+        fontWeight: FontWeight.w700,
+        fontSize: 28,
         height: 1.1,
-        letterSpacing: -1.2,
+        letterSpacing: -0.3,
         color: Colors.white,
       );
 
@@ -223,7 +229,7 @@ class AppTokens {
   static TextStyle paneTitle(BuildContext context) =>
       PlayerTokens.paneTitle(context);
 
-  /// Small-caps group label above a block of rows.
+  /// Quiet label above a block of rows.
   static TextStyle sectionLabel(BuildContext context) =>
       PlayerTokens.sectionLabel(context);
 
@@ -240,6 +246,7 @@ class AppTokens {
 
   /// The number in a stat tile.
   static TextStyle stat(BuildContext context) => const TextStyle(
+        fontFamily: fontFamily,
         fontWeight: FontWeight.w700,
         fontSize: 22,
         letterSpacing: -0.3,
@@ -250,9 +257,10 @@ class AppTokens {
   /// length of the current queue. Sits above [stat] the way a hero figure sits
   /// above a caption, and is used exactly once per screen.
   static TextStyle display(BuildContext context) => const TextStyle(
+        fontFamily: fontFamily,
         fontWeight: FontWeight.w700,
         fontSize: 40,
-        letterSpacing: -1,
+        letterSpacing: -0.6,
         height: 1.05,
         color: Colors.white,
       );
@@ -261,9 +269,8 @@ class AppTokens {
   ///
   /// A rung below [meta] rather than a smaller copy of it: at 11px the tighter
   /// tracking and lighter weight are what keep a 24-tick axis from shouting.
-  /// No letter-spacing — these are numerals, and the wide caps tracking of
-  /// [sectionLabel] turns a column of hours into a caterpillar.
   static TextStyle axisLabel(BuildContext context) => TextStyle(
+        fontFamily: fontFamily,
         fontWeight: FontWeight.w500,
         fontSize: 11,
         letterSpacing: 0.1,
@@ -290,6 +297,7 @@ class AppTokens {
 
   /// Title under a media card in a carousel or grid.
   static TextStyle cardTitle(BuildContext context) => const TextStyle(
+        fontFamily: fontFamily,
         fontWeight: FontWeight.w600,
         fontSize: 15,
         letterSpacing: -0.2,
@@ -305,9 +313,12 @@ class AppTokens {
   static const double popupTileAlpha = 0.2;
 
   // ---------------------------------------------------------------- layout
-  static const double rowHeight = PlayerTokens.rowHeight; // 68
-  static const double rowHeightTall = PlayerTokens.rowHeightTall; // 80
-  static const double artSizeLarge = 56;
+  static const double rowHeight = PlayerTokens.rowHeight; // 64
+  static const double rowHeightTall = PlayerTokens.rowHeightTall; // 66
+  static const double artSizeLarge = 50;
+
+  /// Covers of rows that open a playlist or a folder.
+  static const double artSizeCollection = 60;
   static const double artSize = PlayerTokens.artSize; // 48
 
   /// Bottom padding for scroll views so content clears the now-playing bar

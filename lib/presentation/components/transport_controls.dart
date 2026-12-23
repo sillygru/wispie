@@ -9,6 +9,8 @@ import '../../services/audio_player_manager.dart';
 import '../../l10n/l10n.dart';
 import '../motion/motion.dart';
 import '../player_panel/player_morph.dart';
+import '../tokens/app_palette.dart';
+import '../tokens/app_tokens.dart';
 import '../tokens/player_tokens.dart';
 import 'pressable.dart';
 import 'track_swipe_switcher.dart';
@@ -79,87 +81,94 @@ class _PlayPauseMorphIconState extends State<PlayPauseMorphIcon>
   }
 }
 
-/// The big accent play/pause disc. Reads [AudioPlayerManager.playingNotifier]
+/// Repeat steps off, all, one, and back to off.
+extension LoopModeCycle on LoopMode {
+  LoopMode get next => switch (this) {
+        LoopMode.off => LoopMode.all,
+        LoopMode.all => LoopMode.one,
+        LoopMode.one => LoopMode.off,
+      };
+}
+
+/// The big off-white play/pause disc. Reads [AudioPlayerManager.playingNotifier]
 /// rather than the player stream so the glyph flips the instant it is tapped,
 /// while the volume fade keeps running underneath.
 class PlayPauseDisc extends StatelessWidget {
   final AudioPlayerManager audioManager;
-  final Color accent;
   final double size;
-  final double iconSize;
+
+  /// Whether this is the disc that flies to and from the mini player. Only one
+  /// on screen may be.
+  final bool travels;
 
   const PlayPauseDisc({
     super.key,
     required this.audioManager,
-    required this.accent,
     required this.size,
-    this.iconSize = 36,
+    this.travels = true,
   });
 
   @override
   Widget build(BuildContext context) {
-    final Color onAccent = PlayerTokens.onAccent(accent);
-    return Pressable(
-      onTap: audioManager.togglePlayPause,
-      pressedScale: 0.88,
-      child: PlayerMorphAnchor(
-        slot: PlayerMorphSlot.play,
-        surface: PlayerMorphSurface.panel,
-        child: Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: accent,
-            shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(
-                color: accent.withValues(alpha: 0.45),
-                blurRadius: 22,
-                offset: const Offset(0, 6),
-              ),
-            ],
-          ),
-          child: StreamBuilder<PlayerState>(
-            stream: audioManager.player.playerStateStream,
-            initialData: audioManager.player.playerState,
-            builder: (context, snapshot) {
-              final bool buffering =
-                  snapshot.data?.processingState == ProcessingState.buffering;
-              return ValueListenableBuilder<bool>(
-                valueListenable: audioManager.playingNotifier,
-                builder: (context, playing, _) {
-                  return Stack(
-                    alignment: Alignment.center,
-                    children: [
-                      PlayPauseMorphIcon(
-                        playing: playing,
-                        size: iconSize,
-                        color: onAccent,
-                      ),
-                      // Ring orbits the glyph instead of replacing it, so a
-                      // brief buffer doesn't make the button flicker.
-                      AnimatedOpacity(
-                        opacity: buffering ? 1 : 0,
-                        duration: PlayerTokens.dFast,
-                        child: SizedBox(
-                          width: size - PlayerTokens.s3,
-                          height: size - PlayerTokens.s3,
-                          child: buffering
-                              ? CircularProgressIndicator(
-                                  strokeWidth: 2.4,
-                                  color: onAccent,
-                                )
-                              : null,
-                        ),
-                      ),
-                    ],
-                  );
-                },
+    final AppPalette palette = context.palette;
+    final Widget disc = Container(
+      width: size,
+      height: size,
+      decoration: BoxDecoration(
+        color: palette.ink,
+        shape: BoxShape.circle,
+        boxShadow: AppTokens.shadowRaised,
+      ),
+      child: StreamBuilder<PlayerState>(
+        stream: audioManager.player.playerStateStream,
+        initialData: audioManager.player.playerState,
+        builder: (context, snapshot) {
+          final bool buffering =
+              snapshot.data?.processingState == ProcessingState.buffering;
+          return ValueListenableBuilder<bool>(
+            valueListenable: audioManager.playingNotifier,
+            builder: (context, playing, _) {
+              return Stack(
+                alignment: Alignment.center,
+                children: [
+                  PlayPauseMorphIcon(
+                    playing: playing,
+                    size: size * 0.54,
+                    color: palette.onInk,
+                  ),
+                  // Ring orbits the glyph instead of replacing it, so a
+                  // brief buffer doesn't make the button flicker.
+                  AnimatedOpacity(
+                    opacity: buffering ? 1 : 0,
+                    duration: PlayerTokens.dFast,
+                    child: SizedBox(
+                      width: size - PlayerTokens.s3,
+                      height: size - PlayerTokens.s3,
+                      child: buffering
+                          ? CircularProgressIndicator(
+                              strokeWidth: 2.4,
+                              color: palette.onInk,
+                            )
+                          : null,
+                    ),
+                  ),
+                ],
               );
             },
-          ),
-        ),
+          );
+        },
       ),
+    );
+    return Pressable(
+      onTap: audioManager.togglePlayPause,
+      pressedScale: 0.92,
+      child: travels
+          ? PlayerMorphAnchor(
+              slot: PlayerMorphSlot.play,
+              surface: PlayerMorphSurface.panel,
+              child: disc,
+            )
+          : disc,
     );
   }
 }
@@ -381,7 +390,7 @@ class _NextFastForwardButtonState extends State<NextFastForwardButton>
                         style: TextStyle(
                           color: PlayerTokens.onAccent(widget.accent),
                           fontSize: 10,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w800,
                           letterSpacing: 0.5,
                         ),
                       ),
@@ -439,11 +448,7 @@ class _RepeatToggleButtonState extends State<RepeatToggleButton> {
       child: Pressable(
         haptic: PressHaptic.selection,
         pressedScale: 0.85,
-        onTap: () => widget.onChanged(switch (mode) {
-          LoopMode.off => LoopMode.all,
-          LoopMode.all => LoopMode.one,
-          LoopMode.one => LoopMode.off,
-        }),
+        onTap: () => widget.onChanged(mode.next),
         child: Padding(
           padding: const EdgeInsets.all(PlayerTokens.s2),
           child: Column(

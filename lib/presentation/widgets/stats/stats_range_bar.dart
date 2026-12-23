@@ -18,7 +18,6 @@ class StatsRangeBar extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final selected = ref.watch(statsRangeProvider);
-    final accent = AppTokens.accentOf(context, ref);
 
     return SizedBox(
       height: 40,
@@ -33,7 +32,6 @@ class StatsRangeBar extends ConsumerWidget {
           return AppChip(
             label: range.label,
             selected: range == selected,
-            accent: accent,
             onTap: () => ref.read(statsRangeProvider.notifier).select(range),
           );
         },

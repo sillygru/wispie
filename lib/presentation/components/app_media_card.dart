@@ -5,10 +5,8 @@ import 'pressable.dart';
 
 /// Artwork-led card for carousels and grids.
 ///
-/// Replaces three separate card styles: the Home "For You" cards (r28 +
-/// drop shadow), the Recent Queues cards (r20) and the artist/album grid tiles
-/// (`Card(elevation: 4)`, r16). One radius, no shadow, no elevation — the
-/// artwork is the object, not a box drawn around it.
+/// The artwork is the object, not a box drawn around it: small corners, a soft
+/// contact shadow, and the text set straight on the page.
 class AppMediaCard extends StatelessWidget {
   /// The artwork. Clipped and given the card radius by this widget.
   final Widget artwork;
@@ -20,6 +18,9 @@ class AppMediaCard extends StatelessWidget {
 
   /// Square edge of the artwork. Also the card's width in a carousel.
   final double size;
+
+  /// Artwork height when it is not square, for the large tile of a mosaic.
+  final double? artHeight;
 
   /// Lets a grid tile fill its cell instead of taking a fixed [size].
   final bool expand;
@@ -40,24 +41,37 @@ class AppMediaCard extends StatelessWidget {
     this.subtitleMaxLines = 2,
     this.size = 160,
     this.expand = false,
+    this.artHeight,
     this.badge,
     this.textAlign = TextAlign.start,
     this.onTap,
     this.onLongPress,
   });
 
+  static const double _titleLine = 1.25;
+
+  static TextScaler _scaler(BuildContext context) =>
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.25);
+
+  /// Height a one-line title adds under the artwork, for layouts that have to
+  /// line cards up against each other.
+  static double captionHeight(BuildContext context) =>
+      AppTokens.s2 +
+      _scaler(context).scale(AppTokens.cardTitle(context).fontSize!) *
+          _titleLine;
+
   @override
   Widget build(BuildContext context) {
     final art = DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: AppTokens.brMd,
+        borderRadius: AppTokens.brSm,
         boxShadow: AppTokens.shadowRaised,
       ),
       child: ClipRRect(
-        borderRadius: AppTokens.brMd,
+        borderRadius: AppTokens.brSm,
         child: expand
             ? AspectRatio(aspectRatio: 1, child: artwork)
-            : SizedBox(width: size, height: size, child: artwork),
+            : SizedBox(width: size, height: artHeight ?? size, child: artwork),
       ),
     );
 
@@ -92,13 +106,13 @@ class AppMediaCard extends StatelessWidget {
       crossAxisAlignment: crossAxis,
       children: [
         expand ? Flexible(child: artStack) : artStack,
-        const SizedBox(height: AppTokens.s3),
+        const SizedBox(height: AppTokens.s2),
         Text(
           title,
           maxLines: titleMaxLines,
           overflow: TextOverflow.ellipsis,
           textAlign: textAlign,
-          style: AppTokens.cardTitle(context),
+          style: AppTokens.cardTitle(context).copyWith(height: _titleLine),
         ),
         if (subtitle != null) ...[
           const SizedBox(height: 2),
@@ -113,8 +127,7 @@ class AppMediaCard extends StatelessWidget {
       ],
     );
 
-    final textScaler =
-        MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.25);
+    final textScaler = _scaler(context);
     final cardContent = MediaQuery(
       data: MediaQuery.of(context).copyWith(textScaler: textScaler),
       child: column,

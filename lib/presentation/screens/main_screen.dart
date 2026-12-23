@@ -494,6 +494,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
                         selectedIndex: _selectedIndex,
                         onSelected: _onTabSelected,
                         items: [for (final tab in tabs) tab.nav],
+                        onSearch: () => context.pushApp(const SearchScreen()),
                         key: _dockKey,
                         displayCorners: widget.displayCorners,
                         autoCollapse: settings.autoHideBottomBarOnScroll,

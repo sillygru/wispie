@@ -66,7 +66,7 @@ import 'app_localizations_pt.dart';
 /// property.
 abstract class AppLocalizations {
   AppLocalizations(String locale)
-    : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
 
   final String localeName;
 
@@ -89,11 +89,11 @@ abstract class AppLocalizations {
   /// of delegates is preferred or required.
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
-        delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-      ];
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
 
   /// A list of this localizations delegate's supported locales.
   static const List<Locale> supportedLocales = <Locale>[
@@ -102,7 +102,7 @@ abstract class AppLocalizations {
     Locale('es'),
     Locale('fr'),
     Locale('pt'),
-    Locale('pt', 'PT'),
+    Locale('pt', 'PT')
   ];
 
   /// Application name shown in the desktop window and desktop UI.
@@ -573,10 +573,10 @@ abstract class AppLocalizations {
   /// **'Could not save lyric timing.'**
   String get desktopLyricsTimingError;
 
-  /// Explanation in the desktop lyric timing bar, under the nudge buttons.
+  /// Short hint in the desktop lyric timing bar while the lyrics are not shifted: clicking a line times the lyrics to it. Must fit in about 25 characters.
   ///
   /// In en, this message translates to:
-  /// **'Click the line being sung to line it up, or nudge it here. Plus shows the words later.'**
+  /// **'Click the line being sung'**
   String get desktopLyricsTimingHint;
 
   /// Tooltip on the button that closes the desktop lyric timing bar.
@@ -1773,7 +1773,7 @@ abstract class AppLocalizations {
   /// **'Could not update merged tracks.'**
   String get desktopMergeError;
 
-  /// Desktop sidebar item and page title for songs grouped as versions of one another.
+  /// Desktop page title, and tooltip on the All tracks button that opens it, for songs grouped as versions of one another.
   ///
   /// In en, this message translates to:
   /// **'Merged tracks'**
@@ -1844,6 +1844,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Not in this library'**
   String get desktopMissingTrack;
+
+  /// Caption under the shift in the desktop lyric timing bar when lyrics are shown earlier than their file says.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics show sooner'**
+  String get desktopLyricsTimingSooner;
+
+  /// Caption under the shift in the desktop lyric timing bar when lyrics are shown later than their file says.
+  ///
+  /// In en, this message translates to:
+  /// **'Lyrics show later'**
+  String get desktopLyricsTimingLater;
+
+  /// Tooltip on the minus button of the desktop lyric timing bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Show lyrics sooner'**
+  String get desktopLyricsTimingShowSooner;
+
+  /// Tooltip on the plus button of the desktop lyric timing bar.
+  ///
+  /// In en, this message translates to:
+  /// **'Show lyrics later'**
+  String get desktopLyricsTimingShowLater;
+
+  /// Desktop song menu item and dialog title for editing a song's tags, cover and filename.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit metadata'**
+  String get desktopEditMetadata;
+
+  /// Label of the filename field in the desktop metadata editor. The extension is shown beside the field.
+  ///
+  /// In en, this message translates to:
+  /// **'Filename'**
+  String get desktopMetadataFilename;
+
+  /// Button that writes the changes in the desktop metadata editor to the file.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get desktopMetadataSave;
+
+  /// Label of the save button in the desktop metadata editor while the file is written.
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get desktopMetadataSaving;
+
+  /// Button in the desktop metadata editor that looks up tags and covers online.
+  ///
+  /// In en, this message translates to:
+  /// **'Find online'**
+  String get desktopMetadataFindOnline;
+
+  /// Shown in the desktop metadata editor while online providers are asked.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching for matches…'**
+  String get desktopMetadataSearching;
+
+  /// Prefix of the error when no online metadata provider answered the desktop metadata editor; details follow.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not search for matches.'**
+  String get desktopMetadataSearchError;
+
+  /// Prefix of the error when the desktop metadata editor cannot open a file; details follow.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not read this file\'s tags.'**
+  String get desktopMetadataReadError;
+
+  /// Prefix of the error when the desktop metadata editor fails to write; details follow.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not save the changes.'**
+  String get desktopMetadataSaveError;
+
+  /// Shown in the desktop metadata editor when saving is not possible because the library is loading or being changed.
+  ///
+  /// In en, this message translates to:
+  /// **'The library is busy. Try again in a moment.'**
+  String get desktopMetadataBusy;
+
+  /// Shown in the desktop metadata editor when the new filename cannot be used.
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a filename without slashes or a leading dot.'**
+  String get desktopMetadataFilenameInvalid;
+
+  /// Shown in the desktop metadata editor when a rename would clash with another track.
+  ///
+  /// In en, this message translates to:
+  /// **'Another track in your library uses this filename.'**
+  String get desktopMetadataFilenameTaken;
+
+  /// Tooltip on the button of an online match in the desktop metadata editor that takes its cover but not its tags.
+  ///
+  /// In en, this message translates to:
+  /// **'Use only this cover'**
+  String get desktopMetadataCoverOnly;
+
+  /// Tooltip on the button that picks an image file as the cover in the desktop metadata editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose cover'**
+  String get desktopMetadataCoverChange;
+
+  /// Tooltip on the button that cleans up the cover in the desktop metadata editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Trim borders and crop to a square'**
+  String get desktopMetadataCoverTrim;
+
+  /// Tooltip on the button that saves the cover as an image file from the desktop metadata editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Export cover'**
+  String get desktopMetadataCoverExport;
+
+  /// Tooltip on the button that removes the cover in the desktop metadata editor.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove cover'**
+  String get desktopMetadataCoverRemove;
+
+  /// Prefix of the error when a cover cannot be read, downloaded or exported in the desktop metadata editor; details follow.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not use this cover.'**
+  String get desktopMetadataCoverError;
 
   /// Desktop song menu item and dialog title for a song's file details and listening stats.
   ///
@@ -8666,10 +8798,7 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{duration} · track {trackDuration} ({difference})'**
   String lyricsDurationDifference(
-    String duration,
-    String trackDuration,
-    String difference,
-  );
+      String duration, String trackDuration, String difference);
 
   /// Duration label for a lyrics result whose length matches exactly
   ///
@@ -11850,6 +11979,102 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'More like what you played last.'**
   String get recommendationMixKeepGoingDescription;
+
+  /// Home section heading above the albums played in the last seven days
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get homeThisWeek;
+
+  /// Home section heading above the albums played in the thirty days before the last seven
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier'**
+  String get homeEarlier;
+
+  /// Tooltip for the play button beside a row of albums on Home; it plays all of them shuffled
+  ///
+  /// In en, this message translates to:
+  /// **'Shuffle these albums'**
+  String get homeShuffleAlbums;
+
+  /// Accessibility label for the strip of letters beside the alphabetical song list
+  ///
+  /// In en, this message translates to:
+  /// **'Jump to letter'**
+  String get libraryAlphabetRail;
+
+  /// Number of albums in a Home section or in the library's Albums tab
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 album} other{{count} albums}}'**
+  String libraryAlbumCount(int count);
+
+  /// Number of artists shown above the library's Artists tab
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 artist} other{{count} artists}}'**
+  String libraryArtistCount(int count);
+
+  /// Word before the title of the next song at the bottom of the player; tapping the line opens the queue
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get playerNextLabel;
+
+  /// Tooltip for the line at the bottom of the player that opens the queue
+  ///
+  /// In en, this message translates to:
+  /// **'Open queue'**
+  String get playerOpenQueue;
+
+  /// Tooltip for the current lyric line on the player, which opens the full lyrics
+  ///
+  /// In en, this message translates to:
+  /// **'Open lyrics'**
+  String get playerOpenLyrics;
+
+  /// Tooltip for the arrow on the lyrics and queue pages that returns to the cover
+  ///
+  /// In en, this message translates to:
+  /// **'Back to player'**
+  String get playerBackToPlayer;
+
+  /// Label of the repeat action under the queue
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat'**
+  String get playerRepeat;
+
+  /// Action under the queue that saves the current song and everything after it as a new playlist
+  ///
+  /// In en, this message translates to:
+  /// **'Save as playlist'**
+  String get queueSaveAsPlaylist;
+
+  /// Heading of the listening overview on the profile page
+  ///
+  /// In en, this message translates to:
+  /// **'Last 30 days'**
+  String get profileThisMonth;
+
+  /// Heading above the covers of the most played songs of the last 30 days on the profile page
+  ///
+  /// In en, this message translates to:
+  /// **'Most played'**
+  String get profileTopSongs;
+
+  /// Short label of the song menu tile that opens the playlist picker
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist'**
+  String get songMenuPlaylistTile;
+
+  /// Same tile when the song is already in one or more playlists
+  ///
+  /// In en, this message translates to:
+  /// **'In {count, plural, =1{1 playlist} other{{count} playlists}}'**
+  String songMenuPlaylistTileCount(int count);
 }
 
 class _AppLocalizationsDelegate
@@ -11897,9 +12122,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   }
 
   throw FlutterError(
-    'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
-    'an issue with the localizations generation tool. Please file an issue '
-    'on GitHub with a reproducible sample app and the gen-l10n configuration '
-    'that was used.',
-  );
+      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+      'an issue with the localizations generation tool. Please file an issue '
+      'on GitHub with a reproducible sample app and the gen-l10n configuration '
+      'that was used.');
 }

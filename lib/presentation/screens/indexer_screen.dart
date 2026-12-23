@@ -172,7 +172,7 @@ class _IndexerScreenState extends ConsumerState<IndexerScreen> {
               AppIcon(icon, size: 16, color: theme.colorScheme.primary),
               const SizedBox(width: AppTokens.s2),
               Text(
-                title.toUpperCase(),
+                title,
                 style: theme.textTheme.labelMedium?.copyWith(
                   fontWeight: FontWeight.bold,
                   color: theme.colorScheme.primary,

@@ -16,6 +16,9 @@ class BarSeekTrack extends StatefulWidget {
   /// Resting line thickness.
   final double thickness;
 
+  /// Where the line sits in its box. The rest of the box is hit area.
+  final Alignment alignment;
+
   /// Whether a pointer can seek on it.
   final bool interactive;
 
@@ -28,6 +31,7 @@ class BarSeekTrack extends StatefulWidget {
     required this.accent,
     required this.trackColor,
     this.thickness = 2,
+    this.alignment = Alignment.bottomCenter,
     this.interactive = false,
     this.live = true,
   });
@@ -107,10 +111,9 @@ class _BarSeekTrackState extends State<BarSeekTrack> {
         final double thickness = widget.thickness + (drag != null ? 1.5 : 0);
         final double head = thickness * 1.6;
 
-        // Bottom-aligned: the band above the line is hit area.
         final Widget line = RepaintBoundary(
           child: Align(
-            alignment: Alignment.bottomCenter,
+            alignment: widget.alignment,
             child: SizedBox(
               height: thickness,
               child: Stack(

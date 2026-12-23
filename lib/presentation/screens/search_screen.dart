@@ -15,6 +15,7 @@ import '../../services/library_logic.dart';
 import '../components/ambient_scaffold.dart';
 import '../components/app_feedback.dart';
 import '../components/app_icon.dart';
+import '../components/app_search_field.dart';
 import '../components/app_section_header.dart';
 import '../components/wide_track_table.dart';
 import '../motion/motion.dart';
@@ -215,6 +216,47 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
     final reduce = MotionPolicy.of(context).reduceMotion;
 
+    final Widget field = AppSearchField(
+      controller: _searchController,
+      focusNode: _searchFocus,
+      hint: context.l10n.searchFieldHint,
+      onChanged: _onSearchChanged,
+      onSubmitted: _playFirstResult,
+      onClear: _clearSearch,
+    );
+    // Stale results stay put while the next query runs; this line is the only
+    // sign that a newer answer is on its way.
+    final Widget progress = AnimatedOpacity(
+      opacity: isSearching && results != null ? 1 : 0,
+      duration: reduce ? Duration.zero : AppTokens.dFast,
+      child: SizedBox(
+        height: 2,
+        child: LinearProgressIndicator(
+          color: accent,
+          backgroundColor: Colors.transparent,
+          minHeight: 2,
+        ),
+      ),
+    );
+    final Widget resultsArea = Stack(
+      children: [
+        Positioned.fill(
+          child: AnimatedSwitcher(
+            duration: reduce ? Duration.zero : AppTokens.dFast,
+            switchInCurve: AppTokens.cStandard,
+            switchOutCurve: AppTokens.cStandard,
+            child: KeyedSubtree(key: ValueKey(bodyKey), child: body),
+          ),
+        ),
+        const Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: SelectionBarSlot(),
+        ),
+      ],
+    );
+
     return PopScope(
       canPop: !isSelectionMode,
       onPopInvokedWithResult: (didPop, result) {
@@ -228,77 +270,76 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             ? {const SingleActivator(LogicalKeyboardKey.escape): _onEscape}
             : const {},
         child: AmbientScaffold(
-          appBar: AppBar(
-            titleSpacing: 0,
-            title: Align(
-              alignment: Alignment.centerLeft,
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxWidth: isWide ? 560 : double.infinity,
-                ),
-                child: Padding(
-                  padding: const EdgeInsets.only(right: AppTokens.s3),
-                  child: _SearchField(
-                    controller: _searchController,
-                    focusNode: _searchFocus,
-                    accent: accent,
-                    onChanged: _onSearchChanged,
-                    onSubmitted: _playFirstResult,
-                    onClear: _clearSearch,
+          appBar: !isWide
+              ? null
+              : AppBar(
+                  titleSpacing: 0,
+                  title: Align(
+                    alignment: Alignment.centerLeft,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: isWide ? 560 : double.infinity,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: AppTokens.s3),
+                        child: field,
+                      ),
+                    ),
+                  ),
+                  bottom: PreferredSize(
+                    preferredSize: const Size.fromHeight(52),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: AppTokens.s2),
+                          child: WideContentCenter(
+                            child: const Align(
+                              alignment: Alignment.centerLeft,
+                              child: SearchFilterChips(),
+                            ),
+                          ),
+                        ),
+                        progress,
+                      ],
+                    ),
                   ),
                 ),
-              ),
-            ),
-            bottom: PreferredSize(
-              preferredSize: const Size.fromHeight(52),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppTokens.s2),
-                    child: WideContentCenter(
-                      child: const Align(
+          body: isWide
+              ? resultsArea
+              : SafeArea(
+                  child: Column(
+                    children: [
+                      const SizedBox(height: AppTokens.s2),
+                      const Align(
                         alignment: Alignment.centerLeft,
                         child: SearchFilterChips(),
                       ),
-                    ),
-                  ),
-                  // Stale results stay put while the next query runs; this
-                  // line is the only sign that a newer answer is on its way.
-                  AnimatedOpacity(
-                    opacity: isSearching && results != null ? 1 : 0,
-                    duration: reduce ? Duration.zero : AppTokens.dFast,
-                    child: SizedBox(
-                      height: 2,
-                      child: LinearProgressIndicator(
-                        color: accent,
-                        backgroundColor: Colors.transparent,
-                        minHeight: 2,
+                      const SizedBox(height: AppTokens.s2),
+                      progress,
+                      Expanded(child: resultsArea),
+                      // At the bottom, where the thumb and the keyboard are.
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          AppTokens.s1,
+                          AppTokens.s2,
+                          AppTokens.s3,
+                          AppTokens.s2,
+                        ),
+                        child: Row(
+                          children: [
+                            IconButton(
+                              tooltip: context.l10n.actionBack,
+                              icon: const AppIcon(AppIcons.arrowBack),
+                              onPressed: () => Navigator.of(context).maybePop(),
+                            ),
+                            Expanded(child: field),
+                          ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-          ),
-          body: Stack(
-            children: [
-              Positioned.fill(
-                child: AnimatedSwitcher(
-                  duration: reduce ? Duration.zero : AppTokens.dFast,
-                  switchInCurve: AppTokens.cStandard,
-                  switchOutCurve: AppTokens.cStandard,
-                  child: KeyedSubtree(key: ValueKey(bodyKey), child: body),
                 ),
-              ),
-              const Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: SelectionBarSlot(),
-              ),
-            ],
-          ),
         ),
       ),
     );
@@ -443,6 +484,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             SliverToBoxAdapter(
               child: AppSectionHeader(
                 label: context.l10n.searchSongsSection(view.songs.length),
+                large: true,
               ),
             ),
             SliverList.builder(
@@ -463,6 +505,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             SliverToBoxAdapter(
               child: AppSectionHeader(
                 label: context.l10n.searchArtistsSection(view.artists.length),
+                large: true,
               ),
             ),
             SliverList.builder(
@@ -484,6 +527,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             SliverToBoxAdapter(
               child: AppSectionHeader(
                 label: context.l10n.searchAlbumsSection(view.albums.length),
+                large: true,
               ),
             ),
             SliverList.builder(
@@ -654,98 +698,6 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
       albumName: albumName,
       artistName: artistName,
     ));
-  }
-}
-
-/// Filled pill field: search glyph, the input, and a clear button that only
-/// exists while there is something to clear.
-class _SearchField extends StatelessWidget {
-  final TextEditingController controller;
-  final FocusNode focusNode;
-  final Color accent;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onSubmitted;
-  final VoidCallback onClear;
-
-  const _SearchField({
-    required this.controller,
-    required this.focusNode,
-    required this.accent,
-    required this.onChanged,
-    required this.onSubmitted,
-    required this.onClear,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final reduce = MotionPolicy.of(context).reduceMotion;
-    return Container(
-      height: 46,
-      padding: const EdgeInsets.only(left: AppTokens.s4),
-      decoration: BoxDecoration(
-        color: AppTokens.surface(2),
-        borderRadius: AppTokens.brPill,
-      ),
-      child: Row(
-        children: [
-          const AppIcon(
-            AppIcons.search,
-            size: AppTokens.iconSm,
-            color: AppTokens.fgSecondary,
-          ),
-          const SizedBox(width: AppTokens.s3),
-          Expanded(
-            child: TextField(
-              controller: controller,
-              focusNode: focusNode,
-              cursorColor: accent,
-              textInputAction: TextInputAction.search,
-              onSubmitted: (_) => onSubmitted(),
-              onChanged: onChanged,
-              style: AppTokens.rowTitle(context).copyWith(fontSize: 16.5),
-              decoration: InputDecoration(
-                isCollapsed: true,
-                hintText: context.l10n.searchFieldHint,
-                border: InputBorder.none,
-                hintStyle: AppTokens.rowTitle(context).copyWith(
-                  fontSize: 16.5,
-                  fontWeight: FontWeight.w400,
-                  color: AppTokens.fgTertiary,
-                ),
-              ),
-            ),
-          ),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: controller,
-            builder: (context, value, _) {
-              final hasText = value.text.isNotEmpty;
-              return AnimatedSwitcher(
-                duration: reduce ? Duration.zero : AppTokens.dFast,
-                transitionBuilder: (child, animation) => FadeTransition(
-                  opacity: animation,
-                  child: ScaleTransition(scale: animation, child: child),
-                ),
-                child: hasText
-                    ? IconButton(
-                        key: const ValueKey('clear'),
-                        tooltip: context.l10n.actionClear,
-                        icon: const AppIcon(
-                          AppIcons.close,
-                          size: AppTokens.iconSm,
-                          color: AppTokens.fgSecondary,
-                        ),
-                        onPressed: onClear,
-                      )
-                    : const SizedBox(
-                        key: ValueKey('none'),
-                        width: AppTokens.s3,
-                      ),
-              );
-            },
-          ),
-        ],
-      ),
-    );
   }
 }
 

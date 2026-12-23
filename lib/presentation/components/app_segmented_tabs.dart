@@ -1,124 +1,110 @@
 import 'package:flutter/material.dart';
 
-import '../tokens/app_tokens.dart';
 import '../motion/motion.dart';
+import '../tokens/app_tokens.dart';
+import 'app_chip.dart';
 
-/// The app's segmented control — the counterpart to the player's underline
-/// pill, in the app's own language: a tonal track with an accent-washed thumb
-/// that slides between segments (the same active treatment as a list row, never
-/// an outline). iOS-style, and deliberately *not* a Material [TabBar].
+/// Tabs as a scrolling row of chips.
 ///
-/// It drives off a [TabController], so the thumb tracks a [TabBarView] swipe
-/// *continuously* — reading `controller.animation` rather than the settled
-/// index — and existing `DefaultTabController` layouts drop it in unchanged.
-class AppSegmentedTabs extends StatelessWidget implements PreferredSizeWidget {
+/// Driven by a [TabController], so it drops into any `DefaultTabController`
+/// layout, follows a swipe between pages and keeps the open tab in view.
+class AppSegmentedTabs extends StatefulWidget implements PreferredSizeWidget {
   final TabController controller;
   final List<String> labels;
-  final Color? accent;
 
   const AppSegmentedTabs({
     super.key,
     required this.controller,
     required this.labels,
-    this.accent,
   });
 
   @override
-  Size get preferredSize => const Size.fromHeight(52);
+  Size get preferredSize => const Size.fromHeight(56);
+
+  @override
+  State<AppSegmentedTabs> createState() => _AppSegmentedTabsState();
+}
+
+class _AppSegmentedTabsState extends State<AppSegmentedTabs> {
+  late List<GlobalKey> _keys = _makeKeys();
+  int _selected = 0;
+
+  List<GlobalKey> _makeKeys() => [for (final _ in widget.labels) GlobalKey()];
+
+  @override
+  void initState() {
+    super.initState();
+    _attach();
+  }
+
+  @override
+  void didUpdateWidget(AppSegmentedTabs oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.labels.length != widget.labels.length) _keys = _makeKeys();
+    if (oldWidget.controller != widget.controller) {
+      oldWidget.controller.animation?.removeListener(_follow);
+      _attach();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.controller.animation?.removeListener(_follow);
+    super.dispose();
+  }
+
+  void _attach() {
+    _selected = widget.controller.index;
+    widget.controller.animation?.addListener(_follow);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
+  }
+
+  void _follow() {
+    final int next = widget.controller.indexIsChanging
+        ? widget.controller.index
+        : widget.controller.animation!.value.round();
+    if (next == _selected || !mounted) return;
+    setState(() => _selected = next);
+    _reveal();
+  }
+
+  void _reveal() {
+    if (!mounted || _selected >= _keys.length) return;
+    final BuildContext? chip = _keys[_selected].currentContext;
+    if (chip == null) return;
+    // Only this row may move: ensureVisible would scroll the page as well.
+    Scrollable.of(chip).position.ensureVisible(
+          chip.findRenderObject()!,
+          alignment: 0.5,
+          duration: MotionPolicy.read(context).duration(MotionTokens.fast),
+          curve: AppTokens.cStandard,
+        );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final acc = accent ?? Theme.of(context).colorScheme.primary;
-    final anim = controller.animation ?? kAlwaysCompleteAnimation;
-
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppTokens.s5,
-        0,
-        AppTokens.s5,
-        AppTokens.s2,
-      ),
-      child: SizedBox(
-        height: 40,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: AppTokens.surface(1),
-            borderRadius: AppTokens.brPill,
-          ),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final segmentWidth = constraints.maxWidth / labels.length;
-
-              return AnimatedBuilder(
-                animation: anim,
-                builder: (context, _) {
-                  final pos = controller.animation?.value ??
-                      controller.index.toDouble();
-                  final clamped =
-                      pos.clamp(0.0, (labels.length - 1).toDouble());
-
-                  return Stack(
-                    children: [
-                      // The sliding thumb — an accent wash, matching the
-                      // active-row treatment elsewhere in the app.
-                      Positioned(
-                        left: clamped * segmentWidth + 3,
-                        top: 3,
-                        bottom: 3,
-                        width: segmentWidth - 6,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: acc.withValues(
-                              alpha: AppTokens.accentWashAlpha,
-                            ),
-                            borderRadius: AppTokens.brPill,
-                          ),
-                        ),
-                      ),
-                      Row(
-                        children: List.generate(labels.length, (index) {
-                          final emphasis =
-                              1.0 - (clamped - index).abs().clamp(0.0, 1.0);
-
-                          return Expanded(
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: () {
-                                if (controller.index == index) return;
-                                MotionHaptics.selection();
-                                controller.animateTo(index);
-                              },
-                              child: Center(
-                                child: Text(
-                                  labels[index],
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: 13,
-                                    letterSpacing: -0.1,
-                                    fontWeight: FontWeight.lerp(
-                                      FontWeight.w500,
-                                      FontWeight.w700,
-                                      emphasis,
-                                    ),
-                                    color: Color.lerp(
-                                      AppTokens.fg(AppTokens.aSecondary),
-                                      acc,
-                                      emphasis,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        }),
-                      ),
-                    ],
-                  );
-                },
-              );
-            },
-          ),
+    return SizedBox(
+      height: widget.preferredSize.height,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(
+          AppTokens.gutter,
+          AppTokens.s1,
+          AppTokens.gutter,
+          AppTokens.s3,
+        ),
+        child: Row(
+          children: [
+            for (var i = 0; i < widget.labels.length; i++) ...[
+              if (i > 0) const SizedBox(width: AppTokens.s2),
+              AppChip(
+                key: _keys[i],
+                label: widget.labels[i],
+                selected: i == _selected,
+                onTap: () => widget.controller.animateTo(i),
+              ),
+            ],
+          ],
         ),
       ),
     );

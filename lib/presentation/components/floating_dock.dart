@@ -15,23 +15,24 @@ import '../motion/motion.dart';
 import '../player_panel/player_morph.dart';
 import '../player_panel/player_panel.dart';
 import '../routes/player_sheet_origin.dart';
+import '../tokens/app_palette.dart';
 import '../tokens/app_tokens.dart';
 import '../tokens/player_tokens.dart';
 import '../widgets/album_art_image.dart';
 import '../widgets/audio_visualizer.dart';
 import 'app_icon.dart';
 import 'app_nav_bar.dart';
+import 'app_search_field.dart';
 import 'bar_seek_track.dart';
 import 'pressable.dart';
 import 'transport_controls.dart';
 import 'track_swipe_switcher.dart';
-import '../tokens/app_icons.dart';
 import '../../services/ui_position_source.dart';
 import '../motion/paced_ticker.dart';
 
-/// Floating bottom chrome for narrow windows: one navigation pill with the mini
-/// player resting above it. Scrolling down morphs the mini player into a cover
-/// ball beside the pill; scrolling up grows it back.
+/// Floating bottom chrome for narrow windows: a row holding search and the
+/// tabs, with the mini player resting above it. Scrolling down morphs the mini
+/// player into a cover ball beside the row; scrolling up grows it back.
 ///
 /// The dock owns the whole gesture. [FloatingDockState.handleScroll] is fed
 /// every scroll notification from the pages: each delta scrubs the morph
@@ -43,12 +44,13 @@ class FloatingDock extends StatefulWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
   final List<AppNavItem> items;
+  final VoidCallback onSearch;
   final BorderRadius? displayCorners;
 
   /// When false the dock stays expanded and ignores scrolling.
   final bool autoCollapse;
 
-  static const double pillHeight = 60;
+  static const double navHeight = 54;
 
   static const double miniHeight = PlayerTokens.dockBarHeight;
 
@@ -73,6 +75,7 @@ class FloatingDock extends StatefulWidget {
     required this.selectedIndex,
     required this.onSelected,
     required this.items,
+    required this.onSearch,
     required this.autoCollapse,
     this.displayCorners,
   });
@@ -170,6 +173,7 @@ class FloatingDockState extends State<FloatingDock>
           selectedIndex: widget.selectedIndex,
           onSelected: widget.onSelected,
           items: widget.items,
+          onSearch: widget.onSearch,
           displayCorners: widget.displayCorners,
           collapse: _c.value,
         ),
@@ -182,6 +186,7 @@ class _DockBody extends ConsumerWidget {
   final int selectedIndex;
   final ValueChanged<int> onSelected;
   final List<AppNavItem> items;
+  final VoidCallback onSearch;
   final double collapse;
   final BorderRadius? displayCorners;
 
@@ -189,16 +194,17 @@ class _DockBody extends ConsumerWidget {
     required this.selectedIndex,
     required this.onSelected,
     required this.items,
+    required this.onSearch,
     required this.collapse,
     required this.displayCorners,
   });
 
-  BorderRadius _screenPillCorners(double gutter, double bottomInset) {
+  BorderRadius _screenCorners(double gutter, double bottomInset) {
     final corners = displayCorners;
-    if (corners == null) return AppTokens.brPill;
+    if (corners == null) return AppTokens.brMd;
 
-    const maxRadius = FloatingDock.pillHeight / 2;
-    // Keep the arc centered on the display corner as the pill sits inside it.
+    const maxRadius = FloatingDock.navHeight / 2;
+    // Keep the arc centered on the display corner as the row sits inside it.
     Radius inset(Radius radius) => Radius.elliptical(
           (radius.x - gutter).clamp(0.0, maxRadius),
           (radius.y - bottomInset).clamp(0.0, maxRadius),
@@ -212,51 +218,45 @@ class _DockBody extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    const double pillHeight = FloatingDock.pillHeight;
+    const double navHeight = FloatingDock.navHeight;
     const double miniHeight = FloatingDock.miniHeight;
     final accent = AppTokens.accentOf(context, ref);
     final manager = ref.watch(audioPlayerManagerProvider);
     final double bottomInset = MediaQuery.paddingOf(context).bottom;
-    // Same side gutter as the page content, so the dock lines up with the
-    // list above it instead of running wider than everything else.
-    final double gutter = AppTokens.s5;
-    final double gap = AppTokens.s2;
-    final double pillBottom = bottomInset > 0 ? bottomInset : AppTokens.s4;
+    const double gutter = AppTokens.s3;
+    const double gap = AppTokens.s2;
+    final double navBottom = bottomInset > 0 ? bottomInset : AppTokens.s4;
     final (cornerStyle, customRadius) = ref.watch(
       settingsProvider.select(
         (settings) =>
             (settings.bottomNavCornerStyle, settings.bottomNavCornerRadius),
       ),
     );
-    final pillCorners = switch (cornerStyle) {
-      BottomNavCornerStyle.standard => AppTokens.brPill,
-      BottomNavCornerStyle.screen => _screenPillCorners(
+    // The preference shapes the outer corners of the whole row; its blocks keep
+    // their own.
+    final navCorners = switch (cornerStyle) {
+      BottomNavCornerStyle.standard => AppTokens.brMd,
+      BottomNavCornerStyle.screen => _screenCorners(
           gutter,
-          math.max(pillBottom, MediaQuery.viewPaddingOf(context).bottom),
+          math.max(navBottom, MediaQuery.viewPaddingOf(context).bottom),
         ),
       BottomNavCornerStyle.custom => BorderRadius.all(
           Radius.elliptical(
             customRadius.toDouble(),
-            math.min(customRadius.toDouble(), pillHeight / 2),
+            math.min(customRadius.toDouble(), navHeight / 2),
           ),
         ),
     };
     final Color canvas = Theme.of(context).colorScheme.surface;
-    final Color fill = Color.alphaBlend(
-      accent.withValues(alpha: 0.10),
-      Color.alphaBlend(
-        AppTokens.floatingFill,
-        Theme.of(context).colorScheme.surface,
-      ),
-    );
+    final Color fill = context.palette.panel;
 
     return ValueListenableBuilder<Song?>(
       valueListenable: manager.currentSongNotifier,
       builder: (context, song, _) {
         final bool hasSong = song != null;
         final double c = hasSong ? collapse : 0.0;
-        final double height = pillBottom +
-            pillHeight +
+        final double height = navBottom +
+            navHeight +
             (hasSong ? (gap + miniHeight) * (1 - c) : 0);
 
         return LayoutBuilder(
@@ -271,10 +271,10 @@ class _DockBody extends ConsumerWidget {
             final double cx = c;
             final double cy = c;
             final double cp = ((c - 0.15) / 0.85).clamp(0.0, 1.0);
-            final double pillWidth =
-                w - 2 * gutter - (hasSong ? (pillHeight + gap) * cp : 0);
+            final double navWidth =
+                w - 2 * gutter - (hasSong ? (navHeight + gap) * cp : 0);
 
-            // Mini player rect, lerped between the bar above the pill and the
+            // Mini player rect, lerped between the bar above the row and the
             // ball beside it.
             final Rect expanded = Rect.fromLTWH(
               gutter,
@@ -283,10 +283,10 @@ class _DockBody extends ConsumerWidget {
               miniHeight,
             );
             final Rect ball = Rect.fromLTWH(
-              w - gutter - pillHeight,
-              height - pillBottom - pillHeight,
-              pillHeight,
-              pillHeight,
+              w - gutter - navHeight,
+              height - navBottom - navHeight,
+              navHeight,
+              navHeight,
             );
             final Rect mini = Rect.fromLTRB(
               ui.lerpDouble(expanded.left, ball.left, cx)!,
@@ -299,7 +299,7 @@ class _DockBody extends ConsumerWidget {
             final double radius = math.min(
               mini.height / 2,
               ui.lerpDouble(
-                  AppTokens.rLg, mini.height / 2, cy.clamp(0.0, 1.0))!,
+                  AppTokens.rMd, mini.height / 2, cy.clamp(0.0, 1.0))!,
             );
 
             return SizedBox(
@@ -333,16 +333,18 @@ class _DockBody extends ConsumerWidget {
                   ),
                   Positioned(
                     left: gutter,
-                    bottom: pillBottom,
-                    width: pillWidth,
-                    height: pillHeight,
-                    child: _NavPill(
-                      items: items,
-                      selectedIndex: selectedIndex,
-                      onSelected: onSelected,
-                      accent: accent,
-                      fill: fill,
-                      borderRadius: pillCorners,
+                    bottom: navBottom,
+                    width: navWidth,
+                    height: navHeight,
+                    child: ClipRRect(
+                      borderRadius: navCorners,
+                      child: _NavRow(
+                        items: items,
+                        selectedIndex: selectedIndex,
+                        onSelected: onSelected,
+                        onSearch: onSearch,
+                        accent: accent,
+                      ),
                     ),
                   ),
                   if (hasSong)
@@ -396,161 +398,126 @@ class _DockBody extends ConsumerWidget {
   }
 }
 
-class _NavPill extends StatefulWidget {
+/// Search and the tabs, as one row of equal blocks. Search takes whatever width
+/// the tabs leave, and shrinks to its icon beside the collapsed player.
+class _NavRow extends StatelessWidget {
   final List<AppNavItem> items;
   final int selectedIndex;
   final ValueChanged<int> onSelected;
+  final VoidCallback onSearch;
   final Color accent;
-  final Color fill;
-  final BorderRadius borderRadius;
 
-  const _NavPill({
+  const _NavRow({
     required this.items,
     required this.selectedIndex,
     required this.onSelected,
+    required this.onSearch,
     required this.accent,
-    required this.fill,
-    required this.borderRadius,
   });
 
-  @override
-  State<_NavPill> createState() => _NavPillState();
-}
-
-class _NavPillState extends State<_NavPill>
-    with SingleTickerProviderStateMixin {
-  /// The selected slot, in segments. Animating the *position* rather than the
-  /// highlight's rect keeps it exact while the pill is being resized by the
-  /// mini player's morph.
-  late final AnimationController _slide = AnimationController.unbounded(
-    vsync: this,
-    value: widget.selectedIndex.toDouble(),
-  );
-
-  @override
-  void didUpdateWidget(covariant _NavPill oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (widget.selectedIndex != oldWidget.selectedIndex) {
-      _slide.animateTo(
-        widget.selectedIndex.toDouble(),
-        duration: AppTokens.dBase,
-        curve: AppTokens.cEmphasized,
-      );
-    }
-  }
-
-  @override
-  void dispose() {
-    _slide.dispose();
-    super.dispose();
-  }
+  static const double _tileWidth = 58;
+  static const double _gap = 6;
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: widget.fill,
-        borderRadius: widget.borderRadius,
-        boxShadow: AppTokens.shadowFloating,
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final double inset = AppTokens.s1 + 2;
-          final double segment =
-              (constraints.maxWidth - 2 * inset) / widget.items.length;
-          return AnimatedBuilder(
-            animation: _slide,
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: inset),
-              child: Row(
-                children: [
-                  for (var i = 0; i < widget.items.length; i++)
-                    Expanded(
-                      child: Semantics(
-                        button: true,
-                        selected: i == widget.selectedIndex,
-                        label: widget.items[i].label,
-                        child: Pressable(
-                          haptic: PressHaptic.selection,
-                          spring: AppTokens.springSnappy,
-                          onTap: () => widget.onSelected(i),
-                          child: _PillDestination(
-                            item: widget.items[i],
-                            selected: i == widget.selectedIndex,
-                            accent: widget.accent,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final double room =
+            constraints.maxWidth - FloatingDock.navHeight - _gap * items.length;
+        final double tile = math.max(
+          0,
+          math.min(_tileWidth, room / items.length),
+        );
+        return Row(
+          children: [
+            Expanded(
+              child: AppSearchLauncher(
+                height: FloatingDock.navHeight,
+                onTap: onSearch,
               ),
             ),
-            builder: (context, navRow) => Stack(
-              children: [
-                Positioned(
-                  left: inset + segment * _slide.value,
-                  top: inset,
-                  bottom: inset,
-                  width: segment,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: widget.accent
-                          .withValues(alpha: AppTokens.accentWashAlpha),
-                      borderRadius: AppTokens.brPill,
-                    ),
+            for (var i = 0; i < items.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(left: _gap),
+                child: SizedBox(
+                  width: tile,
+                  height: FloatingDock.navHeight,
+                  child: _NavTile(
+                    item: items[i],
+                    selected: i == selectedIndex,
+                    accent: accent,
+                    onTap: () => onSelected(i),
                   ),
                 ),
-                navRow!,
-              ],
-            ),
-          );
-        },
-      ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
 
-class _PillDestination extends StatelessWidget {
+class _NavTile extends StatelessWidget {
   final AppNavItem item;
   final bool selected;
   final Color accent;
+  final VoidCallback onTap;
 
-  const _PillDestination({
+  const _NavTile({
     required this.item,
     required this.selected,
     required this.accent,
+    required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final Color color = selected ? accent : AppTokens.fg(AppTokens.aTertiary);
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        AnimatedScale(
-          scale: selected ? 1.08 : 1.0,
-          duration: AppTokens.dBase,
-          curve: AppTokens.cEmphasized,
-          child: AppIcon(
-            selected ? item.selectedIcon : item.icon,
-            size: AppTokens.iconMd,
-            color: color,
-            strokeWidth:
-                selected ? AppTokens.iconStrokeEmphasis : AppTokens.iconStroke,
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: item.label,
+      excludeSemantics: true,
+      child: Pressable(
+        haptic: PressHaptic.selection,
+        onTap: onTap,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Color.alphaBlend(
+              AppTokens.surface(2),
+              Theme.of(context).scaffoldBackgroundColor,
+            ),
+            borderRadius: AppTokens.brMd,
+          ),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AppIcon(
+                selected ? item.selectedIcon : item.icon,
+                size: AppTokens.iconMd,
+                color: selected ? accent : AppTokens.fgPrimary,
+                strokeWidth: selected
+                    ? AppTokens.iconStrokeEmphasis
+                    : AppTokens.iconStroke,
+              ),
+              const SizedBox(height: 2),
+              MediaQuery.withClampedTextScaling(
+                maxScaleFactor: 1.15,
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.fade,
+                  style: AppTokens.meta(context).copyWith(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? accent : AppTokens.fgSecondary,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 2),
-        AnimatedDefaultTextStyle(
-          duration: AppTokens.dFast,
-          curve: AppTokens.cStandard,
-          style: AppTokens.meta(context).copyWith(
-            color: color,
-            fontSize: 11.5,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-          ),
-          child: Text(item.label, maxLines: 1, overflow: TextOverflow.fade),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -913,17 +880,14 @@ class _DockMiniBarState extends ConsumerState<_DockMiniBar>
                                   song.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: AppTokens.rowTitle(context).copyWith(
-                                      fontSize: 15,
-                                      fontWeight: FontWeight.w700),
+                                  style: AppTokens.rowTitle(context),
                                 ),
                                 const SizedBox(height: 1),
                                 Text(
                                   song.artist,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: AppTokens.rowSubtitle(context)
-                                      .copyWith(fontSize: 13),
+                                  style: AppTokens.rowSubtitle(context),
                                 ),
                               ],
                             ),
@@ -952,18 +916,14 @@ class _DockMiniBarState extends ConsumerState<_DockMiniBar>
                           child: PlayerMorphAnchor(
                             slot: PlayerMorphSlot.play,
                             surface: PlayerMorphSurface.bar,
-                            child: Container(
-                              width: 40,
-                              height: 40,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                color: accent,
-                                shape: BoxShape.circle,
-                              ),
-                              child: PlayPauseMorphIcon(
-                                playing: playing,
-                                size: 20,
-                                color: AppTokens.onAccent(accent),
+                            child: SizedBox.square(
+                              dimension: 44,
+                              child: Center(
+                                child: PlayPauseMorphIcon(
+                                  playing: playing,
+                                  size: 28,
+                                  color: AppTokens.fgPrimary,
+                                ),
                               ),
                             ),
                           ),
@@ -983,10 +943,10 @@ class _DockMiniBarState extends ConsumerState<_DockMiniBar>
                           surface: PlayerMorphSurface.bar,
                           child: Padding(
                             padding: EdgeInsets.all(AppTokens.s2),
-                            child: AppIcon(
-                              AppIcons.skipNext,
-                              size: 22,
-                              color: Colors.white,
+                            child: Icon(
+                              Icons.skip_next_rounded,
+                              size: 28,
+                              color: AppTokens.fgPrimary,
                             ),
                           ),
                         ),
@@ -995,18 +955,16 @@ class _DockMiniBarState extends ConsumerState<_DockMiniBar>
                   ],
                 ),
               ),
-              // Progress hairline aligned with the text column, inside the
-              // card rather than on its rounded edge. It stops at the same
-              // inset as that column, or on a narrow phone it runs underneath
-              // the transport buttons.
+              // Runs edge to edge; the block's own corners clip it.
               Positioned(
-                left: inset + art + AppTokens.s3,
-                right: transportInset,
-                bottom: AppTokens.s1 + 1,
-                height: desktop ? AppTokens.s2 : 2,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: desktop ? AppTokens.s2 : 2.5,
                 child: BarSeekTrack(
                   player: player,
                   accent: accent,
+                  thickness: 2.5,
                   trackColor: Colors.white.withValues(alpha: 0.10),
                   interactive: desktop,
                 ),

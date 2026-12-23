@@ -70,7 +70,7 @@ class AppSliverHeader extends ConsumerWidget {
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
       elevation: 0,
-      titleSpacing: AppTokens.s5,
+      titleSpacing: AppTokens.gutter,
       flexibleSpace: scrim,
       title: Text(
         title,

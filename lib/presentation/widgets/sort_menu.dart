@@ -5,6 +5,7 @@ import '../../models/song.dart';
 import '../../providers/settings_provider.dart';
 import '../components/app_icon.dart';
 import '../tokens/app_icons.dart';
+import '../tokens/app_tokens.dart';
 
 class SortMenu extends ConsumerWidget {
   /// Optional local override. When provided, the menu reads and writes this
@@ -14,7 +15,15 @@ class SortMenu extends ConsumerWidget {
   final SongSortOrder? sortOrder;
   final ValueChanged<SongSortOrder>? onSelected;
 
-  const SortMenu({super.key, this.sortOrder, this.onSelected});
+  /// Shows the order in use beside the icon.
+  final bool showLabel;
+
+  const SortMenu({
+    super.key,
+    this.sortOrder,
+    this.onSelected,
+    this.showLabel = false,
+  });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -22,7 +31,7 @@ class SortMenu extends ConsumerWidget {
         sortOrder ?? ref.watch(settingsProvider.select((s) => s.sortOrder));
 
     return PopupMenuButton<SongSortOrder>(
-      icon: const AppIcon(AppIcons.sort, size: 20),
+      icon: showLabel ? null : const AppIcon(AppIcons.sort, size: 20),
       padding: EdgeInsets.zero,
       constraints: const BoxConstraints(),
       tooltip: context.l10n.sortBy,
@@ -35,52 +44,54 @@ class SortMenu extends ConsumerWidget {
         }
       },
       itemBuilder: (context) => [
-        CheckedPopupMenuItem(
-          value: SongSortOrder.title,
-          checked: effectiveSort == SongSortOrder.title,
-          child: Text(context.l10n.sortTitleAZ),
-        ),
-        CheckedPopupMenuItem(
-          value: SongSortOrder.artist,
-          checked: effectiveSort == SongSortOrder.artist,
-          child: Text(context.l10n.metadataArtistLabel),
-        ),
-        CheckedPopupMenuItem(
-          value: SongSortOrder.album,
-          checked: effectiveSort == SongSortOrder.album,
-          child: Text(context.l10n.metadataAlbumLabel),
-        ),
-        CheckedPopupMenuItem(
-          value: SongSortOrder.dateAdded,
-          checked: effectiveSort == SongSortOrder.dateAdded,
-          child: Text(context.l10n.sortDateAdded),
-        ),
-        CheckedPopupMenuItem(
-          value: SongSortOrder.songDateOldNew,
-          checked: effectiveSort == SongSortOrder.songDateOldNew,
-          child: Text(context.l10n.sortSongDateOldNew),
-        ),
-        CheckedPopupMenuItem(
-          value: SongSortOrder.songDateNewOld,
-          checked: effectiveSort == SongSortOrder.songDateNewOld,
-          child: Text(context.l10n.sortSongDateNewOld),
-        ),
-        CheckedPopupMenuItem(
-          value: SongSortOrder.playCount,
-          checked: effectiveSort == SongSortOrder.playCount,
-          child: Text(context.l10n.sortMostPlayed),
-        ),
-        CheckedPopupMenuItem(
-          value: SongSortOrder.recentlyPlayed,
-          checked: effectiveSort == SongSortOrder.recentlyPlayed,
-          child: Text(context.l10n.sortRecentlyPlayed),
-        ),
-        CheckedPopupMenuItem(
-          value: SongSortOrder.recommended,
-          checked: effectiveSort == SongSortOrder.recommended,
-          child: Text(context.l10n.sortRecommended),
-        ),
+        for (final order in _orders)
+          CheckedPopupMenuItem(
+            value: order,
+            checked: order == effectiveSort,
+            child: Text(_label(context, order)),
+          ),
       ],
+      child: showLabel
+          ? Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppTokens.s2),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    _label(context, effectiveSort ?? SongSortOrder.title),
+                    style: AppTokens.rowTitle(context).copyWith(fontSize: 14.5),
+                  ),
+                  const SizedBox(width: AppTokens.s2),
+                  const AppIcon(AppIcons.sort, size: AppTokens.iconSm),
+                ],
+              ),
+            )
+          : null,
     );
   }
+
+  static const List<SongSortOrder> _orders = [
+    SongSortOrder.title,
+    SongSortOrder.artist,
+    SongSortOrder.album,
+    SongSortOrder.dateAdded,
+    SongSortOrder.songDateOldNew,
+    SongSortOrder.songDateNewOld,
+    SongSortOrder.playCount,
+    SongSortOrder.recentlyPlayed,
+    SongSortOrder.recommended,
+  ];
+
+  static String _label(BuildContext context, SongSortOrder order) =>
+      switch (order) {
+        SongSortOrder.title => context.l10n.sortTitleAZ,
+        SongSortOrder.artist => context.l10n.metadataArtistLabel,
+        SongSortOrder.album => context.l10n.metadataAlbumLabel,
+        SongSortOrder.dateAdded => context.l10n.sortDateAdded,
+        SongSortOrder.songDateOldNew => context.l10n.sortSongDateOldNew,
+        SongSortOrder.songDateNewOld => context.l10n.sortSongDateNewOld,
+        SongSortOrder.playCount => context.l10n.sortMostPlayed,
+        SongSortOrder.recentlyPlayed => context.l10n.sortRecentlyPlayed,
+        SongSortOrder.recommended => context.l10n.sortRecommended,
+      };
 }

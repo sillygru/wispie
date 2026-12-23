@@ -344,12 +344,23 @@ final homeNavigationProvider =
 ///
 /// Each call mints a new [id] so re-tapping the same destination still notifies
 /// listeners (e.g. drawer → Artists while already on Artists).
+enum LibraryTab {
+  albums,
+  songs,
+  artists,
+  playlists,
+  folders;
+
+  /// The tabs a wide window shows, in order.
+  static const List<LibraryTab> wide = [folders, artists, albums];
+}
+
 class LibraryNavigationIntent {
-  final int subTabIndex;
+  final LibraryTab tab;
   final int id;
 
   const LibraryNavigationIntent({
-    required this.subTabIndex,
+    required this.tab,
     required this.id,
   });
 }
@@ -360,11 +371,9 @@ class LibraryNavigationNotifier extends Notifier<LibraryNavigationIntent?> {
   @override
   LibraryNavigationIntent? build() => null;
 
-  /// [subTabIndex]: 0 Folders, 1 Artists, 2 Albums.
-  void openSubTab(int subTabIndex) {
-    assert(subTabIndex >= 0 && subTabIndex <= 2);
+  void openTab(LibraryTab tab) {
     state = LibraryNavigationIntent(
-      subTabIndex: subTabIndex,
+      tab: tab,
       id: ++_nextId,
     );
   }

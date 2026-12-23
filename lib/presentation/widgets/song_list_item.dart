@@ -37,6 +37,12 @@ class SongListItem extends ConsumerWidget {
   /// The list this row sits in, for select all and range selection.
   final List<Song>? selectionScope;
 
+  /// For pages coloured by their own cover. Defaults to the app's accent.
+  final Color? accent;
+
+  /// Replaces the artist line, for lists where the artist is a given.
+  final String? subtitle;
+
   const SongListItem({
     super.key,
     required this.song,
@@ -46,6 +52,8 @@ class SongListItem extends ConsumerWidget {
     this.heroTagPrefix,
     this.playlistId,
     this.selectionScope,
+    this.accent,
+    this.subtitle,
   });
 
   @override
@@ -66,7 +74,7 @@ class SongListItem extends ConsumerWidget {
         ref.watch(selectionProvider.select((s) => s.isSelectionMode));
     final isSelected = ref
         .watch(selectionProvider.select((s) => s.contains(this.song.filename)));
-    final accent = AppTokens.accentOf(context, ref);
+    final accent = this.accent ?? AppTokens.accentOf(context, ref);
 
     final isSuggestLess = ref.watch(
       userDataProvider.select((data) => data.isSuggestLess(song.filename)),
@@ -88,7 +96,9 @@ class SongListItem extends ConsumerWidget {
         final effectiveIsPlaying = isPlaying ?? isCurrent;
 
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: AppTokens.s3),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.gutter - AppTokens.s3,
+          ),
           child: AppListRow(
             accent: accent,
             isActive: isSelected || effectiveIsPlaying,
@@ -119,10 +129,8 @@ class SongListItem extends ConsumerWidget {
               coverFit: coverFitFor(settings.coverSizingMode),
             ),
             tall: true,
-            subtitleWidget: _SongMeta(
-              song: song,
-              showDuration: settings.showSongDuration,
-            ),
+            subtitleWidget:
+                _SongMeta(song: song, lead: subtitle ?? song.artist),
             trailing: !showMenu && !isSelectionMode
                 ? null
                 : SelectionTrailing(
@@ -133,6 +141,7 @@ class SongListItem extends ConsumerWidget {
                         ? _Actions(
                             song: song,
                             isFavorite: isFavorite,
+                            showDuration: settings.showSongDuration,
                             accent: accent,
                             playlistId: playlistId,
                           )
@@ -145,13 +154,12 @@ class SongListItem extends ConsumerWidget {
   }
 }
 
-/// Artist on its own line, then a quieter year / duration line, so each
-/// fact gets room instead of competing on one row.
+/// Artist, and the year when the file carries one.
 class _SongMeta extends StatelessWidget {
   final Song song;
-  final bool showDuration;
+  final String lead;
 
-  const _SongMeta({required this.song, required this.showDuration});
+  const _SongMeta({required this.song, required this.lead});
 
   @override
   Widget build(BuildContext context) {
@@ -159,39 +167,24 @@ class _SongMeta extends StatelessWidget {
     final int? year = epoch == null || epoch <= 0
         ? null
         : DateTime.fromMillisecondsSinceEpoch((epoch * 1000).round()).year;
-    final Duration? d = song.duration;
-    final bool hasDuration = showDuration && d != null && d.inSeconds > 0;
-    final List<String> meta = [
-      if (year != null) '$year',
-      if (hasDuration) DurationFormatter.format(d),
-    ];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(song.artist, maxLines: 1, overflow: TextOverflow.ellipsis),
-        if (meta.isNotEmpty) ...[
-          const SizedBox(height: 2),
-          Text(
-            meta.join('  \u00b7  '),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTokens.meta(context).copyWith(
-              color: AppTokens.fgTertiary,
-              fontFeatures: const [FontFeature.tabularFigures()],
+    return Text.rich(
+      TextSpan(
+        text: lead,
+        children: [
+          if (year != null)
+            TextSpan(
+              text: '  \u00b7  $year',
+              style: const TextStyle(color: AppTokens.fgTertiary),
             ),
-          ),
+          if (song.isRemote && !song.isAvailable)
+            TextSpan(
+              text: '  \u00b7  ${context.l10n.onlineUnavailable}',
+              style: const TextStyle(color: AppTokens.danger),
+            ),
         ],
-        if (song.isRemote && !song.isAvailable) ...[
-          const SizedBox(height: 2),
-          Text(
-            context.l10n.onlineUnavailable,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTokens.meta(context).copyWith(color: AppTokens.danger),
-          ),
-        ],
-      ],
+      ),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
     );
   }
 }
@@ -277,12 +270,14 @@ class _Artwork extends StatelessWidget {
 class _Actions extends ConsumerWidget {
   final Song song;
   final bool isFavorite;
+  final bool showDuration;
   final Color accent;
   final String? playlistId;
 
   const _Actions({
     required this.song,
     required this.isFavorite,
+    required this.showDuration,
     required this.accent,
     required this.playlistId,
   });
@@ -292,32 +287,27 @@ class _Actions extends ConsumerWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (song.playCount > 0)
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: accent.withValues(alpha: AppTokens.accentWashAlpha),
-              borderRadius: AppTokens.brPill,
-            ),
+        if (isFavorite)
+          PopIcon(
+            isActive: true,
+            activeColor: accent,
+            inactiveColor: AppTokens.fgTertiary,
+            size: 18,
+            onTap: () => ref.read(userDataProvider.notifier).toggleFavorite(
+                  song.filename,
+                  remoteSong: song,
+                ),
+          ),
+        if (showDuration && (song.duration?.inSeconds ?? 0) > 0)
+          Padding(
+            padding: const EdgeInsets.only(left: AppTokens.s1),
             child: Text(
-              '${song.playCount}',
-              style: AppTokens.meta(context).copyWith(
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-                color: accent,
+              DurationFormatter.format(song.duration),
+              style: AppTokens.rowSubtitle(context).copyWith(
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
           ),
-        PopIcon(
-          isActive: isFavorite,
-          activeColor: accent,
-          inactiveColor: AppTokens.fgTertiary,
-          size: 20,
-          onTap: () => ref.read(userDataProvider.notifier).toggleFavorite(
-                song.filename,
-                remoteSong: song,
-              ),
-        ),
         Builder(
           builder: (btnContext) => IconButton(
             iconSize: 20,

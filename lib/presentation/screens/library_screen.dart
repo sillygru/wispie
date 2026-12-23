@@ -4,6 +4,7 @@ import '../../l10n/l10n.dart';
 import '../components/ambient_scaffold.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:path/path.dart' as p;
+import '../../models/playlist.dart';
 import '../../models/song.dart';
 import '../../models/shuffle_config.dart';
 import '../../providers/artist_album_art_provider.dart';
@@ -22,12 +23,13 @@ import '../components/app_feedback.dart';
 import '../components/app_list_row.dart';
 import '../components/app_media_card.dart';
 import '../components/app_screen_header.dart';
-import '../components/app_surface.dart';
 import '../components/scroll_chrome.dart';
+import '../components/app_search_field.dart';
 import '../components/app_segmented_tabs.dart';
 import '../components/app_sheet.dart';
 import '../routes/app_page_route.dart';
 import '../tokens/app_tokens.dart';
+import 'library_songs_tab.dart';
 import 'song_list_screen.dart';
 import 'merged_songs_screen.dart';
 import 'select_songs_screen.dart';
@@ -36,6 +38,7 @@ import '../tokens/app_icons.dart';
 import '../utils/wide_layout.dart';
 import '../components/wide_track_table.dart';
 import '../components/animated_removal.dart';
+import '../components/library_list_bar.dart';
 import '../motion/motion.dart';
 import '../../domain/models/play_source.dart';
 
@@ -105,13 +108,11 @@ class _StackChangeObserver extends NavigatorObserver {
 class LibraryScreen extends ConsumerStatefulWidget {
   final String? relativePath;
   final ScrollController? scrollController;
-  final int initialTabIndex;
 
   const LibraryScreen({
     super.key,
     this.relativePath,
     this.scrollController,
-    this.initialTabIndex = 0,
   });
 
   @override
@@ -153,7 +154,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     // The folder tab needs both the library and the folder it is rooted at, so
     // it stays on the loading state until both are known — never on an "empty"
     // one that reads as "you have no music".
-    Widget buildFolderTab() {
+    Widget buildFolderTab([LibraryTab? section]) {
       return songsAsyncValue.when(
         data: (allSongs) => rootPathAsync.when(
           data: (musicRoot) {
@@ -174,6 +175,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               shuffleConfig,
               lastPlayedTimestamps,
               playCounts,
+              section: section,
             );
           },
           loading: () => const AppLoading(),
@@ -212,19 +214,23 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     }
 
     final navIntent = ref.watch(libraryNavigationProvider);
-    final initialTabIndex =
-        (navIntent?.subTabIndex ?? widget.initialTabIndex).clamp(0, 2);
+    // Wide windows list playlists and folders side by side in one pane, so
+    // they need fewer tabs.
+    final tabs =
+        WideLayout.isWide(context) ? LibraryTab.wide : LibraryTab.values;
+    final initialTabIndex = navIntent == null ? 0 : tabs.indexOf(navIntent.tab);
 
     return DefaultTabController(
-      length: 3,
-      initialIndex: initialTabIndex,
+      length: tabs.length,
+      initialIndex: initialTabIndex < 0 ? 0 : initialTabIndex,
       child: Consumer(
         builder: (context, ref, _) {
           ref.listen(libraryNavigationProvider, (previous, next) {
             if (next == null) return;
             final controller = DefaultTabController.of(context);
-            if (controller.index != next.subTabIndex) {
-              controller.animateTo(next.subTabIndex);
+            final target = tabs.indexOf(next.tab);
+            if (target >= 0 && controller.index != target) {
+              controller.animateTo(target);
             }
           });
 
@@ -251,7 +257,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                         data: (songs) => Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const SortMenu(),
+                            if (wideHeader) const SortMenu(),
                             HeaderShuffleButton(
                               tooltip: context.l10n.actionShuffleAll,
                               onShufflePressed: () {
@@ -278,12 +284,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     ],
                     bottom: AppSegmentedTabs(
                       controller: DefaultTabController.of(context),
-                      labels: [
-                        context.l10n.libraryFoldersTab,
-                        context.l10n.searchFilterArtists,
-                        context.l10n.gradientDetailAlbums,
-                      ],
-                      accent: AppTokens.accentOf(context, ref),
+                      labels: [for (final tab in tabs) _tabLabel(context, tab)],
                     ),
                   ),
                 ];
@@ -291,9 +292,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               body: songsAsyncValue.when(
                 data: (allSongs) => TabBarView(
                   children: [
-                    buildFolderTab(),
-                    _buildArtistsView(context, allSongs),
-                    _buildAlbumsView(context, allSongs),
+                    for (final tab in tabs)
+                      switch (tab) {
+                        LibraryTab.albums => _buildAlbumsView(context),
+                        LibraryTab.songs => LibrarySongsTab(
+                            songs: allSongs,
+                            onScroll: handleScrollNotification,
+                          ),
+                        LibraryTab.artists => _buildArtistsView(context),
+                        LibraryTab.playlists ||
+                        LibraryTab.folders =>
+                          buildFolderTab(
+                            WideLayout.isWide(context) ? null : tab,
+                          ),
+                      },
                   ],
                 ),
                 loading: () => const AppLoading(),
@@ -311,6 +323,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     );
   }
 
+  String _tabLabel(BuildContext context, LibraryTab tab) => switch (tab) {
+        LibraryTab.albums => context.l10n.gradientDetailAlbums,
+        LibraryTab.songs => context.l10n.gradientDetailSongs,
+        LibraryTab.artists => context.l10n.searchFilterArtists,
+        LibraryTab.playlists => context.l10n.playlistsTitle,
+        LibraryTab.folders => context.l10n.libraryFoldersTab,
+      };
+
+  /// [section] limits the library root to its playlists or its folders. Null
+  /// shows both, as wide windows and sub-folders do.
   Widget _buildFolderView(
     BuildContext context,
     String musicRoot,
@@ -320,8 +342,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     SongSortOrder sortOrder,
     ShuffleConfig shuffleConfig,
     Map<String, double> lastPlayedTimestamps,
-    Map<String, int> playCounts,
-  ) {
+    Map<String, int> playCounts, {
+    LibraryTab? section,
+  }) {
     final currentFullPath = widget.relativePath == null
         ? musicRoot
         : p.join(musicRoot, widget.relativePath);
@@ -379,6 +402,8 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final sortedSubFolders = content.subFolders;
     final immediateSongs = content.immediateSongs;
     final isRoot = widget.relativePath == null;
+    final showsPlaylists = isRoot && section != LibraryTab.folders;
+    final showsFolders = section != LibraryTab.playlists;
     final wideFolders = WideLayout.isWide(context);
 
     // Desktop-only inline filter. Narrow windows never show the field, so
@@ -386,18 +411,20 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final query = _filter.trim().toLowerCase();
     bool matches(String text) =>
         query.isEmpty || text.toLowerCase().contains(query);
-    final visiblePlaylists = query.isEmpty
-        ? playlists
+    final visiblePlaylists = !showsPlaylists
+        ? const <Playlist>[]
         : playlists.where((pl) => matches(pl.name)).toList();
-    final visibleSubFolders = query.isEmpty
-        ? sortedSubFolders
+    final visibleSubFolders = !showsFolders
+        ? const <String>[]
         : sortedSubFolders.where(matches).toList();
-    final visibleSongs = query.isEmpty
-        ? immediateSongs
-        : immediateSongs
-            .where((s) =>
-                matches(s.title) || matches(s.artist) || matches(s.album))
-            .toList();
+    final visibleSongs = !showsFolders
+        ? const <Song>[]
+        : query.isEmpty
+            ? immediateSongs
+            : immediateSongs
+                .where((s) =>
+                    matches(s.title) || matches(s.artist) || matches(s.album))
+                .toList();
     final inlineCollections = isRoot && wideFolders;
     List<Song> songsOfPlaylist(String id) {
       final playlist = playlists.where((pl) => pl.id == id).firstOrNull;
@@ -425,14 +452,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
             .toList();
     void selectCollection(String? key) => setState(() => _collection = key);
     final showFavorites =
-        isRoot && (query.isEmpty || 'favorites'.contains(query));
+        showsPlaylists && (query.isEmpty || 'favorites'.contains(query));
     // Kept while it is the open collection even if the last track was just
     // removed, so the folder does not vanish from under the selection.
-    final showOnline = isRoot &&
+    final showOnline = showsPlaylists &&
         (onlineSongs.isNotEmpty || _collection == _onlineKey) &&
         (query.isEmpty || 'youtube'.contains(query));
     final showMerged =
-        isRoot && (query.isEmpty || 'merged songs'.contains(query));
+        showsPlaylists && (query.isEmpty || 'merged songs'.contains(query));
 
     Widget folderIndexBuilder(BuildContext context, int index) {
       int cursor = index;
@@ -444,10 +471,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
           return _desktopRow(
             child: AppListRow(
-              leading: const AppRowIcon(
-                icon: AppIcons.favorite,
-                color: AppTokens.danger,
-              ),
+              leading: const AppRowTile(icon: AppIcons.favorite),
               title: context.l10n.libraryFavorites,
               subtitleWidget: CollectionDurationDisplay(
                 songs: favSongs,
@@ -478,10 +502,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         if (cursor == 0) {
           return _desktopRow(
             child: AppListRow(
-              leading: AppRowIcon(
-                icon: AppIcons.collectionsBookmark,
-                color: AppTokens.accentOf(context, ref),
-              ),
+              leading: const AppRowTile(icon: AppIcons.collectionsBookmark),
               title: context.l10n.onlineTab,
               subtitleWidget: CollectionDurationDisplay(
                 songs: onlineSongs,
@@ -514,10 +535,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
           return _desktopRow(
             child: AppListRow(
-              leading: AppRowIcon(
-                icon: AppIcons.merge,
-                color: AppTokens.accentOf(context, ref),
-              ),
+              leading: const AppRowTile(icon: AppIcons.merge),
               title: context.l10n.mergedTitle,
               subtitle: context.l10n.libraryMergedGroupsCount(mergedCount),
               trailing: IconButton(
@@ -596,7 +614,12 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               onSecondaryTap: showPlaylistOptions,
               child: AppListRow(
                 leading: AppRowArt(
-                  child: CollectionCover(songs: playlistSongs),
+                  size: AppTokens.artSizeCollection,
+                  child: CollectionCover(
+                    songs: playlistSongs,
+                    size: AppTokens.artSizeCollection,
+                    collage: true,
+                  ),
                 ),
                 title: playlist.name,
                 subtitleWidget: CollectionDurationDisplay(
@@ -646,7 +669,14 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         return _desktopRow(
           onSecondaryTap: showFolderOptions,
           child: AppListRow(
-            leading: AppRowArt(child: CollectionCover(songs: folderSongs)),
+            leading: AppRowArt(
+              size: AppTokens.artSizeCollection,
+              child: CollectionCover(
+                songs: folderSongs,
+                size: AppTokens.artSizeCollection,
+                collage: true,
+              ),
+            ),
             title: folderName,
             subtitleWidget: CollectionDurationDisplay(
               songs: folderSongs,
@@ -954,66 +984,28 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     }
   }
 
-  /// Desktop-only inline filter pill. Same vocabulary as the settings
-  /// search field, so it reads as one app on wide windows.
-  Widget _filterBar(String hint) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppTokens.s4,
-        AppTokens.s2,
-        AppTokens.s4,
-        AppTokens.s2,
-      ),
-      child: AppSurface(
-        depth: AppDepth.well,
-        borderRadius: AppTokens.brPill,
-        padding: const EdgeInsets.symmetric(horizontal: AppTokens.s4),
-        child: Row(
-          children: [
-            const AppIcon(
-              AppIcons.search,
-              size: AppTokens.iconSm,
-              color: AppTokens.fgTertiary,
-            ),
-            const SizedBox(width: AppTokens.s3),
-            Expanded(
-              child: TextField(
-                controller: _filterController,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  isDense: true,
-                  border: InputBorder.none,
-                  hintText: hint,
-                  hintStyle: AppTokens.rowSubtitle(context),
-                ),
-                style: AppTokens.rowTitle(context),
-                onChanged: (value) => setState(() => _filter = value),
-              ),
-            ),
-            if (_filter.isNotEmpty)
-              IconButton(
-                icon: const AppIcon(AppIcons.close, size: AppTokens.iconSm),
-                tooltip: context.l10n.actionClear,
-                onPressed: () {
-                  _filterController.clear();
-                  setState(() => _filter = '');
-                },
-              ),
-          ],
+  /// Filters the open list by name, on wide windows only.
+  Widget _filterField(String hint) => AppSearchField(
+        controller: _filterController,
+        hint: hint,
+        onChanged: (value) => setState(() => _filter = value),
+      );
+
+  Widget _filterBar(String hint) => Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.s4,
+          vertical: AppTokens.s2,
         ),
-      ),
-    );
-  }
+        child: _filterField(hint),
+      );
 
   /// Wide toolbar: left-aligned filter plus track count, so the browse
   /// panes read as one desktop layout instead of a stretched phone list.
   Widget _wideToolbar(String hint, {String? trailing}) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppTokens.s4,
-        AppTokens.s2,
-        AppTokens.s4,
-        AppTokens.s2,
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppTokens.s4,
+        vertical: AppTokens.s2,
       ),
       child: Row(
         children: [
@@ -1022,56 +1014,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               alignment: Alignment.centerLeft,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 480),
-                child: AppSurface(
-                  depth: AppDepth.well,
-                  borderRadius: AppTokens.brPill,
-                  padding: const EdgeInsets.symmetric(horizontal: AppTokens.s4),
-                  child: Row(
-                    children: [
-                      const AppIcon(
-                        AppIcons.search,
-                        size: AppTokens.iconSm,
-                        color: AppTokens.fgTertiary,
-                      ),
-                      const SizedBox(width: AppTokens.s3),
-                      Expanded(
-                        child: TextField(
-                          controller: _filterController,
-                          textInputAction: TextInputAction.search,
-                          decoration: InputDecoration(
-                            isDense: true,
-                            border: InputBorder.none,
-                            hintText: hint,
-                            hintStyle: AppTokens.rowSubtitle(context),
-                          ),
-                          style: AppTokens.rowTitle(context),
-                          onChanged: (value) => setState(() => _filter = value),
-                        ),
-                      ),
-                      if (_filter.isNotEmpty)
-                        IconButton(
-                          icon: const AppIcon(AppIcons.close,
-                              size: AppTokens.iconSm),
-                          tooltip: context.l10n.actionClear,
-                          onPressed: () {
-                            _filterController.clear();
-                            setState(() => _filter = '');
-                          },
-                        ),
-                    ],
-                  ),
-                ),
+                child: _filterField(hint),
               ),
             ),
           ),
           if (trailing != null) ...[
             const SizedBox(width: AppTokens.s3),
-            Text(
-              trailing,
-              style: AppTokens.meta(context).copyWith(
-                color: AppTokens.fgTertiary,
-              ),
-            ),
+            Text(trailing, style: AppTokens.meta(context)),
           ],
         ],
       ),
@@ -1132,9 +1081,18 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
   }
 
   /// Desktop pointer affordances: hover wash, click cursor and right-click
-  /// where a menu exists. Narrow windows get the row untouched.
+  /// where a menu exists. Narrow windows only get the page margin.
   Widget _desktopRow({required Widget child, VoidCallback? onSecondaryTap}) {
-    if (!WideLayout.isWide(context)) return child;
+    if (!WideLayout.isWide(context)) {
+      return child is SongListItem
+          ? child
+          : Padding(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppTokens.gutter - AppTokens.s3,
+              ),
+              child: child,
+            );
+    }
     final hovered = _HoverWash(child: child);
     final secondary = onSecondaryTap;
     if (secondary == null) {
@@ -1153,7 +1111,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     );
   }
 
-  Widget _buildArtistsView(BuildContext context, List<Song> allSongs) {
+  Widget _buildArtistsView(BuildContext context) {
     final artists = ref.watch(artistListProvider);
     final artistMap = ref.watch(artistMapProvider);
 
@@ -1161,20 +1119,21 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       keys: artists,
       songsFor: (artist) => artistMap[artist] ?? const [],
       subtitleFor: collectionSummary,
+      countLabel: context.l10n.libraryArtistCount,
       emptyTitle: context.l10n.libraryNoArtistsTitle,
       isArtist: true,
     );
   }
 
-  Widget _buildAlbumsView(BuildContext context, List<Song> allSongs) {
+  Widget _buildAlbumsView(BuildContext context) {
     final albums = ref.watch(albumListProvider);
     final albumMap = ref.watch(albumMapProvider);
 
     return _buildCollectionGrid(
       keys: albums,
       songsFor: (album) => albumMap[album] ?? const [],
-      subtitleFor: (songs) =>
-          '${context.l10n.artistLabel(songs.first.artist)} · ${collectionSummary(songs)}',
+      subtitleFor: (songs) => context.l10n.artistLabel(songs.first.artist),
+      countLabel: context.l10n.libraryAlbumCount,
       emptyTitle: context.l10n.libraryNoAlbumsTitle,
       isAlbum: true,
     );
@@ -1185,6 +1144,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     required List<String> keys,
     required List<Song> Function(String) songsFor,
     required String Function(List<Song>) subtitleFor,
+    required String Function(int) countLabel,
     required String emptyTitle,
     bool isArtist = false,
     bool isAlbum = false,
@@ -1229,16 +1189,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
     Widget grid = GridView.builder(
       padding: const EdgeInsets.fromLTRB(
-        AppTokens.s4,
-        AppTokens.s4,
-        AppTokens.s4,
+        AppTokens.gutter,
+        AppTokens.s2,
+        AppTokens.gutter,
         AppTokens.scrollBottomInset,
       ),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: columns,
         childAspectRatio: 0.78,
-        crossAxisSpacing: AppTokens.s4,
-        mainAxisSpacing: AppTokens.s4,
+        crossAxisSpacing: AppTokens.s3,
+        mainAxisSpacing: AppTokens.s3,
       ),
       itemCount: entries.length,
       itemBuilder: (context, index) {
@@ -1272,6 +1232,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
         return AppMediaCard(
           expand: true,
+          subtitleMaxLines: 1,
           title: titleFor(entry.key),
           subtitle: subtitleFor(entry.songs),
           artwork: artworkWidget,
@@ -1302,9 +1263,16 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         ],
       );
     }
-    return NotificationListener<ScrollNotification>(
-      onNotification: handleScrollNotification,
-      child: grid,
+    return Column(
+      children: [
+        LibraryListBar(label: countLabel(entries.length)),
+        Expanded(
+          child: NotificationListener<ScrollNotification>(
+            onNotification: handleScrollNotification,
+            child: grid,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -28,16 +28,6 @@ class CoverGradientPalette {
         .toColor();
   }
 
-  /// Top-to-bottom wash for detail pages: tinted at the top, near-black
-  /// at the bottom, with no hard break. Callers paint song rows directly
-  /// on it.
-  static List<Color> detailGradient(Color accent, {bool isNeutral = false}) {
-    final dark = clampedBackground(accent, isNeutral: isNeutral);
-    final top = Color.alphaBlend(dark.withValues(alpha: 0.92), Colors.black);
-    final mid = Color.alphaBlend(dark.withValues(alpha: 0.55), Colors.black);
-    return <Color>[top, mid, Colors.black];
-  }
-
   /// Scrim behind floating header/tabs over artwork.
   static List<Color> topScrim() {
     return <Color>[

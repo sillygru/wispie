@@ -128,13 +128,12 @@ class ContentGutter extends StatelessWidget {
 /// Content side padding by window width.
 ///
 /// Separate from [WideLayout]'s breakpoints: this keys on how much room text
-/// needs (380/600), not on the phone-vs-desktop chrome seam (480/800).
+/// needs (600), not on the phone-vs-desktop chrome seam (480/800).
 class WideLayoutGutter {
   static double of(BuildContext context) {
     final double width = MediaQuery.sizeOf(context).width;
-    // Narrow phones get tighter gutters; desktop keeps breathing room.
-    if (width < 380) return PlayerTokens.s3;
-    if (width < 600) return PlayerTokens.s5;
+    // Phones share the app's side margin; desktop keeps breathing room.
+    if (width < 600) return PlayerTokens.gutter;
     return PlayerTokens.s6;
   }
 }

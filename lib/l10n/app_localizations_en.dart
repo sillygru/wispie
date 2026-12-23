@@ -1,6 +1,5 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
-
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -257,8 +256,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get desktopLyricsTimingError => 'Could not save lyric timing.';
 
   @override
-  String get desktopLyricsTimingHint =>
-      'Click the line being sung to line it up, or nudge it here. Plus shows the words later.';
+  String get desktopLyricsTimingHint => 'Click the line being sung';
 
   @override
   String get desktopLyricsTimingClose => 'Finish timing';
@@ -973,6 +971,75 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get desktopMissingTrack => 'Not in this library';
+
+  @override
+  String get desktopLyricsTimingSooner => 'Lyrics show sooner';
+
+  @override
+  String get desktopLyricsTimingLater => 'Lyrics show later';
+
+  @override
+  String get desktopLyricsTimingShowSooner => 'Show lyrics sooner';
+
+  @override
+  String get desktopLyricsTimingShowLater => 'Show lyrics later';
+
+  @override
+  String get desktopEditMetadata => 'Edit metadata';
+
+  @override
+  String get desktopMetadataFilename => 'Filename';
+
+  @override
+  String get desktopMetadataSave => 'Save';
+
+  @override
+  String get desktopMetadataSaving => 'Saving…';
+
+  @override
+  String get desktopMetadataFindOnline => 'Find online';
+
+  @override
+  String get desktopMetadataSearching => 'Searching for matches…';
+
+  @override
+  String get desktopMetadataSearchError => 'Could not search for matches.';
+
+  @override
+  String get desktopMetadataReadError => 'Could not read this file\'s tags.';
+
+  @override
+  String get desktopMetadataSaveError => 'Could not save the changes.';
+
+  @override
+  String get desktopMetadataBusy =>
+      'The library is busy. Try again in a moment.';
+
+  @override
+  String get desktopMetadataFilenameInvalid =>
+      'Enter a filename without slashes or a leading dot.';
+
+  @override
+  String get desktopMetadataFilenameTaken =>
+      'Another track in your library uses this filename.';
+
+  @override
+  String get desktopMetadataCoverOnly => 'Use only this cover';
+
+  @override
+  String get desktopMetadataCoverChange => 'Choose cover';
+
+  @override
+  String get desktopMetadataCoverTrim => 'Trim borders and crop to a square';
+
+  @override
+  String get desktopMetadataCoverExport => 'Export cover';
+
+  @override
+  String get desktopMetadataCoverRemove => 'Remove cover';
+
+  @override
+  String get desktopMetadataCoverError => 'Could not use this cover.';
 
   @override
   String get desktopSongInfo => 'Song info';
@@ -5035,10 +5102,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String lyricsDurationDifference(
-    String duration,
-    String trackDuration,
-    String difference,
-  ) {
+      String duration, String trackDuration, String difference) {
     return '$duration · track $trackDuration ($difference)';
   }
 
@@ -6741,7 +6805,8 @@ class AppLocalizationsEn extends AppLocalizations {
       locale: localeName,
       other:
           '$count replacement files already exist where they would be copied. Replace them or skip them?',
-      one: 'One replacement file already exists where it would be copied. Replace it or skip it?',
+      one:
+          'One replacement file already exists where it would be copied. Replace it or skip it?',
     );
     return '$_temp0';
   }
@@ -6990,4 +7055,76 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get recommendationMixKeepGoingDescription =>
       'More like what you played last.';
+
+  @override
+  String get homeThisWeek => 'This week';
+
+  @override
+  String get homeEarlier => 'Earlier';
+
+  @override
+  String get homeShuffleAlbums => 'Shuffle these albums';
+
+  @override
+  String get libraryAlphabetRail => 'Jump to letter';
+
+  @override
+  String libraryAlbumCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count albums',
+      one: '1 album',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String libraryArtistCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count artists',
+      one: '1 artist',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get playerNextLabel => 'Next';
+
+  @override
+  String get playerOpenQueue => 'Open queue';
+
+  @override
+  String get playerOpenLyrics => 'Open lyrics';
+
+  @override
+  String get playerBackToPlayer => 'Back to player';
+
+  @override
+  String get playerRepeat => 'Repeat';
+
+  @override
+  String get queueSaveAsPlaylist => 'Save as playlist';
+
+  @override
+  String get profileThisMonth => 'Last 30 days';
+
+  @override
+  String get profileTopSongs => 'Most played';
+
+  @override
+  String get songMenuPlaylistTile => 'Playlist';
+
+  @override
+  String songMenuPlaylistTileCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count playlists',
+      one: '1 playlist',
+    );
+    return 'In $_temp0';
+  }
 }
