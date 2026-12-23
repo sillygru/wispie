@@ -16,6 +16,7 @@ import '../../services/passive_art_fetcher_service.dart';
 import '../../services/track_positions.dart';
 import '../../l10n/l10n.dart';
 import '../../theme/app_theme.dart';
+import '../motion/motion.dart';
 import '../components/app_chip.dart';
 import '../components/app_dialog.dart';
 import '../components/app_feedback.dart';
@@ -95,7 +96,8 @@ enum _ArtistTab { albums, mostPlayed, allSongs }
 
 typedef _ArtistAlbum = ({String name, List<Song> songs, int? year});
 
-class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
+class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
+    with SingleTickerProviderStateMixin {
   // The header art path is checked once per path rather than on every build:
   // existsSync blocks the UI thread, and this screen rebuilds often.
   String? _artCheckedPath;
@@ -152,6 +154,12 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
   // notifier only. Nothing may call setState from the scroll listener:
   // that rebuilt the screen (and re-sorted the song list) on every tick.
   final ValueNotifier<double> _scrollOffset = ValueNotifier<double>(0);
+  final ValueNotifier<double> _swipeOffCentre = ValueNotifier<double>(0);
+
+  /// The artist header, large at 0 and compact at 1.
+  late final AnimationController _compact;
+  late final CurvedAnimation _compactCurve;
+  bool _isCompact = false;
   Color? _detailAccent;
   bool _detailNeutral = false;
   String _paletteKey = '';
@@ -161,6 +169,15 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
   @override
   void initState() {
     super.initState();
+    _compact = AnimationController(
+      vsync: this,
+      duration: MotionTokens.standard,
+    );
+    _compactCurve = CurvedAnimation(
+      parent: _compact,
+      curve: MotionTokens.standardCurve,
+      reverseCurve: MotionTokens.standardCurve.flipped,
+    );
     _scroll.addListener(_onScroll);
     _browsePalette = ref.read(browsePaletteProvider.notifier);
     _refreshArtistHeuristic();
@@ -178,6 +195,9 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
     _scroll.removeListener(_onScroll);
     _scroll.dispose();
     _scrollOffset.dispose();
+    _swipeOffCentre.dispose();
+    _compactCurve.dispose();
+    _compact.dispose();
     _barTitle.dispose();
     super.dispose();
   }
@@ -185,6 +205,27 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
   void _onScroll() {
     if (!mounted || !_scroll.hasClients) return;
     _scrollOffset.value = _scroll.offset;
+  }
+
+  /// Like the dock, the header changes over by itself once the page has moved
+  /// a certain way, never by following the finger.
+  bool _onArtistMetrics(ScrollMetrics metrics) {
+    if (metrics.axis != Axis.vertical) return false;
+    final double at = metrics.pixels;
+    final bool compact = _isCompact
+        ? at > ArtistMorphHeader.expandAt
+        // The page must stay scrollable once the header is shorter.
+        : at > ArtistMorphHeader.collapseAt &&
+            metrics.maxScrollExtent >
+                ArtistMorphHeader.saved + ArtistMorphHeader.collapseAt * 2;
+    if (compact == _isCompact) return false;
+    _isCompact = compact;
+    if (MotionPolicy.read(context).reduceMotion) {
+      _compact.value = compact ? 1 : 0;
+    } else {
+      compact ? _compact.forward() : _compact.reverse();
+    }
+    return false;
   }
 
   @override
@@ -896,14 +937,20 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
           right: 0,
           child: DetailGlow(url: art.url, scroll: _scrollOffset),
         ),
-        CustomScrollView(
-          controller: _scroll,
-          slivers: [
-            ...slivers,
-            const SliverPadding(
-              padding: EdgeInsets.only(bottom: _dockClearance),
+        NotificationListener<ScrollMetricsNotification>(
+          onNotification: (n) => isArtist && _onArtistMetrics(n.metrics),
+          child: NotificationListener<ScrollUpdateNotification>(
+            onNotification: (n) => isArtist && _onArtistMetrics(n.metrics),
+            child: CustomScrollView(
+              controller: _scroll,
+              slivers: [
+                ...slivers,
+                const SliverPadding(
+                  padding: EdgeInsets.only(bottom: _dockClearance),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
         Positioned(
           top: 0,
@@ -915,6 +962,7 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
             revealAt: isArtist
                 ? ArtistMorphHeader.nameGone
                 : DetailMetrics.cover + AppTokens.s6,
+            gate: isArtist ? _compactCurve : null,
             onOptions: () => _showOptions(
               songs: songs,
               sortOrder: sortOrder,
@@ -991,6 +1039,7 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
                       : _albumArt(album.name, artistName, album.songs),
               ],
               initialIndex: index,
+              offCentre: _swipeOffCentre,
               // The name follows the finger; the songs wait for the cover to
               // land, so the swipe itself stays light.
               onNearest: (i) => _barTitle.value = albums[i].name,
@@ -1003,25 +1052,28 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
                 });
               },
             ),
-            ValueListenableBuilder<String>(
-              valueListenable: _barTitle,
-              builder: (context, title, _) {
-                final int? year = albums
-                    .where((album) => album.name == title)
-                    .firstOrNull
-                    ?.year;
-                return DetailTitle(
-                  title: context.l10n.albumLabel(title),
-                  artist: artistName,
-                  onArtistTap: (name) => songActionGoToArtistByName(
-                    context,
-                    ref,
-                    name,
-                    remote: widget.fromCatalogue,
-                  ),
-                  fact: year == null ? null : '$year',
-                );
-              },
+            SwipeFade(
+              offCentre: _swipeOffCentre,
+              child: ValueListenableBuilder<String>(
+                valueListenable: _barTitle,
+                builder: (context, title, _) {
+                  final int? year = albums
+                      .where((album) => album.name == title)
+                      .firstOrNull
+                      ?.year;
+                  return DetailTitle(
+                    title: context.l10n.albumLabel(title),
+                    artist: artistName,
+                    onArtistTap: (name) => songActionGoToArtistByName(
+                      context,
+                      ref,
+                      name,
+                      remote: widget.fromCatalogue,
+                    ),
+                    fact: year == null ? null : '$year',
+                  );
+                },
+              ),
             ),
             _actions(songs),
           ],
@@ -1084,6 +1136,7 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
                   songCount,
                 ),
           scroll: _scrollOffset,
+          compact: _compactCurve,
           photo: hasPhoto
               ? DetailCover(art: art, size: DetailMetrics.cover)
               : CoverFan(
