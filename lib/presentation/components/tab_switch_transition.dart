@@ -100,21 +100,25 @@ class _TabSwitchTransitionState extends State<TabSwitchTransition>
           // and feed would otherwise re-raster on every frame of that slide.
           child: FreezeWhileMoving(
             animation: _c,
-            child: TickerMode(
-              enabled: !hidden,
-              child: IgnorePointer(
-                ignoring: !widget.active,
-                child: Opacity(
-                  opacity: opacity,
-                  // Fixed travel rather than a fraction of the width, so wide
-                  // windows do not throw the page a long way.
-                  child: Transform.translate(
-                    offset: Offset((1 - v) * side * AppTokens.s6, 0),
-                    child: Transform.scale(
-                      scale: 0.98 + 0.02 * t,
-                      // Cached while it moves: the slide and fade then
-                      // composite a picture instead of re-painting the page.
-                      child: RepaintBoundary(child: child),
+            // A hidden tab's covers must not join another tab's hero flights.
+            child: HeroMode(
+              enabled: widget.active,
+              child: TickerMode(
+                enabled: !hidden,
+                child: IgnorePointer(
+                  ignoring: !widget.active,
+                  child: Opacity(
+                    opacity: opacity,
+                    // Fixed travel rather than a fraction of the width, so wide
+                    // windows do not throw the page a long way.
+                    child: Transform.translate(
+                      offset: Offset((1 - v) * side * AppTokens.s6, 0),
+                      child: Transform.scale(
+                        scale: 0.98 + 0.02 * t,
+                        // Cached while it moves: the slide and fade then
+                        // composite a picture instead of re-painting the page.
+                        child: RepaintBoundary(child: child),
+                      ),
                     ),
                   ),
                 ),

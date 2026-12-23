@@ -39,12 +39,16 @@ class NowPlayingLyricPeek extends ConsumerStatefulWidget {
   /// Drawn instead when the song has no synced lyrics.
   final Widget placeholder;
 
+  /// Replaces the accent style, where the line is a label among others.
+  final TextStyle? style;
+
   const NowPlayingLyricPeek({
     super.key,
     required this.song,
     required this.accent,
     required this.paneVisible,
     this.placeholder = const SizedBox.shrink(),
+    this.style,
   });
 
   @override
@@ -388,11 +392,12 @@ class _NowPlayingLyricPeekState extends ConsumerState<NowPlayingLyricPeek> {
                         child: _whileWatched(
                           _MarqueeText(
                             text: text,
-                            style: PlayerTokens.trackSubtitle(context).copyWith(
-                              color: widget.accent,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 16.5,
-                            ),
+                            style: widget.style ??
+                                PlayerTokens.trackSubtitle(context).copyWith(
+                                  color: widget.accent,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 16.5,
+                                ),
                           ),
                         ),
                       ),

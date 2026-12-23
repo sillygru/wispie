@@ -194,7 +194,7 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
                   onTap: () => _navigateTo(const PlayHistoryScreen()),
                 ),
                 _buildNavButton(
-                  icon: AppIcons.queuePlayNext,
+                  icon: AppIcons.library,
                   label: l10n.sessionHistoryTitle,
                   iconSize: iconSize,
                   fontSize: textFontSize,

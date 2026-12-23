@@ -94,7 +94,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
           selectedIcon: AppIcons.home,
           label: l10n.shellNavHome,
         ),
-        screen: HomeScreen(scrollController: _scrollControllers[0]),
+        screen: _homeScreen,
       ),
       _ShellTab(
         id: 'library',
@@ -104,7 +104,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
           selectedIcon: AppIcons.library,
           label: l10n.libraryTitle,
         ),
-        screen: LibraryTabNavigator(scrollController: _scrollControllers[1]),
+        screen: _libraryScreen,
       ),
       if (youtubeEnabled)
         _ShellTab(
@@ -115,7 +115,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
             selectedIcon: AppIcons.musicNote,
             label: l10n.onlineTab,
           ),
-          screen: OnlineScreen(scrollController: _scrollControllers[2]),
+          screen: _onlineScreen,
         ),
       _ShellTab(
         id: 'profile',
@@ -125,7 +125,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
           selectedIcon: AppIcons.person,
           label: l10n.profileTitle,
         ),
-        screen: ProfileScreen(scrollController: _scrollControllers[3]),
+        screen: _profileScreen,
       ),
     ];
   }
@@ -159,6 +159,22 @@ class _MainScreenState extends ConsumerState<MainScreen>
   List<_ShellTab> _visibleTabs = const [];
 
   late final List<ScrollController> _scrollControllers;
+
+  // One instance each, so a rebuild of the shell (a tab change, an open drawer)
+  // stops here instead of rebuilding every page.
+  late final Widget _homeScreen =
+      HomeScreen(scrollController: _scrollControllers[0]);
+  late final Widget _libraryScreen =
+      LibraryTabNavigator(scrollController: _scrollControllers[1]);
+  late final Widget _onlineScreen =
+      OnlineScreen(scrollController: _scrollControllers[2]);
+  late final Widget _profileScreen =
+      ProfileScreen(scrollController: _scrollControllers[3]);
+
+  /// Builds the library while Home sits idle, so the first switch to it only
+  /// has to animate.
+  Timer? _warmLibrary;
+  static const Duration _warmDelay = Duration(seconds: 2);
 
   Future<void> _closeDrawer() => _settleDrawer(open: false);
 
@@ -243,6 +259,9 @@ class _MainScreenState extends ConsumerState<MainScreen>
     // unbound and is given its first real width in didChangeDependencies.
     _drawerGeometry = DrawerGeometry(_drawerController, restWidth: 0);
     _scrollControllers = List.generate(4, (_) => ScrollController());
+    _warmLibrary = Timer(_warmDelay, () {
+      if (mounted) setState(() => _builtScreens.add('library'));
+    });
     PlayerPanel.openState.addListener(_applyGestureExclusion);
     WidgetsBinding.instance.addObserver(this);
     // Report app launch telemetry
@@ -303,6 +322,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
 
   @override
   void dispose() {
+    _warmLibrary?.cancel();
     PlayerPanel.openState.removeListener(_applyGestureExclusion);
     GestureExclusionService.setLeftEdge(null, _devicePixelRatio);
     _drawerGeometry.dispose();
@@ -457,20 +477,21 @@ class _MainScreenState extends ConsumerState<MainScreen>
                   final tab = entry.value;
                   if (!_builtScreens.contains(tab.id)) {
                     // Only build if this screen has been selected before
-                    return const SizedBox.shrink();
+                    return SizedBox.shrink(key: ValueKey(tab.id));
                   }
                   final screen = TabSwitchTransition(
                     active: index == _selectedIndex,
                     direction: _tabDirection,
                     child: tab.screen,
                   );
-                  return index == _selectedIndex
-                      ? screen
-                      : MediaQuery.removeViewInsets(
-                          context: context,
-                          removeBottom: true,
-                          child: screen,
-                        );
+                  // Always the same wrapper: a tab that gains or loses one is
+                  // thrown away and built again on every switch.
+                  return MediaQuery.removeViewInsets(
+                    key: ValueKey(tab.id),
+                    context: context,
+                    removeBottom: index != _selectedIndex,
+                    child: screen,
+                  );
                 }).toList(),
               ),
             ),

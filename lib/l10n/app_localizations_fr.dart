@@ -6241,9 +6241,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get playerNothingPlaying => 'Aucun morceau en cours de lecture';
 
   @override
-  String get playerPanePlayer => 'Lecteur';
-
-  @override
   String get playerPaneQueue => 'File d’attente';
 
   @override
@@ -7255,9 +7252,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get playerNextLabel => 'Next';
-
-  @override
   String get playerOpenQueue => 'Open queue';
 
   @override
@@ -7265,9 +7259,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get playerBackToPlayer => 'Back to player';
-
-  @override
-  String get playerRepeat => 'Repeat';
 
   @override
   String get queueSaveAsPlaylist => 'Save as playlist';
@@ -7291,4 +7282,8 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return 'In $_temp0';
   }
+
+  @override
+  String get bulkRangeHint =>
+      'Hold another song to select everything in between';
 }

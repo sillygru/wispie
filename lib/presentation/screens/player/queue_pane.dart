@@ -17,6 +17,7 @@ import '../../../providers/settings_provider.dart';
 import '../../../services/audio_player_manager.dart';
 import '../../../services/display_refresh_service.dart';
 import '../../components/animated_removal.dart';
+import '../../components/app_dialog.dart';
 import '../../components/app_feedback.dart';
 import '../../components/heading_tabs.dart';
 import '../../components/player_glass_surface.dart';
@@ -34,6 +35,7 @@ import '../../widgets/album_art_image.dart';
 import '../../widgets/duration_display.dart' show DurationFormatter;
 import '../../widgets/song_options_menu.dart';
 import '../../../domain/models/play_source.dart';
+import 'queue_actions.dart';
 
 /// Right pane: the live queue, plus past queue snapshots. Content only — the
 /// shell owns the backdrop, header, pill and transport dock. Do not add a
@@ -42,14 +44,15 @@ class QueuePane extends ConsumerStatefulWidget {
   final Color accent;
   final bool initialShowHistory;
 
-  /// Off where the page draws its own shuffle action.
-  final bool showShuffle;
+  /// Which list is open, where the page around the pane draws the tabs. Without
+  /// it the pane draws its own.
+  final ValueNotifier<bool>? history;
 
   const QueuePane({
     super.key,
     required this.accent,
     this.initialShowHistory = false,
-    this.showShuffle = true,
+    this.history,
   });
 
   @override
@@ -58,9 +61,10 @@ class QueuePane extends ConsumerStatefulWidget {
 
 class _QueuePaneState extends ConsumerState<QueuePane>
     with AutomaticKeepAliveClientMixin, SingleTickerProviderStateMixin {
-  late bool _showHistory;
+  late final ValueNotifier<bool> _history =
+      widget.history ?? ValueNotifier(widget.initialShowHistory);
 
-  /// 1 = chrome (segment pill + summary row) shown, 0 = collapsed. Driven by
+  /// 1 = chrome (own tabs + summary row) shown, 0 = collapsed. Driven by
   /// scroll direction rather than offset, so a small scroll back up brings it
   /// straight back instead of only at the very top of the list.
   late final AnimationController _chrome;
@@ -83,7 +87,7 @@ class _QueuePaneState extends ConsumerState<QueuePane>
   @override
   void initState() {
     super.initState();
-    _showHistory = widget.initialShowHistory;
+    _history.addListener(_onTabChanged);
     _chrome = AnimationController(
       vsync: this,
       duration: PlayerTokens.dFast,
@@ -115,12 +119,14 @@ class _QueuePaneState extends ConsumerState<QueuePane>
   void dispose() {
     _playedSource?.queuePlayedRevision.removeListener(_reloadPlayed);
     _cancelChromeSettle();
+    _history.removeListener(_onTabChanged);
+    if (widget.history == null) _history.dispose();
     _chrome.dispose();
     super.dispose();
   }
 
-  void _select(int index) {
-    setState(() => _showHistory = index == 1);
+  void _onTabChanged() {
+    setState(() {});
     _chrome.forward();
   }
 
@@ -189,31 +195,32 @@ class _QueuePaneState extends ConsumerState<QueuePane>
 
     return Column(
       children: [
-        _CollapsibleChrome(
-          animation: _chromeCurve,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(
-              PlayerTokens.gutter,
-              PlayerTokens.s1,
-              PlayerTokens.gutter,
-              0,
-            ),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: HeadingTabs(
-                labels: [l10n.queueTabUpNext, l10n.queueTabHistory],
-                selected: _showHistory ? 1 : 0,
-                onSelected: _select,
+        if (widget.history == null)
+          _CollapsibleChrome(
+            animation: _chromeCurve,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                PlayerTokens.gutter,
+                PlayerTokens.s1,
+                PlayerTokens.gutter,
+                0,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: HeadingTabs(
+                  labels: [l10n.queueTabUpNext, l10n.queueTabHistory],
+                  selected: _history.value ? 1 : 0,
+                  onSelected: (index) => _history.value = index == 1,
+                ),
               ),
             ),
           ),
-        ),
         Expanded(
           child: NotificationListener<UserScrollNotification>(
             onNotification: _onUserScroll,
             child: AnimatedSwitcher(
               duration: PlayerTokens.dFast,
-              child: _showHistory
+              child: _history.value
                   ? ProgressiveEdgeFade(
                       key: const ValueKey('history'),
                       child: _HistoryList(accent: widget.accent),
@@ -222,7 +229,6 @@ class _QueuePaneState extends ConsumerState<QueuePane>
                       key: const ValueKey('upnext'),
                       accent: widget.accent,
                       chrome: _chromeCurve,
-                      showShuffle: widget.showShuffle,
                     ),
             ),
           ),
@@ -260,13 +266,11 @@ class _UpNextList extends ConsumerStatefulWidget {
   /// The pane's collapse animation — the summary row rides it so it hides in
   /// step with the segment pill.
   final Animation<double> chrome;
-  final bool showShuffle;
 
   const _UpNextList({
     super.key,
     required this.accent,
     required this.chrome,
-    required this.showShuffle,
   });
 
   @override
@@ -631,29 +635,17 @@ class _UpNextListState extends ConsumerState<_UpNextList>
     _dismissUndo();
   }
 
-  void _confirmClear(AudioPlayerManager audioManager) {
+  Future<void> _confirmClear(AudioPlayerManager audioManager) async {
     final l10n = AppLocalizations.of(context);
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.queueClearDialogTitle),
-        content: Text(l10n.queueClearDialogMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(l10n.actionCancel),
-          ),
-          TextButton(
-            onPressed: () {
-              audioManager.clearUpcoming();
-              Navigator.pop(dialogContext);
-            },
-            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-            child: Text(l10n.queueClearAll),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirm(
+      context,
+      title: l10n.queueClearDialogTitle,
+      message: l10n.queueClearDialogMessage,
+      confirmLabel: l10n.queueClearAll,
+      isDanger: true,
     );
+    if (confirmed != true || !mounted) return;
+    unawaited(Future.sync(audioManager.clearUpcoming));
   }
 
   @override
@@ -1058,19 +1050,25 @@ class _UpNextListState extends ConsumerState<_UpNextList>
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          if (widget.showShuffle)
-            IconButton(
-              tooltip: AppLocalizations.of(context).queueShuffleUpcomingTooltip,
-              visualDensity: VisualDensity.compact,
-              icon: const Icon(Icons.shuffle_rounded, size: 20),
-              color: Colors.white.withValues(alpha: PlayerTokens.aSecondary),
-              onPressed: () {
-                MotionHaptics.selection();
-                // A one-off reshuffle of what is already queued — this does not
-                // touch the shuffle/ordered mode, which lives on the player pane.
-                audioManager.shuffleUpcoming();
-              },
-            ),
+          IconButton(
+            tooltip: AppLocalizations.of(context).queueShuffleUpcomingTooltip,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.shuffle_rounded, size: 20),
+            color: Colors.white.withValues(alpha: PlayerTokens.aSecondary),
+            onPressed: () {
+              MotionHaptics.selection();
+              // A one-off reshuffle of what is already queued — this does not
+              // touch the shuffle/ordered mode, which lives on the player pane.
+              audioManager.shuffleUpcoming();
+            },
+          ),
+          IconButton(
+            tooltip: AppLocalizations.of(context).queueSaveAsPlaylist,
+            visualDensity: VisualDensity.compact,
+            icon: const Icon(Icons.playlist_add_rounded, size: 22),
+            color: Colors.white.withValues(alpha: PlayerTokens.aSecondary),
+            onPressed: () => saveQueueAsPlaylist(context, ref),
+          ),
           IconButton(
             tooltip: AppLocalizations.of(context).queueClearUpcomingTooltip,
             visualDensity: VisualDensity.compact,
@@ -1354,29 +1352,17 @@ class _HistoryList extends ConsumerStatefulWidget {
 class _HistoryListState extends ConsumerState<_HistoryList> {
   String? _expandedId;
 
-  void _confirmClearAll() {
+  Future<void> _confirmClearAll() async {
     final l10n = AppLocalizations.of(context);
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(l10n.historyClearDialogTitle),
-        content: Text(l10n.historyClearDialogMessage),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: Text(l10n.actionCancel),
-          ),
-          TextButton(
-            onPressed: () {
-              ref.read(queueHistoryProvider.notifier).clearAll();
-              Navigator.pop(dialogContext);
-            },
-            style: TextButton.styleFrom(foregroundColor: Colors.redAccent),
-            child: Text(l10n.queueClearAll),
-          ),
-        ],
-      ),
+    final confirmed = await showAppConfirm(
+      context,
+      title: l10n.historyClearDialogTitle,
+      message: l10n.historyClearDialogMessage,
+      confirmLabel: l10n.queueClearAll,
+      isDanger: true,
     );
+    if (confirmed != true || !mounted) return;
+    unawaited(Future.sync(ref.read(queueHistoryProvider.notifier).clearAll));
   }
 
   Future<void> _restore(QueueSnapshot snapshot) async {

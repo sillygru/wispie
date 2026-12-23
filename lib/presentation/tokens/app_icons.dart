@@ -36,7 +36,7 @@ abstract final class AppIcons {
   static const AppIconData volumeDown = HugeIcons.strokeRoundedVolumeLow;
   static const AppIconData volumeOff = HugeIcons.strokeRoundedVolumeOff;
   static const AppIconData queue = HugeIcons.strokeRoundedQueue02;
-  static const AppIconData queuePlayNext = HugeIcons.strokeRoundedPlayListAdd;
+  static const AppIconData queuePlayNext = HugeIcons.strokeRoundedNext;
   static const AppIconData playlist = HugeIcons.strokeRoundedPlayList;
   static const AppIconData playlistAdd = HugeIcons.strokeRoundedPlayListAdd;
   static const AppIconData playlistRemove =
@@ -79,6 +79,7 @@ abstract final class AppIcons {
       HugeIcons.strokeRoundedCheckmarkCircle02;
   static const AppIconData circle = HugeIcons.strokeRoundedCircle;
   static const AppIconData add = HugeIcons.strokeRoundedAdd01;
+  static const AppIconData minus = HugeIcons.strokeRoundedMinusSign;
   static const AppIconData arrowBack = HugeIcons.strokeRoundedArrowLeft01;
   static const AppIconData arrowForward = HugeIcons.strokeRoundedArrowRight01;
   static const AppIconData chevronRight = HugeIcons.strokeRoundedArrowRight01;

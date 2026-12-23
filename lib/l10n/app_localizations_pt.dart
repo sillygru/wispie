@@ -6192,9 +6192,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get playerNothingPlaying => 'Nada tocando';
 
   @override
-  String get playerPanePlayer => 'Reprodutor';
-
-  @override
   String get playerPaneQueue => 'Fila';
 
   @override
@@ -7198,9 +7195,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get playerNextLabel => 'Next';
-
-  @override
   String get playerOpenQueue => 'Open queue';
 
   @override
@@ -7208,9 +7202,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get playerBackToPlayer => 'Back to player';
-
-  @override
-  String get playerRepeat => 'Repeat';
 
   @override
   String get queueSaveAsPlaylist => 'Save as playlist';
@@ -7234,6 +7225,10 @@ class AppLocalizationsPt extends AppLocalizations {
     );
     return 'In $_temp0';
   }
+
+  @override
+  String get bulkRangeHint =>
+      'Hold another song to select everything in between';
 }
 
 /// The translations for Portuguese, as used in Portugal (`pt_PT`).
@@ -12231,9 +12226,6 @@ class AppLocalizationsPtPt extends AppLocalizationsPt {
 
   @override
   String get playerNothingPlaying => 'Nada a tocar';
-
-  @override
-  String get playerPanePlayer => 'Reprodutor';
 
   @override
   String get playerPaneQueue => 'Fila';

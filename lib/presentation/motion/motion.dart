@@ -12,7 +12,6 @@ export 'motion_physics.dart';
 export 'motion_policy.dart';
 export 'motion_pop.dart';
 export 'motion_springs.dart';
-export 'motion_theme.dart';
 export 'motion_tokens.dart';
 export 'motion_visibility.dart';
 export 'progress_geometry.dart';

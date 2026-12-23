@@ -38,10 +38,15 @@ class BeatParticleField extends StatefulWidget {
   final PlayerMotionController controller;
   final Color accent;
 
+  /// Dims every mote. An Opacity around the field would cost an offscreen pass
+  /// on each of its frames.
+  final double opacity;
+
   const BeatParticleField({
     super.key,
     required this.controller,
     required this.accent,
+    this.opacity = 1,
   });
 
   @override
@@ -64,6 +69,7 @@ class _BeatParticleFieldState extends State<BeatParticleField> {
             controller: widget.controller,
             system: _system,
             accent: widget.accent,
+            opacity: widget.opacity,
           ),
           size: Size.infinite,
           isComplex: true,
@@ -866,6 +872,7 @@ class _ParticlePainter extends CustomPainter {
   final PlayerMotionController controller;
   final ParticleSystem system;
   final Color accent;
+  final double opacity;
 
   // No outer saveLayer — per-circle srcOver on tight bounds lets TBDR keep
   // work in tile memory. A full-screen saveLayer+plus would be 1.25MB
@@ -876,6 +883,7 @@ class _ParticlePainter extends CustomPainter {
     required this.controller,
     required this.system,
     required this.accent,
+    required this.opacity,
   }) : super(repaint: controller.decorativeRepaint);
 
   @override
@@ -931,12 +939,13 @@ class _ParticlePainter extends CustomPainter {
           (1 + flare * 0.5);
 
       final alpha = (spec.particleOpacity *
-              (0.3 + 0.7 * particle.depth) *
-              system.glowOf(particle) *
-              twinkle *
-              (1 + flare * 0.9) *
-              fade)
-          .clamp(0.0, 1.0);
+                  (0.3 + 0.7 * particle.depth) *
+                  system.glowOf(particle) *
+                  twinkle *
+                  (1 + flare * 0.9) *
+                  fade)
+              .clamp(0.0, 1.0) *
+          opacity;
       if (alpha < 0.01) continue;
 
       _corePaint.color = accent.withValues(alpha: alpha);
@@ -948,7 +957,7 @@ class _ParticlePainter extends CustomPainter {
   bool shouldRepaint(_ParticlePainter oldDelegate) {
     // Repaint is driven by the controller via `repaint:`; this only matters when
     // the widget itself is rebuilt, e.g. the accent changing between tracks.
-    return oldDelegate.accent != accent;
+    return oldDelegate.accent != accent || oldDelegate.opacity != opacity;
   }
 
   @override

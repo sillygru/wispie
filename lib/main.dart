@@ -77,8 +77,8 @@ Future<void> main() async {
     JustAudioMediaKit.ensureInitialized();
   }
 
-  PaintingBinding.instance.imageCache.maximumSize = 250;
-  PaintingBinding.instance.imageCache.maximumSizeBytes = 40 * 1024 * 1024;
+  PaintingBinding.instance.imageCache.maximumSize = 400;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 80 * 1024 * 1024;
 
   // Not awaited: nothing blocks on it, and a platform without the channel just
   // leaves it reporting "not saving power" forever.
@@ -504,8 +504,6 @@ class _WispieAppState extends ConsumerState<WispieApp>
     final authState = ref.watch(authProvider);
     final isSetupComplete = ref.watch(setupProvider);
     final themeState = ref.watch(themeProvider);
-    // Above MediaQuery, so the root theme tween reads the platform directly.
-    final platformPolicy = MotionPolicy.fromPlatform();
 
     return MaterialApp(
       title: 'wispie',
@@ -544,51 +542,19 @@ class _WispieAppState extends ConsumerState<WispieApp>
           child: Focus(autofocus: true, child: content),
         );
       },
+      // A new palette lands in one frame. Blending the theme rebuilt every
+      // widget on screen for each step of it; the backdrop blends on its own.
+      themeAnimationStyle: AnimationStyle.noAnimation,
       theme: AppTheme.getTheme(themeState),
       home: OrientationPolicy(
-        child: AnimatedTheme(
-          data: AppTheme.getTheme(themeState),
-          duration: platformPolicy.duration(MotionTokens.slow),
-          curve: MotionTokens.inOutCurve,
-          child: _AnimatedAppAccent(
-            accent: themeState.extractedColor,
-            isNeutral: themeState.isNeutralCover,
-            child: (!isSetupComplete || !authState.isAuthenticated)
-                ? const SetupScreen()
-                : MainScreen(displayCorners: _displayCorners),
-          ),
+        child: CollectionAccentScope(
+          accent: themeState.extractedColor ??
+              AppTheme.getTheme(themeState).colorScheme.primary,
+          isNeutral: themeState.isNeutralCover,
+          child: (!isSetupComplete || !authState.isAuthenticated)
+              ? const SetupScreen()
+              : MainScreen(displayCorners: _displayCorners),
         ),
-      ),
-    );
-  }
-}
-
-/// Eases the app-wide accent between palettes (track changes, entering or
-/// leaving an artist / album page) at the same pace as the [AnimatedTheme]
-/// around it, instead of snapping. The blend itself is linear: an eased colour
-/// transition spends most of its time in the muddy middle of the blend.
-class _AnimatedAppAccent extends StatelessWidget {
-  final Color? accent;
-  final bool isNeutral;
-  final Widget child;
-
-  const _AnimatedAppAccent({
-    required this.accent,
-    required this.isNeutral,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    // Always installs the scope: inserting it later would remount the app.
-    final target = accent ?? Theme.of(context).colorScheme.primary;
-    return MotionColorLerp(
-      color: target,
-      duration: MotionTokens.slow,
-      builder: (context, value) => CollectionAccentScope(
-        accent: value,
-        isNeutral: isNeutral,
-        child: child,
       ),
     );
   }

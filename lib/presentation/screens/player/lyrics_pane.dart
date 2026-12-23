@@ -1825,10 +1825,6 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
               onPressed: _findLyricsOnline,
               icon: const Icon(Icons.travel_explore_rounded, size: 18),
               label: Text(context.l10n.lyricsFindOnline),
-              style: FilledButton.styleFrom(
-                backgroundColor: widget.accent,
-                foregroundColor: PlayerTokens.onAccent(widget.accent),
-              ),
             ),
           ],
         ),

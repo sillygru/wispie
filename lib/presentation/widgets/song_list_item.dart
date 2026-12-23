@@ -101,7 +101,8 @@ class SongListItem extends ConsumerWidget {
           ),
           child: AppListRow(
             accent: accent,
-            isActive: isSelected || effectiveIsPlaying,
+            isActive: effectiveIsPlaying,
+            isSelected: isSelected,
             isDimmed: isSuggestLess,
             strikeThrough: isSuggestLess,
             title: song.title,
@@ -120,10 +121,8 @@ class SongListItem extends ConsumerWidget {
             leading: _Artwork(
               song: song,
               heroTag: heroTag,
-              isSelected: isSelected,
               isPlaying: effectiveIsPlaying,
               isCurrent: isCurrent,
-              accent: accent,
               audioManager: audioManager,
               visualizerMode: settings.visualizerMode,
               coverFit: coverFitFor(settings.coverSizingMode),
@@ -136,7 +135,6 @@ class SongListItem extends ConsumerWidget {
                 : SelectionTrailing(
                     selecting: isSelectionMode,
                     selected: isSelected,
-                    accent: accent,
                     child: showMenu
                         ? _Actions(
                             song: song,
@@ -192,10 +190,8 @@ class _SongMeta extends StatelessWidget {
 class _Artwork extends StatelessWidget {
   final Song song;
   final String heroTag;
-  final bool isSelected;
   final bool isPlaying;
   final bool isCurrent;
-  final Color accent;
   final AudioPlayerManager audioManager;
   final VisualizerMode visualizerMode;
   final BoxFit coverFit;
@@ -203,10 +199,8 @@ class _Artwork extends StatelessWidget {
   const _Artwork({
     required this.song,
     required this.heroTag,
-    required this.isSelected,
     required this.isPlaying,
     required this.isCurrent,
-    required this.accent,
     required this.audioManager,
     required this.visualizerMode,
     required this.coverFit,
@@ -218,36 +212,21 @@ class _Artwork extends StatelessWidget {
       children: [
         Hero(
           tag: heroTag,
-          child: AnimatedScale(
-            duration: AppTokens.dBase,
-            scale: isSelected ? 0.88 : 1.0,
-            curve: AppTokens.cSpring,
-            child: Stack(
-              children: [
-                SongCoverAnchor(
-                  child: AppRowArt(
-                    size: AppTokens.artSizeLarge,
-                    child: AlbumArtImage(
-                      url: song.coverUrl ?? '',
-                      filename: song.filename,
-                      width: AppTokens.artSizeLarge,
-                      height: AppTokens.artSizeLarge,
-                      fit: coverFit,
-                      memCacheWidth: 140,
-                    ),
-                  ),
-                ),
-                Positioned.fill(
-                  child: SelectionArtOverlay(
-                    selected: isSelected,
-                    accent: accent,
-                  ),
-                ),
-              ],
+          child: SongCoverAnchor(
+            child: AppRowArt(
+              size: AppTokens.artSizeLarge,
+              child: AlbumArtImage(
+                url: song.coverUrl ?? '',
+                filename: song.filename,
+                width: AppTokens.artSizeLarge,
+                height: AppTokens.artSizeLarge,
+                fit: coverFit,
+                memCacheWidth: 140,
+              ),
             ),
           ),
         ),
-        if (isPlaying && !isSelected)
+        if (isPlaying)
           Positioned.fill(
             child: StreamBuilder<PlayerState>(
               stream: audioManager.player.playerStateStream,

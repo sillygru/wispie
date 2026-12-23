@@ -44,10 +44,22 @@ class AppTheme {
   }
 
   /// No cover colour yet: the signature accent the app starts on.
-  static ThemeData _identityTheme() => _buildTheme(
-        seed: _defaultSeed,
-        palette: AppPalette.fromAccent(_defaultSeed),
-      );
+  static ThemeData _identityTheme() => _identity;
+
+  static final ThemeData _identity = _buildTheme(
+    seed: _defaultSeed,
+    palette: AppPalette.fromAccent(_defaultSeed),
+  );
+
+  static final ThemeData _oled = _buildTheme(
+    seed: Colors.white,
+    palette: AppPalette.fromAccent(Colors.white, neutral: true),
+  );
+
+  /// Themes by accent, oldest first. Seeding a colour scheme is slow enough to
+  /// drop a frame, and pages ask for theirs on every build.
+  static final Map<int, ThemeData> _coverThemes = {};
+  static const int _maxCoverThemes = 16;
 
   /// Theme for a page that has its own artwork to match — an artist or album
   /// page, which follows *its* cover rather than the playing track's.
@@ -65,18 +77,17 @@ class AppTheme {
   /// The accent arrives corrected for legibility by the native palette
   /// processor, so it is used directly rather than dimmed again.
   static ThemeData _coverTheme(Color accent) {
-    return _buildTheme(
-      seed: accent,
-      palette: AppPalette.fromAccent(accent),
-    );
+    final int key = accent.toARGB32();
+    final ThemeData theme = _coverThemes.remove(key) ??
+        _buildTheme(seed: accent, palette: AppPalette.fromAccent(accent));
+    _coverThemes[key] = theme;
+    if (_coverThemes.length > _maxCoverThemes) {
+      _coverThemes.remove(_coverThemes.keys.first);
+    }
+    return theme;
   }
 
-  static ThemeData _oledTheme() {
-    return _buildTheme(
-      seed: Colors.white,
-      palette: AppPalette.fromAccent(Colors.white, neutral: true),
-    );
-  }
+  static ThemeData _oledTheme() => _oled;
 
   static ThemeData _buildTheme({
     required Color seed,
@@ -315,7 +326,7 @@ class AppTheme {
 
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          foregroundColor: seed,
+          foregroundColor: palette.ink,
           padding: const EdgeInsets.symmetric(
             horizontal: AppTokens.s3,
             vertical: AppTokens.s2,
@@ -362,9 +373,8 @@ class AppTheme {
         style: SegmentedButton.styleFrom(
           backgroundColor: AppTokens.surface(1),
           foregroundColor: onSurfaceVariant,
-          selectedBackgroundColor:
-              seed.withValues(alpha: AppTokens.accentWashAlpha),
-          selectedForegroundColor: seed,
+          selectedBackgroundColor: palette.ink,
+          selectedForegroundColor: palette.onInk,
           side: BorderSide.none,
           shape: RoundedRectangleBorder(borderRadius: AppTokens.brPill),
         ),

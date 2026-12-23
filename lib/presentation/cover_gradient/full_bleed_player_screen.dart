@@ -9,20 +9,15 @@ import '../../models/song.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/theme_provider.dart';
 import '../../services/audio_player_manager.dart';
-import '../components/app_icon.dart';
 import '../components/player_page_header.dart';
-import '../components/player_seek_line.dart';
 import '../components/player_segmented_pill.dart';
 import '../components/pressable.dart';
 import '../components/favorite_heart_button.dart';
 import '../components/song_actions.dart';
 import '../components/track_swipe_switcher.dart';
-import '../components/transport_controls.dart';
 import '../motion/frozen_pane.dart';
 import '../motion/motion.dart';
 import '../player_panel/player_morph.dart';
-import '../player_panel/player_panel.dart';
-import '../tokens/app_icons.dart';
 import '../tokens/player_tokens.dart';
 import '../../l10n/l10n.dart';
 import '../utils/wide_layout.dart';
@@ -34,17 +29,15 @@ import '../widgets/smooth_color_builder.dart';
 import '../widgets/clickable_artist_text.dart';
 import '../widgets/now_playing_lyric_peek.dart';
 import '../widgets/shrink_then_wrap_text.dart';
-import '../widgets/song_options_menu.dart';
-import '../screens/player/compact_transport.dart';
 import '../screens/player/lyrics_pane.dart';
-import '../screens/player/queue_actions.dart';
+import '../screens/player/player_page_links.dart';
+import '../screens/player/player_pages.dart';
 import '../screens/player/queue_pane.dart';
 import '../screens/player/player_shell_state.dart';
 import '../screens/player/transport_dock.dart';
 import '../screens/player/video_surface.dart';
 import 'cover_blur_background.dart';
 import 'cover_gradient_palette.dart';
-import 'glass_chrome.dart';
 
 /// Single kill-switch for the full-bleed particle layer.
 const bool kFullBleedParticlesEnabled = true;
@@ -72,21 +65,21 @@ class _FullBleedPlayerScreenState
   @override
   Color get backgroundColor => Colors.black;
 
-  Widget _buildDock(Song song, Color accent, {VoidCallback? onOpenQueue}) {
+  Widget _buildDock(Song song, Color accent, {Widget? footer}) {
     final compact = WideLayout.isCompact(context);
     final gutter = WideLayoutGutter.of(context);
     return PlayerTransportDock(
       song: song,
       accent: accent,
-      onOpenQueue: onOpenQueue,
+      footer: footer,
       // Brighter than a disabled skip button, so these don't read as disabled.
       idleColor: Colors.white.withValues(alpha: PlayerTokens.aSecondary),
       padding: EdgeInsets.fromLTRB(
         gutter,
         PlayerTokens.s2,
         gutter,
-        (onOpenQueue != null
-                ? PlayerTokens.s2
+        (footer != null
+                ? PlayerTokens.s3
                 : compact
                     ? PlayerTokens.s4
                     : PlayerTokens.s6) +
@@ -127,7 +120,7 @@ class _FullBleedPlayerScreenState
             ),
             if (!isWide)
               Positioned.fill(
-                child: _LyricsBackdrop(
+                child: _SideBackdrop(
                   song: song,
                   accent: accent,
                   position: pagePosition,
@@ -145,12 +138,10 @@ class _FullBleedPlayerScreenState
                 bottom: 0,
                 child: IgnorePointer(
                   child: RepaintBoundary(
-                    child: Opacity(
+                    child: BeatParticleField(
+                      controller: motion,
+                      accent: accent,
                       opacity: 0.55,
-                      child: BeatParticleField(
-                        controller: motion,
-                        accent: accent,
-                      ),
                     ),
                   ),
                 ),
@@ -160,129 +151,16 @@ class _FullBleedPlayerScreenState
               bottom: false,
               child: isWide
                   ? _buildWideContent(context, song, accent, coverH)
-                  : _buildNarrowContent(context, song, accent),
+                  : PlayerPages(
+                      shell: this,
+                      song: song,
+                      accent: accent,
+                      cover: _buildCoverPage(song, accent),
+                    ),
             ),
           ],
         );
       },
-    );
-  }
-
-  /// Pulls the whole player down when dragged. Every page's header carries it.
-  Widget _dismissDrag({required Widget child}) => GestureDetector(
-        behavior: HitTestBehavior.translucent,
-        dragStartBehavior: DragStartBehavior.down,
-        onVerticalDragStart: onDismissDragStart,
-        onVerticalDragUpdate: onDismissDragUpdate,
-        onVerticalDragEnd: onDismissDragEnd,
-        onVerticalDragCancel: onDismissDragCancel,
-        child: child,
-      );
-
-  /// Phones: three pages side by side, each with its own controls. The cover
-  /// page has the full transport; lyrics and queue get only what they need.
-  Widget _buildNarrowContent(BuildContext context, Song song, Color accent) {
-    final swipePanes =
-        ref.watch(settingsProvider.select((s) => s.playerSwipeChangesPane));
-    final double topPad = MediaQuery.paddingOf(context).top;
-    return NotificationListener<ScrollNotification>(
-      onNotification: onPagerNotification,
-      child: PageView(
-        controller: pageController,
-        allowImplicitScrolling: neighboursWarm,
-        // Tracks mode hands swipes to the cover; pages open from their own
-        // rows on the cover page.
-        physics: swipePanes
-            ? const ClampingScrollPhysics()
-            : const NeverScrollableScrollPhysics(),
-        children: [
-          _PaneTransition(
-            position: pagePosition,
-            index: 0,
-            child: FrozenPane(
-              moving: paneMoving,
-              visible: lyricsVisible,
-              snapshot: true,
-              child: Padding(
-                padding: EdgeInsets.only(top: topPad),
-                child: Column(
-                  children: [
-                    _dismissDrag(
-                      child: PlayerPageHeader(
-                        song: song,
-                        onBack: () => goToPane(1),
-                      ),
-                    ),
-                    Expanded(
-                      child: LyricsPane(
-                        song: song,
-                        accent: accent,
-                        paneVisible: lyricsVisible,
-                      ),
-                    ),
-                    CompactTransport(song: song, accent: accent),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          _PaneTransition(
-            position: pagePosition,
-            index: 1,
-            child: FrozenPane(
-              moving: paneMoving,
-              // Not gated on visibility: a track change on another pane must
-              // finish its cover animation.
-              child: _dismissDrag(child: _buildCoverPage(song, accent)),
-            ),
-          ),
-          _PaneTransition(
-            position: pagePosition,
-            index: 2,
-            child: FrozenPane(
-              moving: paneMoving,
-              visible: queueVisible,
-              snapshot: true,
-              child: Padding(
-                padding: EdgeInsets.only(top: topPad),
-                child: Column(
-                  children: [
-                    _dismissDrag(
-                      child: PlayerPageHeader(
-                        song: song,
-                        action: PlayPauseDisc(
-                          audioManager: manager,
-                          size: 44,
-                          travels: false,
-                        ),
-                        onBack: () => goToPane(1),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: PlayerTokens.gutter,
-                      ),
-                      child: PlayerSeekLine(
-                        player: manager.player,
-                        accent: accent,
-                        fallbackTotal: song.duration,
-                      ),
-                    ),
-                    Expanded(
-                      child: QueuePane(
-                        accent: accent,
-                        initialShowHistory: widget.queueShowsHistory,
-                        showShuffle: false,
-                      ),
-                    ),
-                    QueueActions(accent: accent),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -301,10 +179,22 @@ class _FullBleedPlayerScreenState
                   audioManager: manager,
                   pagePosition: pagePosition,
                   paneMoving: paneMoving,
-                  onOpenLyrics: () => goToPane(0),
+                  showLyricPeek: false,
                 ),
               ),
-              _buildDock(song, accent, onOpenQueue: () => goToPane(2)),
+              FrozenPane(
+                moving: paneMoving,
+                snapshot: true,
+                child: _buildDock(
+                  song,
+                  accent,
+                  footer: PlayerPageLinks(
+                    shell: this,
+                    song: song,
+                    accent: accent,
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -483,28 +373,11 @@ class _FullBleedPlayerScreenState
               ),
               child: Column(
                 children: [
-                  Row(
-                    children: [
-                      GlassCircleButton(
-                        icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                        tooltip: wide
-                            ? context.l10n.playerCloseEsc
-                            : context.l10n.actionClose,
-                        onPressed: PlayerPanel.close,
-                      ),
-                      const Spacer(),
-                      GlassCircleButton(
-                        icon: const Icon(Icons.more_vert_rounded),
-                        tooltip: context.l10n.playerSongOptions,
-                        onPressed: () => showSongOptionsMenu(
-                          context,
-                          ref,
-                          song.filename,
-                          song.title,
-                          song: song,
-                        ),
-                      ),
-                    ],
+                  PlayerTopBar(
+                    song: song,
+                    closeTooltip: wide
+                        ? context.l10n.playerCloseEsc
+                        : context.l10n.actionClose,
                   ),
                 ],
               ),
@@ -533,9 +406,8 @@ class _FullBleedPlayerPane extends ConsumerWidget {
   /// The cover's fade masks are drawn from one texture while this is true.
   final ValueListenable<bool>? paneMoving;
 
-  /// Makes the lyric line open the lyrics page. Null where they already sit
-  /// beside the cover.
-  final VoidCallback? onOpenLyrics;
+  /// Off where the page has its own way into the lyrics.
+  final bool showLyricPeek;
 
   const _FullBleedPlayerPane({
     required this.song,
@@ -545,7 +417,7 @@ class _FullBleedPlayerPane extends ConsumerWidget {
     required this.audioManager,
     this.pagePosition,
     this.paneMoving,
-    this.onOpenLyrics,
+    this.showLyricPeek = true,
   });
 
   @override
@@ -572,7 +444,7 @@ class _FullBleedPlayerPane extends ConsumerWidget {
                 ContentGutter(
                   child: _FullBleedInfoBlock(song: song, accent: accent),
                 ),
-                _buildLyricRow(context),
+                if (showLyricPeek) _buildLyricPeek(),
                 if (song.hasVideo)
                   Center(
                     child: VideoModeToggle(
@@ -654,46 +526,26 @@ class _FullBleedPlayerPane extends ConsumerWidget {
                     _FullBleedInfoBlock(song: s, accent: accent),
               ),
             ),
-            _buildLyricRow(context),
+            if (showLyricPeek)
+              _buildLyricPeek()
+            else
+              const SizedBox(height: PlayerTokens.s2),
           ],
         );
       },
     );
   }
 
-  Widget _buildLyricRow(BuildContext context) {
-    final VoidCallback? open = onOpenLyrics;
-    final TextStyle style = PlayerTokens.trackSubtitle(context);
-    final Widget peek = NowPlayingLyricPeek(
-      song: song,
-      accent: accent,
-      paneVisible: paneVisible,
-      placeholder: open == null
-          ? const SizedBox.shrink()
-          : Text(context.l10n.settingsPageLyricsTitle, style: style),
-    );
-    if (open == null) {
-      return ContentGutter(child: SizedBox(height: 32, child: peek));
-    }
-    return Tooltip(
-      message: context.l10n.playerOpenLyrics,
-      child: Pressable(
-        onTap: open,
-        child: ContentGutter(
-          child: SizedBox(
-            height: 48,
-            child: Row(
-              children: [
-                Expanded(child: peek),
-                const SizedBox(width: PlayerTokens.s3),
-                AppIcon(AppIcons.lyrics, size: 22, color: style.color),
-              ],
-            ),
+  Widget _buildLyricPeek() => ContentGutter(
+        child: SizedBox(
+          height: 32,
+          child: NowPlayingLyricPeek(
+            song: song,
+            accent: accent,
+            paneVisible: paneVisible,
           ),
         ),
-      ),
-    );
-  }
+      );
 
   Widget _frozenCover(Widget cover) {
     final moving = paneMoving;
@@ -930,10 +782,10 @@ class _CoverPrefetch extends StatelessWidget {
   }
 }
 
-/// The classic blurred backdrop, faded in over the full-bleed one as the
-/// Lyrics page (0.0) comes into view. Lyrics read better on it than on a
-/// sharp-edged cover blur.
-class _LyricsBackdrop extends StatelessWidget {
+/// The classic blurred backdrop, faded in over the full-bleed one as either
+/// side page comes into view. Text reads better on it than on a sharp-edged
+/// cover blur.
+class _SideBackdrop extends StatelessWidget {
   final Song song;
   final Color accent;
   final ValueListenable<double> position;
@@ -942,7 +794,7 @@ class _LyricsBackdrop extends StatelessWidget {
   final ValueListenable<bool> visible;
   final ValueListenable<bool> moving;
 
-  const _LyricsBackdrop({
+  const _SideBackdrop({
     required this.song,
     required this.accent,
     required this.position,
@@ -983,53 +835,12 @@ class _LyricsBackdrop extends StatelessWidget {
             )),
         builder: (context, pos, child) => RepaintBoundary(
           child: Opacity(
-            opacity: Curves.easeOut.transform((1.0 - pos).clamp(0.0, 1.0)),
+            opacity:
+                Curves.easeOut.transform((1.0 - pos).abs().clamp(0.0, 1.0)),
             child: child,
           ),
         ),
       ),
-    );
-  }
-}
-
-/// Crossfade + slight parallax for a PageView pane. Always wraps its child
-/// (never swaps in and out) so pane state, like lyric scroll position, is
-/// kept. Opacity 1.0 paints directly with no extra layer.
-class _PaneTransition extends StatelessWidget {
-  final ValueListenable<double> position;
-  final int index;
-  final Widget child;
-
-  const _PaneTransition({
-    required this.position,
-    required this.index,
-    required this.child,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<double>(
-      valueListenable: position,
-      child: child,
-      builder: (context, pos, child) {
-        final double signed = pos - index;
-        final double d = signed.abs().clamp(0.0, 1.0);
-        // Eased fade plus a slight recede, so the outgoing pane sinks back
-        // into the backdrop rather than sliding off flat.
-        return Opacity(
-          opacity: 1.0 - Curves.easeOut.transform(d),
-          child: FractionalTranslation(
-            translation: Offset(signed * 0.2, 0),
-            child: Transform.scale(
-              scale: 1.0 - 0.04 * Curves.easeOut.transform(d),
-              // The pane rasterises once and the switch only transforms that
-              // texture; without the boundary the fade and the recede repainted
-              // the whole page on every frame of the move.
-              child: RepaintBoundary(child: child),
-            ),
-          ),
-        );
-      },
     );
   }
 }
@@ -1053,7 +864,7 @@ class _SwipeFade extends StatelessWidget {
         final double signed = (value - 1.0).clamp(-1.0, 1.0);
         final double away = (signed.abs() * 1.6).clamp(0.0, 1.0);
         // Cancel the page's horizontal travel (PageView slide minus the
-        // _PaneTransition parallax) so the edge-to-edge cover dissolves in
+        // PlayerPages parallax) so the edge-to-edge cover dissolves in
         // place instead of dragging its hard side edges across the screen.
         return FractionalTranslation(
           translation: Offset(signed * 0.8, 0),

@@ -10,8 +10,8 @@ import 'app_icon.dart';
 /// [PlayerTrackRow], with the same anatomy so a song in a library list and a
 /// song in the queue read as the same object.
 ///
-/// Active state is the accent on the title alone. The row never gets a box of
-/// its own.
+/// Active state is the accent on the title alone. Only a multi-selected row
+/// gets a fill of its own.
 class AppListRow extends StatelessWidget {
   /// Artwork or icon. Sized by the caller; [AppRowIcon] and
   /// [AppRowArt] cover the common cases.
@@ -27,8 +27,11 @@ class AppListRow extends StatelessWidget {
   /// Right-hand slot: a chevron, an icon button, a switch, a drag handle.
   final Widget? trailing;
 
-  /// Currently playing / currently selected.
+  /// Currently playing.
   final bool isActive;
+
+  /// Part of a multi-selection: the whole row gets a tonal fill.
+  final bool isSelected;
 
   /// De-emphasised — suggest-less tracks, already-played rows.
   final bool isDimmed;
@@ -64,6 +67,7 @@ class AppListRow extends StatelessWidget {
     this.subtitleWidget,
     this.trailing,
     this.isActive = false,
+    this.isSelected = false,
     this.isDimmed = false,
     this.strikeThrough = false,
     this.accent,
@@ -85,6 +89,12 @@ class AppListRow extends StatelessWidget {
         : AppTokens.fg(isDimmed ? AppTokens.aTertiary : AppTokens.aPrimary);
 
     final row = Container(
+      decoration: isSelected
+          ? BoxDecoration(
+              color: AppTokens.surface(2),
+              borderRadius: AppTokens.brMd,
+            )
+          : null,
       constraints: BoxConstraints(
         minHeight:
             dense ? 56 : (tall ? AppTokens.rowHeightTall : AppTokens.rowHeight),

@@ -1,67 +1,134 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/song.dart';
+import '../cover_gradient/glass_chrome.dart';
+import '../player_panel/player_panel.dart';
 import '../tokens/player_tokens.dart';
+import '../widgets/album_art_image.dart';
+import '../widgets/song_options_menu.dart';
+import 'pressable.dart';
 
-/// Top of the lyrics and queue pages: what is playing, and the way back to the
-/// cover.
-class PlayerPageHeader extends StatelessWidget {
+/// Top of the lyrics and queue pages: the way back to the cover, what is
+/// playing, and the song's menu.
+class PlayerPageHeader extends ConsumerWidget {
   final Song song;
   final VoidCallback onBack;
-
-  /// Control drawn before the back arrow.
-  final Widget? action;
 
   const PlayerPageHeader({
     super.key,
     required this.song,
     required this.onBack,
-    this.action,
   });
 
+  static const double _coverSize = 44;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(
-        PlayerTokens.gutter,
+        PlayerTokens.s1,
         PlayerTokens.s2,
         PlayerTokens.s2,
         PlayerTokens.s1,
       ),
       child: Row(
         children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  song.title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: PlayerTokens.paneTitle(context),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  song.artist,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: PlayerTokens.trackSubtitle(context),
-                ),
-              ],
-            ),
-          ),
-          if (action != null) ...[
-            const SizedBox(width: PlayerTokens.s3),
-            action!,
-          ],
           IconButton(
             tooltip: context.l10n.playerBackToPlayer,
-            icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
+            icon: const Icon(Icons.arrow_back_rounded),
+            color: Colors.white,
             onPressed: onBack,
+          ),
+          Expanded(
+            child: Pressable(
+              onTap: onBack,
+              child: Row(
+                children: [
+                  AlbumArtImage(
+                    url: song.coverUrl ?? '',
+                    filename: song.filename,
+                    cacheVersion: song.mtime,
+                    width: _coverSize,
+                    height: _coverSize,
+                    borderRadius: PlayerTokens.rSm,
+                  ),
+                  const SizedBox(width: PlayerTokens.s3),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          song.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: PlayerTokens.trackTitle(context),
+                        ),
+                        Text(
+                          song.artist,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: PlayerTokens.trackSubtitle(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: context.l10n.playerSongOptions,
+            icon: const Icon(Icons.more_vert_rounded),
+            color: Colors.white,
+            onPressed: () => showSongOptionsMenu(
+              context,
+              ref,
+              song.filename,
+              song.title,
+              song: song,
+            ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Top of the cover page: close on one side, the song's menu on the other.
+class PlayerTopBar extends ConsumerWidget {
+  final Song song;
+  final String closeTooltip;
+
+  const PlayerTopBar({
+    super.key,
+    required this.song,
+    required this.closeTooltip,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return Row(
+      children: [
+        GlassCircleButton(
+          icon: const Icon(Icons.keyboard_arrow_down_rounded),
+          tooltip: closeTooltip,
+          onPressed: PlayerPanel.close,
+        ),
+        const Spacer(),
+        GlassCircleButton(
+          icon: const Icon(Icons.more_vert_rounded),
+          tooltip: context.l10n.playerSongOptions,
+          onPressed: () => showSongOptionsMenu(
+            context,
+            ref,
+            song.filename,
+            song.title,
+            song: song,
+          ),
+        ),
+      ],
     );
   }
 }

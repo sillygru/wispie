@@ -24,8 +24,10 @@ class AlphabetRail extends StatefulWidget {
     final trimmed = text.trimLeft();
     if (trimmed.isEmpty) return '#';
     final first = trimmed[0].toUpperCase();
-    return RegExp('[A-Z]').hasMatch(first) ? first : '#';
+    return _latin.hasMatch(first) ? first : '#';
   }
+
+  static final RegExp _latin = RegExp('[A-Z]');
 
   @override
   State<AlphabetRail> createState() => _AlphabetRailState();

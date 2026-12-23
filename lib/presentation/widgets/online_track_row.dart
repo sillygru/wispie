@@ -114,16 +114,11 @@ class OnlineTrackRow extends ConsumerWidget {
                           borderRadius: AppTokens.rSm,
                         ),
                       ),
-                      Positioned.fill(
-                        child: SelectionArtOverlay(
-                            selected: isSelected, accent: accent),
-                      ),
                     ],
                   ),
                   trailing: SelectionTrailing(
                     selecting: isSelectionMode,
                     selected: isSelected,
-                    accent: accent,
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [

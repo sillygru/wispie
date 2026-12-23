@@ -51,8 +51,8 @@ const String _keyGapResumeTimestamp = 'gap_resume_timestamp';
 const String _keyGapIsActive = 'gap_is_active';
 
 // Cache limits for foreground/background
-const int _foregroundCacheSize = 250;
-const int _foregroundCacheBytes = 40 * 1024 * 1024; // 40MB
+const int _foregroundCacheSize = 400;
+const int _foregroundCacheBytes = 80 * 1024 * 1024; // 80MB
 const int _backgroundCacheSize = 50;
 const int _backgroundCacheBytes = 10 * 1024 * 1024; // 10MB
 

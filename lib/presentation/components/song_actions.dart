@@ -16,6 +16,7 @@ import '../routes/app_page_route.dart';
 import '../routes/online_navigation.dart';
 import '../screens/edit_metadata_screen.dart';
 import '../screens/song_list_screen.dart';
+import 'app_dialog.dart';
 import '../widgets/folder_picker.dart';
 import '../widgets/playlist_selector_dialog.dart';
 
@@ -174,46 +175,22 @@ void _showOnlinePlaybackError(BuildContext host, Object error) {
   );
 }
 
-void songActionAddToNewPlaylist(
+Future<void> songActionAddToNewPlaylist(
     BuildContext host, WidgetRef ref, String filename,
-    {Song? song}) {
+    {Song? song}) async {
   if (song?.isRemote == true) {
     ref.read(userDataProvider.notifier).cacheRemoteSong(song!);
   }
   final l10n = AppLocalizations.of(host);
-  final controller = TextEditingController();
-
-  void create(BuildContext dialogContext, String rawName) {
-    final name = rawName.trim();
-    if (name.isEmpty) return;
-    ref.read(userDataProvider.notifier).createPlaylist(name, filename, song);
-    Navigator.pop(dialogContext);
-    if (!host.mounted) return;
-    appSnack(host, l10n.playlistCreated(name));
-  }
-
-  showDialog<void>(
-    context: host,
-    builder: (dialogContext) => AlertDialog(
-      title: Text(l10n.playlistNewTitle),
-      content: TextField(
-        controller: controller,
-        decoration: InputDecoration(hintText: l10n.playlistNameHint),
-        autofocus: true,
-        onSubmitted: (value) => create(dialogContext, value),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext),
-          child: Text(l10n.actionCancel),
-        ),
-        TextButton(
-          onPressed: () => create(dialogContext, controller.text),
-          child: Text(l10n.actionCreate),
-        ),
-      ],
-    ),
+  final name = await showAppTextPrompt(
+    host,
+    title: l10n.playlistNewTitle,
+    hintText: l10n.playlistNameHint,
+    confirmLabel: l10n.actionCreate,
   );
+  if (name == null || !host.mounted) return;
+  ref.read(userDataProvider.notifier).createPlaylist(name, filename, song);
+  appSnack(host, l10n.playlistCreated(name));
 }
 
 void songActionRemoveFromPlaylist(

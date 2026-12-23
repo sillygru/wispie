@@ -114,12 +114,15 @@ Adding a settings key means editing `StorageService._settingsKeys` **and** claim
 - Design tokens first: never hardcode hex or pixel sizes. `lib/presentation/tokens/player_tokens.dart` is the source of truth for spacing/radii/motion; `app_tokens.dart` aliases it and adds foreground/status colors; `app_icons.dart` holds icons. Reach for the shared components in `lib/presentation/components/` (`app_surface`, `app_list_row`, `app_chip`, `app_dialog`, `app_sheet`, `app_feedback`) instead of hand-rolling a row or dialog.
 - Surface colours come from `context.palette` (`tokens/app_palette.dart`), which derives page, panel, sheet and ink from the cover accent. Never mix a surface colour in a widget. A page coloured by its own cover wraps itself in `AppTheme.forAccent`.
 - Solid controls and selected chips are off-white `ink`; the accent is for active text and small marks. The playing row is accent text only, never a filled box.
-- Shared kit: `app_round_button`, `app_text_action`, `app_action_tile`, `app_search_field`, `app_section_header` (`large` for content headings), `cover_mosaic`, `library_list_bar`, `player_page_header`, `player_seek_line`, `heading_tabs`. Add to these before writing a private copy in a screen.
+- Shared kit: `app_round_button`, `app_action_tile`, `selection_marks`, `app_search_field`, `app_section_header` (`large` for content headings), `cover_mosaic`, `library_list_bar`, `player_page_header`, `player_seek_line`, `heading_tabs`. Add to these before writing a private copy in a screen.
 - The waveform seek bar belongs to the player's cover page; everywhere else uses a thin line.
 - Motion: deliberate, token-driven durations and curves (`AppTokens.cStandard`, `dFast`, …). `MotionPolicy.of(context)` is the one read for reduced motion; duration tokens live in `PlayerTokens`/`MotionTokens`.
 - Feedback and scroll chrome are shared, not per screen: `appSnack(...)`/`AppToasts` is the only snackbar path, and `MotionScrollBehavior` (`lib/presentation/motion/motion_physics.dart`) wraps every scrollable in `AppScrollbar`. Don't hand-roll a `showSnackBar` or a `Scrollbar`.
 - Semantic widgets (`ListTile`, `IconButton`), proper labels, managed focus.
-- `UnifiedPlayerScreen` is a shell around three panes (`lib/presentation/screens/player/`: lyrics / now-playing / queue). Keep chrome out of the panes.
+- `UnifiedPlayerScreen` picks one of two player designs around three panes (`lib/presentation/screens/player/`: lyrics / now-playing / queue). Keep chrome out of the panes. On phones both designs hand their cover page to `player_pages.dart`, which frames lyrics and queue identically.
+- Theme changes land in one frame. Do not animate a `Theme` or an inherited accent: every step rebuilds the whole screen. Fade a backdrop instead (`AmbientLayer`).
+- Shell tabs stay mounted. Keep their wrapper widgets the same whether active or not, or the page is rebuilt from scratch on every switch.
+- Icons are drawn by `AppIcon` from cached paths. Never use the package's `HugeIcon`, which reparses an SVG for each colour.
 
 Before returning UI code: no borders used for separation, no gradients outside the allowed cases, all styling from tokens, animations deliberate.
 

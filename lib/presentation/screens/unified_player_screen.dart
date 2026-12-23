@@ -1,16 +1,14 @@
-import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/song.dart';
 import '../../providers/providers.dart';
 import '../../providers/settings_provider.dart';
-import '../../services/display_refresh_service.dart';
 import '../../services/sleep_timer_service.dart';
 import '../../l10n/l10n.dart';
 import '../components/app_icon.dart';
+import '../components/player_page_header.dart';
 import '../components/player_segmented_pill.dart';
-import '../components/song_actions.dart';
 import '../cover_gradient/full_bleed_player_screen.dart';
 import '../player_panel/player_panel.dart';
 import '../routes/app_page_route.dart';
@@ -21,11 +19,12 @@ import '../motion/frozen_pane.dart';
 import '../widgets/beat_cover_glow.dart';
 import '../widgets/beat_particle_field.dart';
 import '../widgets/blurred_background.dart';
-import '../widgets/clickable_artist_text.dart';
 import '../widgets/smooth_color_builder.dart';
 import '../widgets/song_options_menu.dart';
 import 'player/lyrics_pane.dart';
 import 'player/now_playing_pane.dart';
+import 'player/player_page_links.dart';
+import 'player/player_pages.dart';
 import 'player/player_shell_state.dart';
 import 'player/transport_dock.dart';
 import 'player/queue_pane.dart';
@@ -35,10 +34,8 @@ export 'player/player_shell_state.dart' show PlayerPane;
 
 /// The unified player: Lyrics ◀ Player ▶ Queue.
 ///
-/// This shell owns *all* the chrome — the cover backdrop, the header, the
-/// segmented pill and the transport dock. The three panes render content only.
-/// That split is deliberate: the panes cannot drift apart stylistically because
-/// they no longer own the pieces that would let them.
+/// The panes render content only. [PlayerPages] frames them on phones and each
+/// design frames them itself on wide windows, so the panes cannot drift apart.
 class UnifiedPlayerScreen extends ConsumerWidget {
   final PlayerPane initialPane;
 
@@ -93,7 +90,7 @@ class _ClassicPlayerScreenState extends PlayerShellState<_ClassicPlayerScreen> {
   @override
   Color get backgroundColor => Colors.transparent;
 
-  Widget _buildDock(Song song, Color accent) {
+  Widget _buildDock(Song song, Color accent, {Widget? footer}) {
     // Narrow windows pull the gutters and the bottom slack in so the seek bar
     // and controls keep their share of a short portrait window.
     final compact = WideLayout.isCompact(context);
@@ -101,20 +98,57 @@ class _ClassicPlayerScreenState extends PlayerShellState<_ClassicPlayerScreen> {
     return PlayerTransportDock(
       song: song,
       accent: accent,
+      footer: footer,
       idleColor: Colors.white.withValues(alpha: PlayerTokens.aTertiary),
       padding: EdgeInsets.fromLTRB(
         gutter,
         PlayerTokens.s2,
         gutter,
-        compact ? PlayerTokens.s4 : PlayerTokens.s6,
+        footer != null
+            ? PlayerTokens.s3
+            : compact
+                ? PlayerTokens.s4
+                : PlayerTokens.s6,
       ),
+    );
+  }
+
+  Widget _buildCoverPage(Song song, Color accent) {
+    return Column(
+      children: [
+        PlayerRouteEntrance(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: PlayerTokens.s4,
+              vertical: PlayerTokens.s2,
+            ),
+            child: PlayerTopBar(
+              song: song,
+              closeTooltip: context.l10n.actionClose,
+            ),
+          ),
+        ),
+        Expanded(
+          child: NowPlayingPane(
+            song: song,
+            accent: accent,
+            motion: motion,
+            coverKey: coverKey,
+            paneVisible: nowPlayingVisible,
+            showLyricPeek: false,
+          ),
+        ),
+        _buildDock(
+          song,
+          accent,
+          footer: PlayerPageLinks(shell: this, song: song, accent: accent),
+        ),
+      ],
     );
   }
 
   @override
   Widget buildBody(BuildContext context, Song song, Color accent) {
-    final swipePanes =
-        ref.watch(settingsProvider.select((s) => s.playerSwipeChangesPane));
     final showParticles = !reduceMotion &&
         ref.watch(
             settingsProvider.select((s) => s.beatReactiveParticlesEnabled));
@@ -162,96 +196,11 @@ class _ClassicPlayerScreenState extends PlayerShellState<_ClassicPlayerScreen> {
         SafeArea(
           child: isWide
               ? _buildWideContent(context, song, accent)
-              : Column(
-                  children: [
-                    _buildHeader(context, song),
-                    GestureDetector(
-                      behavior: HitTestBehavior.opaque,
-                      dragStartBehavior: DragStartBehavior.down,
-                      onVerticalDragStart: onDismissDragStart,
-                      onVerticalDragUpdate: onDismissDragUpdate,
-                      onVerticalDragEnd: onDismissDragEnd,
-                      onVerticalDragCancel: onDismissDragCancel,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: PlayerTokens.s5,
-                          vertical: PlayerTokens.s2,
-                        ),
-                        child: PlayerSegmentedPill(
-                          labels: [
-                            context.l10n.settingsPageLyricsTitle,
-                            context.l10n.playerPanePlayer,
-                            context.l10n.playerPaneQueue,
-                          ],
-                          position: pagePosition,
-                          onSelected: goToPane,
-                          accent: accent,
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      // A panel's switch to 120Hz takes a few frames, so it is
-                      // requested on touch rather than once the page moves.
-                      child: Listener(
-                        onPointerDown: (_) =>
-                            DisplayRefreshService.instance.boost120(),
-                        child: NotificationListener<ScrollNotification>(
-                          onNotification: onPagerNotification,
-                          child: PageView(
-                            controller: pageController,
-                            allowImplicitScrolling: neighboursWarm,
-                            // Tracks mode hands horizontal swipes to the cover's
-                            // track switcher and navigates panes by the pill only.
-                            physics: swipePanes
-                                ? const ClampingScrollPhysics()
-                                : const NeverScrollableScrollPhysics(),
-                            children: [
-                              FrozenPane(
-                                moving: paneMoving,
-                                visible: lyricsVisible,
-                                snapshot: true,
-                                child: LyricsPane(
-                                  song: song,
-                                  accent: accent,
-                                  paneVisible: lyricsVisible,
-                                ),
-                              ),
-                              FrozenPane(
-                                moving: paneMoving,
-                                // Not gated on visibility: a track change on
-                                // another pane must finish its cover animation.
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.translucent,
-                                  dragStartBehavior: DragStartBehavior.down,
-                                  onVerticalDragStart: onDismissDragStart,
-                                  onVerticalDragUpdate: onDismissDragUpdate,
-                                  onVerticalDragEnd: onDismissDragEnd,
-                                  onVerticalDragCancel: onDismissDragCancel,
-                                  child: NowPlayingPane(
-                                    song: song,
-                                    accent: accent,
-                                    motion: motion,
-                                    coverKey: coverKey,
-                                    paneVisible: nowPlayingVisible,
-                                  ),
-                                ),
-                              ),
-                              FrozenPane(
-                                moving: paneMoving,
-                                visible: queueVisible,
-                                snapshot: true,
-                                child: QueuePane(
-                                  accent: accent,
-                                  initialShowHistory: widget.queueShowsHistory,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                    _buildDock(song, accent),
-                  ],
+              : PlayerPages(
+                  shell: this,
+                  song: song,
+                  accent: accent,
+                  cover: _buildCoverPage(song, accent),
                 ),
         ),
       ],
@@ -413,88 +362,6 @@ class _ClassicPlayerScreenState extends PlayerShellState<_ClassicPlayerScreen> {
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeader(BuildContext context, Song song) {
-    return PlayerRouteEntrance(
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        dragStartBehavior: DragStartBehavior.down,
-        onVerticalDragStart: onDismissDragStart,
-        onVerticalDragUpdate: onDismissDragUpdate,
-        onVerticalDragEnd: onDismissDragEnd,
-        onVerticalDragCancel: onDismissDragCancel,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            PlayerTokens.s5,
-            PlayerTokens.s2,
-            PlayerTokens.s3,
-            PlayerTokens.s1,
-          ),
-          child: Column(
-            children: [
-              Container(
-                width: 38,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: PlayerTokens.s3),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.28),
-                  borderRadius: PlayerTokens.brPill,
-                ),
-              ),
-              Row(
-                children: [
-                  IconButton(
-                    icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                    color: Colors.white,
-                    onPressed: PlayerPanel.close,
-                    tooltip: context.l10n.actionClose,
-                  ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        Text(
-                          song.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                          style: PlayerTokens.trackTitle(context),
-                        ),
-                        ClickableArtistText(
-                          artist: song.artist,
-                          textAlign: TextAlign.center,
-                          style: PlayerTokens.trackSubtitle(context),
-                          onArtistTap: (artistName) =>
-                              songActionGoToArtistByName(
-                            context,
-                            ref,
-                            artistName,
-                            remote: song.isRemote,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.more_vert_rounded),
-                    color: Colors.white,
-                    tooltip: context.l10n.playerSongOptions,
-                    onPressed: () => showSongOptionsMenu(
-                      context,
-                      ref,
-                      song.filename,
-                      song.title,
-                      song: song,
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
         ),
       ),
     );

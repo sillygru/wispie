@@ -68,10 +68,12 @@ class _LibraryTabNavigatorState extends State<LibraryTabNavigator> {
 
   @override
   Widget build(BuildContext context) {
+    // Off while another tab or the player is in front: back belongs to them.
+    final bool visible = TickerMode.valuesOf(context).enabled;
     return PopScope(
-      canPop: !_hasInnerRoutes,
+      canPop: !_hasInnerRoutes || !visible,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _navigatorKey.currentState?.maybePop();
+        if (!didPop && visible) _navigatorKey.currentState?.maybePop();
       },
       child: LibraryTabScope(
         child: Navigator(

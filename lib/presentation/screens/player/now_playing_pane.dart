@@ -39,6 +39,9 @@ class NowPlayingPane extends ConsumerStatefulWidget {
   /// swipes, so without this a video would go on decoding behind the Queue.
   final ValueListenable<bool> paneVisible;
 
+  /// Off where the page has its own way into the lyrics.
+  final bool showLyricPeek;
+
   const NowPlayingPane({
     super.key,
     required this.song,
@@ -46,6 +49,7 @@ class NowPlayingPane extends ConsumerStatefulWidget {
     required this.motion,
     required this.coverKey,
     required this.paneVisible,
+    this.showLyricPeek = true,
   });
 
   @override
@@ -110,14 +114,16 @@ class _NowPlayingPaneState extends ConsumerState<NowPlayingPane>
             const SizedBox(height: PlayerTokens.s4),
             _buildTitleBlock(context),
             const SizedBox(height: PlayerTokens.s2),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: PlayerTokens.s5),
-              child: NowPlayingLyricPeek(
-                song: widget.song,
-                accent: widget.accent,
-                paneVisible: widget.paneVisible,
+            if (widget.showLyricPeek)
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: PlayerTokens.s5),
+                child: NowPlayingLyricPeek(
+                  song: widget.song,
+                  accent: widget.accent,
+                  paneVisible: widget.paneVisible,
+                ),
               ),
-            ),
             const SizedBox(height: PlayerTokens.s2),
           ],
         );

@@ -6096,9 +6096,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerNothingPlaying => 'Nothing playing';
 
   @override
-  String get playerPanePlayer => 'Player';
-
-  @override
   String get playerPaneQueue => 'Queue';
 
   @override
@@ -7091,9 +7088,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get playerNextLabel => 'Next';
-
-  @override
   String get playerOpenQueue => 'Open queue';
 
   @override
@@ -7101,9 +7095,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get playerBackToPlayer => 'Back to player';
-
-  @override
-  String get playerRepeat => 'Repeat';
 
   @override
   String get queueSaveAsPlaylist => 'Save as playlist';
@@ -7127,4 +7118,8 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return 'In $_temp0';
   }
+
+  @override
+  String get bulkRangeHint =>
+      'Hold another song to select everything in between';
 }

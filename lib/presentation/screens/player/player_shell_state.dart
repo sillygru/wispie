@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -413,6 +414,9 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
     );
   }
 
+  /// Swaps pages without travel, for pages that share their surroundings.
+  void jumpToPane(int index) => pageController.jumpToPage(index);
+
   void selectLandscapeTab(int index) {
     if (index == landscapeTab) return;
     setState(() => landscapeTab = index);
@@ -436,6 +440,21 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
       _panel?.dragEnd(velocity: details.primaryVelocity ?? 0);
 
   void onDismissDragCancel() => _panel?.dragCancel();
+
+  /// Pulls the whole player down when dragged.
+  Widget dismissDrag({
+    required Widget child,
+    HitTestBehavior behavior = HitTestBehavior.translucent,
+  }) =>
+      GestureDetector(
+        behavior: behavior,
+        dragStartBehavior: DragStartBehavior.down,
+        onVerticalDragStart: onDismissDragStart,
+        onVerticalDragUpdate: onDismissDragUpdate,
+        onVerticalDragEnd: onDismissDragEnd,
+        onVerticalDragCancel: onDismissDragCancel,
+        child: child,
+      );
 
   @override
   Widget build(BuildContext context) {

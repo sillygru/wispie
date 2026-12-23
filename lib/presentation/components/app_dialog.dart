@@ -120,7 +120,7 @@ class AppDialog extends StatelessWidget {
   }
 }
 
-/// A dialog button. Primary is filled with the accent; danger is filled with
+/// A dialog button. Primary is filled with ink; danger is filled with
 /// the danger role — the colour carries the meaning, so the label does not need
 /// to be red text on a transparent button.
 class AppDialogAction extends StatelessWidget {
@@ -149,15 +149,14 @@ class AppDialogAction extends StatelessWidget {
       );
     }
 
-    final fill =
-        isDanger ? AppTokens.danger : Theme.of(context).colorScheme.primary;
-
     return FilledButton(
       onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        backgroundColor: fill,
-        foregroundColor: AppTokens.onAccent(fill),
-      ),
+      style: isDanger
+          ? FilledButton.styleFrom(
+              backgroundColor: AppTokens.danger,
+              foregroundColor: AppTokens.onAccent(AppTokens.danger),
+            )
+          : null,
       child: Text(label),
     );
   }

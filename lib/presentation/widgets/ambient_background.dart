@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../motion/motion.dart';
 import '../tokens/app_palette.dart';
 
 /// The app-wide backdrop.
@@ -25,7 +26,8 @@ class AmbientLayer extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppPalette palette = context.palette;
     return RepaintBoundary(
-      child: DecoratedBox(
+      child: AnimatedContainer(
+        duration: MotionPolicy.of(context).duration(MotionTokens.slow),
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,

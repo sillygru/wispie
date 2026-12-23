@@ -67,6 +67,23 @@ class AppPalette extends ThemeExtension<AppPalette> {
         AppPalette.fromAccent(theme.colorScheme.primary);
   }
 
+  // ThemeData compares its extensions. Without value equality every rebuild
+  // looks like a new theme and restyles the whole tree below it.
+  @override
+  bool operator ==(Object other) =>
+      other is AppPalette &&
+      other.page == page &&
+      other.pageTop == pageTop &&
+      other.panel == panel &&
+      other.sheet == sheet &&
+      other.ink == ink &&
+      other.onInk == onInk &&
+      other.accent == accent;
+
+  @override
+  int get hashCode =>
+      Object.hash(page, pageTop, panel, sheet, ink, onInk, accent);
+
   @override
   AppPalette copyWith({
     Color? page,

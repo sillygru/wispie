@@ -11,12 +11,15 @@ import '../screens/edit_metadata_screen.dart';
 import 'playlist_selector_dialog.dart';
 import 'folder_picker.dart';
 import '../tokens/app_tokens.dart';
+import '../components/app_action_tile.dart';
 import '../components/app_dialog.dart';
 import '../components/app_feedback.dart';
 import '../components/pressable.dart';
 import '../components/song_share.dart';
 import '../routes/app_page_route.dart';
-import '../components/app_icon.dart';
+import '../components/app_list_row.dart';
+import '../components/app_round_button.dart';
+import '../tokens/app_palette.dart';
 import '../motion/motion.dart';
 import '../tokens/app_icons.dart';
 
@@ -136,9 +139,15 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
   int _previousCount = 0;
   int _countDirection = 1;
 
+  /// The actions that do not fit the tiles are listed above them.
+  bool _expanded = false;
+
+  static const int _tileCount = 4;
+
   @override
   Widget build(BuildContext context) {
     final live = ref.watch(selectionProvider);
+    if (!live.isSelectionMode) _expanded = false;
     if (live.isSelectionMode && live.count > 0) {
       if (live.count != (_last?.count ?? 0)) {
         _previousCount = _last?.count ?? 0;
@@ -150,7 +159,6 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
     if (selectionState == null) return const SizedBox.shrink();
 
     final l10n = AppLocalizations.of(context);
-    final accent = AppTokens.accentOf(context, ref);
     final quickActions =
         ref.watch(settingsProvider.select((s) => s.quickActionConfig));
     final enabledActions = quickActions.enabledActions;
@@ -191,11 +199,11 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
         scopeFilenames.isNotEmpty &&
         scopeFilenames.every(selectionState.selectedFilenames.contains);
 
-    final buttons = <Widget>[];
+    final actions = <_BulkAction>[];
     for (final action in actionOrder) {
       if (!enabledActions.contains(action)) continue;
 
-      Widget? button;
+      _BulkAction? button;
       switch (action) {
         case QuickAction.toggleFavorite:
           button =
@@ -243,11 +251,16 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
         case QuickAction.goToArtist:
           break;
       }
-      if (button != null) buttons.add(button);
+      if (button != null) actions.add(button);
     }
 
     final reduce = MotionPolicy.of(context).reduceMotion;
     final titleStyle = AppTokens.paneTitle(context);
+
+    final bool overflows = actions.length > _tileCount;
+    final tiles = overflows ? actions.take(_tileCount - 1).toList() : actions;
+    final rest = actions.skip(tiles.length).toList();
+    final showRangeHint = selectedCount == 1 && (scope?.length ?? 0) > 2;
 
     return SafeArea(
       top: false,
@@ -265,39 +278,29 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
                 const BoxConstraints(maxWidth: AppTokens.popupMaxWidth),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                color: Color.alphaBlend(
-                  accent.withValues(alpha: AppTokens.accentWashAlpha),
-                  Color.alphaBlend(
-                    AppTokens.surface(2),
-                    Theme.of(context).scaffoldBackgroundColor,
-                  ),
-                ),
+                color: context.palette.panel,
                 borderRadius: BorderRadius.circular(AppTokens.rLg),
                 boxShadow: AppTokens.shadowFloating,
               ),
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  AppTokens.s1,
-                  AppTokens.s1,
-                  AppTokens.s3,
-                  AppTokens.s2,
-                ),
+                padding: const EdgeInsets.all(AppTokens.s3),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Row(
                       children: [
-                        IconButton(
-                          icon: const AppIcon(AppIcons.close),
+                        AppRoundButton(
+                          icon: AppIcons.close,
                           tooltip: l10n.actionDone,
-                          onPressed: notifier.exitSelectionMode,
+                          size: 40,
+                          onTap: notifier.exitSelectionMode,
                         ),
+                        const SizedBox(width: AppTokens.s3),
                         _AnimatedCount(
                           count: selectedCount,
                           direction: _countDirection,
                           reduceMotion: reduce,
                           style: titleStyle.copyWith(
-                            color: accent,
                             fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
@@ -316,7 +319,6 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
                             label: allSelected
                                 ? l10n.bulkSelectNone
                                 : l10n.bulkSelectAll,
-                            accent: accent,
                             reduceMotion: reduce,
                             onTap: () {
                               MotionHaptics.selection();
@@ -329,8 +331,52 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
                           ),
                       ],
                     ),
-                    const SizedBox(height: AppTokens.s1),
-                    _ActionStrip(buttons: buttons),
+                    AnimatedSize(
+                      duration: reduce ? Duration.zero : AppTokens.dBase,
+                      curve: AppTokens.cStandard,
+                      alignment: Alignment.bottomCenter,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_expanded && rest.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: AppTokens.s2),
+                              child: _ActionList(actions: rest),
+                            )
+                          else if (showRangeHint)
+                            Padding(
+                              padding: const EdgeInsets.only(top: AppTokens.s2),
+                              child: Text(
+                                l10n.bulkRangeHint,
+                                style: AppTokens.rowSubtitle(context),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    if (tiles.isNotEmpty) ...[
+                      const SizedBox(height: AppTokens.s3),
+                      Row(
+                        children: [
+                          for (final (i, action) in tiles.indexed) ...[
+                            if (i > 0) const SizedBox(width: AppTokens.s2),
+                            Expanded(child: action.tile()),
+                          ],
+                          if (overflows) ...[
+                            const SizedBox(width: AppTokens.s2),
+                            Expanded(
+                              child: AppActionTile(
+                                icon: AppIcons.more,
+                                label: l10n.songMenuMore,
+                                active: _expanded,
+                                onTap: () =>
+                                    setState(() => _expanded = !_expanded),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -341,16 +387,16 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
     );
   }
 
-  Widget _buildFavoriteButton(
+  _BulkAction _buildFavoriteButton(
       BuildContext context, WidgetRef ref, List<Song> songs, int count) {
     final l10n = AppLocalizations.of(context);
     final userData = ref.read(userDataProvider);
     final allFavorited = songs.every((s) => userData.isFavorite(s.filename));
 
-    return _ActionButton(
-      icon: allFavorited ? AppIcons.favorite : AppIcons.favorite,
+    return _BulkAction(
+      icon: AppIcons.favorite,
       label: allFavorited ? l10n.bulkUnfavorite : l10n.bulkFavorite,
-      color: allFavorited ? AppTokens.danger : null,
+      active: allFavorited,
       onTap: () {
         if (!context.mounted) return;
         final filenames = songs.map((s) => s.filename).toList();
@@ -368,9 +414,9 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
     );
   }
 
-  Widget _buildPlaylistButton(
+  _BulkAction _buildPlaylistButton(
       BuildContext context, WidgetRef ref, List<Song> songs, int count) {
-    return _ActionButton(
+    return _BulkAction(
       icon: AppIcons.playlistAdd,
       label: AppLocalizations.of(context).bulkPlaylist,
       onTap: () {
@@ -406,10 +452,10 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
     );
   }
 
-  Widget _buildShareButton(
+  _BulkAction _buildShareButton(
       BuildContext context, WidgetRef ref, List<Song> songs, int count,
       {bool fileOnly = false}) {
-    return _ActionButton(
+    return _BulkAction(
       icon: AppIcons.share,
       label: AppLocalizations.of(context).songMenuShare,
       onTap: fileOnly
@@ -423,10 +469,10 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
     );
   }
 
-  Widget _buildMetadataButton(BuildContext context, WidgetRef ref,
+  _BulkAction _buildMetadataButton(BuildContext context, WidgetRef ref,
       List<Song> songs, int count, bool isCurrentlyPlaying,
       {bool fileOnly = false}) {
-    return _ActionButton(
+    return _BulkAction(
       icon: AppIcons.edit,
       label: AppLocalizations.of(context).bulkMetadata,
       onTap: fileOnly || isCurrentlyPlaying || count != 1
@@ -437,9 +483,9 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
     );
   }
 
-  Widget _buildHideButton(
+  _BulkAction _buildHideButton(
       BuildContext context, WidgetRef ref, List<Song> songs, int count) {
-    return _ActionButton(
+    return _BulkAction(
       icon: AppIcons.visibilityOff,
       label: AppLocalizations.of(context).actionHide,
       onTap: () async {
@@ -462,10 +508,10 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
     );
   }
 
-  Widget _buildDeleteButton(
+  _BulkAction _buildDeleteButton(
       BuildContext context, WidgetRef ref, List<Song> songs, int count,
       {bool fileOnly = false}) {
-    return _ActionButton(
+    return _BulkAction(
       icon: AppIcons.delete,
       label: AppLocalizations.of(context).actionDelete,
       color: AppTokens.danger,
@@ -493,10 +539,10 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
     );
   }
 
-  Widget _buildPlayNextButton(
+  _BulkAction _buildPlayNextButton(
       BuildContext context, WidgetRef ref, List<Song> songs, int count) {
-    return _ActionButton(
-      icon: AppIcons.queue,
+    return _BulkAction(
+      icon: AppIcons.queuePlayNext,
       label: AppLocalizations.of(context).songMenuPlayNext,
       onTap: () {
         if (!context.mounted) return;
@@ -520,10 +566,10 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
     );
   }
 
-  Widget _buildMoveToFolderButton(
+  _BulkAction _buildMoveToFolderButton(
       BuildContext context, WidgetRef ref, List<Song> songs, int count,
       {bool fileOnly = false}) {
-    return _ActionButton(
+    return _BulkAction(
       icon: AppIcons.folderMove,
       label: AppLocalizations.of(context).bulkMove,
       onTap: fileOnly
@@ -588,18 +634,18 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
     );
   }
 
-  Widget _buildSuggestLessButton(
+  _BulkAction _buildSuggestLessButton(
       BuildContext context, WidgetRef ref, List<Song> songs, int count) {
     final userData = ref.read(userDataProvider);
     final allSuggestLess =
         songs.every((s) => userData.isSuggestLess(s.filename));
 
-    return _ActionButton(
+    return _BulkAction(
       icon: AppIcons.heartBroken,
       label: allSuggestLess
           ? AppLocalizations.of(context).songMenuSuggestMore
           : AppLocalizations.of(context).songMenuSuggestLess,
-      color: allSuggestLess ? AppTokens.fgTertiary : null,
+      active: allSuggestLess,
       onTap: () {
         if (!context.mounted) return;
         final filenames = songs.map((s) => s.filename).toList();
@@ -618,10 +664,10 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
     );
   }
 
-  Widget _buildAddToNewPlaylistButton(
+  _BulkAction _buildAddToNewPlaylistButton(
       BuildContext context, WidgetRef ref, List<Song> songs, int count) {
-    return _ActionButton(
-      icon: AppIcons.playlistAdd,
+    return _BulkAction(
+      icon: AppIcons.add,
       label: AppLocalizations.of(context).playlistNewTitle,
       onTap: () async {
         final l10n = AppLocalizations.of(context);
@@ -732,13 +778,11 @@ class _AnimatedCount extends StatelessWidget {
 
 class _SelectAllPill extends StatelessWidget {
   final String label;
-  final Color accent;
   final bool reduceMotion;
   final VoidCallback onTap;
 
   const _SelectAllPill({
     required this.label,
-    required this.accent,
     required this.reduceMotion,
     required this.onTap,
   });
@@ -756,7 +800,7 @@ class _SelectAllPill extends StatelessWidget {
             vertical: AppTokens.s2,
           ),
           decoration: BoxDecoration(
-            color: accent.withValues(alpha: AppTokens.wellAlpha),
+            color: AppTokens.surface(2),
             borderRadius: AppTokens.brPill,
           ),
           child: AnimatedSize(
@@ -768,7 +812,7 @@ class _SelectAllPill extends StatelessWidget {
                 label,
                 key: ValueKey<String>(label),
                 style: AppTokens.meta(context).copyWith(
-                  color: accent,
+                  color: AppTokens.fgPrimary,
                   fontWeight: FontWeight.w700,
                 ),
               ),
@@ -780,101 +824,67 @@ class _SelectAllPill extends StatelessWidget {
   }
 }
 
-/// Lays the actions out evenly when they fit and scrolls them when they do not,
-/// so a short action list never bunches up on one side.
-class _ActionStrip extends StatelessWidget {
-  final List<Widget> buttons;
-
-  const _ActionStrip({required this.buttons});
-
-  static const double _minButtonWidth = 72;
-
-  @override
-  Widget build(BuildContext context) {
-    if (buttons.isEmpty) return const SizedBox.shrink();
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final fits = buttons.length * _minButtonWidth <= constraints.maxWidth;
-        if (fits) {
-          return Row(
-            children: [
-              for (final button in buttons) Expanded(child: button),
-            ],
-          );
-        }
-        return SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: [
-              for (final button in buttons)
-                SizedBox(width: _minButtonWidth, child: button),
-            ],
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _ActionButton extends StatelessWidget {
+/// One thing to do with the selection, drawn as a tile or as a row under More.
+class _BulkAction {
   final AppIconData icon;
   final String label;
   final VoidCallback? onTap;
+
+  /// Meaning-bearing colour, such as danger.
   final Color? color;
 
-  const _ActionButton({
+  /// Already true for every selected song.
+  final bool active;
+
+  const _BulkAction({
     required this.icon,
     required this.label,
     this.onTap,
     this.color,
+    this.active = false,
   });
+
+  Widget tile() => AppActionTile(
+        icon: icon,
+        label: label,
+        onTap: onTap,
+        iconColor: color,
+        active: active,
+      );
+}
+
+/// The actions behind More.
+class _ActionList extends StatelessWidget {
+  final List<_BulkAction> actions;
+
+  const _ActionList({required this.actions});
 
   @override
   Widget build(BuildContext context) {
-    final effectiveColor = color ?? AppTokens.fg(AppTokens.aPrimary);
-    final isDisabled = onTap == null;
-
-    return Semantics(
-      button: true,
-      enabled: !isDisabled,
-      label: label,
-      excludeSemantics: true,
-      child: Pressable(
-        onTap: onTap,
-        haptic: PressHaptic.light,
-        child: AnimatedOpacity(
-          opacity: isDisabled ? 0.32 : 1,
-          duration: AppTokens.dFast,
-          curve: AppTokens.cStandard,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: AppTokens.s1),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: AppTokens.surface(2),
-                    shape: BoxShape.circle,
+    return ConstrainedBox(
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.4,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final action in actions)
+              Opacity(
+                opacity: action.onTap == null ? AppTokens.aTertiary : 1,
+                child: AppListRow(
+                  dense: true,
+                  leading: AppRowIcon(
+                    icon: action.icon,
+                    size: 32,
+                    color: action.color ?? AppTokens.fgPrimary,
                   ),
-                  child: AppIcon(icon,
-                      size: AppTokens.iconMd, color: effectiveColor),
+                  title: action.label,
+                  titleMaxLines: 1,
+                  onTap: action.onTap,
                 ),
-                const SizedBox(height: AppTokens.s1 + 2),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: AppTokens.meta(context).copyWith(
-                    color: AppTokens.fg(AppTokens.aSecondary),
-                  ),
-                ),
-              ],
-            ),
-          ),
+              ),
+          ],
         ),
       ),
     );

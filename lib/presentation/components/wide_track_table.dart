@@ -112,7 +112,7 @@ class _WideTrackRowState extends ConsumerState<WideTrackRow> {
       valueListenable: audioManager.currentSongNotifier,
       builder: (context, currentSong, _) {
         final isPlaying = currentSong?.filename == song.filename;
-        final isActive = isPlaying || isSelected;
+        final isActive = isPlaying;
         final titleColor = isActive ? accent : AppTokens.fg(AppTokens.aPrimary);
 
         return MouseRegion(
@@ -151,7 +151,9 @@ class _WideTrackRowState extends ConsumerState<WideTrackRow> {
               decoration: BoxDecoration(
                 color: isActive
                     ? accent.withValues(alpha: AppTokens.accentWashAlpha)
-                    : (_hovering ? AppTokens.surface(2) : Colors.transparent),
+                    : (_hovering || isSelected
+                        ? AppTokens.surface(2)
+                        : Colors.transparent),
                 borderRadius: AppTokens.brMd,
               ),
               child: Row(
@@ -163,11 +165,6 @@ class _WideTrackRowState extends ConsumerState<WideTrackRow> {
                         fit: StackFit.expand,
                         children: [
                           _RowArt(song: song),
-                          SelectionArtOverlay(
-                            selected: isSelected,
-                            accent: accent,
-                            iconSize: AppTokens.iconSm,
-                          ),
                         ],
                       ),
                     ),
@@ -226,7 +223,6 @@ class _WideTrackRowState extends ConsumerState<WideTrackRow> {
                       child: SelectionTrailing(
                         selecting: isSelectionMode,
                         selected: isSelected,
-                        accent: accent,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           mainAxisAlignment: MainAxisAlignment.end,

@@ -10396,12 +10396,6 @@ abstract class AppLocalizations {
   /// **'Nothing playing'**
   String get playerNothingPlaying;
 
-  /// Label for the Player pane tab in the player
-  ///
-  /// In en, this message translates to:
-  /// **'Player'**
-  String get playerPanePlayer;
-
   /// Label for the Queue pane tab in the player
   ///
   /// In en, this message translates to:
@@ -12016,12 +12010,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 artist} other{{count} artists}}'**
   String libraryArtistCount(int count);
 
-  /// Word before the title of the next song at the bottom of the player; tapping the line opens the queue
-  ///
-  /// In en, this message translates to:
-  /// **'Next'**
-  String get playerNextLabel;
-
   /// Tooltip for the line at the bottom of the player that opens the queue
   ///
   /// In en, this message translates to:
@@ -12039,12 +12027,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Back to player'**
   String get playerBackToPlayer;
-
-  /// Label of the repeat action under the queue
-  ///
-  /// In en, this message translates to:
-  /// **'Repeat'**
-  String get playerRepeat;
 
   /// Action under the queue that saves the current song and everything after it as a new playlist
   ///
@@ -12075,6 +12057,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'In {count, plural, =1{1 playlist} other{{count} playlists}}'**
   String songMenuPlaylistTileCount(int count);
+
+  /// Tip in the selection bar while exactly one song is selected
+  ///
+  /// In en, this message translates to:
+  /// **'Hold another song to select everything in between'**
+  String get bulkRangeHint;
 }
 
 class _AppLocalizationsDelegate

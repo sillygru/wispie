@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -27,6 +26,7 @@ import '../components/song_actions.dart';
 import '../routes/app_page_route.dart';
 import '../screens/select_songs_screen.dart';
 import '../tokens/app_icons.dart';
+import '../tokens/app_palette.dart';
 import '../tokens/app_tokens.dart';
 import '../tokens/player_tokens.dart';
 import '../widgets/ambient_background.dart';
@@ -1127,8 +1127,7 @@ class _FloatingTopBar extends StatelessWidget {
     return Stack(
       children: [
         // Over the hero: an eased scrim behind the glass buttons. Once the
-        // hero has scrolled away: a blurred bar. Nothing blurs the photo
-        // itself, only content that has actually scrolled underneath.
+        // hero has scrolled away: a solid bar.
         Positioned.fill(
           child: IgnorePointer(
             child: ValueListenableBuilder<double>(
@@ -1159,12 +1158,7 @@ class _FloatingTopBar extends StatelessWidget {
                     if (t > 0)
                       Opacity(
                         opacity: t,
-                        child: ClipRect(
-                          child: BackdropFilter(
-                            filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                            child: const ColoredBox(color: Color(0x66000000)),
-                          ),
-                        ),
+                        child: ColoredBox(color: context.palette.page),
                       ),
                   ],
                 );

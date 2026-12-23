@@ -5,6 +5,7 @@ import '../../models/song.dart';
 import '../../providers/selection_provider.dart';
 import '../motion/motion.dart';
 import '../tokens/app_icons.dart';
+import '../tokens/app_palette.dart';
 import '../tokens/app_tokens.dart';
 import 'app_icon.dart';
 
@@ -45,70 +46,26 @@ abstract final class SongSelection {
   }
 }
 
-/// Accent wash and tick drawn over a row's artwork while it is selected.
-class SelectionArtOverlay extends StatelessWidget {
-  final bool selected;
-  final Color accent;
-  final BorderRadius? borderRadius;
-  final double iconSize;
-
-  const SelectionArtOverlay({
-    super.key,
-    required this.selected,
-    required this.accent,
-    this.borderRadius,
-    this.iconSize = AppTokens.iconLg,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final reduce = MotionPolicy.of(context).reduceMotion;
-    return IgnorePointer(
-      child: AnimatedOpacity(
-        opacity: selected ? 1 : 0,
-        duration: reduce ? Duration.zero : AppTokens.dFast,
-        curve: AppTokens.cStandard,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: accent.withValues(alpha: 0.78),
-            borderRadius: borderRadius ?? AppTokens.brSm,
-          ),
-          child: Center(
-            child: AnimatedScale(
-              scale: selected ? 1 : 0.4,
-              duration: reduce ? Duration.zero : AppTokens.dBase,
-              curve: MotionTokens.popCurve,
-              child: AppIcon(
-                AppIcons.tick,
-                color: AppTokens.onAccent(accent),
-                size: iconSize,
-                strokeWidth: AppTokens.iconStrokeEmphasis,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Round check shown in a row's trailing slot while selecting. Filled, not
-/// outlined: an empty slot is a quiet disc, a selected one an accent disc.
+/// outlined: an empty slot is a quiet disc, a selected one an ink disc.
 class SelectionCheck extends StatelessWidget {
   final bool selected;
-  final Color accent;
+
+  /// Only some of what this check stands for is selected.
+  final bool partial;
   final double size;
 
   const SelectionCheck({
     super.key,
     required this.selected,
-    required this.accent,
+    this.partial = false,
     this.size = 26,
   });
 
   @override
   Widget build(BuildContext context) {
     final reduce = MotionPolicy.of(context).reduceMotion;
+    final palette = context.palette;
     return AnimatedContainer(
       duration: reduce ? Duration.zero : AppTokens.dFast,
       curve: AppTokens.cStandard,
@@ -116,17 +73,17 @@ class SelectionCheck extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: selected ? accent : AppTokens.surface(2),
+        color: selected || partial ? palette.ink : AppTokens.surface(2),
       ),
       alignment: Alignment.center,
       child: AnimatedScale(
-        scale: selected ? 1 : 0,
+        scale: selected || partial ? 1 : 0,
         duration: reduce ? Duration.zero : AppTokens.dBase,
         curve: MotionTokens.popCurve,
         child: AppIcon(
-          AppIcons.tick,
+          partial ? AppIcons.minus : AppIcons.tick,
           size: size * 0.62,
-          color: AppTokens.onAccent(accent),
+          color: palette.onInk,
           strokeWidth: AppTokens.iconStrokeEmphasis,
         ),
       ),
@@ -135,56 +92,25 @@ class SelectionCheck extends StatelessWidget {
 }
 
 /// Swaps a row's normal trailing actions for a [SelectionCheck] while
-/// selecting, animating the width change so titles never jump.
+/// selecting. Every list row carries one, so it holds no animation of its own.
 class SelectionTrailing extends StatelessWidget {
   final bool selecting;
   final bool selected;
-  final Color accent;
   final Widget? child;
 
   const SelectionTrailing({
     super.key,
     required this.selecting,
     required this.selected,
-    required this.accent,
     this.child,
   });
 
   @override
   Widget build(BuildContext context) {
-    final reduce = MotionPolicy.of(context).reduceMotion;
-    final duration = reduce ? Duration.zero : AppTokens.dFast;
-    final Widget current = selecting
-        ? Padding(
-            key: const ValueKey('selecting'),
-            padding: const EdgeInsets.symmetric(horizontal: AppTokens.s2),
-            child: SelectionCheck(selected: selected, accent: accent),
-          )
-        : KeyedSubtree(
-            key: const ValueKey('idle'),
-            child: child ?? const SizedBox.shrink(),
-          );
-    return AnimatedSize(
-      duration: duration,
-      curve: AppTokens.cStandard,
-      alignment: Alignment.centerRight,
-      child: AnimatedSwitcher(
-        duration: duration,
-        switchInCurve: AppTokens.cStandard,
-        switchOutCurve: AppTokens.cStandard,
-        layoutBuilder: (current, previous) => Stack(
-          alignment: Alignment.centerRight,
-          children: [...previous, if (current != null) current],
-        ),
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.6, end: 1).animate(animation),
-            child: child,
-          ),
-        ),
-        child: current,
-      ),
+    if (!selecting) return child ?? const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppTokens.s2),
+      child: SelectionCheck(selected: selected),
     );
   }
 }

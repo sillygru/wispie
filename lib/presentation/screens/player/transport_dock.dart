@@ -3,12 +3,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:just_audio/just_audio.dart';
 
 import '../../../l10n/l10n.dart';
-import '../../../models/queue_item.dart';
 import '../../../models/song.dart';
 import '../../../providers/providers.dart';
 import '../../../services/audio_player_manager.dart';
 import '../../components/track_progress_bar.dart';
-import '../../components/pressable.dart';
 import '../../components/transport_controls.dart';
 import '../../tokens/player_tokens.dart';
 import '../../utils/wide_layout.dart';
@@ -29,11 +27,11 @@ class PlayerTransportDock extends ConsumerWidget {
     required this.accent,
     required this.padding,
     required this.idleColor,
-    this.onOpenQueue,
+    this.footer,
   });
 
-  /// Adds a line naming the next song, which opens the queue when tapped.
-  final VoidCallback? onOpenQueue;
+  /// Drawn under the controls.
+  final Widget? footer;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -66,9 +64,9 @@ class PlayerTransportDock extends ConsumerWidget {
           ),
           const SizedBox(height: PlayerTokens.s1),
           _buildControls(context, audioManager, player),
-          if (onOpenQueue != null) ...[
-            const SizedBox(height: PlayerTokens.s3),
-            _NextLine(audioManager: audioManager, onTap: onOpenQueue!),
+          if (footer != null) ...[
+            const SizedBox(height: PlayerTokens.s4),
+            footer!,
           ],
         ],
       ),
@@ -153,71 +151,6 @@ class PlayerTransportDock extends ConsumerWidget {
           onChanged: player.setLoopMode,
         ),
       ],
-    );
-  }
-}
-
-class _NextLine extends StatelessWidget {
-  final AudioPlayerManager audioManager;
-  final VoidCallback onTap;
-
-  const _NextLine({required this.audioManager, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Tooltip(
-      message: context.l10n.playerOpenQueue,
-      child: Pressable(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: PlayerTokens.s2),
-          child: Row(
-            children: [
-              Expanded(
-                child: ValueListenableBuilder<List<QueueItem>>(
-                  valueListenable: audioManager.queueNotifier,
-                  builder: (context, queue, _) => StreamBuilder<int?>(
-                    stream: audioManager.settledCurrentIndexStream,
-                    initialData: audioManager.player.currentIndex,
-                    builder: (context, snapshot) {
-                      final int next = (snapshot.data ?? -1) + 1;
-                      final TextStyle title = PlayerTokens.trackTitle(context);
-                      return Text.rich(
-                        TextSpan(
-                          children: [
-                            TextSpan(
-                              text: next < queue.length
-                                  ? context.l10n.playerNextLabel
-                                  : context.l10n.playerPaneQueue,
-                              style: title.copyWith(
-                                fontWeight: FontWeight.w500,
-                                color: Colors.white.withValues(
-                                  alpha: PlayerTokens.aSecondary,
-                                ),
-                              ),
-                            ),
-                            if (next < queue.length)
-                              TextSpan(text: '   ${queue[next].song.title}'),
-                          ],
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: title,
-                      );
-                    },
-                  ),
-                ),
-              ),
-              const SizedBox(width: PlayerTokens.s3),
-              Icon(
-                Icons.queue_music_rounded,
-                size: 24,
-                color: Colors.white.withValues(alpha: PlayerTokens.aSecondary),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

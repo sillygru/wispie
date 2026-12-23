@@ -78,6 +78,10 @@ abstract final class PlayerPanel {
         initialPane: initialPane, queueShowsHistory: queueShowsHistory);
   }
 
+  /// Asked before the system back button closes the panel. Returns true when it
+  /// used the press itself, such as to leave the lyrics page.
+  static bool Function()? backHandler;
+
   static void close() => _host?._close();
 
   static void startMiniDrag(DragStartDetails details) =>
@@ -732,7 +736,8 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
       builder: (context, open, _) => PopScope(
         canPop: !open,
         onPopInvokedWithResult: (didPop, _) {
-          if (!didPop) PlayerPanel.close();
+          if (didPop || (PlayerPanel.backHandler?.call() ?? false)) return;
+          PlayerPanel.close();
         },
         child: _buildSheet(player),
       ),

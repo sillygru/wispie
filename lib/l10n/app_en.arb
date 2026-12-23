@@ -7894,10 +7894,6 @@
   "@playerNothingPlaying": {
     "description": "Text shown in the player when no song is playing"
   },
-  "playerPanePlayer": "Player",
-  "@playerPanePlayer": {
-    "description": "Label for the Player pane tab in the player"
-  },
   "playerPaneQueue": "Queue",
   "@playerPaneQueue": {
     "description": "Label for the Queue pane tab in the player"
@@ -9231,10 +9227,6 @@
       }
     }
   },
-  "playerNextLabel": "Next",
-  "@playerNextLabel": {
-    "description": "Word before the title of the next song at the bottom of the player; tapping the line opens the queue"
-  },
   "playerOpenQueue": "Open queue",
   "@playerOpenQueue": {
     "description": "Tooltip for the line at the bottom of the player that opens the queue"
@@ -9246,10 +9238,6 @@
   "playerBackToPlayer": "Back to player",
   "@playerBackToPlayer": {
     "description": "Tooltip for the arrow on the lyrics and queue pages that returns to the cover"
-  },
-  "playerRepeat": "Repeat",
-  "@playerRepeat": {
-    "description": "Label of the repeat action under the queue"
   },
   "queueSaveAsPlaylist": "Save as playlist",
   "@queueSaveAsPlaylist": {
@@ -9275,5 +9263,9 @@
         "type": "int"
       }
     }
+  },
+  "bulkRangeHint": "Hold another song to select everything in between",
+  "@bulkRangeHint": {
+    "description": "Tip in the selection bar while exactly one song is selected"
   }
 }

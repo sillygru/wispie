@@ -42,24 +42,15 @@ class _PressHighlightState extends State<PressHighlight> {
       onTapCancel: () => _set(false),
       onTap: widget.onTap,
       onLongPress: widget.onLongPress,
-      child: Stack(
-        children: [
-          widget.child,
-          Positioned.fill(
-            child: IgnorePointer(
-              child: AnimatedContainer(
-                duration: AppTokens.dFast,
-                curve: AppTokens.cStandard,
-                decoration: BoxDecoration(
-                  color: _pressed
-                      ? Colors.white.withValues(alpha: 0.05)
-                      : Colors.transparent,
-                  borderRadius: widget.borderRadius,
-                ),
-              ),
-            ),
-          ),
-        ],
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: _pressed
+            ? BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.05),
+                borderRadius: widget.borderRadius,
+              )
+            : const BoxDecoration(),
+        child: widget.child,
       ),
     );
   }

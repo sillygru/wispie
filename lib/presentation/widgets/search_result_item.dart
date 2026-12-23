@@ -186,14 +186,12 @@ class SearchResultItem extends ConsumerWidget {
                   ),
                 ),
               ),
-              SelectionArtOverlay(selected: isSelected, accent: accent),
             ],
           ),
         ),
         trailing: SelectionTrailing(
           selecting: isSelectionMode,
           selected: isSelected,
-          accent: accent,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
