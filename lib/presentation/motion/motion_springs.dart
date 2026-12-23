@@ -53,6 +53,14 @@ abstract final class MotionSprings {
     damping: 19,
   );
 
+  /// The player rearranging itself. A trace of overshoot, so the artwork lands
+  /// with weight instead of just stopping.
+  static final SpringDescription stage = SpringDescription.withDampingRatio(
+    mass: 1,
+    stiffness: 230,
+    ratio: 0.84,
+  );
+
   /// A popup arriving from the top edge: one soft crest, then still.
   static const SpringDescription bannerIn = SpringDescription(
     mass: 1,
@@ -74,21 +82,26 @@ abstract final class MotionSprings {
     ratio: 1.1,
   );
 
-  /// Springs to [target] from the controller's current value and velocity.
+  /// Springs to [target] from the controller's current value and velocity, or
+  /// from the [velocity] a finger let go with. [onDone] is skipped when another
+  /// move takes over first.
   static void driveTo(
     AnimationController controller,
     double target, {
     SpringDescription spring = snappy,
     Tolerance tolerance = const Tolerance(distance: 0.001, velocity: 0.01),
+    double? velocity,
+    VoidCallback? onDone,
   }) {
-    controller.animateWith(
+    final TickerFuture landing = controller.animateWith(
       SpringSimulation(
         spring,
         controller.value,
         target,
-        controller.velocity,
+        velocity ?? controller.velocity,
         tolerance: tolerance,
       ),
     );
+    if (onDone != null) landing.whenComplete(onDone);
   }
 }

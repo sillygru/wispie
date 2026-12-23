@@ -45,9 +45,6 @@ class PlayerCoverAnchor extends StatelessWidget {
   static final GlobalKey barKey = GlobalKey(debugLabel: 'mini player cover');
   static final GlobalKey panelKey = GlobalKey(debugLabel: 'full player cover');
 
-  /// The queue covers the player's artwork, so nothing may fly to or from it.
-  static bool panelHidden = false;
-
   final Widget child;
   final double radius;
   final BoxFit fit;
@@ -242,7 +239,11 @@ class PlayerMorphAnchorState extends State<PlayerMorphAnchor> {
     if (ancestor == null || ro is! RenderBox || !ro.attached || !ro.hasSize) {
       return null;
     }
-    return ancestor.globalToLocal(ro.localToGlobal(Offset.zero)) & ro.size;
+    // The player scales its controls down over the queue.
+    return MatrixUtils.transformRect(
+      ro.getTransformTo(ancestor),
+      Offset.zero & ro.size,
+    );
   }
 
   @override

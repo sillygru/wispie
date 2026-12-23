@@ -22,7 +22,7 @@ import '../widgets/smooth_color_builder.dart';
 import '../widgets/song_options_menu.dart';
 import 'player/lyrics_pane.dart';
 import 'player/now_playing_pane.dart';
-import 'player/player_pages.dart';
+import 'player/player_stage.dart';
 import 'player/player_shell_state.dart';
 import 'player/transport_dock.dart';
 import 'player/queue_pane.dart';
@@ -32,7 +32,7 @@ export 'player/player_shell_state.dart' show PlayerPane;
 
 /// The unified player: Lyrics ◀ Player ▶ Queue.
 ///
-/// The panes render content only. [PlayerPages] frames them on phones and each
+/// The panes render content only. [PlayerStage] frames them on phones and each
 /// design frames them itself on wide windows, so the panes cannot drift apart.
 class UnifiedPlayerScreen extends ConsumerWidget {
   final PlayerPane initialPane;
@@ -155,7 +155,7 @@ class _ClassicPlayerScreenState extends PlayerShellState<_ClassicPlayerScreen> {
         if (isWide)
           SafeArea(child: _buildWideContent(context, song, accent))
         else
-          PlayerPages(shell: this, song: song, accent: accent),
+          PlayerStage(shell: this, song: song, accent: accent),
       ],
     );
   }

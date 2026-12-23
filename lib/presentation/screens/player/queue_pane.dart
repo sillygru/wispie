@@ -789,13 +789,18 @@ class _UpNextListState extends ConsumerState<_UpNextList>
                               ),
                             if (upcoming.isNotEmpty) ...[
                               SliverToBoxAdapter(
-                                child: PlayerSectionHeader(
-                                  key: widget.framed ? _currentRowKey : null,
-                                  label: widget.framed
-                                      ? _upcomingTotals(upcoming)
-                                      : l10n.queueSectionUpNext,
-                                ),
+                                child: widget.framed && played.isEmpty
+                                    ? const SizedBox.shrink()
+                                    : PlayerSectionHeader(
+                                        label: l10n.queueSectionUpNext,
+                                      ),
                               ),
+                              // The page's own heading already says what this
+                              // is, so opening scrolls past the one above.
+                              if (widget.framed)
+                                SliverToBoxAdapter(
+                                  child: SizedBox(key: _currentRowKey),
+                                ),
                               SliverReorderableList(
                                 itemCount: upcoming.length,
                                 onReorderItem: (oldIndex, newIndex) => _reorder(
@@ -1025,13 +1030,6 @@ class _UpNextListState extends ConsumerState<_UpNextList>
         0,
         (total, item) => total + (item.song.duration?.inSeconds ?? 0),
       );
-
-  String _upcomingTotals(List<QueueItem> upcoming) {
-    final l10n = AppLocalizations.of(context);
-    final remaining = DurationFormatter.formatRemaining(_secondsOf(upcoming));
-    return l10n.queueSongCount(upcoming.length) +
-        (remaining.isEmpty ? '' : l10n.queueRemainingSuffix(remaining));
-  }
 
   Widget _buildSummary(
     BuildContext context,

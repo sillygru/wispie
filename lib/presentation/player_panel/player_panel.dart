@@ -654,20 +654,8 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
       ..clear()
       ..addAll(PlayerMorphSlot.values.where((slot) =>
           PlayerMorph.anchorOf(slot, PlayerMorphSurface.bar) != null &&
-          _panelAnchorOnPage(slot)));
+          PlayerMorph.anchorOf(slot, PlayerMorphSurface.panel) != null));
     PlayerMorph.setFlying(_morphSlots);
-  }
-
-  /// The controls live on the cover page. With lyrics or the queue in front
-  /// that page is parked off to the side, and flying them in from there would
-  /// streak across the screen.
-  bool _panelAnchorOnPage(PlayerMorphSlot slot) {
-    final anchor = PlayerMorph.anchorOf(slot, PlayerMorphSurface.panel);
-    if (anchor == null || PlayerCoverAnchor.panelHidden) return false;
-    final sheet = _sheetKey.currentContext?.findRenderObject() as RenderBox?;
-    final rect = anchor.rectIn(sheet);
-    if (sheet == null || rect == null) return true;
-    return rect.center.dx >= 0 && rect.center.dx <= sheet.size.width;
   }
 
   PlayerCoverGeometry? _barCover() => PlayerCoverAnchor.measure(
@@ -677,9 +665,7 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
 
   PlayerCoverGeometry? _panelCover() {
     final sheet = _sheetKey.currentContext?.findRenderObject() as RenderBox?;
-    if (sheet == null || !sheet.hasSize || PlayerCoverAnchor.panelHidden) {
-      return null;
-    }
+    if (sheet == null || !sheet.hasSize) return null;
     final cover = PlayerCoverAnchor.measure(PlayerCoverAnchor.panelKey, sheet);
     if (cover == null ||
         !(Offset.zero & sheet.size).contains(cover.rect.center)) {

@@ -7255,6 +7255,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get playerOpenQueue => 'Open queue';
 
   @override
+  String get playerNextLabel => 'Next';
+
+  @override
+  String playerTimeLeft(String time) {
+    return '$time left';
+  }
+
+  @override
   String get playerOpenLyrics => 'Open lyrics';
 
   @override

@@ -30,7 +30,7 @@ class TrackSwipeSwitcher<T> extends StatefulWidget {
   final bool Function(int direction)? canSwipe;
 
   /// When false the stack still animates track changes but installs no drag
-  /// recognizer, so horizontal swipes reach the pane pager behind it.
+  /// recognizer, so horizontal swipes reach the page behind it.
   final bool swipeEnabled;
 
   const TrackSwipeSwitcher({

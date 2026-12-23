@@ -13,7 +13,7 @@ import '../../utils/wide_layout.dart';
 
 /// Pinned transport: seek bar plus controls. Lives in the shell so it stays
 /// put — and keeps working — no matter which pane is showing.
-class PlayerTransportDock extends ConsumerWidget {
+class PlayerTransportDock extends StatelessWidget {
   final Song song;
   final Color accent;
   final EdgeInsets padding;
@@ -30,10 +30,7 @@ class PlayerTransportDock extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final audioManager = ref.watch(audioPlayerManagerProvider);
-    final player = audioManager.player;
-
+  Widget build(BuildContext context) {
     // Deliberately sits directly on the backdrop — no card, no border. Nesting
     // the controls inside another surface just stacks boxes on boxes.
     return Padding(
@@ -41,35 +38,61 @@ class PlayerTransportDock extends ConsumerWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          // The seek bar follows the playhead several times a second, and it
-          // sits in the same layer as the backdrop, the glow and the mote
-          // field. Its own boundary keeps those out of its repaints.
-          RepaintBoundary(
-            child: StreamBuilder<Duration?>(
-              stream: player.durationStream,
-              initialData: player.duration,
-              builder: (context, snapshot) {
-                final total = snapshot.data ?? song.duration ?? Duration.zero;
-                return TrackProgressBar(
-                  song: song,
-                  total: total,
-                  player: player,
-                );
-              },
-            ),
-          ),
+          PlayerSeekBar(song: song),
           const SizedBox(height: PlayerTokens.s1),
-          _buildControls(context, audioManager, player),
+          PlayerTransportRow(accent: accent, idleColor: idleColor),
         ],
       ),
     );
   }
+}
 
-  Widget _buildControls(
-    BuildContext context,
-    AudioPlayerManager audioManager,
-    AudioPlayer player,
-  ) {
+/// The song's own seek bar, in whichever style the settings ask for.
+class PlayerSeekBar extends ConsumerWidget {
+  final Song song;
+
+  const PlayerSeekBar({super.key, required this.song});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final player = ref.watch(audioPlayerManagerProvider).player;
+    // The seek bar follows the playhead several times a second, and it sits in
+    // the same layer as the backdrop, the glow and the mote field. Its own
+    // boundary keeps those out of its repaints.
+    return RepaintBoundary(
+      child: StreamBuilder<Duration?>(
+        stream: player.durationStream,
+        initialData: player.duration,
+        builder: (context, snapshot) => TrackProgressBar(
+          song: song,
+          total: snapshot.data ?? song.duration ?? Duration.zero,
+          player: player,
+        ),
+      ),
+    );
+  }
+}
+
+/// Shuffle, back, play, next, repeat.
+class PlayerTransportRow extends ConsumerWidget {
+  final Color accent;
+  final Color idleColor;
+
+  const PlayerTransportRow({
+    super.key,
+    required this.accent,
+    required this.idleColor,
+  });
+
+  static double playSizeOf(BuildContext context) =>
+      WideLayout.isCompact(context)
+          ? PlayerTokens.playControlSizeCompact
+          : PlayerTokens.playControlSize;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final audioManager = ref.watch(audioPlayerManagerProvider);
+    final player = audioManager.player;
     // Both streams matter: the sequence drives hasPrevious/hasNext, and loop mode
     // feeds into them too (repeat-all wraps around, so the ends stay enabled).
     return StreamBuilder<LoopMode>(
@@ -101,9 +124,6 @@ class PlayerTransportDock extends ConsumerWidget {
     final compact = WideLayout.isCompact(context);
     final skipSize =
         compact ? PlayerTokens.skipIconSizeCompact : PlayerTokens.skipIconSize;
-    final playSize = compact
-        ? PlayerTokens.playControlSizeCompact
-        : PlayerTokens.playControlSize;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -126,7 +146,7 @@ class PlayerTransportDock extends ConsumerWidget {
         ),
         PlayPauseDisc(
           audioManager: audioManager,
-          size: playSize,
+          size: playSizeOf(context),
         ),
         NextFastForwardButton(
           audioManager: audioManager,

@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/rendering.dart' show PaintingContextCallback;
 import 'package:flutter/widgets.dart';
 
-/// Parks a pager pane: its tickers stop while the pager moves, and for as long
+/// Parks a player pane: its tickers stop while the page moves, and for as long
 /// as the pane is not [visible].
 ///
 /// Kept-alive panes stay mounted off screen with their tickers running, and any

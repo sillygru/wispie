@@ -12010,11 +12010,23 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 artist} other{{count} artists}}'**
   String libraryArtistCount(int count);
 
-  /// Tooltip for the line at the bottom of the player that opens the queue
+  /// Tooltip for the button and the next song at the bottom of the player, both of which open the queue
   ///
   /// In en, this message translates to:
   /// **'Open queue'**
   String get playerOpenQueue;
+
+  /// Quiet word in front of the title of the song that plays after this one, at the bottom of the player
+  ///
+  /// In en, this message translates to:
+  /// **'Next'**
+  String get playerNextLabel;
+
+  /// Time until the playing song ends, shown under its title on the player's queue page
+  ///
+  /// In en, this message translates to:
+  /// **'{time} left'**
+  String playerTimeLeft(String time);
 
   /// Tooltip for the current lyric line on the player, which opens the full lyrics
   ///
@@ -12022,7 +12034,7 @@ abstract class AppLocalizations {
   /// **'Open lyrics'**
   String get playerOpenLyrics;
 
-  /// Tooltip for the arrow on the lyrics and queue pages that returns to the cover
+  /// Tooltip for the arrow on the queue page, and the lit lyrics button, both of which return to the cover
   ///
   /// In en, this message translates to:
   /// **'Back to player'**
@@ -12064,7 +12076,7 @@ abstract class AppLocalizations {
   /// **'Hold another song to select everything in between'**
   String get bulkRangeHint;
 
-  /// Tooltip of the menu button in the player's queue drawer, holding save, shuffle and clear
+  /// Tooltip of the menu button on the player's queue page, holding save, shuffle and clear
   ///
   /// In en, this message translates to:
   /// **'Queue options'**

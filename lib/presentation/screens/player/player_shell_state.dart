@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -35,7 +34,7 @@ abstract class PlayerShell extends ConsumerStatefulWidget {
   });
 }
 
-/// Everything the player designs share: pager and pane visibility, the motion
+/// Everything the player designs share: which pane is open and visible, the motion
 /// controller and its beat maps, refresh rate, wake lock and panel drags.
 /// A design only lays the panes out, in [buildBody].
 abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
@@ -53,16 +52,22 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
   @protected
   Widget buildBody(BuildContext context, Song song, Color accent);
 
-  late final PageController pageController;
-
   /// Drives every beat-reactive element on this screen. Owned by the shell so
   /// the cover and the particle field share one ticker and one playhead clock
   /// rather than each running their own.
   late final PlayerMotionController motion;
 
-  /// Continuous page position, so the pill thumb tracks the swipe rather than
-  /// snapping once the page settles.
-  final ValueNotifier<double> pagePosition = ValueNotifier(0);
+  /// How far the phone player is into its lyrics and its queue, 0 to 1. Both
+  /// run on springs and may pass their ends slightly. The queue lies over
+  /// whichever of the cover and the lyrics was open.
+  late final AnimationController lyricsOpen =
+      AnimationController.unbounded(vsync: this);
+  late final AnimationController queueOpen =
+      AnimationController.unbounded(vsync: this);
+
+  /// What a phone is showing, or on its way to.
+  late final ValueNotifier<PlayerPane> openPane =
+      ValueNotifier(widget.initialPane);
 
   /// Position of the Lyrics/Queue switch on wide windows. The wide layout has
   /// no PageView to drive it, so this is set directly on tap.
@@ -75,26 +80,21 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
   final ValueNotifier<bool> lyricsVisible = ValueNotifier(false);
   final ValueNotifier<bool> queueVisible = ValueNotifier(false);
 
-  /// True while the pager carries a pane across the screen: the panes and the
-  /// decorative layers are paused so the swipe moves cached rasters.
+  /// Whether the cover view's lyric line can be seen.
+  final ValueNotifier<bool> lyricLineVisible = ValueNotifier(false);
+
+  /// True while the phone player moves between panes: the panes and the
+  /// decorative layers are paused so the move carries cached rasters.
   final ValueNotifier<bool> paneMoving = ValueNotifier(false);
 
-  /// The phone's queue drawer: 0 peeks over the bottom edge, 1 is pulled up.
-  late final AnimationController drawer = AnimationController(
-    vsync: this,
-    duration: MotionTokens.medium,
-    value: widget.initialPane == PlayerPane.queue ? 1 : 0,
-  )..addListener(_onDrawerTick);
-
-  /// How far the drawer moves between its two rests, set by the layout.
-  double drawerTravel = 1;
-  bool _drawerMoving = false;
-  double _drawerDragFrom = 0;
+  /// Finger travel that opens the lyrics and the queue, set by the layout.
+  Size paneTravel = const Size(1, 1);
+  bool _paneDragging = false;
+  double _paneDragFrom = 0;
 
   // Shared with the panel, which flies the artwork in from the dock's bar.
   final GlobalKey coverKey = PlayerCoverAnchor.panelKey;
 
-  late int _pane;
   bool _wakeLockHeld = false;
   bool _appActive = true;
 
@@ -113,7 +113,7 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
   late int landscapeTab;
 
   /// Last layout passed to [syncLayout]. Lets [_syncWakeLock] know
-  /// whether the lyrics selection lives in the PageView or the wide tab.
+  /// whether the lyrics selection lives in [openPane] or the wide tab.
   bool showingWide = false;
 
   /// Mirrors the OS "remove animations" accessibility switch. When it is on,
@@ -131,18 +131,12 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
   @override
   void initState() {
     super.initState();
-    _pane = widget.initialPane == PlayerPane.lyrics
-        ? PlayerPane.lyrics.index
-        : PlayerPane.player.index;
-    pagePosition.value = _pane.toDouble();
+    _resetPanes();
     landscapeTab = switch (widget.initialPane) {
       PlayerPane.queue => 1,
       _ => 0,
     };
     landscapePosition.value = landscapeTab.toDouble();
-    pageController = PageController(initialPage: _pane);
-    pageController.addListener(_onPageScroll);
-    PlayerCoverAnchor.panelHidden = drawer.value > 0.5;
     _syncPaneVisibility();
     PlayerPanel.onScreen.addListener(_syncActive);
     PlayerPanel.coversScreen.addListener(_warmNeighbours);
@@ -188,16 +182,15 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
     manager.playingNotifier.removeListener(_syncRefresh);
     PowerStateService.instance.powerSave.removeListener(_syncMotionSettings);
     PowerStateService.instance.powerSave.removeListener(_syncRefresh);
-    PlayerCoverAnchor.panelHidden = false;
-    drawer.dispose();
+    lyricsOpen.dispose();
+    queueOpen.dispose();
+    openPane.dispose();
     motion.dispose();
-    pageController.removeListener(_onPageScroll);
-    pageController.dispose();
-    pagePosition.dispose();
     landscapePosition.dispose();
     nowPlayingVisible.dispose();
     lyricsVisible.dispose();
     queueVisible.dispose();
+    lyricLineVisible.dispose();
     paneMoving.dispose();
     _releaseWakeLock();
     super.dispose();
@@ -235,12 +228,10 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
       if (motion.beatMap == null) _onSongChanged();
     } else {
       // A swipe cut short by the app going away never reports its end.
-      _drawerMoving = false;
-      _setPaneMoving(false);
+      _paneDragging = false;
+      _finishPanes();
       // The next opening starts where the player was asked to open.
-      if (!PlayerPanel.onScreen.value) {
-        drawer.value = widget.initialPane == PlayerPane.queue ? 1 : 0;
-      }
+      if (!PlayerPanel.onScreen.value) _resetPanes();
       _syncPaneVisibility();
       DisplayRefreshService.instance.leavePlayer();
       _releaseWakeLock();
@@ -259,13 +250,14 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
   }
 
   /// Single place that maps layout state onto the visibility notifiers, so the
-  /// portrait PageView and the wide side-by-side layout cannot disagree about
+  /// phone and the wide side-by-side layouts cannot disagree about
   /// whether video may decode or lyrics may sync.
   void _syncPaneVisibility() {
     if (!_active) {
       nowPlayingVisible.value = false;
       lyricsVisible.value = false;
       queueVisible.value = false;
+      lyricLineVisible.value = false;
       return;
     }
     if (showingWide) {
@@ -274,17 +266,16 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
       queueVisible.value = landscapeTab == 1;
       return;
     }
-    // While the pager moves, a neighbour counts as visible before its edge
-    // shows, so it has caught up by the time it is drawn.
-    final page = pagePosition.value;
-    final reach = paneMoving.value ? 1.1 : 0.6;
-    // The drawer hides the pages from halfway up.
-    final covered = drawer.value > 0.5 && !_drawerMoving;
-    nowPlayingVisible.value =
-        !covered && (page - PlayerPane.player.index).abs() <= 0.6;
+    final bool lyrics = _towardsLyrics;
+    final bool queue = openPane.value == PlayerPane.queue;
+    // The artwork never leaves the page, so neither does its video.
+    nowPlayingVisible.value = true;
+    // A pane counts as visible for the whole of a move, so it has caught up by
+    // the time it is drawn.
     lyricsVisible.value =
-        !covered && (page - PlayerPane.lyrics.index).abs() <= reach;
-    queueVisible.value = _drawerMoving || drawer.value > 0;
+        (lyrics && !queue) || (paneMoving.value && lyricsOpen.value != 0);
+    queueVisible.value = queue || queueOpen.value != 0;
+    lyricLineVisible.value = (!lyrics && !queue) || paneMoving.value;
   }
 
   /// Loads the beat map for whatever is now playing.
@@ -363,41 +354,6 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
     motion.visualHold = moving;
   }
 
-  /// Only the pager's own scroll: the panes scroll underneath it.
-  bool onPagerNotification(ScrollNotification notification) {
-    if (notification.depth != 0) return false;
-    if (notification is ScrollStartNotification) {
-      _setPaneMoving(true);
-      _syncPaneVisibility();
-    } else if (notification is ScrollEndNotification) {
-      _setPaneMoving(false);
-      _syncPaneVisibility();
-    }
-    return false;
-  }
-
-  void _onPageScroll() {
-    final page = pageController.page;
-    if (page == null) return;
-    final prev = pagePosition.value;
-    pagePosition.value = page;
-    if (!showingWide) _syncPaneVisibility();
-
-    // Boost to 120Hz while actively swiping (Tested on LTPS panels, should work on LTPO too).
-    if ((page - prev).abs() > 0.005 && _active) {
-      DisplayRefreshService.instance.boost120();
-    }
-
-    // Deliberately no setState: nothing in build() depends on _pane, and
-    // rebuilding the shell mid-swipe would re-render the backdrop and dock,
-    // which is exactly the flicker the pinned-chrome layout exists to avoid.
-    final settled = page.round();
-    if (settled != _pane) {
-      _pane = settled;
-      _syncWakeLock();
-    }
-  }
-
   void _syncRefresh() {
     if (!mounted || !_active) return;
     DisplayRefreshService.instance.enterPlayer(
@@ -413,7 +369,7 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
     if (!mounted || !_active) return;
     final playing = manager.playingNotifier.value;
     final lyricsSelected =
-        showingWide ? landscapeTab == 0 : openPane == PlayerPane.lyrics;
+        showingWide ? landscapeTab == 0 : openPane.value == PlayerPane.lyrics;
     final wanted = lyricsSelected &&
         ref.read(settingsProvider).keepScreenAwakeOnLyrics &&
         playing;
@@ -432,94 +388,133 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
     ScreenWakeLockService.instance.release(wakeLockReason);
   }
 
-  /// What a phone is showing right now.
-  PlayerPane get openPane => drawer.value > 0.5
-      ? PlayerPane.queue
-      : _pane == PlayerPane.lyrics.index
-          ? PlayerPane.lyrics
-          : PlayerPane.player;
+  /// Where the lyrics are heading, also while the queue lies over them.
+  bool _towardsLyrics = false;
 
+  void _resetPanes() {
+    _towardsLyrics = widget.initialPane == PlayerPane.lyrics;
+    lyricsOpen.value = _towardsLyrics ? 1 : 0;
+    queueOpen.value = widget.initialPane == PlayerPane.queue ? 1 : 0;
+    openPane.value = widget.initialPane;
+  }
+
+  /// Every move below starts from wherever the page is and at the speed it has,
+  /// so a tap or a finger can turn a move around halfway.
   void goToPane(PlayerPane pane) {
+    if (pane != PlayerPane.queue) _towardsLyrics = pane == PlayerPane.lyrics;
+    _movePanes(queue: pane == PlayerPane.queue);
+  }
+
+  /// Back to whatever the queue was opened over.
+  void closeQueue() => _movePanes(queue: false);
+
+  void _movePanes({
+    required bool queue,
+    double? lyricsVelocity,
+    double? queueVelocity,
+  }) {
+    openPane.value = queue
+        ? PlayerPane.queue
+        : _towardsLyrics
+            ? PlayerPane.lyrics
+            : PlayerPane.player;
+    _syncWakeLock();
     DisplayRefreshService.instance.boost120();
-    if (pane == PlayerPane.queue) {
-      _settleDrawer(1);
+    if (MotionPolicy.read(context).reduceMotion) {
+      _finishPanes();
       return;
     }
-    if (drawer.value > 0) {
-      // The page behind the drawer is out of sight, so it needs no travel.
-      if (_pane != pane.index) pageController.jumpToPage(pane.index);
-      closeDrawer();
-      return;
-    }
-    pageController.animateToPage(
-      pane.index,
-      duration: PlayerTokens.dPaneSwitch,
-      curve: PlayerTokens.cPaneSwitch,
+    _startPanes();
+    _drivePane(lyricsOpen, _towardsLyrics ? 1 : 0, lyricsVelocity);
+    _drivePane(queueOpen, queue ? 1 : 0, queueVelocity);
+  }
+
+  void _drivePane(
+    AnimationController pane,
+    double target,
+    double? velocity,
+  ) {
+    MotionSprings.driveTo(
+      pane,
+      target,
+      spring: MotionSprings.stage,
+      velocity: velocity,
+      onDone: _finishPanesWhenStill,
     );
   }
 
-  void closeDrawer() => _settleDrawer(0);
-
-  void _onDrawerTick() {
-    PlayerCoverAnchor.panelHidden = !showingWide && drawer.value > 0.5;
-  }
-
-  void _startDrawer() {
-    if (_drawerMoving) return;
-    _drawerMoving = true;
-    // The list first, so the picture taken of it is of a list on its feet.
-    _syncPaneVisibility();
-    _setPaneMoving(true);
-  }
-
-  void _settleDrawer(double target, {double velocity = 0}) {
-    if (MotionPolicy.read(context).reduceMotion) {
-      drawer.value = target;
-      _finishDrawer();
+  void _startPanes() {
+    if (paneMoving.value) {
+      _syncPaneVisibility();
       return;
     }
-    _startDrawer();
-    drawer
-        .animateWith(
-          SpringSimulation(MotionSprings.panel, drawer.value, target, velocity),
-        )
-        .whenComplete(_finishDrawer);
+    _setPaneMoving(true);
+    // The list first, so the picture taken of it is of a list on its feet.
+    _syncPaneVisibility();
   }
 
-  void _finishDrawer() {
-    if (!mounted) return;
+  void _finishPanesWhenStill() {
+    if (!mounted || _paneDragging) return;
+    if (lyricsOpen.isAnimating || queueOpen.isAnimating) return;
+    _finishPanes();
+  }
+
+  void _finishPanes() {
     // A spring stops within a hair of its seat.
-    drawer.value = drawer.value.roundToDouble();
-    _drawerMoving = false;
+    lyricsOpen.value = _towardsLyrics ? 1 : 0;
+    queueOpen.value = openPane.value == PlayerPane.queue ? 1 : 0;
     _setPaneMoving(false);
     _syncPaneVisibility();
-    _syncWakeLock();
   }
 
-  void onDrawerDragStart(DragStartDetails details) {
-    drawer.stop();
-    _drawerDragFrom = drawer.value;
-    _startDrawer();
+  void _onPaneDragStart(AnimationController pane) {
+    pane.stop();
+    _paneDragging = true;
+    _paneDragFrom = pane.value;
+    _startPanes();
+    _syncPaneVisibility();
   }
 
-  void onDrawerDragUpdate(DragUpdateDetails details) {
+  void _onPaneDragUpdate(AnimationController pane, double delta) {
     DisplayRefreshService.instance.boost120();
-    drawer.value -= (details.primaryDelta ?? 0) / drawerTravel;
+    pane.value = (pane.value + delta).clamp(0.0, 1.0);
+    _syncPaneVisibility();
   }
 
-  void onDrawerDragEnd(DragEndDetails details) {
-    final velocity = -(details.primaryVelocity ?? 0) / drawerTravel;
-    final moved = drawer.value - _drawerDragFrom;
-    final double target = velocity.abs() > 0.6
-        ? (velocity > 0 ? 1 : 0)
-        : moved.abs() > 0.2
-            ? (moved > 0 ? 1 : 0)
-            : _drawerDragFrom.roundToDouble();
-    _settleDrawer(target, velocity: velocity);
+  /// Whether a released pane should end up open.
+  bool _landsOpen(AnimationController pane, double velocity) {
+    _paneDragging = false;
+    if (velocity.abs() > 0.6) return velocity > 0;
+    final double moved = pane.value - _paneDragFrom;
+    return moved.abs() > 0.2 ? moved > 0 : _paneDragFrom > 0.5;
   }
 
-  void onDrawerDragCancel() {
-    if (_drawerMoving) _settleDrawer(_drawerDragFrom.roundToDouble());
+  void onQueueDragStart() => _onPaneDragStart(queueOpen);
+
+  void onQueueDragUpdate(DragUpdateDetails details) => _onPaneDragUpdate(
+        queueOpen,
+        -(details.primaryDelta ?? 0) / paneTravel.height,
+      );
+
+  void onQueueDragEnd([double pixelsPerSecond = 0]) {
+    final double velocity = -pixelsPerSecond / paneTravel.height;
+    _movePanes(
+      queue: _landsOpen(queueOpen, velocity),
+      queueVelocity: velocity,
+    );
+  }
+
+  void onLyricsDragStart() => _onPaneDragStart(lyricsOpen);
+
+  void onLyricsDragUpdate(DragUpdateDetails details) => _onPaneDragUpdate(
+        lyricsOpen,
+        (details.primaryDelta ?? 0) / paneTravel.width,
+      );
+
+  void onLyricsDragEnd([double pixelsPerSecond = 0]) {
+    final double velocity = pixelsPerSecond / paneTravel.width;
+    _towardsLyrics = _landsOpen(lyricsOpen, velocity);
+    _movePanes(queue: false, lyricsVelocity: velocity);
   }
 
   void selectLandscapeTab(int index) {

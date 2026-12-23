@@ -28,7 +28,7 @@ import '../widgets/clickable_artist_text.dart';
 import '../widgets/now_playing_lyric_peek.dart';
 import '../widgets/shrink_then_wrap_text.dart';
 import '../screens/player/lyrics_pane.dart';
-import '../screens/player/player_pages.dart';
+import '../screens/player/player_stage.dart';
 import '../screens/player/queue_pane.dart';
 import '../screens/player/player_shell_state.dart';
 import '../screens/player/transport_dock.dart';
@@ -155,7 +155,7 @@ class _FullBleedPlayerScreenState
               ),
             ),
           ),
-        PlayerPages(shell: this, song: song, accent: accent),
+        PlayerStage(shell: this, song: song, accent: accent),
       ],
     );
   }

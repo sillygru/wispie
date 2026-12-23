@@ -42,6 +42,9 @@ class NowPlayingLyricPeek extends ConsumerStatefulWidget {
   /// Replaces the accent style, where the line is a label among others.
   final TextStyle? style;
 
+  /// Told, once a song's lyrics have been read, whether there is a line to show.
+  final ValueChanged<bool>? onSynced;
+
   const NowPlayingLyricPeek({
     super.key,
     required this.song,
@@ -49,6 +52,7 @@ class NowPlayingLyricPeek extends ConsumerStatefulWidget {
     required this.paneVisible,
     this.placeholder = const SizedBox.shrink(),
     this.style,
+    this.onSynced,
   });
 
   @override
@@ -265,6 +269,7 @@ class _NowPlayingLyricPeekState extends ConsumerState<NowPlayingLyricPeek> {
       _timings = buildLyricTimings(parsed, const []);
       _hasSynced = parsed.any((l) => l.isSynced);
     });
+    widget.onSynced?.call(_hasSynced);
 
     // Load translated lyrics if available
     if (parsed.isNotEmpty) {
