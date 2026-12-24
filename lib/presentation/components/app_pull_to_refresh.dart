@@ -14,6 +14,28 @@ import '../tokens/app_tokens.dart';
 
 enum _Phase { pull, refresh, retract }
 
+/// Tells what is on a pulled page how far it is from where it rests, for
+/// anything drawn to fit the corners it sits in.
+class PulledPage extends InheritedWidget {
+  const PulledPage._({required this.pull, required super.child});
+
+  final Animation<double> pull;
+
+  static PulledPage? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<PulledPage>();
+
+  static double _extent(double pull) => AppTokens.refreshRestExtent * pull;
+  static double _corner(double pull) => AppTokens.rLg * pull.clamp(0.0, 1.0);
+
+  double get extent => _extent(pull.value);
+
+  /// The page's own top corners, square at rest.
+  double get cornerRadius => _corner(pull.value);
+
+  @override
+  bool updateShouldNotify(PulledPage oldWidget) => oldWidget.pull != pull;
+}
+
 /// Pushes the page down to reveal a refresh panel at its leading edge.
 ///
 /// Use the builder's physics on the page's primary vertical scrollable.
@@ -190,12 +212,15 @@ class _AppPullToRefreshState extends State<AppPullToRefresh>
                 }
                 return false;
               },
-              child: RepaintBoundary(child: widget.builder(_physics)),
+              child: PulledPage._(
+                pull: _pull,
+                child: RepaintBoundary(child: widget.builder(_physics)),
+              ),
             ),
             builder: (context, page) {
               final progress = _pull.value;
-              final extent = AppTokens.refreshRestExtent * progress;
-              final radius = AppTokens.rLg * progress.clamp(0.0, 1.0);
+              final extent = PulledPage._extent(progress);
+              final radius = PulledPage._corner(progress);
               return ClipRect(
                 child: Stack(
                   fit: StackFit.passthrough,

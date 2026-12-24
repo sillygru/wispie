@@ -31,6 +31,7 @@ import '../../components/song_cover_anchor.dart';
 import '../../components/swipe_action_row.dart';
 import '../../components/swipe_pages.dart';
 import '../../motion/motion.dart';
+import '../../tokens/app_tokens.dart';
 import '../../tokens/player_tokens.dart';
 import '../../utils/queue_label.dart';
 import '../../utils/wide_layout.dart';
@@ -437,32 +438,17 @@ class _UpNextListState extends ConsumerState<_UpNextList>
     _offerUndo(_PendingRemoval(item: item, index: index));
   }
 
-  /// The left-to-right swipe: push the entry to the top of the upcoming
-  /// section. Nothing leaves the queue, so nothing needs an undo path —
-  /// the reorder itself is the reversible action.
-  Future<void> _addToTop(
+  Future<void> _removeSwiped(
     AudioPlayerManager audioManager,
     QueueItem item,
-    List<QueueItem> queue,
   ) async {
-    final absolute =
-        queue.indexWhere((queued) => queued.queueId == item.queueId);
-    if (absolute == -1) return;
-
-    // The Dismissible must leave the tree the moment onDismissed fires — it
-    // asserts if it survives its resize animation. Hide the row exactly like
-    // _remove does, then bring it back once the move has actually landed.
+    // A dismissed row may not be built again, so it goes before the queue does.
     setState(() => _dismissed.add(item.queueId));
-
-    try {
-      await audioManager.moveUpcomingToTop(item.queueId);
-    } catch (_) {
-      // The move failed, so the row simply stays where it is.
+    await _remove(audioManager, item);
+    if (audioManager.queueNotifier.value
+        .any((queued) => queued.queueId == item.queueId)) {
+      _restoreRow(item.queueId);
     }
-
-    if (!mounted) return;
-    _popRow(item.queueId);
-    _restoreRow(item.queueId);
   }
 
   /// Popping the row that just moved is what makes the reorder legible: the eye
@@ -904,11 +890,11 @@ class _UpNextListState extends ConsumerState<_UpNextList>
       child: SwipeActionRow(
         dismissKey: ValueKey('upnext_dismiss_${item.queueId}'),
         startAction: SwipeAction(
-          label: AppLocalizations.of(context).queueSwipeAddToTop,
-          icon: Icons.vertical_align_top_rounded,
-          color: Theme.of(context).colorScheme.primary,
+          label: AppLocalizations.of(context).queueActionRemove,
+          icon: Icons.delete_outline_rounded,
+          color: AppTokens.danger,
         ),
-        onDismissed: (_) => _addToTop(audioManager, item, queue),
+        onDismissed: (_) => _removeSwiped(audioManager, item),
         padding: EdgeInsets.zero,
         child: MotionPop(
           trigger: popTrigger,

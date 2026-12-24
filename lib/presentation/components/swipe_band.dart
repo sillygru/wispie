@@ -37,11 +37,12 @@ class SwipeBand extends StatefulWidget {
   final Color fill;
   final bool showsFill;
 
-  /// Uncovered by pulling the row to the right.
-  final SwipeBandAction startAction;
+  /// Uncovered by pulling the row to the right. Without one the row stays put
+  /// that way.
+  final SwipeBandAction? startAction;
 
   /// Uncovered by pulling the row to the left.
-  final SwipeBandAction endAction;
+  final SwipeBandAction? endAction;
   final bool enabled;
 
   const SwipeBand({
@@ -49,8 +50,8 @@ class SwipeBand extends StatefulWidget {
     required this.child,
     required this.fill,
     this.showsFill = true,
-    required this.startAction,
-    required this.endAction,
+    this.startAction,
+    this.endAction,
     this.enabled = true,
   });
 
@@ -115,7 +116,10 @@ class _SwipeBandState extends State<SwipeBand>
   void _onUpdate(DragUpdateDetails details) {
     if (!_dragging) return;
     DisplayRefreshService.instance.boost120();
-    _raw += details.primaryDelta ?? 0;
+    _raw = (_raw + (details.primaryDelta ?? 0)).clamp(
+      widget.endAction == null ? 0 : double.negativeInfinity,
+      widget.startAction == null ? 0 : double.infinity,
+    );
     _shift.value = PanelRelease.resist(
       _raw,
       low: -_commit,
@@ -143,10 +147,10 @@ class _SwipeBandState extends State<SwipeBand>
   void _release({required bool commit}) {
     if (!_dragging) return;
     _dragging = false;
-    final SwipeBandAction action =
+    final SwipeBandAction? action =
         _raw > 0 ? widget.startAction : widget.endAction;
     // Before settling, so a cover that flies off leaves from under the finger.
-    if (commit) action.onCommit();
+    if (commit) action?.onCommit();
     if (!mounted) return;
     if (MotionPolicy.read(context).reduceMotion) {
       _shift.value = 0;
@@ -207,7 +211,9 @@ class _SwipeBandState extends State<SwipeBand>
 
   @override
   Widget build(BuildContext context) {
-    final bool enabled = widget.enabled;
+    final SwipeBandAction? start = widget.startAction;
+    final SwipeBandAction? end = widget.endAction;
+    final bool enabled = widget.enabled && (start != null || end != null);
     return GestureDetector(
       supportedDevices: _devices,
       onHorizontalDragStart: enabled ? _onStart : null,
@@ -220,8 +226,8 @@ class _SwipeBandState extends State<SwipeBand>
           commit: _commit,
           fill: widget.fill,
           showsFill: widget.showsFill,
-          start: widget.startAction.color,
-          end: widget.endAction.color,
+          start: start?.color ?? widget.fill,
+          end: end?.color ?? widget.fill,
         ),
         child: ValueListenableBuilder<double>(
           valueListenable: _shift,
@@ -231,8 +237,8 @@ class _SwipeBandState extends State<SwipeBand>
             child: Stack(
               children: [
                 Transform.translate(offset: Offset(shift, 0), child: child),
-                if (shift > 0) _action(widget.startAction, atStart: true),
-                if (shift < 0) _action(widget.endAction, atStart: false),
+                if (shift > 0 && start != null) _action(start, atStart: true),
+                if (shift < 0 && end != null) _action(end, atStart: false),
               ],
             ),
           ),

@@ -1624,6 +1624,14 @@
   "@songSwipeMenu": {
     "description": "Short label uncovered while swiping a song row to the left, which opens the song options menu"
   },
+  "songSwipeMenuTitle": "Song Menu",
+  "@songSwipeMenuTitle": {
+    "description": "Choice in settings for a swipe on a song row that opens the song options menu"
+  },
+  "songSwipePlaylist": "Playlist",
+  "@songSwipePlaylist": {
+    "description": "Short label uncovered while swiping a song row, which opens the add to playlist picker"
+  },
   "songMenuPlayNext": "Play Next",
   "@songMenuPlayNext": {
     "description": "Play Next label shared by the song menu, bulk selection, quick action bar, and quick actions settings"
@@ -4079,6 +4087,22 @@
   "@settingsSearchSongDurationSubtitle": {
     "description": "Subtitle of the Show Song Duration switch row in Home settings"
   },
+  "settingsSwipeRightTitle": "Swipe Right",
+  "@settingsSwipeRightTitle": {
+    "description": "Title of the setting that picks what swiping a song row to the right does"
+  },
+  "settingsSwipeRightSubtitle": "Pull a song to the right",
+  "@settingsSwipeRightSubtitle": {
+    "description": "Subtitle of the Swipe Right setting"
+  },
+  "settingsSwipeLeftTitle": "Swipe Left",
+  "@settingsSwipeLeftTitle": {
+    "description": "Title of the setting that picks what swiping a song row to the left does"
+  },
+  "settingsSwipeLeftSubtitle": "Pull a song to the left",
+  "@settingsSwipeLeftSubtitle": {
+    "description": "Subtitle of the Swipe Left setting"
+  },
   "settingsSearchAutoHideBarsTitle": "Auto-Hide Bars",
   "@settingsSearchAutoHideBarsTitle": {
     "description": "Title of the Auto-Hide Bars switch row in Home settings"
@@ -4442,6 +4466,10 @@
   "settingsKwQuickActions": "long press,menu,shortcuts",
   "@settingsKwQuickActions": {
     "description": "Comma-separated search keywords for the Quick Actions setting"
+  },
+  "settingsKwSwipe": "swipe,gesture,play next,queue,favorite,playlist,menu,song",
+  "@settingsKwSwipe": {
+    "description": "Comma-separated search keywords for the Swipe Right and Swipe Left settings"
   },
   "settingsKwReorderQuickActions": "long press,order,menu,shortcuts",
   "@settingsKwReorderQuickActions": {
@@ -7657,7 +7685,7 @@
   "@monthShortDec": {
     "description": "Short month name"
   },
-  "searchFieldHint": "Search songs, artists, albums...",
+  "searchFieldHint": "Search songs, albums, playlists...",
   "@searchFieldHint": {
     "description": "Placeholder inside the search field"
   },
@@ -7752,7 +7780,7 @@
   "@searchEmptyTitle": {
     "description": "Search screen empty state before typing"
   },
-  "searchEmptyMessage": "Find songs, artists, albums, and lyrics.",
+  "searchEmptyMessage": "Find songs, artists, albums, playlists, and lyrics.",
   "@searchEmptyMessage": {
     "description": "Search screen empty state body"
   },
@@ -7781,6 +7809,19 @@
         "type": "int"
       }
     }
+  },
+  "searchPlaylistsSection": "Playlists ({count})",
+  "@searchPlaylistsSection": {
+    "description": "Section header for playlist search results with count",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "searchFavoritesAliases": "favorites,favourites,liked songs",
+  "@searchFavoritesAliases": {
+    "description": "Comma-separated names and spellings that find the Favorites list in search"
   },
   "searchAlbumsSection": "Albums ({count})",
   "@searchAlbumsSection": {

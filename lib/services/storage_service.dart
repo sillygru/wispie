@@ -581,6 +581,8 @@ class StorageService {
     'auto_pause_on_volume_zero',
     'auto_resume_on_volume_restore',
     'show_song_duration',
+    'swipe_right_action',
+    'swipe_left_action',
     'animated_sound_wave_enabled',
     'show_waveform',
     'progress_bar_type',

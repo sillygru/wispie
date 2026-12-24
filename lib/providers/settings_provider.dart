@@ -5,6 +5,7 @@ import '../models/song.dart';
 import '../services/app_icon_service.dart';
 import '../models/home_section.dart';
 import '../models/quick_action_config.dart';
+import '../models/song_swipe_action.dart';
 
 enum ScrollbarCornerRadius {
   automatic(null),
@@ -31,6 +32,8 @@ class SettingsState {
   final bool autoResumeOnVolumeRestore;
   final SongSortOrder sortOrder;
   final bool showSongDuration;
+  final SongSwipeAction swipeRightAction;
+  final SongSwipeAction swipeLeftAction;
   final bool animatedSoundWaveEnabled;
   final ProgressBarType progressBarType;
   bool get showWaveform => progressBarType != ProgressBarType.basic;
@@ -88,6 +91,8 @@ class SettingsState {
     this.autoResumeOnVolumeRestore = true,
     this.sortOrder = SongSortOrder.title,
     this.showSongDuration = false,
+    this.swipeRightAction = SongSwipeAction.playNext,
+    this.swipeLeftAction = SongSwipeAction.menu,
     this.animatedSoundWaveEnabled = true,
     ProgressBarType? progressBarType,
     bool? showWaveform,
@@ -149,6 +154,8 @@ class SettingsState {
     bool? autoResumeOnVolumeRestore,
     SongSortOrder? sortOrder,
     bool? showSongDuration,
+    SongSwipeAction? swipeRightAction,
+    SongSwipeAction? swipeLeftAction,
     bool? animatedSoundWaveEnabled,
     ProgressBarType? progressBarType,
     bool? showWaveform,
@@ -206,6 +213,8 @@ class SettingsState {
           autoResumeOnVolumeRestore ?? this.autoResumeOnVolumeRestore,
       sortOrder: sortOrder ?? this.sortOrder,
       showSongDuration: showSongDuration ?? this.showSongDuration,
+      swipeRightAction: swipeRightAction ?? this.swipeRightAction,
+      swipeLeftAction: swipeLeftAction ?? this.swipeLeftAction,
       animatedSoundWaveEnabled:
           animatedSoundWaveEnabled ?? this.animatedSoundWaveEnabled,
       progressBarType: progressBarType ??
@@ -292,6 +301,8 @@ class SettingsNotifier extends Notifier<SettingsState> {
   static const _keyAutoResumeOnVolumeRestore = 'auto_resume_on_volume_restore';
   static const _keySortOrder = 'sort_order';
   static const _keyShowSongDuration = 'show_song_duration';
+  static const _keySwipeRightAction = 'swipe_right_action';
+  static const _keySwipeLeftAction = 'swipe_left_action';
   static const _keyAnimatedSoundWaveEnabled = 'animated_sound_wave_enabled';
   static const _keyShowWaveform = 'show_waveform';
   static const _keyProgressBarType = 'progress_bar_type';
@@ -408,6 +419,14 @@ class SettingsNotifier extends Notifier<SettingsState> {
           ? SongSortOrder.values[sortOrderIndex]
           : SongSortOrder.title,
       showSongDuration: prefs.getBool(_keyShowSongDuration) ?? false,
+      swipeRightAction: SongSwipeAction.parse(
+        prefs.getString(_keySwipeRightAction),
+        SongSwipeAction.playNext,
+      ),
+      swipeLeftAction: SongSwipeAction.parse(
+        prefs.getString(_keySwipeLeftAction),
+        SongSwipeAction.menu,
+      ),
       animatedSoundWaveEnabled:
           prefs.getBool(_keyAnimatedSoundWaveEnabled) ?? true,
       progressBarType: _loadProgressBarType(prefs),
@@ -553,6 +572,18 @@ class SettingsNotifier extends Notifier<SettingsState> {
     state = state.copyWith(showSongDuration: show);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_keyShowSongDuration, show);
+  }
+
+  Future<void> setSwipeRightAction(SongSwipeAction action) async {
+    state = state.copyWith(swipeRightAction: action);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keySwipeRightAction, action.name);
+  }
+
+  Future<void> setSwipeLeftAction(SongSwipeAction action) async {
+    state = state.copyWith(swipeLeftAction: action);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(_keySwipeLeftAction, action.name);
   }
 
   Future<void> setSortOrder(SongSortOrder order) async {

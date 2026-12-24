@@ -1341,6 +1341,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get songSwipeMenu => 'Menu';
 
   @override
+  String get songSwipeMenuTitle => 'Song Menu';
+
+  @override
+  String get songSwipePlaylist => 'Playlist';
+
+  @override
   String get songMenuPlayNext => 'Als Nächstes abspielen';
 
   @override
@@ -3237,6 +3243,18 @@ class AppLocalizationsDe extends AppLocalizations {
       'Dauer in Songlisten anzeigen';
 
   @override
+  String get settingsSwipeRightTitle => 'Swipe Right';
+
+  @override
+  String get settingsSwipeRightSubtitle => 'Pull a song to the right';
+
+  @override
+  String get settingsSwipeLeftTitle => 'Swipe Left';
+
+  @override
+  String get settingsSwipeLeftSubtitle => 'Pull a song to the left';
+
+  @override
   String get settingsSearchAutoHideBarsTitle =>
       'Leisten automatisch ausblenden';
 
@@ -3564,6 +3582,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsKwQuickActions => 'lang drücken,menü,verknüpfungen';
+
+  @override
+  String get settingsKwSwipe =>
+      'swipe,gesture,play next,queue,favorite,playlist,menu,song';
 
   @override
   String get settingsKwReorderQuickActions =>
@@ -6102,6 +6124,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String searchArtistsSection(int count) {
     return 'Interpreten ($count)';
   }
+
+  @override
+  String searchPlaylistsSection(int count) {
+    return 'Playlists ($count)';
+  }
+
+  @override
+  String get searchFavoritesAliases => 'favorites,favourites,liked songs';
 
   @override
   String searchAlbumsSection(int count) {

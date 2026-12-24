@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/models/search_filter.dart';
 import '../../domain/models/search_result.dart';
 import '../../l10n/l10n.dart';
+import '../../models/playlist.dart';
 import '../../models/song.dart';
 import '../../providers/providers.dart';
 import '../../providers/search_provider.dart';
@@ -41,6 +42,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   /// queue a search per letter.
   static const Duration _debounce = Duration(milliseconds: 90);
 
+  /// How far in the page is when it asks for the keyboard.
+  static const double _focusAt = 0.7;
+
+  /// Playlists shown before the songs; the rest wait behind their own filter.
+  static const int _playlistPreview = 3;
+
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   final ScrollController _scroll = ScrollController();
@@ -55,14 +62,15 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   _SearchView? _view;
   Object? _viewResults;
   SearchFilterState? _viewFilter;
+  Object? _viewPlaylists;
   final Map<String, List<String>> _artistSplits = {};
 
   @override
   void initState() {
     super.initState();
     // Opening search should be type-and-go, so focus the field and select what
-    // is in it. Focus waits for the route transition: raising the keyboard
-    // while the page slides in makes both animations fight for frames.
+    // is in it. The keyboard takes a moment to answer, so it is asked for just
+    // before the page lands and starts moving as the page stops.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final animation = ModalRoute.of(context)?.animation;
@@ -70,16 +78,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         _focusField();
         return;
       }
-      late final AnimationStatusListener listener;
-      listener = (status) {
-        if (status != AnimationStatus.completed &&
-            status != AnimationStatus.dismissed) {
-          return;
-        }
-        animation.removeStatusListener(listener);
-        if (mounted && status == AnimationStatus.completed) _focusField();
+      late final VoidCallback listener;
+      listener = () {
+        if (animation.value < _focusAt && !animation.isDismissed) return;
+        animation.removeListener(listener);
+        if (!animation.isDismissed) _focusField();
       };
-      animation.addStatusListener(listener);
+      animation.addListener(listener);
     });
   }
 
@@ -146,6 +151,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     if (view == null || _shownQuery != _query) return;
     if (view.songs.isNotEmpty) {
       _playSearchResult(view.songs.first);
+    } else if (view.playlists.isNotEmpty) {
+      _openPlaylist(view.playlists.first);
     } else if (view.artists.isNotEmpty) {
       final group = view.artists.first;
       _showArtistSongs(group.artistName, _artistSongs(group));
@@ -180,7 +187,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     }
 
     final results = _shown;
-    final view = results == null ? null : _viewFor(results, filterState);
+    final playlists = ref.watch(
+      userDataProvider.select((data) => (data.playlists, data.favorites)),
+    );
+    final view =
+        results == null ? null : _viewFor(results, filterState, playlists);
 
     final Widget body;
     final String bodyKey;
@@ -346,18 +357,87 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   }
 
   /// Groups the ranked hits once per answer and filter, not once per frame.
-  _SearchView _viewFor(List<SearchResult> results, SearchFilterState filter) {
+  _SearchView _viewFor(
+    List<SearchResult> results,
+    SearchFilterState filter,
+    Object playlists,
+  ) {
     final cached = _view;
     if (cached != null &&
         identical(_viewResults, results) &&
-        _viewFilter == filter) {
+        _viewFilter == filter &&
+        _viewPlaylists == playlists) {
       return cached;
     }
     final view = _organize(results, filter, _shownQuery);
+    if (filter.all || filter.playlists) {
+      view.playlists = _matchingPlaylists(_shownQuery);
+    }
+    _viewPlaylists = playlists;
     _view = view;
     _viewResults = results;
     _viewFilter = filter;
     return view;
+  }
+
+  /// The listener's own lists first, then the automatic ones.
+  List<_PlaylistHit> _matchingPlaylists(String query) {
+    final l10n = context.l10n;
+    final words = query.split(RegExp(r'\s+')).where((word) => word.isNotEmpty);
+    bool matches(String name) {
+      final String lower = name.toLowerCase();
+      return words.every(lower.contains);
+    }
+
+    final data = ref.read(userDataProvider);
+    final byFilename = ref.read(songsByFilenameProvider);
+    List<Song> songsOf(Iterable<String> filenames) => [
+          for (final filename in filenames)
+            if (byFilename[filename] case final song?) song,
+        ];
+    _PlaylistHit hit(Playlist playlist) => (
+          id: playlist.id,
+          name: playlist.name,
+          songs: songsOf(playlist.songs.map((song) => song.songFilename)),
+          automatic: playlist.isRecommendation,
+        );
+    return [
+      if (matches(l10n.libraryFavorites) ||
+          l10n.searchFavoritesAliases.split(',').any(matches))
+        (
+          id: null,
+          name: l10n.libraryFavorites,
+          songs: songsOf(data.favorites),
+          automatic: false,
+        ),
+      for (final playlist in data.playlists)
+        if (!playlist.isRecommendation && matches(playlist.name)) hit(playlist),
+      for (final playlist in data.playlists)
+        if (playlist.isRecommendation &&
+            !data.removedRecommendations.contains(playlist.id) &&
+            matches(playlist.name))
+          if (hit(playlist) case final found when found.songs.isNotEmpty) found,
+    ];
+  }
+
+  /// Everything when playlists are what was asked for, otherwise a few.
+  List<_PlaylistHit> _shownPlaylists(_SearchView view) =>
+      _viewFilter?.playlists ?? false
+          ? view.playlists
+          : view.playlists.take(_playlistPreview).toList();
+
+  Widget _playlistsHeader(_SearchView view, {required bool large}) {
+    final bool all = _shownPlaylists(view).length == view.playlists.length;
+    return AppSectionHeader(
+      label: context.l10n.searchPlaylistsSection(view.playlists.length),
+      large: large,
+      actionLabel: all ? null : context.l10n.actionSeeAll,
+      onActionTap: all
+          ? null
+          : () => ref
+              .read(searchFilterProvider.notifier)
+              .selectFilter(SearchFilterType.playlists),
+    );
   }
 
   List<String> _splitArtists(String artist) => _artistSplits.putIfAbsent(
@@ -424,6 +504,7 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final showAlbums = filter.albums || (filter.all && hasAlbumMatches());
     final showSongs = filter.songs || filter.all || filter.lyrics;
 
+    if (!showSongs && !showArtists && !showAlbums) return _SearchView();
     if (showArtists && !showSongs && !showAlbums) {
       return _SearchView(artists: artistGroups());
     }
@@ -480,6 +561,22 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         physics: const MotionScrollPhysics(),
         slivers: [
           const SliverToBoxAdapter(child: SizedBox(height: AppTokens.s2)),
+          if (view.playlists.isNotEmpty) ...[
+            SliverToBoxAdapter(child: _playlistsHeader(view, large: true)),
+            SliverList.list(
+              children: [
+                for (final playlist in _shownPlaylists(view))
+                  PlaylistSearchResultItem(
+                    key: ValueKey('playlist_${playlist.id}'),
+                    name: playlist.name,
+                    songs: playlist.songs,
+                    automatic: playlist.automatic,
+                    searchQuery: query,
+                    onTap: () => _openPlaylist(playlist),
+                  ),
+              ],
+            ),
+          ],
           if (view.songs.isNotEmpty) ...[
             SliverToBoxAdapter(
               child: AppSectionHeader(
@@ -571,6 +668,29 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         controller: _scroll,
         physics: const MotionScrollPhysics(),
         slivers: [
+          if (view.playlists.isNotEmpty) ...[
+            SliverToBoxAdapter(child: _playlistsHeader(view, large: false)),
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: AppTokens.s4),
+              sliver: SliverGrid(
+                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: columns,
+                  mainAxisExtent: 76,
+                  crossAxisSpacing: AppTokens.s3,
+                  mainAxisSpacing: AppTokens.s2,
+                ),
+                delegate: SliverChildListDelegate([
+                  for (final playlist in _shownPlaylists(view))
+                    _WideBrowseCard(
+                      title: playlist.name,
+                      subtitle:
+                          context.l10n.libraryTrackCount(playlist.songs.length),
+                      onTap: () => _openPlaylist(playlist),
+                    ),
+                ]),
+              ),
+            ),
+          ],
           if (view.songs.isNotEmpty) ...[
             SliverToBoxAdapter(
               child: AppSectionHeader(
@@ -681,6 +801,14 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
         .playSong(result.song, origin: PlayOrigin.search);
   }
 
+  void _openPlaylist(_PlaylistHit playlist) {
+    context.pushApp(SongListScreen(
+      title: playlist.name,
+      songs: playlist.songs,
+      playlistId: playlist.id,
+    ));
+  }
+
   void _showArtistSongs(String artistName, List<Song> songs) {
     context.pushApp(SongListScreen(
       title: context.l10n.artistLabel(artistName),
@@ -770,8 +898,17 @@ class _WideBrowseCardState extends State<_WideBrowseCard> {
   }
 }
 
+/// [id] is null for Favorites, which is not a stored playlist.
+typedef _PlaylistHit = ({
+  String? id,
+  String name,
+  List<Song> songs,
+  bool automatic,
+});
+
 /// One answer, grouped for display.
 class _SearchView {
+  List<_PlaylistHit> playlists = const [];
   final List<SearchResult> songs;
   final List<_ArtistGroup> artists;
   final List<_AlbumGroup> albums;
@@ -782,7 +919,8 @@ class _SearchView {
     this.albums = const [],
   });
 
-  bool get isEmpty => songs.isEmpty && artists.isEmpty && albums.isEmpty;
+  bool get isEmpty =>
+      playlists.isEmpty && songs.isEmpty && artists.isEmpty && albums.isEmpty;
 
   late final List<Song> songScope = [for (final r in songs) r.song];
 }

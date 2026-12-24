@@ -2451,6 +2451,18 @@ abstract class AppLocalizations {
   /// **'Menu'**
   String get songSwipeMenu;
 
+  /// Choice in settings for a swipe on a song row that opens the song options menu
+  ///
+  /// In en, this message translates to:
+  /// **'Song Menu'**
+  String get songSwipeMenuTitle;
+
+  /// Short label uncovered while swiping a song row, which opens the add to playlist picker
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist'**
+  String get songSwipePlaylist;
+
   /// Play Next label shared by the song menu, bulk selection, quick action bar, and quick actions settings
   ///
   /// In en, this message translates to:
@@ -5643,6 +5655,30 @@ abstract class AppLocalizations {
   /// **'Display duration in song lists'**
   String get settingsSearchSongDurationSubtitle;
 
+  /// Title of the setting that picks what swiping a song row to the right does
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe Right'**
+  String get settingsSwipeRightTitle;
+
+  /// Subtitle of the Swipe Right setting
+  ///
+  /// In en, this message translates to:
+  /// **'Pull a song to the right'**
+  String get settingsSwipeRightSubtitle;
+
+  /// Title of the setting that picks what swiping a song row to the left does
+  ///
+  /// In en, this message translates to:
+  /// **'Swipe Left'**
+  String get settingsSwipeLeftTitle;
+
+  /// Subtitle of the Swipe Left setting
+  ///
+  /// In en, this message translates to:
+  /// **'Pull a song to the left'**
+  String get settingsSwipeLeftSubtitle;
+
   /// Title of the Auto-Hide Bars switch row in Home settings
   ///
   /// In en, this message translates to:
@@ -6188,6 +6224,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'long press,menu,shortcuts'**
   String get settingsKwQuickActions;
+
+  /// Comma-separated search keywords for the Swipe Right and Swipe Left settings
+  ///
+  /// In en, this message translates to:
+  /// **'swipe,gesture,play next,queue,favorite,playlist,menu,song'**
+  String get settingsKwSwipe;
 
   /// Comma-separated search keywords for the Reorder Quick Actions setting
   ///
@@ -10123,7 +10165,7 @@ abstract class AppLocalizations {
   /// Placeholder inside the search field
   ///
   /// In en, this message translates to:
-  /// **'Search songs, artists, albums...'**
+  /// **'Search songs, albums, playlists...'**
   String get searchFieldHint;
 
   /// Navigation destination and screen title for online tracks
@@ -10243,7 +10285,7 @@ abstract class AppLocalizations {
   /// Search screen empty state body
   ///
   /// In en, this message translates to:
-  /// **'Find songs, artists, albums, and lyrics.'**
+  /// **'Find songs, artists, albums, playlists, and lyrics.'**
   String get searchEmptyMessage;
 
   /// Search error state title
@@ -10269,6 +10311,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Artists ({count})'**
   String searchArtistsSection(int count);
+
+  /// Section header for playlist search results with count
+  ///
+  /// In en, this message translates to:
+  /// **'Playlists ({count})'**
+  String searchPlaylistsSection(int count);
+
+  /// Comma-separated names and spellings that find the Favorites list in search
+  ///
+  /// In en, this message translates to:
+  /// **'favorites,favourites,liked songs'**
+  String get searchFavoritesAliases;
 
   /// Section header for album search results with count
   ///

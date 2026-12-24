@@ -340,6 +340,62 @@ class ArtistSearchResultItem extends ConsumerWidget {
   }
 }
 
+/// A playlist hit in search, Favorites and the automatic ones included.
+class PlaylistSearchResultItem extends StatelessWidget {
+  final String name;
+  final List<Song> songs;
+  final bool automatic;
+  final String searchQuery;
+  final VoidCallback onTap;
+
+  const PlaylistSearchResultItem({
+    super.key,
+    required this.name,
+    required this.songs,
+    required this.onTap,
+    this.automatic = false,
+    this.searchQuery = '',
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final String count = context.l10n.queueSongCount(songs.length);
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppTokens.gutter - AppTokens.s3),
+      child: AppListRow(
+        tall: true,
+        leading: AppRowArt(
+          size: AppTokens.artSizeLarge,
+          child: CollectionCover(songs: songs, size: AppTokens.artSizeLarge),
+        ),
+        title: name,
+        titleWidget: Text.rich(
+          TextSpan(
+            children: highlightMatches(
+              name,
+              searchQuery,
+              const TextStyle(fontWeight: FontWeight.w800),
+            ),
+          ),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: AppTokens.rowTitle(context).copyWith(fontSize: 16.5),
+        ),
+        subtitle: automatic
+            ? context.l10n.detailFactPair(context.l10n.homeMadeForYou, count)
+            : count,
+        subtitleMaxLines: 1,
+        trailing: const AppIcon(
+          AppIcons.chevronRight,
+          color: AppTokens.fgTertiary,
+        ),
+        onTap: onTap,
+      ),
+    );
+  }
+}
+
 /// An album hit in search.
 class AlbumSearchResultItem extends StatelessWidget {
   final String albumName;

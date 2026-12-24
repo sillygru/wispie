@@ -6,6 +6,7 @@ enum SearchFilterType {
   songs,
   artists,
   albums,
+  playlists,
   lyrics,
 }
 
@@ -20,6 +21,7 @@ class SearchFilterState extends Equatable {
   final bool songs;
   final bool artists;
   final bool albums;
+  final bool playlists;
   final bool lyrics;
 
   const SearchFilterState({
@@ -27,6 +29,7 @@ class SearchFilterState extends Equatable {
     this.songs = false,
     this.artists = false,
     this.albums = false,
+    this.playlists = false,
     this.lyrics = false,
   });
 
@@ -43,6 +46,8 @@ class SearchFilterState extends Equatable {
         return _toggleSpecificFilter(artists: !artists);
       case SearchFilterType.albums:
         return _toggleSpecificFilter(albums: !albums);
+      case SearchFilterType.playlists:
+        return _toggleSpecificFilter(playlists: !playlists);
       case SearchFilterType.lyrics:
         return _toggleSpecificFilter(lyrics: !lyrics);
     }
@@ -53,6 +58,7 @@ class SearchFilterState extends Equatable {
     bool? songs,
     bool? artists,
     bool? albums,
+    bool? playlists,
     bool? lyrics,
   }) {
     return SearchFilterState(
@@ -60,6 +66,7 @@ class SearchFilterState extends Equatable {
       songs: songs ?? this.songs,
       artists: artists ?? this.artists,
       albums: albums ?? this.albums,
+      playlists: playlists ?? this.playlists,
       lyrics: lyrics ?? this.lyrics,
     );
   }
@@ -70,37 +77,15 @@ class SearchFilterState extends Equatable {
       case SearchFilterType.all:
         return const SearchFilterState(all: true);
       case SearchFilterType.songs:
-        return SearchFilterState(
-          all: false,
-          songs: true,
-          artists: artists,
-          albums: albums,
-          lyrics: lyrics,
-        );
+        return _toggleSpecificFilter(songs: true);
       case SearchFilterType.artists:
-        return SearchFilterState(
-          all: false,
-          songs: songs,
-          artists: true,
-          albums: albums,
-          lyrics: lyrics,
-        );
+        return _toggleSpecificFilter(artists: true);
       case SearchFilterType.albums:
-        return SearchFilterState(
-          all: false,
-          songs: songs,
-          artists: artists,
-          albums: true,
-          lyrics: lyrics,
-        );
+        return _toggleSpecificFilter(albums: true);
+      case SearchFilterType.playlists:
+        return _toggleSpecificFilter(playlists: true);
       case SearchFilterType.lyrics:
-        return SearchFilterState(
-          all: false,
-          songs: songs,
-          artists: artists,
-          albums: albums,
-          lyrics: true,
-        );
+        return _toggleSpecificFilter(lyrics: true);
     }
   }
 
@@ -110,11 +95,12 @@ class SearchFilterState extends Equatable {
         songs,
         artists,
         albums,
+        playlists,
         lyrics,
       ];
 
   @override
   String toString() {
-    return 'SearchFilterState(all: $all, songs: $songs, artists: $artists, albums: $albums, lyrics: $lyrics)';
+    return 'SearchFilterState(all: $all, songs: $songs, artists: $artists, albums: $albums, playlists: $playlists, lyrics: $lyrics)';
   }
 }

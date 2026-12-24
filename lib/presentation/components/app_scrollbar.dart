@@ -8,6 +8,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../motion/motion_policy.dart';
 import '../tokens/player_tokens.dart';
+import 'app_pull_to_refresh.dart';
 
 class AppScrollbar extends StatefulWidget {
   const AppScrollbar({
@@ -36,11 +37,7 @@ class _AppScrollbarState extends State<AppScrollbar>
     value: 0,
   );
   final ValueNotifier<int> _revision = ValueNotifier<int>(0);
-  late final Listenable _repaint = Listenable.merge([
-    _revision,
-    _fade,
-    _edgePull,
-  ]);
+  PulledPage? _pulledPage;
   ScrollMetrics? _metrics;
   BuildContext? _scrollContext;
   _ThumbGeometry? _geometry;
@@ -221,6 +218,7 @@ class _AppScrollbarState extends State<AppScrollbar>
   @override
   Widget build(BuildContext context) {
     _motion = MotionPolicy.of(context);
+    final PulledPage? pulledPage = _pulledPage = PulledPage.maybeOf(context);
     final view = View.of(context);
     final colors = Theme.of(context).colorScheme;
     return NotificationListener<Notification>(
@@ -254,6 +252,12 @@ class _AppScrollbarState extends State<AppScrollbar>
                   child: CustomPaint(
                     painter: _ThumbPainter(
                       state: this,
+                      repaint: Listenable.merge([
+                        _revision,
+                        _fade,
+                        _edgePull,
+                        pulledPage?.pull,
+                      ]),
                       color: colors.onSurface,
                       activeColor: colors.primary,
                       held: _drag != null,
@@ -334,6 +338,7 @@ class _ThumbGeometry {
 class _ThumbPainter extends CustomPainter {
   _ThumbPainter({
     required this.state,
+    required Listenable repaint,
     required this.color,
     required this.activeColor,
     required this.held,
@@ -341,7 +346,7 @@ class _ThumbPainter extends CustomPainter {
     required this.displayCorners,
     required this.cornerRadiusOverride,
     required this.viewSize,
-  }) : super(repaint: state._repaint);
+  }) : super(repaint: repaint);
 
   final _AppScrollbarState state;
   final Color color;
@@ -443,11 +448,20 @@ class _ThumbPainter extends CustomPainter {
       final origin = box.localToGlobal(Offset.zero);
       sideGap = rtl ? origin.dx : viewSize.width - origin.dx - size.width;
       if (sideGap.abs() <= PlayerTokens.scrollbarEdgeTolerance) {
-        topGap = origin.dy;
-        bottomGap = viewSize.height - origin.dy - size.height;
+        // Measured where the page rests: a pull takes it away from the corners
+        // of the display and would bend the track back and forth.
+        topGap = origin.dy - (state._pulledPage?.extent ?? 0);
+        bottomGap = viewSize.height - topGap - size.height;
       } else {
         topRadius = bottomRadius = 0;
       }
+    }
+
+    // A pulled page brings corners of its own, and those clip the thumb.
+    final sheetCorner = state._pulledPage?.cornerRadius ?? 0;
+    if (sheetCorner > topRadius - topGap) {
+      topRadius = sheetCorner;
+      topGap = 0;
     }
 
     final inset = size.width - x + sideGap;

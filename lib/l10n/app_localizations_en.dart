@@ -1326,6 +1326,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get songSwipeMenu => 'Menu';
 
   @override
+  String get songSwipeMenuTitle => 'Song Menu';
+
+  @override
+  String get songSwipePlaylist => 'Playlist';
+
+  @override
   String get songMenuPlayNext => 'Play Next';
 
   @override
@@ -3208,6 +3214,18 @@ class AppLocalizationsEn extends AppLocalizations {
       'Display duration in song lists';
 
   @override
+  String get settingsSwipeRightTitle => 'Swipe Right';
+
+  @override
+  String get settingsSwipeRightSubtitle => 'Pull a song to the right';
+
+  @override
+  String get settingsSwipeLeftTitle => 'Swipe Left';
+
+  @override
+  String get settingsSwipeLeftSubtitle => 'Pull a song to the left';
+
+  @override
   String get settingsSearchAutoHideBarsTitle => 'Auto-Hide Bars';
 
   @override
@@ -3517,6 +3535,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKwQuickActions => 'long press,menu,shortcuts';
+
+  @override
+  String get settingsKwSwipe =>
+      'swipe,gesture,play next,queue,favorite,playlist,menu,song';
 
   @override
   String get settingsKwReorderQuickActions => 'long press,order,menu,shortcuts';
@@ -5929,7 +5951,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get monthShortDec => 'Dec';
 
   @override
-  String get searchFieldHint => 'Search songs, artists, albums...';
+  String get searchFieldHint => 'Search songs, albums, playlists...';
 
   @override
   String get onlineTab => 'YouTube';
@@ -6000,7 +6022,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get searchEmptyTitle => 'Search your music collection';
 
   @override
-  String get searchEmptyMessage => 'Find songs, artists, albums, and lyrics.';
+  String get searchEmptyMessage =>
+      'Find songs, artists, albums, playlists, and lyrics.';
 
   @override
   String get searchFailed => 'Could not search';
@@ -6018,6 +6041,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String searchArtistsSection(int count) {
     return 'Artists ($count)';
   }
+
+  @override
+  String searchPlaylistsSection(int count) {
+    return 'Playlists ($count)';
+  }
+
+  @override
+  String get searchFavoritesAliases => 'favorites,favourites,liked songs';
 
   @override
   String searchAlbumsSection(int count) {

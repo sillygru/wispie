@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -209,8 +210,8 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
 
   /// Like the dock, the header changes over by itself once the page has moved
   /// a certain way, never by following the finger.
-  bool _onArtistMetrics(ScrollMetrics metrics) {
-    if (metrics.axis != Axis.vertical) return false;
+  void _onArtistMetrics(ScrollMetrics metrics) {
+    if (metrics.axis != Axis.vertical) return;
     final double at = metrics.pixels;
     final bool compact = _isCompact
         ? at > ArtistMorphHeader.expandAt
@@ -218,14 +219,24 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
         : at > ArtistMorphHeader.collapseAt &&
             metrics.maxScrollExtent >
                 ArtistMorphHeader.saved + ArtistMorphHeader.collapseAt * 2;
-    if (compact == _isCompact) return false;
+    if (compact == _isCompact) return;
     _isCompact = compact;
     if (MotionPolicy.read(context).reduceMotion) {
       _compact.value = compact ? 1 : 0;
     } else {
       compact ? _compact.forward() : _compact.reverse();
     }
-    return false;
+  }
+
+  /// Keeps the way down from the dock until the header has finished with it, so
+  /// the top and the bottom of the page never fold away together.
+  bool _onArtistScroll(ScrollUpdateNotification notification) {
+    final ScrollMetrics metrics = notification.metrics;
+    _onArtistMetrics(metrics);
+    return _isCompact &&
+        metrics.axis == Axis.vertical &&
+        (notification.scrollDelta ?? 0) > 0 &&
+        (_compact.isAnimating || metrics.pixels < ArtistMorphHeader.gone);
   }
 
   @override
@@ -886,6 +897,19 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
     required bool usesLocalSort,
     required VoidCallback? onFetchCover,
   }) {
+    final List<_ArtistAlbum> albums = !isAlbum
+        ? const []
+        : canSwipeAlbums
+            ? _albumsBy(artistName)
+            : [(name: _title, songs: _songs, year: _yearOf(_songs))];
+    final int index =
+        math.max(0, albums.indexWhere((album) => album.name == _title));
+    final List<DetailArt> covers = [
+      if (!isAlbum) art,
+      for (final (i, album) in albums.indexed)
+        i == index ? art : _albumArt(album.name, artistName, album.songs),
+    ];
+
     final List<Widget> slivers;
     if (isArtist) {
       slivers = _artistSlivers(
@@ -900,8 +924,9 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
     } else if (isAlbum) {
       slivers = _albumSlivers(
         artistName: artistName,
-        art: art,
-        canSwipeAlbums: canSwipeAlbums,
+        albums: albums,
+        index: index,
+        covers: covers,
         songs: songs,
         accent: accent,
       );
@@ -935,12 +960,20 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
           top: 0,
           left: 0,
           right: 0,
-          child: DetailGlow(url: art.url, scroll: _scrollOffset),
+          child: DetailGlow(
+            urls: [for (final cover in covers) cover.url],
+            index: index,
+            offCentre: _swipeOffCentre,
+            scroll: _scrollOffset,
+          ),
         ),
         NotificationListener<ScrollMetricsNotification>(
-          onNotification: (n) => isArtist && _onArtistMetrics(n.metrics),
+          onNotification: (n) {
+            if (isArtist) _onArtistMetrics(n.metrics);
+            return false;
+          },
           child: NotificationListener<ScrollUpdateNotification>(
-            onNotification: (n) => isArtist && _onArtistMetrics(n.metrics),
+            onNotification: (n) => isArtist && _onArtistScroll(n),
             child: CustomScrollView(
               controller: _scroll,
               slivers: [
@@ -1013,16 +1046,12 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
 
   List<Widget> _albumSlivers({
     required String artistName,
-    required DetailArt art,
-    required bool canSwipeAlbums,
+    required List<_ArtistAlbum> albums,
+    required int index,
+    required List<DetailArt> covers,
     required List<Song> songs,
     required Color accent,
   }) {
-    final List<_ArtistAlbum> albums = canSwipeAlbums
-        ? _albumsBy(artistName)
-        : [(name: _title, songs: _songs, year: _yearOf(_songs))];
-    final int found = albums.indexWhere((album) => album.name == _title);
-    final int index = found < 0 ? 0 : found;
     final List<int> numbers = _trackNumbers(songs);
 
     return [
@@ -1032,18 +1061,11 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
             SizedBox(height: DetailMetrics.barBottom(context)),
             AlbumCoverPager(
               key: ValueKey(albums.length),
-              covers: [
-                for (final (i, album) in albums.indexed)
-                  i == index
-                      ? art
-                      : _albumArt(album.name, artistName, album.songs),
-              ],
+              covers: covers,
               initialIndex: index,
               offCentre: _swipeOffCentre,
-              // The name follows the finger; the songs wait for the cover to
-              // land, so the swipe itself stays light.
-              onNearest: (i) => _barTitle.value = albums[i].name,
-              onSettled: (i) {
+              // Name and songs are faded out here, so the change is not seen.
+              onNearest: (i) {
                 final album = albums[i];
                 if (album.name == _title) return;
                 setState(() {
@@ -1079,14 +1101,17 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
           ],
         ),
       ),
-      _songSliver(
-        songs,
-        (song, i) => _songRow(
-          song,
+      SwipeFade.sliver(
+        offCentre: _swipeOffCentre,
+        child: _songSliver(
           songs,
-          accent: accent,
-          number: numbers[i],
-          subtitle: _guestLine(song, artistName),
+          (song, i) => _songRow(
+            song,
+            songs,
+            accent: accent,
+            number: numbers[i],
+            subtitle: _guestLine(song, artistName),
+          ),
         ),
       ),
     ];

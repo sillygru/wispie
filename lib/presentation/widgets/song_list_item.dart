@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,8 +12,8 @@ import '../components/app_list_row.dart';
 import '../components/favorite_heart_button.dart';
 import '../components/pop_icon.dart';
 import '../components/selection_marks.dart';
-import '../components/song_actions.dart';
 import '../components/song_cover_anchor.dart';
+import '../components/song_swipe.dart';
 import '../components/swipe_band.dart';
 import '../tokens/app_palette.dart';
 import '../tokens/app_tokens.dart';
@@ -28,8 +26,8 @@ import '../tokens/app_icons.dart';
 
 /// A song in any of the app's lists.
 ///
-/// Each song is a band of its own across the page: pull it right to queue it,
-/// left for its menu. Numbered rows are the songs of one album, so they stay a
+/// Each song is a band of its own across the page, with an action from settings
+/// on either side. Numbered rows are the songs of one album, so they stay a
 /// plain list and only take the swipes.
 class SongListItem extends ConsumerWidget {
   final Song song;
@@ -82,6 +80,8 @@ class SongListItem extends ConsumerWidget {
           visualizerMode: s.visualizerMode,
           coverSizingMode: s.coverSizingMode,
           showSongDuration: s.showSongDuration,
+          swipeRight: s.swipeRightAction,
+          swipeLeft: s.swipeLeftAction,
         )));
     final audioManager = ref.watch(audioPlayerManagerProvider);
     final isSelectionMode =
@@ -195,20 +195,19 @@ class SongListItem extends ConsumerWidget {
                   ? AppTokens.bandActiveAlpha
                   : AppTokens.bandAlpha,
             ),
-            startAction: SwipeBandAction(
-              icon: AppIcons.queue,
-              label: context.l10n.playerPaneQueue,
-              color: accent,
-              foreground: palette.onInk,
-              onCommit: () =>
-                  unawaited(songActionAddToQueue(context, ref, song)),
+            startAction: settings.swipeRight.bandAction(
+              context,
+              ref,
+              song,
+              accent: accent,
+              openMenu: openMenu,
             ),
-            endAction: SwipeBandAction(
-              icon: AppIcons.more,
-              label: context.l10n.songSwipeMenu,
-              color: palette.panel,
-              foreground: palette.ink,
-              onCommit: openMenu,
+            endAction: settings.swipeLeft.bandAction(
+              context,
+              ref,
+              song,
+              accent: accent,
+              openMenu: openMenu,
             ),
             child: banded
                 ? row

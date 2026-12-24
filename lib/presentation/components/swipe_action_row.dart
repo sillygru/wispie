@@ -114,6 +114,7 @@ class _SwipeActionRowState extends State<SwipeActionRow> {
                           opacity: (approach * 2).clamp(0.0, 1.0),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               AnimatedScale(
                                 scale: reached ? 1.15 : 0.7 + 0.3 * approach,

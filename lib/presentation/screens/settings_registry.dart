@@ -450,6 +450,26 @@ List<SettingsDestination> buildSettingsRegistry(AppLocalizations l) {
           const HomeSettingsScreen(highlightId: 'appearance.song_duration'),
     ),
     SettingsDestination(
+      anchorId: 'appearance.swipe_right',
+      icon: AppIcons.arrowForward,
+      title: l.settingsSwipeRightTitle,
+      subtitle: l.settingsSwipeRightSubtitle,
+      breadcrumb: l.settingsCrumbHomeLists,
+      keywords: _kw(l.settingsKwSwipe),
+      open: () =>
+          const HomeSettingsScreen(highlightId: 'appearance.swipe_right'),
+    ),
+    SettingsDestination(
+      anchorId: 'appearance.swipe_left',
+      icon: AppIcons.arrowBack,
+      title: l.settingsSwipeLeftTitle,
+      subtitle: l.settingsSwipeLeftSubtitle,
+      breadcrumb: l.settingsCrumbHomeLists,
+      keywords: _kw(l.settingsKwSwipe),
+      open: () =>
+          const HomeSettingsScreen(highlightId: 'appearance.swipe_left'),
+    ),
+    SettingsDestination(
       anchorId: 'appearance.auto_hide_bars',
       icon: AppIcons.swapVert,
       title: l.settingsSearchAutoHideBarsTitle,

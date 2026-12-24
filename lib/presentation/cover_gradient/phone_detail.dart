@@ -33,20 +33,35 @@ abstract final class DetailMetrics {
 }
 
 /// The page's own cover, blurred behind the top of the page and scrolling away
-/// with it.
+/// with it. While [offCentre] moves between albums, the next cover's light
+/// comes in with the finger.
 class DetailGlow extends StatelessWidget {
-  final String url;
+  final List<String> urls;
+  final int index;
+  final ValueListenable<double> offCentre;
   final ValueListenable<double> scroll;
 
-  const DetailGlow({super.key, required this.url, required this.scroll});
+  const DetailGlow({
+    super.key,
+    required this.urls,
+    required this.index,
+    required this.offCentre,
+    required this.scroll,
+  });
 
   static const double _height = 460;
 
+  static double _strength(int i, double page) {
+    final int under = page.floor();
+    if (i == under) return 1;
+    return i == under + 1 ? page - under : 0;
+  }
+
   @override
   Widget build(BuildContext context) {
-    if (url.isEmpty) return const SizedBox.shrink();
+    if (urls.every((url) => url.isEmpty)) return const SizedBox.shrink();
     final Color page = context.palette.page;
-    final double width = MediaQuery.sizeOf(context).width;
+    final double width = math.max(MediaQuery.sizeOf(context).width, _height);
     return ValueListenableBuilder<double>(
       valueListenable: scroll,
       builder: (context, offset, child) => offset > _height
@@ -62,17 +77,25 @@ class DetailGlow extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                AnimatedSwitcher(
-                  duration: MotionTokens.standard,
-                  child: ClipRect(
-                    key: ValueKey(url),
-                    child: BlurredCoverRaster(
-                      url: url,
-                      sigma: 56,
-                      width: math.max(width, _height),
+                // The neighbours are blurred ahead of the swipe that needs them.
+                for (var i = math.max(0, index - 1);
+                    i <= math.min(urls.length - 1, index + 1);
+                    i++)
+                  ValueListenableBuilder<double>(
+                    key: ValueKey(i),
+                    valueListenable: offCentre,
+                    builder: (context, away, child) => Opacity(
+                      opacity: _strength(i, index + away),
+                      child: child,
+                    ),
+                    child: ClipRect(
+                      child: BlurredCoverRaster(
+                        url: urls[i],
+                        sigma: 56,
+                        width: width,
+                      ),
                     ),
                   ),
-                ),
                 DecoratedBox(
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
@@ -206,16 +229,13 @@ class DetailCover extends StatelessWidget {
   }
 }
 
-/// Covers of one artist's albums side by side; swiping settles on another.
+/// Covers of one artist's albums side by side.
 class AlbumCoverPager extends StatefulWidget {
   final List<DetailArt> covers;
   final int initialIndex;
 
   /// As soon as another cover is nearest the middle.
   final ValueChanged<int> onNearest;
-
-  /// Once the swipe has come to rest.
-  final ValueChanged<int> onSettled;
 
   /// How far the nearest cover sits from the middle, -0.5 to 0.5.
   final ValueNotifier<double> offCentre;
@@ -225,7 +245,6 @@ class AlbumCoverPager extends StatefulWidget {
     required this.covers,
     required this.initialIndex,
     required this.onNearest,
-    required this.onSettled,
     required this.offCentre,
   });
 
@@ -267,9 +286,6 @@ class _AlbumCoverPagerState extends State<AlbumCoverPager> {
           final double page = pages.page ?? _nearest.toDouble();
           widget.offCentre.value =
               (page - page.roundToDouble()).clamp(-0.5, 0.5);
-          if (notification is ScrollEndNotification) {
-            widget.onSettled(_nearest);
-          }
           return false;
         },
         child: PageView.builder(
@@ -442,12 +458,28 @@ class SwipeFade extends StatelessWidget {
 
   static const double _drift = 48;
 
+  static double _shown(double away) => (1 - away.abs() * 2.2).clamp(0.0, 1.0);
+
+  /// The same for a list of songs, which only fades.
+  static Widget sliver({
+    required ValueListenable<double> offCentre,
+    required Widget child,
+  }) =>
+      ValueListenableBuilder<double>(
+        valueListenable: offCentre,
+        child: child,
+        builder: (context, away, child) => SliverOpacity(
+          opacity: _shown(away),
+          sliver: child,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<double>(
         valueListenable: offCentre,
         child: RepaintBoundary(child: child),
         builder: (context, away, child) => Opacity(
-          opacity: (1 - away.abs() * 2.2).clamp(0.0, 1.0),
+          opacity: _shown(away),
           child: Transform.translate(
             offset: Offset(-away * _drift, 0),
             child: child,
@@ -500,6 +532,9 @@ class ArtistMorphHeader extends StatelessWidget {
   /// How much shorter the compact header is. It keeps [collapseAt] of slack, so
   /// what is left of it sits in full view the moment it lands.
   static const double saved = _tall - _short - collapseAt;
+
+  /// By here the compact header has scrolled off, photo and all.
+  static const double gone = collapseAt + _short;
 
   /// By here the name beside the photo has gone under the bar.
   static const double nameGone = collapseAt + 80;

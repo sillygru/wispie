@@ -45,6 +45,12 @@ class SearchFilterChips extends ConsumerWidget {
           ),
           const SizedBox(width: AppTokens.s2),
           AppChip(
+            label: context.l10n.playlistsTitle,
+            selected: filterState.playlists,
+            onTap: () => notifier.toggleFilter(SearchFilterType.playlists),
+          ),
+          const SizedBox(width: AppTokens.s2),
+          AppChip(
             label: context.l10n.settingsPageLyricsTitle,
             selected: filterState.lyrics,
             onTap: () => notifier.toggleFilter(SearchFilterType.lyrics),

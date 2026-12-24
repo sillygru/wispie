@@ -18,6 +18,7 @@ import 'package:audio_session/audio_session.dart';
 import 'package:window_manager/window_manager.dart';
 import 'dart:async';
 import 'dart:io';
+import 'presentation/components/keyboard_shield.dart';
 import 'presentation/components/popup_scroll_dismiss.dart';
 import 'presentation/widgets/app_feedback_host.dart';
 import 'presentation/screens/main_screen.dart';
@@ -553,7 +554,9 @@ class _WispieAppState extends ConsumerState<WispieApp>
           isNeutral: themeState.isNeutralCover,
           child: (!isSetupComplete || !authState.isAuthenticated)
               ? const SetupScreen()
-              : MainScreen(displayCorners: _displayCorners),
+              : KeyboardShield(
+                  child: MainScreen(displayCorners: _displayCorners),
+                ),
         ),
       ),
     );
