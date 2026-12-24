@@ -1,15 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Shown until Flutter draws; StartupSplash repeats this layout. -->
+<!-- Shown until Flutter draws; StartupSplash starts from the same frame. -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
     <item android:drawable="@color/launch_background" />
     <item>
         <bitmap
-            android:gravity="bottom|center_horizontal"
-            android:src="@drawable/splash_ghost" />
-    </item>
-    <item android:bottom="500dp">
-        <bitmap
-            android:gravity="bottom|center_horizontal"
-            android:src="@drawable/splash_word" />
+            android:gravity="center"
+            android:src="@drawable/splash_mark" />
     </item>
 </layer-list>

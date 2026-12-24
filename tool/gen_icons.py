@@ -3,7 +3,8 @@
 Layout: assets/icons/<id>/{source.svg|source.png, preview.png, window.png}.
 `new` (the default) is built into every primary platform slot. Its rendered
 sources are in assets/icons/new/src: icon.png (square), layer.png (Android
-layer: ghost only, icon in the middle two thirds) and the two splash parts.
+layer: ghost only, icon in the middle two thirds) and the two splash parts,
+which share that layer's canvas.
 `classic` and `wordmark` are frozen variants whose files were created once. See
 assets/icons/README.md to add a variant.
 
@@ -129,19 +130,20 @@ for d, f in dens.items():
     save(mono, f"{R}/mipmap-{d}/ic_launcher_new_mono.png")
     save(rounded(SRC, leg_px, 0.18), f"{R}/mipmap-{d}/ic_launcher_new.png")
 
-# Splash: the ghost is 480x366 and the word 160x60 logical pixels, drawn at 3x.
-# Android 12+ masks its mark to the middle two thirds, like an adaptive layer.
-save(small(LAYER.resize((864, 864), Image.LANCZOS)), f"{R}/drawable-xxhdpi/splash_icon.png")
-for part in ("ghost", "word"):
-    art = Image.open(f"{ART}/splash_{part}.png").convert("RGBA")
-    save(small(art), f"assets/splash/{part}.png")
-    save(small(art), f"{R}/drawable-xxhdpi/splash_{part}.png")
-    name = f"Splash{part.capitalize()}"
-    folder = f"ios/Runner/Assets.xcassets/{name}.imageset"
-    for scale in (2, 3):
-        px = (art.width * scale // 3, art.height * scale // 3)
-        save(small(art.resize(px, Image.LANCZOS)), f"{folder}/{name}@{scale}x.png")
-    with open(f"{folder}/Contents.json", "w") as f:
-        f.write('{\n  "images" : [\n'
-                + ",\n".join(f'    {{ "filename" : "{name}@{x}x.png", "idiom" : "universal", "scale" : "{x}x" }}' for x in (2, 3))
-                + '\n  ],\n  "info" : { "author" : "xcode", "version" : 1 }\n}\n')
+# Splash: a 288 logical pixel canvas at 3x, seen through its middle 192 circle.
+# Android 12+ cuts that circle itself; older Android and iOS get it cut here.
+parts = {p: Image.open(f"{ART}/splash_{p}.png").convert("RGBA") for p in ("body", "eyes")}
+for p, art in parts.items():
+    save(small(art), f"assets/splash/{p}.png")
+ghost = Image.alpha_composite(parts["body"], parts["eyes"])
+save(small(ghost), f"{R}/drawable-xxhdpi/splash_icon.png")
+mark = ghost.crop((144, 144, 720, 720))
+mark.putalpha(ImageChops.multiply(mark.split()[3], mask_rounded(576, 0.5)))
+save(small(mark), f"{R}/drawable-xxhdpi/splash_mark.png")
+folder = "ios/Runner/Assets.xcassets/SplashMark.imageset"
+for scale in (2, 3):
+    save(small(mark.resize((192 * scale, 192 * scale), Image.LANCZOS)), f"{folder}/SplashMark@{scale}x.png")
+with open(f"{folder}/Contents.json", "w") as f:
+    f.write('{\n  "images" : [\n'
+            + ",\n".join(f'    {{ "filename" : "SplashMark@{x}x.png", "idiom" : "universal", "scale" : "{x}x" }}' for x in (2, 3))
+            + '\n  ],\n  "info" : { "author" : "xcode", "version" : 1 }\n}\n')

@@ -23,13 +23,12 @@ abstract final class StartupGate {
   static const Duration _coverLimit = Duration(milliseconds: 400);
   static const Duration _coverPoll = Duration(milliseconds: 16);
 
-  /// Shorter than this, the splash reads as a flicker.
-  static const Duration _splashMinimum = Duration(milliseconds: 600);
+  /// Long enough for the ghost to blink once.
+  static const Duration _splashMinimum = Duration(milliseconds: 450);
   static const Duration _splashDecodeLimit = Duration(milliseconds: 300);
 
-  static const ImageProvider splashGhost =
-      AssetImage('assets/splash/ghost.png');
-  static const ImageProvider splashWord = AssetImage('assets/splash/word.png');
+  static const ImageProvider splashBody = AssetImage('assets/splash/body.png');
+  static const ImageProvider splashEyes = AssetImage('assets/splash/eyes.png');
 
   static bool get _hasSplash =>
       defaultTargetPlatform == TargetPlatform.android ||
@@ -63,7 +62,7 @@ abstract final class StartupGate {
 
   /// Completes once the splash has been up for [_splashMinimum].
   static Future<void> _showSplash() async {
-    await Future.wait([_decode(splashGhost), _decode(splashWord)])
+    await Future.wait([_decode(splashBody), _decode(splashEyes)])
         .timeout(_splashDecodeLimit, onTimeout: () => const []);
     WidgetsBinding.instance.allowFirstFrame();
     await Future<void>.delayed(_splashMinimum);

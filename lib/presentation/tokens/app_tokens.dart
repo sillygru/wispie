@@ -304,13 +304,15 @@ class AppTokens {
         color: Colors.white,
       );
 
-  // The opening screen, in the sizes the native launch screens use: the
-  // Android launch_background drawables and the iOS launch storyboard.
+  // The opening screen, in the sizes Android 12+ gives its own splash: a mark on
+  // a square canvas, seen through the circle in its middle.
   static const Color splashBackground = Color(0xFF171819);
-  static const Size splashGhostSize = Size(480, 366);
-  static const Size splashWordSize = Size(160, 60);
-  static const double splashWordBottom = 500;
-  static const double splashMinHeight = 640;
+  static const double splashCanvas = 288;
+  static const double splashWindow = 192;
+  static const double splashRise = 7;
+  static const double splashDrop = 170;
+  static const Duration dSplashIdle = Duration(milliseconds: 1200);
+  static const Duration dSplashExit = Duration(milliseconds: 750);
 
   // ------------------------------------------------------------ top popup
   static const double popupMaxWidth = 520;

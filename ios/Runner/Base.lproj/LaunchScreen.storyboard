@@ -16,27 +16,18 @@
                     <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
                         <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
                         <subviews>
-                            <imageView opaque="NO" userInteractionEnabled="NO" contentMode="scaleToFill" image="SplashGhost" translatesAutoresizingMaskIntoConstraints="NO" id="YRO-k0-Ey4">
-                                <rect key="frame" x="-52.5" y="301" width="480" height="366"/>
+                            <imageView opaque="NO" userInteractionEnabled="NO" contentMode="scaleToFill" image="SplashMark" translatesAutoresizingMaskIntoConstraints="NO" id="YRO-k0-Ey4">
+                                <rect key="frame" x="91.5" y="237.5" width="192" height="192"/>
                                 <constraints>
-                                    <constraint firstAttribute="width" constant="480" id="YRO-wd-Aa1"/>
-                                    <constraint firstAttribute="height" constant="366" id="YRO-ht-Aa2"/>
-                                </constraints>
-                            </imageView>
-                            <imageView opaque="NO" userInteractionEnabled="NO" contentMode="scaleToFill" image="SplashWord" translatesAutoresizingMaskIntoConstraints="NO" id="wRd-Mk-7Qz">
-                                <rect key="frame" x="107.5" y="107" width="160" height="60"/>
-                                <constraints>
-                                    <constraint firstAttribute="width" constant="160" id="wRd-wd-Aa1"/>
-                                    <constraint firstAttribute="height" constant="60" id="wRd-ht-Aa2"/>
+                                    <constraint firstAttribute="width" constant="192" id="YRO-wd-Aa1"/>
+                                    <constraint firstAttribute="height" constant="192" id="YRO-ht-Aa2"/>
                                 </constraints>
                             </imageView>
                         </subviews>
                         <color key="backgroundColor" red="0.0902" green="0.0941" blue="0.098" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
                         <constraints>
                             <constraint firstItem="YRO-k0-Ey4" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="1a2-6s-vTC"/>
-                            <constraint firstAttribute="bottom" secondItem="YRO-k0-Ey4" secondAttribute="bottom" id="4X2-HB-R7a"/>
-                            <constraint firstItem="wRd-Mk-7Qz" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="wRd-cx-Bb1"/>
-                            <constraint firstAttribute="bottom" secondItem="wRd-Mk-7Qz" secondAttribute="bottom" constant="500" id="wRd-bt-Bb2"/>
+                            <constraint firstItem="YRO-k0-Ey4" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" id="4X2-HB-R7a"/>
                         </constraints>
                     </view>
                 </viewController>
@@ -46,7 +37,6 @@
         </scene>
     </scenes>
     <resources>
-        <image name="SplashGhost" width="480" height="366"/>
-        <image name="SplashWord" width="160" height="60"/>
+        <image name="SplashMark" width="192" height="192"/>
     </resources>
 </document>
