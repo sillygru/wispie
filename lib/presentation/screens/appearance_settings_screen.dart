@@ -428,7 +428,7 @@ class _AppearanceSettingsScreenState
                 icon: AppIcons.album,
                 searchId: 'appearance.app_icon',
                 title: l10n.appearanceAppIcon,
-                subtitle: settings.appIconStyle.label,
+                subtitle: settings.appIconStyle.label(l10n),
                 onTap: () => context.pushApp(const AppIconSettingsScreen()),
               ),
             ],

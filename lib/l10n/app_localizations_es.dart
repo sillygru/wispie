@@ -6392,6 +6392,15 @@ class AppLocalizationsEs extends AppLocalizations {
       'Por defecto, las compilaciones de depuración guardan los cambios en una copia temporal. Se aplica al próximo inicio.';
 
   @override
+  String get appIconBlushing => 'Blushing';
+
+  @override
+  String get appIconClassic => 'Classic';
+
+  @override
+  String get appIconWordmark => 'Wordmark';
+
+  @override
   String get appIconMoreSoon => 'Próximamente habrá más iconos';
 
   @override

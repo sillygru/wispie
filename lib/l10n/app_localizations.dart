@@ -10575,6 +10575,24 @@ abstract class AppLocalizations {
   /// **'Debug builds keep changes in a throwaway copy by default. Applies on next launch.'**
   String get aboutPersistWritesSubtitle;
 
+  /// Name of the default app icon, a crayon ghost with pink cheeks, in the app icon picker
+  ///
+  /// In en, this message translates to:
+  /// **'Blushing'**
+  String get appIconBlushing;
+
+  /// Name of the original waving ghost icon in the app icon picker
+  ///
+  /// In en, this message translates to:
+  /// **'Classic'**
+  String get appIconClassic;
+
+  /// Name of the pink icon that shows the word wispie, in the app icon picker
+  ///
+  /// In en, this message translates to:
+  /// **'Wordmark'**
+  String get appIconWordmark;
+
   /// Message that more app icons are coming soon
   ///
   /// In en, this message translates to:

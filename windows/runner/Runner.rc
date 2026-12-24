@@ -54,6 +54,7 @@ END
 // remains consistent on all systems.
 IDI_APP_ICON            ICON                    "resources\\app_icon.ico"
 IDI_APP_ICON_CLASSIC    ICON                    "resources\\app_icon_classic.ico"
+IDI_APP_ICON_WORDMARK   ICON                    "resources\\app_icon_wordmark.ico"
 
 
 /////////////////////////////////////////////////////////////////////////////

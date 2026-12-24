@@ -8097,6 +8097,18 @@
   "@aboutPersistWritesSubtitle": {
     "description": "Subtitle explaining the persist writes debug toggle"
   },
+  "appIconBlushing": "Blushing",
+  "@appIconBlushing": {
+    "description": "Name of the default app icon, a crayon ghost with pink cheeks, in the app icon picker"
+  },
+  "appIconClassic": "Classic",
+  "@appIconClassic": {
+    "description": "Name of the original waving ghost icon in the app icon picker"
+  },
+  "appIconWordmark": "Wordmark",
+  "@appIconWordmark": {
+    "description": "Name of the pink icon that shows the word wispie, in the app icon picker"
+  },
   "appIconMoreSoon": "More icons coming soon",
   "@appIconMoreSoon": {
     "description": "Message that more app icons are coming soon"

@@ -6338,6 +6338,15 @@ class AppLocalizationsDe extends AppLocalizations {
       'Debug-Builds speichern Änderungen standardmäßig in einer temporären Kopie. Wirksam ab dem nächsten Start.';
 
   @override
+  String get appIconBlushing => 'Blushing';
+
+  @override
+  String get appIconClassic => 'Classic';
+
+  @override
+  String get appIconWordmark => 'Wordmark';
+
+  @override
   String get appIconMoreSoon => 'Weitere Symbole folgen';
 
   @override

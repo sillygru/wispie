@@ -6393,6 +6393,15 @@ class AppLocalizationsFr extends AppLocalizations {
       'Par défaut, les versions de débogage appliquent les modifications à une copie temporaire. Le réglage prend effet au prochain lancement.';
 
   @override
+  String get appIconBlushing => 'Blushing';
+
+  @override
+  String get appIconClassic => 'Classic';
+
+  @override
+  String get appIconWordmark => 'Wordmark';
+
+  @override
   String get appIconMoreSoon => 'D’autres icônes bientôt disponibles';
 
   @override

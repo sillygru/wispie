@@ -304,6 +304,14 @@ class AppTokens {
         color: Colors.white,
       );
 
+  // The opening screen, in the sizes the native launch screens use: the
+  // Android launch_background drawables and the iOS launch storyboard.
+  static const Color splashBackground = Color(0xFF171819);
+  static const Size splashGhostSize = Size(480, 366);
+  static const Size splashWordSize = Size(160, 60);
+  static const double splashWordBottom = 500;
+  static const double splashMinHeight = 640;
+
   // ------------------------------------------------------------ top popup
   static const double popupMaxWidth = 520;
   static const double popupMinHeight = 72;

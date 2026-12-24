@@ -6255,6 +6255,15 @@ class AppLocalizationsEn extends AppLocalizations {
       'Debug builds keep changes in a throwaway copy by default. Applies on next launch.';
 
   @override
+  String get appIconBlushing => 'Blushing';
+
+  @override
+  String get appIconClassic => 'Classic';
+
+  @override
+  String get appIconWordmark => 'Wordmark';
+
+  @override
   String get appIconMoreSoon => 'More icons coming soon';
 
   @override

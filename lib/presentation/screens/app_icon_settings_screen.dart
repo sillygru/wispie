@@ -9,6 +9,14 @@ import '../components/app_surface.dart';
 import '../tokens/app_tokens.dart';
 import '../utils/wide_layout.dart';
 
+extension AppIconStyleLabel on AppIconStyle {
+  String label(AppLocalizations l10n) => switch (this) {
+        AppIconStyle.newIcon => l10n.appIconBlushing,
+        AppIconStyle.classic => l10n.appIconClassic,
+        AppIconStyle.wordmark => l10n.appIconWordmark,
+      };
+}
+
 class AppIconSettingsScreen extends ConsumerWidget {
   const AppIconSettingsScreen({super.key});
 
@@ -51,7 +59,7 @@ class AppIconSettingsScreen extends ConsumerWidget {
                             ),
                           ),
                           const SizedBox(height: AppTokens.s3),
-                          Text(style.label, style: textTheme.titleSmall),
+                          Text(style.label(l10n), style: textTheme.titleSmall),
                         ],
                       ),
                     ),

@@ -21,6 +21,7 @@ import 'dart:io';
 import 'presentation/components/keyboard_shield.dart';
 import 'presentation/components/popup_scroll_dismiss.dart';
 import 'presentation/widgets/app_feedback_host.dart';
+import 'presentation/widgets/startup_splash.dart';
 import 'presentation/screens/main_screen.dart';
 import 'presentation/screens/setup_screen.dart';
 import 'presentation/motion/motion.dart';
@@ -539,11 +540,13 @@ class _WispieAppState extends ConsumerState<WispieApp>
           policy: MotionPolicy(
             reduceMotion: MediaQuery.maybeDisableAnimationsOf(context) ?? false,
           ),
-          child: Stack(
-            children: [
-              PopupScrollDismiss(child: child ?? const SizedBox.shrink()),
-              const AppFeedbackHost(),
-            ],
+          child: StartupSplash(
+            child: Stack(
+              children: [
+                PopupScrollDismiss(child: child ?? const SizedBox.shrink()),
+                const AppFeedbackHost(),
+              ],
+            ),
           ),
         );
         if (!_isDesktop) return content;

@@ -7,13 +7,13 @@ import 'package:flutter/services.dart';
 /// position also picks the Windows icon resource, so only append. Adding a
 /// variant also needs native registration, see assets/icons/README.md.
 enum AppIconStyle {
-  newIcon('new', 'New'),
-  classic('classic', 'Classic');
+  newIcon('new'),
+  classic('classic'),
+  wordmark('wordmark');
 
-  const AppIconStyle(this.id, this.label);
+  const AppIconStyle(this.id);
 
   final String id;
-  final String label;
 
   static const AppIconStyle defaultStyle = AppIconStyle.newIcon;
 

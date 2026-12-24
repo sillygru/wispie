@@ -6344,6 +6344,15 @@ class AppLocalizationsPt extends AppLocalizations {
       'Compilações de depuração mantêm as alterações em uma cópia descartável por padrão. Aplica-se na próxima inicialização.';
 
   @override
+  String get appIconBlushing => 'Blushing';
+
+  @override
+  String get appIconClassic => 'Classic';
+
+  @override
+  String get appIconWordmark => 'Wordmark';
+
+  @override
   String get appIconMoreSoon => 'Mais ícones em breve';
 
   @override

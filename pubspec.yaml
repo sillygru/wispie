@@ -55,6 +55,8 @@ flutter:
     - assets/app_icon.png
     - assets/icons/new/
     - assets/icons/classic/
+    - assets/icons/wordmark/
+    - assets/splash/
     - assets/fonts/Archivo-OFL.txt
   # Semi-condensed cuts of the variable font, at width 92.
   fonts:
