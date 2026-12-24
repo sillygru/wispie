@@ -5744,15 +5744,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Écoutez un morceau pour découvrir vos habitudes d’écoute ici.';
 
   @override
-  String get statsSectionOverTime => 'Au fil du temps';
-
-  @override
-  String get statsSectionWhen => 'Vos moments d’écoute';
-
-  @override
-  String get statsSectionTop => 'Vos préférés';
-
-  @override
   String get statsSectionTaste => 'Vos goûts';
 
   @override
@@ -5763,11 +5754,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get statsNoListening => 'Aucune écoute enregistrée';
-
-  @override
-  String statsAcrossPlays(String time, String plays) {
-    return '$time sur $plays';
-  }
 
   @override
   String statsDayTotals(String time, String plays) {
@@ -5818,19 +5804,19 @@ class AppLocalizationsFr extends AppLocalizations {
       'Smart Shuffle is still learning. Play a few songs and your profile appears here.';
 
   @override
-  String get statsTasteArtists => 'SHUFFLE FAVOURS';
+  String get statsTasteArtists => 'Shuffle favours';
 
   @override
-  String get statsTasteRising => 'GROWING ON YOU';
+  String get statsTasteRising => 'Growing on you';
 
   @override
-  String get statsTasteCooling => 'WEARING OFF';
+  String get statsTasteCooling => 'Wearing off';
 
   @override
-  String get statsTastePicks => 'YOUR OWN PICKS';
+  String get statsTastePicks => 'Your own picks';
 
   @override
-  String get statsTasteGenres => 'GENRES';
+  String get statsTasteGenres => 'Genres';
 
   @override
   String get statsTasteTrendRising => 'Rising';
@@ -5851,35 +5837,139 @@ class AppLocalizationsFr extends AppLocalizations {
   String get statsTastePeakEvening => 'Mostly in the evening';
 
   @override
-  String get statsTimeListened => 'TEMPS D’ÉCOUTE';
+  String get statsRangeWeek => '7 days';
 
   @override
-  String statsRangeWithDays(String range, int count) {
+  String get statsRangeMonth => '30 days';
+
+  @override
+  String get statsRangeQuarter => '3 months';
+
+  @override
+  String get statsRangeYear => 'Year';
+
+  @override
+  String get statsRangeAll => 'All';
+
+  @override
+  String statsCompareMore(String percent, String period) {
+    return '$percent more than the $period before';
+  }
+
+  @override
+  String statsCompareLess(String percent, String period) {
+    return '$percent less than the $period before';
+  }
+
+  @override
+  String statsCompareTimes(int times, String period) {
+    return '$times times the $period before';
+  }
+
+  @override
+  String statsCompareTwice(String period) {
+    return 'Twice the $period before';
+  }
+
+  @override
+  String statsCompareHalf(String period) {
+    return 'Half of the $period before';
+  }
+
+  @override
+  String statsCompareSame(String period) {
+    return 'About the same as the $period before';
+  }
+
+  @override
+  String statsPeriod(String range) {
+    String _temp0 = intl.Intl.selectLogic(
+      range,
+      {
+        'week': '7 days',
+        'month': '30 days',
+        'quarter': '3 months',
+        'other': 'year',
+      },
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statsSince(String date) {
+    return 'Since $date';
+  }
+
+  @override
+  String statsPlaysUnit(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count jours avec de la musique',
-      one: '1 jour avec de la musique',
+      other: 'plays',
+      one: 'play',
     );
-    return '$range · $_temp0';
+    return '$_temp0';
   }
 
   @override
-  String get statsPlays => 'ÉCOUTES';
-
-  @override
-  String get statsSkips => 'MORCEAUX PASSÉS';
-
-  @override
-  String get statsTracks => 'PISTES';
-
-  @override
-  String get statsStreak => 'SÉRIE';
-
-  @override
-  String statsStreakBest(int count) {
-    return 'record : $count';
+  String statsSkipsUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'skips',
+      one: 'skip',
+    );
+    return '$_temp0';
   }
+
+  @override
+  String statsSongsUnit(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'songs',
+      one: 'song',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String statsStreakDays(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count days',
+      one: '1 day',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get statsStreakUnit => 'in a row';
+
+  @override
+  String get statsLongestStreak => 'Most days in a row';
+
+  @override
+  String get statsDaysWithMusic => 'Days with music';
+
+  @override
+  String statsMostlyAround(String hour) {
+    return 'Mostly around $hour';
+  }
+
+  @override
+  String statsMostlyOn(String weekday) {
+    return 'Mostly on $weekday';
+  }
+
+  @override
+  String statsReadout(String label, String value) {
+    return '$label, $value';
+  }
+
+  @override
+  String get statsToday => 'Today';
 
   @override
   String statsPlaysCount(int count) {
@@ -5931,19 +6021,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get statsSameAsBefore => 'identique à la période précédente';
-
-  @override
-  String statsHourTickAm(int hour) {
-    return '$hour h';
-  }
-
-  @override
-  String statsHourTickPm(int hour) {
-    return '$hour h';
-  }
-
-  @override
   String get actionRetry => 'Réessayer';
 
   @override
@@ -5954,6 +6031,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get refreshRelease => 'Relâcher pour actualiser';
+
+  @override
+  String get refreshDone => 'Up to date';
 
   @override
   String get refreshLoading => 'Actualisation…';
@@ -6334,9 +6414,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get drawerQueueHistory => 'Historique de la file d’attente';
-
-  @override
-  String get drawerTools => 'Outils';
 
   @override
   String get nowPlayingBarShuffleTooltip =>

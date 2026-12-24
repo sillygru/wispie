@@ -6,7 +6,6 @@ import '../components/ambient_scaffold.dart';
 import '../components/app_feedback.dart';
 import '../components/app_pull_to_refresh.dart';
 import '../components/app_screen_header.dart';
-import '../components/app_section_header.dart';
 import '../../domain/models/listening_insights.dart';
 import '../../l10n/l10n.dart';
 import '../tokens/app_icons.dart';
@@ -18,7 +17,6 @@ import '../widgets/stats/stats_range_bar.dart';
 import '../widgets/stats/taste_profile_section.dart';
 import '../widgets/stats/taste_section.dart';
 import '../widgets/stats/top_lists_section.dart';
-import '../widgets/stats/trend_section.dart';
 
 /// Everything the app knows about how you listen.
 ///
@@ -99,73 +97,48 @@ class _StatsBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (WideLayout.isWide(context)) return _buildWide(context);
+    final overview = OverviewSection(insights: insights, accent: accent);
+    final top = TopListsSection(insights: insights, accent: accent);
+    final rhythm = RhythmSection(insights: insights, accent: accent);
+    final taste = TasteSection(insights: insights, accent: accent);
+    final profile = _TasteProfile(accent: accent);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Gutter(child: StatsRangeBar()),
-        _Gutter(child: OverviewSection(insights: insights, accent: accent)),
-        _Section(label: context.l10n.statsSectionOverTime),
-        _Gutter(child: TrendSection(insights: insights, accent: accent)),
-        _Section(label: context.l10n.statsSectionWhen),
-        _Gutter(child: RhythmSection(insights: insights, accent: accent)),
-        _Section(label: context.l10n.statsSectionTop),
-        _Gutter(child: TopListsSection(insights: insights, accent: accent)),
-        _Section(label: context.l10n.statsSectionTaste),
-        _Gutter(child: TasteSection(insights: insights, accent: accent)),
-        _Section(label: context.l10n.statsSectionTasteProfile),
-        _Gutter(child: _TasteProfile(accent: accent)),
-      ],
-    );
-  }
-
-  /// Wide windows get two columns: the numbers and the timeline on the left,
-  /// the rhythm and the leaderboards on the right. Reading order is preserved
-  /// (left column top to bottom, then right), so nothing that belongs together
-  /// ends up in different halves.
-  Widget _buildWide(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const _Gutter(child: StatsRangeBar()),
-        const SizedBox(height: AppTokens.s4),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              flex: 3,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  OverviewSection(insights: insights, accent: accent),
-                  _Section(label: context.l10n.statsSectionOverTime),
-                  TrendSection(insights: insights, accent: accent),
-                  _Section(label: context.l10n.statsSectionTaste),
-                  TasteSection(insights: insights, accent: accent),
-                ],
-              ),
-            ),
-            const SizedBox(width: AppTokens.s5),
-            Expanded(
-              flex: 2,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _Section(label: context.l10n.statsSectionWhen),
-                  RhythmSection(insights: insights, accent: accent),
-                  _Section(label: context.l10n.statsSectionTop),
-                  TopListsSection(insights: insights, accent: accent),
-                  _Section(label: context.l10n.statsSectionTasteProfile),
-                  _TasteProfile(accent: accent),
-                ],
-              ),
-            ),
-          ],
+        const StatsRangeBar(),
+        Padding(
+          padding:
+              EdgeInsets.symmetric(horizontal: WideLayoutGutter.of(context)),
+          child: WideLayout.isWide(context)
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: _Blocks([overview, rhythm, taste]),
+                    ),
+                    const SizedBox(width: AppTokens.s6 * 2),
+                    Expanded(flex: 2, child: _Blocks([top, profile])),
+                  ],
+                )
+              : _Blocks([overview, top, rhythm, taste, profile]),
         ),
       ],
     );
   }
+}
+
+class _Blocks extends StatelessWidget {
+  final List<Widget> children;
+
+  const _Blocks(this.children);
+
+  @override
+  Widget build(BuildContext context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      );
 }
 
 /// Watches the taste model on its own, so the rest of the screen does not wait
@@ -182,40 +155,5 @@ class _TasteProfile extends ConsumerWidget {
       return const AppLoading();
     }
     return TasteProfileSection(profile: profile.value, accent: accent);
-  }
-}
-
-/// Side padding shared by every block, so the sections line up with each other
-/// and with the range chips above them.
-class _Gutter extends StatelessWidget {
-  final Widget child;
-
-  const _Gutter({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: WideLayoutGutter.of(context)),
-      child: child,
-    );
-  }
-}
-
-class _Section extends StatelessWidget {
-  final String label;
-
-  const _Section({required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return AppSectionHeader(
-      label: label,
-      padding: EdgeInsets.fromLTRB(
-        WideLayoutGutter.of(context),
-        AppTokens.s5,
-        WideLayoutGutter.of(context),
-        AppTokens.s2,
-      ),
-    );
   }
 }

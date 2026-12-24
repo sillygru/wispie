@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -7,9 +9,7 @@ import '../../l10n/l10n.dart';
 import '../../providers/providers.dart';
 import '../../providers/settings_provider.dart';
 import '../components/app_icon.dart';
-import '../components/app_section_header.dart';
 import '../components/pressable.dart';
-import '../motion/motion.dart';
 import '../player_panel/player_panel.dart';
 import '../screens/play_history_screen.dart';
 import '../screens/playlists_screen.dart';
@@ -24,8 +24,8 @@ import '../tokens/app_tokens.dart';
 
 /// The slide-out navigation panel.
 ///
-/// Destinations are tonal [Pressable] buttons rather than flat sheet rows, so
-/// each entry reads as a control you tap, not a line of text on a page.
+/// The buttons share out the whole height in three joined blocks, so all of it
+/// can be reached without scrolling.
 class AppDrawer extends ConsumerStatefulWidget {
   final Future<void> Function() onClose;
 
@@ -78,6 +78,24 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
     });
   }
 
+  Future<void> _openFavorites() async {
+    final title = context.l10n.libraryFavorites;
+    final songs = await ref.read(songsProvider.future);
+    if (!mounted) return;
+    final userData = ref.read(userDataProvider);
+    final songsByFilename = {
+      for (final song in songs) song.filename: song,
+      ...userData.remoteSongs,
+    };
+    _navigateTo(SongListScreen(
+      title: title,
+      songs: userData.favorites
+          .map((filename) => songsByFilename[filename])
+          .whereType<Song>()
+          .toList(),
+    ));
+  }
+
   @override
   Widget build(BuildContext context) {
     final accent = AppTokens.accentOf(context, ref);
@@ -86,10 +104,43 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
     );
     final l10n = context.l10n;
     final drawerWidth = widget.width;
-    final iconSize = (drawerWidth * 0.12).clamp(20.0, 28.0);
+    final iconSize = (drawerWidth * 0.1).clamp(20.0, 26.0);
     final headerIconSize = (drawerWidth * 0.17).clamp(24.0, 40.0);
     final textFontSize = (drawerWidth * 0.078).clamp(13.0, 16.0);
     final headerFontSize = (drawerWidth * 0.11).clamp(16.0, 24.0);
+
+    final blocks = <List<_Destination>>[
+      [
+        _Destination(AppIcons.favorite, l10n.libraryFavorites, _openFavorites),
+        _Destination(AppIcons.queue, l10n.playlistsTitle,
+            () => _navigateTo(const PlaylistsScreen())),
+        _Destination(AppIcons.album, l10n.gradientDetailAlbums,
+            () => _openLibraryTab(LibraryTab.albums)),
+        _Destination(AppIcons.person, l10n.searchFilterArtists,
+            () => _openLibraryTab(LibraryTab.artists)),
+      ],
+      [
+        _Destination(AppIcons.analytics, l10n.statsTitle,
+            () => _navigateTo(const StatsScreen())),
+        _Destination(AppIcons.clock, l10n.playHistoryTitle,
+            () => _navigateTo(const PlayHistoryScreen())),
+        _Destination(AppIcons.library, l10n.sessionHistoryTitle,
+            () => _navigateTo(const SessionHistoryScreen())),
+        _Destination(
+            AppIcons.queue, l10n.drawerQueueHistory, _openQueueHistory),
+      ],
+      [
+        _Destination(AppIcons.bedtime, l10n.sleepTimerTitle,
+            () => _navigateTo(const SleepTimerScreen())),
+        _Destination(AppIcons.settings, l10n.settingsTitle,
+            () => _navigateTo(const SettingsScreen()),
+            badge: updateAvailable),
+      ],
+    ];
+    final int count = blocks.fold(0, (sum, block) => sum + block.length);
+    // A finger still needs this much, so a short screen scrolls instead.
+    final double least =
+        MediaQuery.textScalerOf(context).scale(textFontSize) + AppTokens.s5;
 
     return SafeArea(
       child: Column(
@@ -102,156 +153,55 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
             fontSize: headerFontSize,
           ),
           Expanded(
-            child: ListView(
-              physics: const MotionBouncingPhysics(),
-              padding: const EdgeInsets.fromLTRB(
-                AppTokens.s3,
-                0,
-                AppTokens.s3,
-                AppTokens.s4,
+            child: LayoutBuilder(
+              builder: (context, constraints) => SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                child: SizedBox(
+                  height: math.max(
+                    constraints.maxHeight,
+                    count * (least + _gap) +
+                        blocks.length * AppTokens.s3 +
+                        AppTokens.s3,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppTokens.s3),
+                    child: Column(
+                      spacing: AppTokens.s3,
+                      children: [
+                        for (final block in blocks)
+                          Expanded(
+                            flex: block.length,
+                            child: Column(
+                              spacing: _gap,
+                              children: [
+                                for (final (i, destination) in block.indexed)
+                                  Expanded(
+                                    child: _NavButton(
+                                      destination: destination,
+                                      first: i == 0,
+                                      last: i == block.length - 1,
+                                      iconSize: iconSize,
+                                      fontSize: textFontSize,
+                                      accent: accent,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
               ),
-              children: [
-                AppSectionHeader(
-                  label: l10n.libraryTitle,
-                  padding: EdgeInsets.fromLTRB(
-                    AppTokens.s1,
-                    AppTokens.s2,
-                    AppTokens.s1,
-                    AppTokens.s2,
-                  ),
-                ),
-                _buildNavButton(
-                  icon: AppIcons.favorite,
-                  label: l10n.libraryFavorites,
-                  iconSize: iconSize,
-                  fontSize: textFontSize,
-                  accent: accent,
-                  onTap: () async {
-                    final songs = await ref.read(songsProvider.future);
-                    final userDataState = ref.read(userDataProvider);
-                    final songsByFilename = {
-                      for (final song in songs) song.filename: song,
-                      ...userDataState.remoteSongs,
-                    };
-                    final favSongs = userDataState.favorites
-                        .map((filename) => songsByFilename[filename])
-                        .whereType<Song>()
-                        .toList();
-                    if (context.mounted) {
-                      _navigateTo(SongListScreen(
-                        title: l10n.libraryFavorites,
-                        songs: favSongs,
-                      ));
-                    }
-                  },
-                ),
-                _buildNavButton(
-                  icon: AppIcons.queue,
-                  label: l10n.playlistsTitle,
-                  iconSize: iconSize,
-                  fontSize: textFontSize,
-                  accent: accent,
-                  onTap: () => _navigateTo(const PlaylistsScreen()),
-                ),
-                _buildNavButton(
-                  icon: AppIcons.album,
-                  label: l10n.gradientDetailAlbums,
-                  iconSize: iconSize,
-                  fontSize: textFontSize,
-                  accent: accent,
-                  onTap: () => _openLibraryTab(LibraryTab.albums),
-                ),
-                _buildNavButton(
-                  icon: AppIcons.person,
-                  label: l10n.searchFilterArtists,
-                  iconSize: iconSize,
-                  fontSize: textFontSize,
-                  accent: accent,
-                  onTap: () => _openLibraryTab(LibraryTab.artists),
-                ),
-                AppSectionHeader(
-                  label: l10n.queueTabHistory,
-                  padding: EdgeInsets.fromLTRB(
-                    AppTokens.s1,
-                    AppTokens.s4,
-                    AppTokens.s1,
-                    AppTokens.s2,
-                  ),
-                ),
-                _buildNavButton(
-                  icon: AppIcons.analytics,
-                  label: l10n.statsTitle,
-                  iconSize: iconSize,
-                  fontSize: textFontSize,
-                  accent: accent,
-                  onTap: () => _navigateTo(const StatsScreen()),
-                ),
-                _buildNavButton(
-                  icon: AppIcons.clock,
-                  label: l10n.playHistoryTitle,
-                  iconSize: iconSize,
-                  fontSize: textFontSize,
-                  accent: accent,
-                  onTap: () => _navigateTo(const PlayHistoryScreen()),
-                ),
-                _buildNavButton(
-                  icon: AppIcons.library,
-                  label: l10n.sessionHistoryTitle,
-                  iconSize: iconSize,
-                  fontSize: textFontSize,
-                  accent: accent,
-                  onTap: () => _navigateTo(const SessionHistoryScreen()),
-                ),
-                _buildNavButton(
-                  icon: AppIcons.queue,
-                  label: l10n.drawerQueueHistory,
-                  iconSize: iconSize,
-                  fontSize: textFontSize,
-                  accent: accent,
-                  onTap: _openQueueHistory,
-                ),
-                AppSectionHeader(
-                  label: l10n.drawerTools,
-                  padding: EdgeInsets.fromLTRB(
-                    AppTokens.s1,
-                    AppTokens.s4,
-                    AppTokens.s1,
-                    AppTokens.s2,
-                  ),
-                ),
-                _buildNavButton(
-                  icon: AppIcons.bedtime,
-                  label: l10n.sleepTimerTitle,
-                  iconSize: iconSize,
-                  fontSize: textFontSize,
-                  accent: accent,
-                  onTap: () => _navigateTo(const SleepTimerScreen()),
-                ),
-                AppSectionHeader(
-                  label: l10n.settingsGroupApp,
-                  padding: EdgeInsets.fromLTRB(
-                    AppTokens.s1,
-                    AppTokens.s4,
-                    AppTokens.s1,
-                    AppTokens.s2,
-                  ),
-                ),
-                _buildNavButton(
-                  icon: AppIcons.settings,
-                  label: l10n.settingsTitle,
-                  iconSize: iconSize,
-                  fontSize: textFontSize,
-                  accent: accent,
-                  onTap: () => _navigateTo(const SettingsScreen()),
-                  showBadge: updateAvailable,
-                ),
-              ],
             ),
           ),
         ],
       ),
     );
   }
+
+  /// Between the buttons of a block.
+  static const double _gap = 2;
 
   Widget _buildHeader(
     BuildContext context,
@@ -303,72 +253,70 @@ class _AppDrawerState extends ConsumerState<AppDrawer> {
       ),
     );
   }
+}
 
-  /// Tonal button tile — filled surface + press spring, not a sheet list row.
-  Widget _buildNavButton({
-    required AppIconData icon,
-    required String label,
-    required VoidCallback? onTap,
-    required double iconSize,
-    required double fontSize,
-    required Color accent,
-    bool showBadge = false,
-  }) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppTokens.s2),
-      child: Pressable(
-        onTap: onTap,
-        haptic: PressHaptic.selection,
-        alignment: Alignment.centerLeft,
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppTokens.s3,
-            vertical: AppTokens.s3,
-          ),
-          decoration: BoxDecoration(
-            color: AppTokens.surface(2),
-            borderRadius: AppTokens.brMd,
-          ),
-          child: Row(
-            children: [
-              Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  AppIcon(
-                    icon,
-                    size: iconSize,
-                    color: accent,
-                  ),
-                  if (showBadge)
-                    Positioned(
-                      right: -2,
-                      top: -2,
-                      child: Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppTokens.danger,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              const SizedBox(width: AppTokens.s3),
-              Expanded(
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTokens.rowTitle(context).copyWith(
-                    fontSize: fontSize,
-                    fontWeight: FontWeight.w600,
-                  ),
+class _Destination {
+  final AppIconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool badge;
+
+  const _Destination(this.icon, this.label, this.onTap, {this.badge = false});
+}
+
+/// One button of a block. Buttons of a block share its outer corners.
+class _NavButton extends StatelessWidget {
+  final _Destination destination;
+  final bool first;
+  final bool last;
+  final double iconSize;
+  final double fontSize;
+  final Color accent;
+
+  const _NavButton({
+    required this.destination,
+    required this.first,
+    required this.last,
+    required this.iconSize,
+    required this.fontSize,
+    required this.accent,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    Radius corner(bool outer) =>
+        Radius.circular(outer ? AppTokens.s4 : AppTokens.s1);
+    return Pressable(
+      onTap: destination.onTap,
+      haptic: PressHaptic.selection,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: AppTokens.s3 + 2),
+        decoration: BoxDecoration(
+          color: AppTokens.surface(2),
+          borderRadius:
+              BorderRadius.vertical(top: corner(first), bottom: corner(last)),
+        ),
+        child: Row(
+          children: [
+            Badge(
+              isLabelVisible: destination.badge,
+              smallSize: AppTokens.s2,
+              backgroundColor: AppTokens.danger,
+              child: AppIcon(destination.icon, size: iconSize, color: accent),
+            ),
+            const SizedBox(width: AppTokens.s3),
+            Expanded(
+              child: Text(
+                destination.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTokens.rowTitle(context).copyWith(
+                  fontSize: fontSize,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

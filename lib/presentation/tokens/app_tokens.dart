@@ -284,20 +284,16 @@ class AppTokens {
   /// Geometry for the charts on the stats screen. Charts are the one place
   /// where a number is a measurement rather than a token, so they get their
   /// own named values instead of literals scattered across painters.
-  static const double chartBarHeight = 6;
+  static const double chartBarHeight = 8;
   static const double chartPlotGap = AppTokens.s1;
-  static const double chartStroke = 2;
-  static const double chartMarkerRadius = 4;
-  static const double chartMarkerHalo = 9;
+  static const double chartHeight = 150;
+  static const double chartHeightSmall = 84;
 
-  /// Solid fill for a chart's area under the line.
-  ///
-  /// A flat wash, not a fade — the depth cue in a chart is the line above it,
-  /// and a gradient under data reads as decoration.
-  static const double chartAreaAlpha = 0.18;
+  /// Bars that are neither the busiest nor under the finger.
+  static const double chartRestAlpha = 0.5;
 
-  /// Opacity ladder inside a chart: baseline rule, average rule, series fill.
-  static const double chartBaselineAlpha = 0.10;
+  /// Few bars stay bars instead of growing into blocks.
+  static const double chartBarMaxWidth = 32;
 
   /// Title under a media card in a carousel or grid.
   static TextStyle cardTitle(BuildContext context) => const TextStyle(
@@ -335,7 +331,7 @@ class AppTokens {
   static const double scrollBottomInset = 180;
 
   static const double refreshTrigger = s6 * 5;
-  static const double refreshRestExtent = s6 * 3 + s5;
+  static const double refreshRestExtent = 58;
   static const double refreshWaveWidth = s6 * 2;
   static const double refreshTrackAlpha = 0.22;
   static const double refreshOverpull = 0.4;

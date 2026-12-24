@@ -59,6 +59,23 @@ final listeningInsightsProvider =
   );
 });
 
+/// The song whose cover stands for an album or an artist in the listening
+/// lists: the one of theirs played most.
+final rankedCoversProvider = Provider.autoDispose<
+    ({Map<(String, String), Song> albums, Map<String, Song> artists})>((ref) {
+  final albums = <(String, String), Song>{};
+  final artists = <String, Song>{};
+  Song better(Song song, Song? held) =>
+      held == null || song.playCount > held.playCount ? song : held;
+  for (final song in ref.watch(songsByFilenameProvider).values) {
+    if (song.coverUrl?.isEmpty ?? true) continue;
+    final album = (song.album, song.artist);
+    albums[album] = better(song, albums[album]);
+    artists[song.artist] = better(song, artists[song.artist]);
+  }
+  return (albums: albums, artists: artists);
+});
+
 /// Smart Shuffle's learned taste, for the stats screen. Covers all history,
 /// not the selected range, because that is what the shuffle itself reads.
 final tasteProfileProvider = FutureProvider<TasteProfile?>((ref) async {

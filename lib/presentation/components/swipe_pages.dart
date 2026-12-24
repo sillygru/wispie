@@ -42,6 +42,7 @@ class _SwipePagesState extends State<SwipePages>
   double _raw = 0;
   int _from = 0;
   bool _dragging = false;
+  int? _blocked;
 
   double get _last => widget.children.length - 1;
 
@@ -149,30 +150,27 @@ class _SwipePagesState extends State<SwipePages>
     _settle(velocity);
   }
 
-  // A finished drag always reports its end, so there is no cancel to handle.
-  Widget _swipeable({required Widget child}) => RawGestureDetector(
-        behavior: HitTestBehavior.translucent,
-        gestures: {
-          _PageDragRecognizer:
-              GestureRecognizerFactoryWithHandlers<_PageDragRecognizer>(
-            _PageDragRecognizer.new,
-            (recognizer) => recognizer
-              ..allows = ((dx) => dx < 0 ? _at.value < _last : _at.value > 0)
-              ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
-              ..onStart = _onStart
-              ..onUpdate = _onUpdate
-              ..onEnd = ((details) => _onEnd(details.primaryVelocity ?? 0)),
-          ),
-        },
-        child: child,
-      );
-
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         _width = constraints.maxWidth;
-        return _swipeable(
+        // A finished drag always reports its end, so no cancel to handle.
+        return RawGestureDetector(
+          behavior: HitTestBehavior.translucent,
+          gestures: {
+            _PageDragRecognizer:
+                GestureRecognizerFactoryWithHandlers<_PageDragRecognizer>(
+              _PageDragRecognizer.new,
+              (recognizer) => recognizer
+                ..blocked = (() => _blocked)
+                ..allows = ((dx) => dx < 0 ? _at.value < _last : _at.value > 0)
+                ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context)
+                ..onStart = _onStart
+                ..onUpdate = _onUpdate
+                ..onEnd = ((details) => _onEnd(details.primaryVelocity ?? 0)),
+            ),
+          },
           child: ClipRect(
             child: Flow(
               delegate: _PagesDelegate(_at),
@@ -191,19 +189,22 @@ class _SwipePagesState extends State<SwipePages>
   }
 }
 
-/// Put around the content of a row that has a swipe of its own. A quick flick
-/// passes every threshold in one event, and the innermost listener gets it.
-class SwipePagesHandle extends StatelessWidget {
+/// Put around a row that has swipes of its own: a finger that lands on it never
+/// turns the page.
+class SwipePagesBlock extends StatelessWidget {
   final Widget child;
 
-  const SwipePagesHandle({super.key, required this.child});
+  const SwipePagesBlock({super.key, required this.child});
 
   @override
-  Widget build(BuildContext context) =>
-      context
-          .findAncestorStateOfType<_SwipePagesState>()
-          ?._swipeable(child: child) ??
-      child;
+  Widget build(BuildContext context) => Listener(
+        // The innermost listener hears a finger first, so the pages already
+        // know when it reaches them.
+        onPointerDown: (event) => context
+            .findAncestorStateOfType<_SwipePagesState>()
+            ?._blocked = event.pointer,
+        child: child,
+      );
 }
 
 /// Stops a page that cannot be seen.
@@ -271,7 +272,12 @@ class _PageDragRecognizer extends HorizontalDragGestureRecognizer {
   static const double _sideways = 1.2;
 
   bool Function(double dx)? allows;
+  int? Function()? blocked;
   double _down = 0;
+
+  @override
+  bool isPointerAllowed(PointerEvent event) =>
+      event.pointer != blocked?.call() && super.isPointerAllowed(event);
 
   @override
   void addAllowedPointer(PointerDownEvent event) {

@@ -45,20 +45,17 @@ String weekdayName(int index) => switch (index) {
 /// A range is a UI choice, not a storage one — every window is folded out of
 /// the same event list, so switching ranges never re-queries a different table.
 enum StatsRange {
-  week(days: 7, label: '7D'),
-  month(days: 30, label: '30D'),
-  quarter(days: 90, label: '3M'),
-  year(days: 365, label: '1Y'),
-  allTime(days: null, label: 'All');
+  week(days: 7),
+  month(days: 30),
+  quarter(days: 90),
+  year(days: 365),
+  allTime(days: null);
 
-  const StatsRange({required this.days, required this.label});
+  const StatsRange({required this.days});
 
   /// Length of the window in days, or null when it reaches back to the first
   /// play ever recorded.
   final int? days;
-
-  /// Chip label — short enough to sit four-across on a phone.
-  final String label;
 
   /// Human name for the header and the trend comparison line.
   String get title => switch (this) {

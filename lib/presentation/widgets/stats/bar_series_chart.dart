@@ -6,22 +6,18 @@ import '../../tokens/app_tokens.dart';
 
 /// A column chart with a scrubbable selection.
 ///
-/// One painter serves both histograms on the stats screen — 24 hours and 7
-/// weekdays are the same picture at a different density, so a second painter
-/// would only be a second set of numbers to keep in sync.
-///
-/// Solid fills throughout: the accent carries the bars that matter (the peak,
-/// and whatever is being inspected), a flat tonal carries the rest. Colour is
-/// used to say "look here", not to decorate.
+/// The accent at full strength marks one bar: the one under the finger, or the
+/// tallest when nothing is touched. A bar with no value keeps a stub, so the
+/// row still reads as a calendar.
 class BarSeriesChart extends StatelessWidget {
   /// One value per column, in axis order.
   final List<double> values;
 
-  /// Optional label per column. An empty string draws no tick, which is how the
-  /// 24-hour axis stays readable at phone width.
+  /// Label per column, empty for the ones that get none. Few enough of them to
+  /// fit is up to the caller.
   final List<String> labels;
 
-  /// The tallest column — always drawn in the accent.
+  /// The tallest column.
   final int? peakIndex;
 
   /// The column under the finger, if any.
@@ -44,7 +40,7 @@ class BarSeriesChart extends StatelessWidget {
     this.labels = const [],
     this.peakIndex,
     this.selectedIndex,
-    this.height = 120,
+    this.height = AppTokens.chartHeightSmall,
   });
 
   @override
@@ -57,7 +53,6 @@ class BarSeriesChart extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final totalWidth = constraints.maxWidth;
-        final plotHeight = hasLabels ? height - _labelStrip : height;
         final count = values.length;
 
         int? indexFor(double dx) {
@@ -70,7 +65,7 @@ class BarSeriesChart extends StatelessWidget {
         void report(Offset position) => onSelect(indexFor(position.dx));
 
         return SizedBox(
-          height: height,
+          height: hasLabels ? height + _labelStrip : height,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTapDown: (details) => report(details.localPosition),
@@ -82,15 +77,15 @@ class BarSeriesChart extends StatelessWidget {
             onHorizontalDragCancel: () => onSelect(null),
             child: RepaintBoundary(
               child: CustomPaint(
-                size: Size(totalWidth, height),
+                size: Size.infinite,
                 painter: _BarSeriesPainter(
                   values: values,
                   labels: labels,
                   peakIndex: peakIndex,
                   selectedIndex: selectedIndex,
-                  plotHeight: plotHeight,
+                  plotHeight: height,
                   accent: accent,
-                  restingColor: AppTokens.surface(2),
+                  emptyColor: AppTokens.surface(2),
                   labelStyle: labelStyle,
                 ),
               ),
@@ -101,7 +96,7 @@ class BarSeriesChart extends StatelessWidget {
     );
   }
 
-  static const double _labelStrip = 18;
+  static const double _labelStrip = AppTokens.s5;
 }
 
 class _BarSeriesPainter extends CustomPainter {
@@ -111,7 +106,7 @@ class _BarSeriesPainter extends CustomPainter {
   final int? selectedIndex;
   final double plotHeight;
   final Color accent;
-  final Color restingColor;
+  final Color emptyColor;
   final TextStyle labelStyle;
 
   _BarSeriesPainter({
@@ -121,7 +116,7 @@ class _BarSeriesPainter extends CustomPainter {
     required this.selectedIndex,
     required this.plotHeight,
     required this.accent,
-    required this.restingColor,
+    required this.emptyColor,
     required this.labelStyle,
   });
 
@@ -130,73 +125,59 @@ class _BarSeriesPainter extends CustomPainter {
     final count = values.length;
     if (count == 0) return;
 
-    final gap = AppTokens.chartPlotGap;
     final step = size.width / count;
-    final barWidth = math.max(1.0, step - gap);
-    final radius = Radius.circular(math.min(AppTokens.rSm, barWidth / 2));
+    final gap = math.min(AppTokens.chartPlotGap, step / 4);
+    final barWidth = math.min(step - gap, AppTokens.chartBarMaxWidth);
+    final radius = Radius.circular(math.min(AppTokens.s1, barWidth / 2));
     final maxValue = values.fold<double>(0, math.max);
-    // A column with a value but no height would read as "no data"; floor it at
-    // a hairline so a two-minute day is still visible against a 6-hour peak.
-    const minBarHeight = 2.0;
+    final strong = selectedIndex ?? peakIndex;
 
-    // Baseline: the only rule a chart needs. A grid would be furniture.
-    final baseline = Paint()
-      ..color = AppTokens.fg(AppTokens.chartBaselineAlpha)
-      ..strokeWidth = 1;
-    canvas.drawLine(
-      Offset(0, plotHeight - 0.5),
-      Offset(size.width, plotHeight - 0.5),
-      baseline,
-    );
-
-    final bars = Paint()..style = PaintingStyle.fill;
+    final bars = Paint();
     for (var i = 0; i < count; i++) {
-      final isActive = i == peakIndex || i == selectedIndex;
-      final value = values[i];
-      final barHeight = maxValue <= 0
-          ? 0.0
-          : math.max(
-              minBarHeight,
-              value / maxValue * (plotHeight - minBarHeight),
-            );
-      if (barHeight <= 0) continue;
-
-      bars.color = isActive ? accent : restingColor;
-      final left = i * step + gap / 2;
+      final empty = values[i] <= 0;
+      final barHeight = empty
+          ? _stub
+          : math.max(_stub * 2, values[i] / maxValue * plotHeight);
+      bars.color = i == strong
+          ? accent
+          : empty
+              ? emptyColor
+              : accent.withValues(alpha: AppTokens.chartRestAlpha);
       canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(left, plotHeight - barHeight, barWidth, barHeight),
-          radius,
+        RRect.fromRectAndCorners(
+          Rect.fromLTWH(
+            (i + 0.5) * step - barWidth / 2,
+            plotHeight - barHeight,
+            barWidth,
+            barHeight,
+          ),
+          topLeft: radius,
+          topRight: radius,
         ),
         bars,
       );
     }
 
-    if (labels.isEmpty) return;
-
-    // One label per column, thinned so ticks never collide: at ~40px of
-    // breathing room each, a 24-hour axis keeps every sixth hour.
-    final stride = math.max(1, (size.width / _labelSlot).ceil());
     for (var i = 0; i < labels.length && i < count; i++) {
-      final label = labels[i];
-      if (label.isEmpty || i % stride != 0) continue;
+      if (labels[i].isEmpty) continue;
       final painter = TextPainter(
-        text: TextSpan(text: label, style: labelStyle),
+        text: TextSpan(text: labels[i], style: labelStyle),
         textDirection: TextDirection.ltr,
         maxLines: 1,
       )..layout();
-      final centre = i * step + step / 2;
       painter.paint(
         canvas,
         Offset(
-          (centre - painter.width / 2).clamp(0.0, size.width - painter.width),
-          plotHeight + AppTokens.chartPlotGap,
+          ((i + 0.5) * step - painter.width / 2)
+              .clamp(0.0, math.max(0.0, size.width - painter.width)),
+          plotHeight + AppTokens.s2,
         ),
       );
+      painter.dispose();
     }
   }
 
-  static const double _labelSlot = 40;
+  static const double _stub = 2;
 
   @override
   bool shouldRepaint(covariant _BarSeriesPainter old) =>

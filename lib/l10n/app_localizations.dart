@@ -9634,24 +9634,6 @@ abstract class AppLocalizations {
   /// **'Play something and your listening habits will show up here.'**
   String get statsEmptyMessage;
 
-  /// Section header for the listening-over-time charts
-  ///
-  /// In en, this message translates to:
-  /// **'Over time'**
-  String get statsSectionOverTime;
-
-  /// Section header for the when-you-listen charts
-  ///
-  /// In en, this message translates to:
-  /// **'When you listen'**
-  String get statsSectionWhen;
-
-  /// Section header for the top artists, albums, and tracks
-  ///
-  /// In en, this message translates to:
-  /// **'Your top'**
-  String get statsSectionTop;
-
   /// Section header for the taste and ratio metrics
   ///
   /// In en, this message translates to:
@@ -9661,13 +9643,13 @@ abstract class AppLocalizations {
   /// Card title for the listening-by-hour histogram
   ///
   /// In en, this message translates to:
-  /// **'BY HOUR'**
+  /// **'Hour by hour'**
   String get statsByHour;
 
   /// Card title for the listening-by-weekday histogram
   ///
   /// In en, this message translates to:
-  /// **'BY WEEKDAY'**
+  /// **'Days of the week'**
   String get statsByWeekday;
 
   /// Readout shown when no listening is recorded for a bucket
@@ -9675,12 +9657,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No listening recorded'**
   String get statsNoListening;
-
-  /// Readout combining listened time and play count for a time bucket
-  ///
-  /// In en, this message translates to:
-  /// **'{time} across {plays}'**
-  String statsAcrossPlays(String time, String plays);
 
   /// Averages for one active day: time heard and plays inside it
   ///
@@ -9709,19 +9685,19 @@ abstract class AppLocalizations {
   /// Label for the average length of one play
   ///
   /// In en, this message translates to:
-  /// **'AVERAGE PLAY LENGTH'**
+  /// **'Average play'**
   String get statsAvgPlay;
 
   /// Label for total listening time on an active day
   ///
   /// In en, this message translates to:
-  /// **'ON AN ACTIVE DAY'**
+  /// **'On a day with music'**
   String get statsOnActiveDay;
 
   /// Label for the date of the first recorded listen
   ///
   /// In en, this message translates to:
-  /// **'FIRST LISTEN'**
+  /// **'First listen'**
   String get statsFirstListen;
 
   /// Label combining a share percentage with a total count
@@ -9733,19 +9709,19 @@ abstract class AppLocalizations {
   /// Section label for the most-played artists list
   ///
   /// In en, this message translates to:
-  /// **'TOP ARTISTS'**
+  /// **'Artists'**
   String get statsTopArtists;
 
   /// Section label for the most-played albums list
   ///
   /// In en, this message translates to:
-  /// **'TOP ALBUMS'**
+  /// **'Albums'**
   String get statsTopAlbums;
 
   /// Section label for the most-played tracks list
   ///
   /// In en, this message translates to:
-  /// **'TOP TRACKS'**
+  /// **'Songs'**
   String get statsTopTracks;
 
   /// Section header on the stats screen for the profile Smart Shuffle has learned from listening history
@@ -9769,31 +9745,31 @@ abstract class AppLocalizations {
   /// List label for the artists Smart Shuffle weighs most
   ///
   /// In en, this message translates to:
-  /// **'SHUFFLE FAVOURS'**
+  /// **'Shuffle favours'**
   String get statsTasteArtists;
 
   /// List label for songs the listener is skipping less and finishing more lately
   ///
   /// In en, this message translates to:
-  /// **'GROWING ON YOU'**
+  /// **'Growing on you'**
   String get statsTasteRising;
 
   /// List label for songs the listener has started skipping lately
   ///
   /// In en, this message translates to:
-  /// **'WEARING OFF'**
+  /// **'Wearing off'**
   String get statsTasteCooling;
 
   /// List label for songs the listener chose on purpose (search, play next, tapped) and kept listening to
   ///
   /// In en, this message translates to:
-  /// **'YOUR OWN PICKS'**
+  /// **'Your own picks'**
   String get statsTastePicks;
 
   /// List label for the genres Smart Shuffle weighs most
   ///
   /// In en, this message translates to:
-  /// **'GENRES'**
+  /// **'Genres'**
   String get statsTasteGenres;
 
   /// Subtitle on an artist in the Smart Shuffle profile whose plays are increasing lately
@@ -9832,47 +9808,149 @@ abstract class AppLocalizations {
   /// **'Mostly in the evening'**
   String get statsTastePeakEvening;
 
-  /// Hero label for total time listened
+  /// Chip on the listening screen for the last 7 days
   ///
   /// In en, this message translates to:
-  /// **'TIME LISTENED'**
-  String get statsTimeListened;
+  /// **'7 days'**
+  String get statsRangeWeek;
 
-  /// Subtitle showing the date range and number of active days
+  /// Chip on the listening screen for the last 30 days
   ///
   /// In en, this message translates to:
-  /// **'{range} · {count, plural, =1{1 day with music on} other{{count} days with music on}}'**
-  String statsRangeWithDays(String range, int count);
+  /// **'30 days'**
+  String get statsRangeMonth;
 
-  /// Metric label for total plays
+  /// Chip on the listening screen for the last 3 months
   ///
   /// In en, this message translates to:
-  /// **'PLAYS'**
-  String get statsPlays;
+  /// **'3 months'**
+  String get statsRangeQuarter;
 
-  /// Metric label for total skips
+  /// Chip on the listening screen for the last year
   ///
   /// In en, this message translates to:
-  /// **'SKIPS'**
-  String get statsSkips;
+  /// **'Year'**
+  String get statsRangeYear;
 
-  /// Metric label for unique tracks played
+  /// Chip on the listening screen for all listening ever recorded
   ///
   /// In en, this message translates to:
-  /// **'TRACKS'**
-  String get statsTracks;
+  /// **'All'**
+  String get statsRangeAll;
 
-  /// Metric label for the current listening streak
+  /// Compares listening time with the same length of time just before it. The period is one of the statsPeriod values
   ///
   /// In en, this message translates to:
-  /// **'STREAK'**
-  String get statsStreak;
+  /// **'{percent} more than the {period} before'**
+  String statsCompareMore(String percent, String period);
 
-  /// Caption showing the longest streak under the current streak
+  /// Compares listening time with the same length of time just before it. The period is one of the statsPeriod values
   ///
   /// In en, this message translates to:
-  /// **'best {count}'**
-  String statsStreakBest(int count);
+  /// **'{percent} less than the {period} before'**
+  String statsCompareLess(String percent, String period);
+
+  /// Listening time is several times that of the same length of time just before it
+  ///
+  /// In en, this message translates to:
+  /// **'{times} times the {period} before'**
+  String statsCompareTimes(int times, String period);
+
+  /// Listening time is about double that of the same length of time just before it
+  ///
+  /// In en, this message translates to:
+  /// **'Twice the {period} before'**
+  String statsCompareTwice(String period);
+
+  /// Listening time is about half that of the same length of time just before it
+  ///
+  /// In en, this message translates to:
+  /// **'Half of the {period} before'**
+  String statsCompareHalf(String period);
+
+  /// Listening time barely changed from the same length of time just before it
+  ///
+  /// In en, this message translates to:
+  /// **'About the same as the {period} before'**
+  String statsCompareSame(String period);
+
+  /// Length of time used inside the statsCompare sentences
+  ///
+  /// In en, this message translates to:
+  /// **'{range, select, week{7 days} month{30 days} quarter{3 months} other{year}}'**
+  String statsPeriod(String range);
+
+  /// Line under the total listening time when it covers everything ever recorded
+  ///
+  /// In en, this message translates to:
+  /// **'Since {date}'**
+  String statsSince(String date);
+
+  /// Word under the number of plays, which is shown above it
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{play} other{plays}}'**
+  String statsPlaysUnit(int count);
+
+  /// Word under the number of skips, which is shown above it
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{skip} other{skips}}'**
+  String statsSkipsUnit(int count);
+
+  /// Word under the number of different songs played, which is shown above it
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{song} other{songs}}'**
+  String statsSongsUnit(int count);
+
+  /// A number of days with music, one after the other
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 day} other{{count} days}}'**
+  String statsStreakDays(int count);
+
+  /// Words under the number of days with music one after the other, which is shown above it
+  ///
+  /// In en, this message translates to:
+  /// **'in a row'**
+  String get statsStreakUnit;
+
+  /// Label for the longest run of days with music
+  ///
+  /// In en, this message translates to:
+  /// **'Most days in a row'**
+  String get statsLongestStreak;
+
+  /// Label for the number of days with any listening
+  ///
+  /// In en, this message translates to:
+  /// **'Days with music'**
+  String get statsDaysWithMusic;
+
+  /// The hour of the day with the most listening, next to the hourly chart
+  ///
+  /// In en, this message translates to:
+  /// **'Mostly around {hour}'**
+  String statsMostlyAround(String hour);
+
+  /// The weekday with the most listening, next to the weekday chart
+  ///
+  /// In en, this message translates to:
+  /// **'Mostly on {weekday}'**
+  String statsMostlyOn(String weekday);
+
+  /// What a bar under the finger stands for: its day or hour, then the time listened or the plays
+  ///
+  /// In en, this message translates to:
+  /// **'{label}, {value}'**
+  String statsReadout(String label, String value);
+
+  /// Label under the last bar of the daily listening chart
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get statsToday;
 
   /// Play count label used in stats readouts and lists
   ///
@@ -9922,24 +10000,6 @@ abstract class AppLocalizations {
   /// **'{hours}h {minutes}m'**
   String statsDurationHoursMinutes(int hours, int minutes);
 
-  /// Trend badge text when listening time is unchanged from prior window
-  ///
-  /// In en, this message translates to:
-  /// **'same as before'**
-  String get statsSameAsBefore;
-
-  /// Hour axis tick label for AM hours
-  ///
-  /// In en, this message translates to:
-  /// **'{hour}a'**
-  String statsHourTickAm(int hour);
-
-  /// Hour axis tick label for PM hours
-  ///
-  /// In en, this message translates to:
-  /// **'{hour}p'**
-  String statsHourTickPm(int hour);
-
   /// Retry label shared by session history and the lyrics pane
   ///
   /// In en, this message translates to:
@@ -9963,6 +10023,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Release to refresh'**
   String get refreshRelease;
+
+  /// Announced when pull-to-refresh has finished, while a tick is shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Up to date'**
+  String get refreshDone;
 
   /// Status shown while pull-to-refresh is running.
   ///
@@ -10575,12 +10641,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Queue History'**
   String get drawerQueueHistory;
-
-  /// Section header for Tools in the app drawer
-  ///
-  /// In en, this message translates to:
-  /// **'Tools'**
-  String get drawerTools;
 
   /// Tooltip for the shuffle button in the now playing bar
   ///

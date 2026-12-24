@@ -1,117 +1,104 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../domain/models/listening_insights.dart';
-import '../../../l10n/l10n.dart';
+import '../../../providers/artist_album_art_provider.dart';
+import '../../../providers/insights_provider.dart';
 import '../../components/app_list_row.dart';
-import '../../components/pressable.dart';
 import '../../tokens/app_tokens.dart';
-import '../../utils/stats_format.dart';
+import '../album_art_image.dart';
 
-/// A row in a "top artists / albums / songs" list.
-///
-/// The bar is the row's own background: a solid accent wash filling from the
-/// left in proportion to the leader, so the list reads as a bar chart without
-/// a chart anywhere. The accent stays on the rank number instead of the title,
-/// which keeps a long artist name the loudest thing in the row.
+/// A row in one of the "most played" lists: a cover, a name and a figure. With
+/// a [share] it also draws a bar, so a list of them reads as a chart.
 class RankedRow extends StatelessWidget {
-  final RankedName entry;
-  final int rank;
+  final String name;
+  final String? detail;
 
-  /// 0..1 relative to the top entry.
-  final double share;
-  final Color accent;
-
-  /// Optional artwork or glyph in the leading slot.
+  /// The figure at the end.
+  final String value;
+  final int? rank;
   final Widget? leading;
-  final VoidCallback? onTap;
 
-  /// Replaces the play count on the right.
-  final String? trailing;
+  /// Length of the bar next to the longest one, 0 to 1.
+  final double? share;
+  final Color accent;
 
   const RankedRow({
     super.key,
-    required this.entry,
-    required this.rank,
-    required this.share,
+    required this.name,
+    required this.value,
     required this.accent,
+    this.detail,
+    this.rank,
     this.leading,
-    this.onTap,
-    this.trailing,
+    this.share,
   });
 
   @override
   Widget build(BuildContext context) {
-    final isPodium = rank <= 3;
+    final bool hasDetail = detail != null && detail!.isNotEmpty;
+    final double? share = this.share;
 
-    return Pressable(
-      onTap: onTap,
-      haptic: PressHaptic.selection,
-      child: Stack(
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppTokens.s2),
+      child: Row(
         children: [
-          Positioned.fill(
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: FractionallySizedBox(
-                widthFactor: share.clamp(0.0, 1.0),
-                heightFactor: 1,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: AppTokens.accentWashAlpha),
-                    borderRadius: AppTokens.brMd,
-                  ),
-                ),
-              ),
+          if (rank != null)
+            SizedBox(
+              width: AppTokens.s5,
+              child: Text('$rank', style: AppTokens.rowSubtitle(context)),
             ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppTokens.s3,
-              vertical: AppTokens.s2,
-            ),
-            child: Row(
+          if (leading != null) ...[
+            leading!,
+            const SizedBox(width: AppTokens.s3),
+          ],
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(
-                  width: AppTokens.s5,
-                  child: Text(
-                    '$rank',
-                    style: AppTokens.meta(context).copyWith(
-                      color: isPodium ? accent : AppTokens.fgTertiary,
-                      fontWeight: isPodium ? FontWeight.w700 : FontWeight.w500,
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTokens.rowTitle(context),
+                          ),
+                          if (hasDetail)
+                            Text(
+                              detail!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTokens.rowSubtitle(context),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: AppTokens.s3),
+                    Text(value, style: AppTokens.rowSubtitle(context)),
+                  ],
+                ),
+                if (share != null) ...[
+                  const SizedBox(height: AppTokens.s2),
+                  FractionallySizedBox(
+                    // A sliver of a bar still says there was something.
+                    widthFactor: share.clamp(0.02, 1.0),
+                    child: Container(
+                      height: AppTokens.chartBarHeight,
+                      decoration: BoxDecoration(
+                        color: accent,
+                        borderRadius: const BorderRadius.horizontal(
+                          right: Radius.circular(AppTokens.s1),
+                        ),
+                      ),
                     ),
                   ),
-                ),
-                if (leading != null) ...[
-                  const SizedBox(width: AppTokens.s2),
-                  leading!,
                 ],
-                const SizedBox(width: AppTokens.s3),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        entry.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTokens.rowTitle(context),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        _subtitle(context),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTokens.meta(context),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: AppTokens.s3),
-                Text(
-                  trailing ?? '${entry.plays}',
-                  style: AppTokens.meta(context)
-                      .copyWith(fontWeight: FontWeight.w600),
-                ),
               ],
             ),
           ),
@@ -119,90 +106,70 @@ class RankedRow extends StatelessWidget {
       ),
     );
   }
-
-  String _subtitle(BuildContext context) {
-    final parts = <String>[
-      if (entry.detail != null) entry.detail!,
-      if (entry.listened > Duration.zero)
-        StatsFormat.duration(entry.listened, context.l10n),
-    ];
-    return parts.isEmpty
-        ? context.l10n.statsPlaysCount(entry.plays)
-        : parts.join(' · ');
-  }
 }
 
-/// A "top artists" / "top albums" list: rows stacked in one shared surface, the
-/// leader's share setting every bar.
-class RankedGroup extends StatelessWidget {
-  final List<RankedName> entries;
-  final Color accent;
-  final int maxRows;
+/// The picture of a ranked song, album or artist.
+class RankedArtwork extends ConsumerWidget {
+  static const double size = AppTokens.artSize;
 
-  /// Builds the leading slot for one entry — artwork for songs, nothing for
-  /// names that have no image of their own here.
-  final Widget? Function(RankedName entry, int index)? leadingBuilder;
-  final void Function(RankedName entry)? onTap;
+  final String? coverUrl;
+  final String? filename;
+  final String? album;
+  final String? artist;
 
-  /// What the bars measure, when it is not plays.
-  final double Function(RankedName entry)? weightOf;
-  final String Function(RankedName entry)? trailingOf;
+  const RankedArtwork.song({super.key, this.coverUrl, this.filename})
+      : album = null,
+        artist = null;
 
-  const RankedGroup({
-    super.key,
-    required this.entries,
-    required this.accent,
-    this.maxRows = 5,
-    this.leadingBuilder,
-    this.onTap,
-    this.weightOf,
-    this.trailingOf,
-  });
+  const RankedArtwork.album(String this.album, {super.key, this.artist})
+      : coverUrl = null,
+        filename = null;
+
+  /// Their photo, or the cover of the song of theirs played most.
+  const RankedArtwork.artist(String this.artist, {super.key})
+      : album = null,
+        coverUrl = null,
+        filename = null;
 
   @override
-  Widget build(BuildContext context) {
-    if (entries.isEmpty) return const SizedBox.shrink();
-
-    final visible = entries.take(maxRows).toList(growable: false);
-    double weight(RankedName entry) =>
-        weightOf?.call(entry) ?? entry.plays.toDouble();
-    final leader = visible.map(weight).fold<double>(0, (a, b) => a > b ? a : b);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final (index, entry) in visible.indexed)
-          Builder(
-            builder: (context) {
-              return Padding(
-                padding: EdgeInsets.only(
-                  top: index == 0 ? 0 : AppTokens.chartPlotGap,
-                ),
-                child: RankedRow(
-                  entry: entry,
-                  rank: index + 1,
-                  share: leader <= 0 ? 0.0 : weight(entry) / leader,
-                  accent: accent,
-                  leading: leadingBuilder?.call(entry, index),
-                  onTap: onTap == null ? null : () => onTap!(entry),
-                  trailing: trailingOf?.call(entry),
-                ),
-              );
-            },
-          ),
-      ],
+  Widget build(BuildContext context, WidgetRef ref) {
+    if (album == null && artist == null) {
+      return AppRowArt(child: _cover(coverUrl, filename));
+    }
+    final covers = ref.watch(rankedCoversProvider);
+    if (album != null) {
+      final song = covers.albums[(album!, artist ?? '')];
+      return AppRowArt(child: _cover(song?.coverUrl, song?.filename));
+    }
+    final song = covers.artists[artist];
+    final Widget cover = _cover(song?.coverUrl, song?.filename);
+    final photo = ref.watch(
+      artistAlbumArtProvider.select((art) => art.getArtistArt(artist)),
+    );
+    return ClipOval(
+      child: SizedBox.square(
+        dimension: size,
+        child: photo == null
+            ? cover
+            : Image.file(
+                File(photo),
+                fit: BoxFit.cover,
+                cacheWidth: _decode,
+                errorBuilder: (_, __, ___) => cover,
+              ),
+      ),
     );
   }
-}
 
-/// Small artwork slot for a ranked song, sized down from [AppTokens.artSize] so
-/// five rows still fit on a phone screen.
-class RankedArtwork extends StatelessWidget {
-  final Widget child;
-  static const double size = AppTokens.artSize - AppTokens.s1;
+  static const int _decode = 192;
 
-  const RankedArtwork({super.key, required this.child});
-
-  @override
-  Widget build(BuildContext context) => AppRowArt(size: size, child: child);
+  Widget _cover(String? url, String? filename) => AlbumArtImage(
+        url: url ?? '',
+        filename: filename,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        memCacheWidth: _decode,
+        memCacheHeight: _decode,
+      );
 }

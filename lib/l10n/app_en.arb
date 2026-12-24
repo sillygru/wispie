@@ -7213,45 +7213,21 @@
   "@statsEmptyMessage": {
     "description": "Empty-state message prompting the user to play something"
   },
-  "statsSectionOverTime": "Over time",
-  "@statsSectionOverTime": {
-    "description": "Section header for the listening-over-time charts"
-  },
-  "statsSectionWhen": "When you listen",
-  "@statsSectionWhen": {
-    "description": "Section header for the when-you-listen charts"
-  },
-  "statsSectionTop": "Your top",
-  "@statsSectionTop": {
-    "description": "Section header for the top artists, albums, and tracks"
-  },
   "statsSectionTaste": "Taste",
   "@statsSectionTaste": {
     "description": "Section header for the taste and ratio metrics"
   },
-  "statsByHour": "BY HOUR",
+  "statsByHour": "Hour by hour",
   "@statsByHour": {
     "description": "Card title for the listening-by-hour histogram"
   },
-  "statsByWeekday": "BY WEEKDAY",
+  "statsByWeekday": "Days of the week",
   "@statsByWeekday": {
     "description": "Card title for the listening-by-weekday histogram"
   },
   "statsNoListening": "No listening recorded",
   "@statsNoListening": {
     "description": "Readout shown when no listening is recorded for a bucket"
-  },
-  "statsAcrossPlays": "{time} across {plays}",
-  "@statsAcrossPlays": {
-    "description": "Readout combining listened time and play count for a time bucket",
-    "placeholders": {
-      "time": {
-        "type": "String"
-      },
-      "plays": {
-        "type": "String"
-      }
-    }
   },
   "statsDayTotals": "{time} · {plays}",
   "@statsDayTotals": {
@@ -7277,15 +7253,15 @@
   "@statsPlaysSkipped": {
     "description": "Label for the share of plays that were skipped"
   },
-  "statsAvgPlay": "AVERAGE PLAY LENGTH",
+  "statsAvgPlay": "Average play",
   "@statsAvgPlay": {
     "description": "Label for the average length of one play"
   },
-  "statsOnActiveDay": "ON AN ACTIVE DAY",
+  "statsOnActiveDay": "On a day with music",
   "@statsOnActiveDay": {
     "description": "Label for total listening time on an active day"
   },
-  "statsFirstListen": "FIRST LISTEN",
+  "statsFirstListen": "First listen",
   "@statsFirstListen": {
     "description": "Label for the date of the first recorded listen"
   },
@@ -7301,15 +7277,15 @@
       }
     }
   },
-  "statsTopArtists": "TOP ARTISTS",
+  "statsTopArtists": "Artists",
   "@statsTopArtists": {
     "description": "Section label for the most-played artists list"
   },
-  "statsTopAlbums": "TOP ALBUMS",
+  "statsTopAlbums": "Albums",
   "@statsTopAlbums": {
     "description": "Section label for the most-played albums list"
   },
-  "statsTopTracks": "TOP TRACKS",
+  "statsTopTracks": "Songs",
   "@statsTopTracks": {
     "description": "Section label for the most-played tracks list"
   },
@@ -7325,23 +7301,23 @@
   "@statsTasteLearning": {
     "description": "Shown in the Smart Shuffle profile section when the taste model has nothing to show yet"
   },
-  "statsTasteArtists": "SHUFFLE FAVOURS",
+  "statsTasteArtists": "Shuffle favours",
   "@statsTasteArtists": {
     "description": "List label for the artists Smart Shuffle weighs most"
   },
-  "statsTasteRising": "GROWING ON YOU",
+  "statsTasteRising": "Growing on you",
   "@statsTasteRising": {
     "description": "List label for songs the listener is skipping less and finishing more lately"
   },
-  "statsTasteCooling": "WEARING OFF",
+  "statsTasteCooling": "Wearing off",
   "@statsTasteCooling": {
     "description": "List label for songs the listener has started skipping lately"
   },
-  "statsTastePicks": "YOUR OWN PICKS",
+  "statsTastePicks": "Your own picks",
   "@statsTastePicks": {
     "description": "List label for songs the listener chose on purpose (search, play next, tapped) and kept listening to"
   },
-  "statsTasteGenres": "GENRES",
+  "statsTasteGenres": "Genres",
   "@statsTasteGenres": {
     "description": "List label for the genres Smart Shuffle weighs most"
   },
@@ -7369,46 +7345,188 @@
   "@statsTastePeakEvening": {
     "description": "Subtitle on an artist the listener plays mostly between 6 pm and midnight"
   },
-  "statsTimeListened": "TIME LISTENED",
-  "@statsTimeListened": {
-    "description": "Hero label for total time listened"
+  "statsRangeWeek": "7 days",
+  "@statsRangeWeek": {
+    "description": "Chip on the listening screen for the last 7 days"
   },
-  "statsRangeWithDays": "{range} · {count, plural, =1{1 day with music on} other{{count} days with music on}}",
-  "@statsRangeWithDays": {
-    "description": "Subtitle showing the date range and number of active days",
+  "statsRangeMonth": "30 days",
+  "@statsRangeMonth": {
+    "description": "Chip on the listening screen for the last 30 days"
+  },
+  "statsRangeQuarter": "3 months",
+  "@statsRangeQuarter": {
+    "description": "Chip on the listening screen for the last 3 months"
+  },
+  "statsRangeYear": "Year",
+  "@statsRangeYear": {
+    "description": "Chip on the listening screen for the last year"
+  },
+  "statsRangeAll": "All",
+  "@statsRangeAll": {
+    "description": "Chip on the listening screen for all listening ever recorded"
+  },
+  "statsCompareMore": "{percent} more than the {period} before",
+  "@statsCompareMore": {
+    "description": "Compares listening time with the same length of time just before it. The period is one of the statsPeriod values",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "statsCompareLess": "{percent} less than the {period} before",
+  "@statsCompareLess": {
+    "description": "Compares listening time with the same length of time just before it. The period is one of the statsPeriod values",
+    "placeholders": {
+      "percent": {
+        "type": "String"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "statsCompareTimes": "{times} times the {period} before",
+  "@statsCompareTimes": {
+    "description": "Listening time is several times that of the same length of time just before it",
+    "placeholders": {
+      "times": {
+        "type": "int"
+      },
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "statsCompareTwice": "Twice the {period} before",
+  "@statsCompareTwice": {
+    "description": "Listening time is about double that of the same length of time just before it",
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "statsCompareHalf": "Half of the {period} before",
+  "@statsCompareHalf": {
+    "description": "Listening time is about half that of the same length of time just before it",
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "statsCompareSame": "About the same as the {period} before",
+  "@statsCompareSame": {
+    "description": "Listening time barely changed from the same length of time just before it",
+    "placeholders": {
+      "period": {
+        "type": "String"
+      }
+    }
+  },
+  "statsPeriod": "{range, select, week{7 days} month{30 days} quarter{3 months} other{year}}",
+  "@statsPeriod": {
+    "description": "Length of time used inside the statsCompare sentences",
     "placeholders": {
       "range": {
         "type": "String"
-      },
-      "count": {
-        "type": "int"
       }
     }
   },
-  "statsPlays": "PLAYS",
-  "@statsPlays": {
-    "description": "Metric label for total plays"
+  "statsSince": "Since {date}",
+  "@statsSince": {
+    "description": "Line under the total listening time when it covers everything ever recorded",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
   },
-  "statsSkips": "SKIPS",
-  "@statsSkips": {
-    "description": "Metric label for total skips"
-  },
-  "statsTracks": "TRACKS",
-  "@statsTracks": {
-    "description": "Metric label for unique tracks played"
-  },
-  "statsStreak": "STREAK",
-  "@statsStreak": {
-    "description": "Metric label for the current listening streak"
-  },
-  "statsStreakBest": "best {count}",
-  "@statsStreakBest": {
-    "description": "Caption showing the longest streak under the current streak",
+  "statsPlaysUnit": "{count, plural, =1{play} other{plays}}",
+  "@statsPlaysUnit": {
+    "description": "Word under the number of plays, which is shown above it",
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
+  },
+  "statsSkipsUnit": "{count, plural, =1{skip} other{skips}}",
+  "@statsSkipsUnit": {
+    "description": "Word under the number of skips, which is shown above it",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsSongsUnit": "{count, plural, =1{song} other{songs}}",
+  "@statsSongsUnit": {
+    "description": "Word under the number of different songs played, which is shown above it",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsStreakDays": "{count, plural, =1{1 day} other{{count} days}}",
+  "@statsStreakDays": {
+    "description": "A number of days with music, one after the other",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "statsStreakUnit": "in a row",
+  "@statsStreakUnit": {
+    "description": "Words under the number of days with music one after the other, which is shown above it"
+  },
+  "statsLongestStreak": "Most days in a row",
+  "@statsLongestStreak": {
+    "description": "Label for the longest run of days with music"
+  },
+  "statsDaysWithMusic": "Days with music",
+  "@statsDaysWithMusic": {
+    "description": "Label for the number of days with any listening"
+  },
+  "statsMostlyAround": "Mostly around {hour}",
+  "@statsMostlyAround": {
+    "description": "The hour of the day with the most listening, next to the hourly chart",
+    "placeholders": {
+      "hour": {
+        "type": "String"
+      }
+    }
+  },
+  "statsMostlyOn": "Mostly on {weekday}",
+  "@statsMostlyOn": {
+    "description": "The weekday with the most listening, next to the weekday chart",
+    "placeholders": {
+      "weekday": {
+        "type": "String"
+      }
+    }
+  },
+  "statsReadout": "{label}, {value}",
+  "@statsReadout": {
+    "description": "What a bar under the finger stands for: its day or hour, then the time listened or the plays",
+    "placeholders": {
+      "label": {
+        "type": "String"
+      },
+      "value": {
+        "type": "String"
+      }
+    }
+  },
+  "statsToday": "Today",
+  "@statsToday": {
+    "description": "Label under the last bar of the daily listening chart"
   },
   "statsPlaysCount": "{count, plural, =1{1 play} other{{count} plays}}",
   "@statsPlaysCount": {
@@ -7481,28 +7599,6 @@
       }
     }
   },
-  "statsSameAsBefore": "same as before",
-  "@statsSameAsBefore": {
-    "description": "Trend badge text when listening time is unchanged from prior window"
-  },
-  "statsHourTickAm": "{hour}a",
-  "@statsHourTickAm": {
-    "description": "Hour axis tick label for AM hours",
-    "placeholders": {
-      "hour": {
-        "type": "int"
-      }
-    }
-  },
-  "statsHourTickPm": "{hour}p",
-  "@statsHourTickPm": {
-    "description": "Hour axis tick label for PM hours",
-    "placeholders": {
-      "hour": {
-        "type": "int"
-      }
-    }
-  },
   "actionRetry": "Retry",
   "@actionRetry": {
     "description": "Retry label shared by session history and the lyrics pane"
@@ -7518,6 +7614,10 @@
   "refreshRelease": "Release to refresh",
   "@refreshRelease": {
     "description": "Pull-to-refresh prompt shown when releasing will trigger a refresh."
+  },
+  "refreshDone": "Up to date",
+  "@refreshDone": {
+    "description": "Announced when pull-to-refresh has finished, while a tick is shown."
   },
   "refreshLoading": "Refreshing…",
   "@refreshLoading": {
@@ -8023,10 +8123,6 @@
   "drawerQueueHistory": "Queue History",
   "@drawerQueueHistory": {
     "description": "Label for the Queue History entry in the app drawer"
-  },
-  "drawerTools": "Tools",
-  "@drawerTools": {
-    "description": "Section header for Tools in the app drawer"
   },
   "nowPlayingBarShuffleTooltip": "Shuffle (hold for a new shuffle)",
   "@nowPlayingBarShuffleTooltip": {

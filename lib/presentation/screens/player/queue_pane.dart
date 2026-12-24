@@ -451,6 +451,15 @@ class _UpNextListState extends ConsumerState<_UpNextList>
     }
   }
 
+  Future<void> _moveToTopSwiped(
+    AudioPlayerManager audioManager,
+    QueueItem item,
+  ) async {
+    setState(() => _dismissed.add(item.queueId));
+    await _moveToTopNow(audioManager, item);
+    _restoreRow(item.queueId);
+  }
+
   /// Popping the row that just moved is what makes the reorder legible: the eye
   /// follows the item that scaled, not the hole it left behind.
   void _popRow(String queueId) {
@@ -473,8 +482,6 @@ class _UpNextListState extends ConsumerState<_UpNextList>
     });
   }
 
-  /// Wide-window equivalent of the left-swipe: no Dismissible surrounds the
-  /// row, so no hide-then-restore dance is needed — the move just lands.
   Future<void> _moveToTopNow(
     AudioPlayerManager audioManager,
     QueueItem item,
@@ -488,8 +495,8 @@ class _UpNextListState extends ConsumerState<_UpNextList>
     _popRow(item.queueId);
   }
 
-  /// Cursor-anchored context menu for a wide-window queue row. Replaces both
-  /// swipe directions: Move to top (was left-swipe), Remove (was right-swipe).
+  /// Cursor-anchored context menu for a wide-window queue row. Stands in for
+  /// the swipes of the narrow layout.
   Future<void> _showWideRowMenu(
     BuildContext context,
     Offset globalPosition,
@@ -890,11 +897,18 @@ class _UpNextListState extends ConsumerState<_UpNextList>
       child: SwipeActionRow(
         dismissKey: ValueKey('upnext_dismiss_${item.queueId}'),
         startAction: SwipeAction(
+          label: AppLocalizations.of(context).queueSwipeAddToTop,
+          icon: Icons.vertical_align_top_rounded,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+        endAction: SwipeAction(
           label: AppLocalizations.of(context).queueActionRemove,
           icon: Icons.delete_outline_rounded,
           color: AppTokens.danger,
         ),
-        onDismissed: (_) => _removeSwiped(audioManager, item),
+        onDismissed: (direction) => direction == DismissDirection.startToEnd
+            ? _moveToTopSwiped(audioManager, item)
+            : _removeSwiped(audioManager, item),
         padding: EdgeInsets.zero,
         child: MotionPop(
           trigger: popTrigger,

@@ -23,9 +23,7 @@ class SwipeActionRow extends StatefulWidget {
   final Key dismissKey;
   final Widget child;
   final SwipeAction startAction;
-
-  /// Without one the row only moves the other way.
-  final SwipeAction? endAction;
+  final SwipeAction endAction;
   final DismissDirectionCallback onDismissed;
 
   /// Applied outside the swipe so the action slab lines up with the row.
@@ -38,7 +36,7 @@ class SwipeActionRow extends StatefulWidget {
     required this.dismissKey,
     required this.child,
     required this.startAction,
-    this.endAction,
+    required this.endAction,
     required this.onDismissed,
     this.padding = EdgeInsets.zero,
   });
@@ -164,49 +162,44 @@ class _SwipeActionRowState extends State<SwipeActionRow> {
 
   @override
   Widget build(BuildContext context) {
-    final endAction = widget.endAction;
     return Padding(
       padding: widget.padding,
       // Clipping keeps the sliding row inside the list gutter so it slips
       // under the edge instead of hanging off the pane.
       child: ClipRRect(
         borderRadius: PlayerTokens.brMd,
-        child: Dismissible(
-          key: widget.dismissKey,
-          direction: endAction == null
-              ? DismissDirection.startToEnd
-              : DismissDirection.horizontal,
-          dismissThresholds: const {
-            DismissDirection.startToEnd: SwipeActionRow.threshold,
-            DismissDirection.endToStart: SwipeActionRow.threshold,
-          },
-          movementDuration: PlayerTokens.dBase,
-          resizeDuration: PlayerTokens.dBase,
-          onUpdate: _onUpdate,
-          background: _background(widget.startAction, true),
-          secondaryBackground:
-              endAction == null ? null : _background(endAction, false),
-          onDismissed: widget.onDismissed,
-          child: ValueListenableBuilder<double>(
-            valueListenable: _progress,
-            child: endAction == null
-                ? SwipePagesHandle(child: widget.child)
-                : widget.child,
-            builder: (context, p, child) {
-              final double lift =
-                  (p / SwipeActionRow.threshold).clamp(0.0, 1.0);
-              // The dragged row gains a solid card fill so it reads as one
-              // object sliding over the action, not loose text drifting.
-              return DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: PlayerTokens.brMd,
-                  color: Colors.white.withValues(
-                    alpha: PlayerTokens.glassFillAlpha * 0.5 * lift,
-                  ),
-                ),
-                child: child,
-              );
+        child: SwipePagesBlock(
+          child: Dismissible(
+            key: widget.dismissKey,
+            dismissThresholds: const {
+              DismissDirection.startToEnd: SwipeActionRow.threshold,
+              DismissDirection.endToStart: SwipeActionRow.threshold,
             },
+            movementDuration: PlayerTokens.dBase,
+            resizeDuration: PlayerTokens.dBase,
+            onUpdate: _onUpdate,
+            background: _background(widget.startAction, true),
+            secondaryBackground: _background(widget.endAction, false),
+            onDismissed: widget.onDismissed,
+            child: ValueListenableBuilder<double>(
+              valueListenable: _progress,
+              child: widget.child,
+              builder: (context, p, child) {
+                final double lift =
+                    (p / SwipeActionRow.threshold).clamp(0.0, 1.0);
+                // The dragged row gains a solid card fill so it reads as one
+                // object sliding over the action, not loose text drifting.
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: PlayerTokens.brMd,
+                    color: Colors.white.withValues(
+                      alpha: PlayerTokens.glassFillAlpha * 0.5 * lift,
+                    ),
+                  ),
+                  child: child,
+                );
+              },
+            ),
           ),
         ),
       ),

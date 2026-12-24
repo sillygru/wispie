@@ -10,12 +10,14 @@ import '../motion/motion_physics.dart';
 import '../motion/motion_policy.dart';
 import '../motion/motion_springs.dart';
 import '../motion/motion_tokens.dart';
+import '../tokens/app_icons.dart';
 import '../tokens/app_tokens.dart';
+import 'app_icon.dart';
 
-enum _Phase { pull, refresh, retract }
+enum _Phase { pull, refresh, done, retract }
 
 /// Tells what is on a pulled page how far it is from where it rests, for
-/// anything drawn to fit the corners it sits in.
+/// anything drawn to fit the corners of the display.
 class PulledPage extends InheritedWidget {
   const PulledPage._({required this.pull, required super.child});
 
@@ -25,18 +27,15 @@ class PulledPage extends InheritedWidget {
       context.dependOnInheritedWidgetOfExactType<PulledPage>();
 
   static double _extent(double pull) => AppTokens.refreshRestExtent * pull;
-  static double _corner(double pull) => AppTokens.rLg * pull.clamp(0.0, 1.0);
 
   double get extent => _extent(pull.value);
-
-  /// The page's own top corners, square at rest.
-  double get cornerRadius => _corner(pull.value);
 
   @override
   bool updateShouldNotify(PulledPage oldWidget) => oldWidget.pull != pull;
 }
 
-/// Pushes the page down to reveal a refresh panel at its leading edge.
+/// Slides the page's content down to make room for a mark that fills with the
+/// pull. The background behind the page stays where it is.
 ///
 /// Use the builder's physics on the page's primary vertical scrollable.
 class AppPullToRefresh extends StatefulWidget {
@@ -70,6 +69,8 @@ class _AppPullToRefreshState extends State<AppPullToRefresh>
   _Phase _phase = _Phase.pull;
   bool _tracking = false;
   double _progress = 0;
+
+  bool get _busy => _phase == _Phase.refresh || _phase == _Phase.done;
 
   @override
   void didChangeDependencies() {
@@ -131,7 +132,7 @@ class _AppPullToRefreshState extends State<AppPullToRefresh>
   bool _onScroll(ScrollNotification notification) {
     if (notification.depth != 0 ||
         notification.metrics.axisDirection != AxisDirection.down ||
-        _phase == _Phase.refresh) {
+        _busy) {
       return false;
     }
 
@@ -164,7 +165,7 @@ class _AppPullToRefreshState extends State<AppPullToRefresh>
   }
 
   Future<void> _refresh() async {
-    if (_phase == _Phase.refresh) return;
+    if (_busy) return;
     _tracking = false;
     final motion = MotionPolicy.read(context);
     setState(() => _phase = _Phase.refresh);
@@ -174,12 +175,21 @@ class _AppPullToRefreshState extends State<AppPullToRefresh>
     try {
       await Future.wait([
         Future<void>.sync(widget.onRefresh),
-        if (motion.animates) Future<void>.delayed(MotionTokens.base),
+        // One full wave, so a quick refresh does not blink.
+        if (motion.animates) Future<void>.delayed(MotionTokens.linger),
       ]);
+      if (mounted) {
+        setState(() => _phase = _Phase.done);
+        _updateWave(motion);
+        await Future<void>.delayed(MotionTokens.long);
+      }
     } finally {
       if (mounted) {
         final motion = MotionPolicy.read(context);
-        setState(() => _phase = _Phase.retract);
+        // Only a refresh that worked keeps its tick on the way back.
+        setState(
+          () => _phase = _phase == _Phase.done ? _Phase.retract : _Phase.pull,
+        );
         _updateWave(motion);
         _settle(0, motion);
       }
@@ -191,7 +201,7 @@ class _AppPullToRefreshState extends State<AppPullToRefresh>
     final l10n = context.l10n;
     return Semantics(
       customSemanticsActions: {
-        if (_phase != _Phase.refresh)
+        if (!_busy)
           CustomSemanticsAction(label: l10n.actionRefresh): () =>
               unawaited(_refresh()),
       },
@@ -218,40 +228,28 @@ class _AppPullToRefreshState extends State<AppPullToRefresh>
               ),
             ),
             builder: (context, page) {
-              final progress = _pull.value;
-              final extent = PulledPage._extent(progress);
-              final radius = PulledPage._corner(progress);
+              final extent = PulledPage._extent(_pull.value);
               return ClipRect(
                 child: Stack(
                   fit: StackFit.passthrough,
                   children: [
                     if (extent > 0)
                       Positioned(
-                        top: 0,
+                        top: MediaQuery.paddingOf(context).top,
                         left: 0,
                         right: 0,
-                        height: extent + radius,
+                        height: AppTokens.refreshRestExtent,
                         child: IgnorePointer(
-                          child: ClipPath(
-                            clipper: _RefreshRevealClipper(extent, radius),
-                            child: _RefreshPanel(
-                              extent: extent,
-                              progress: progress,
-                              phase: _phase,
-                              wave: _wave,
-                            ),
+                          child: _RefreshMark(
+                            progress: _pull.value,
+                            phase: _phase,
+                            wave: _wave,
                           ),
                         ),
                       ),
                     Transform.translate(
                       offset: Offset(0, extent),
-                      child: ClipRRect(
-                        clipBehavior: extent > 0 ? Clip.antiAlias : Clip.none,
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(radius),
-                        ),
-                        child: page,
-                      ),
+                      child: page,
                     ),
                   ],
                 ),
@@ -282,7 +280,7 @@ class _RefreshScrollPhysics extends MotionScrollPhysics {
   @override
   double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
     if (position.pixels == position.minScrollExtent) {
-      // Give the revealed panel the return drag before scrolling the list.
+      // Give the pulled page the return drag before scrolling the list.
       offset = consumeLeadingDrag(offset);
     }
     return offset == 0 ? 0 : super.applyPhysicsToUserOffset(position, offset);
@@ -297,15 +295,13 @@ class _RefreshScrollPhysics extends MotionScrollPhysics {
   }
 }
 
-class _RefreshPanel extends StatelessWidget {
-  const _RefreshPanel({
-    required this.extent,
+class _RefreshMark extends StatelessWidget {
+  const _RefreshMark({
     required this.progress,
     required this.phase,
     required this.wave,
   });
 
-  final double extent;
   final double progress;
   final _Phase phase;
   final Animation<double> wave;
@@ -313,106 +309,58 @@ class _RefreshPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = context.l10n;
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final surface = Color.alphaBlend(
-      AppTokens.surface(1),
-      theme.scaffoldBackgroundColor,
-    );
+    final colors = Theme.of(context).colorScheme;
     final armed = progress >= 1;
-    final loading = phase != _Phase.pull;
-    final label = loading
-        ? l10n.refreshLoading
-        : armed
-            ? l10n.refreshRelease
-            : l10n.refreshPull;
+    final done = phase == _Phase.done || phase == _Phase.retract;
+    final label = switch (phase) {
+      _Phase.pull => armed ? l10n.refreshRelease : l10n.refreshPull,
+      _Phase.refresh => l10n.refreshLoading,
+      _Phase.done || _Phase.retract => l10n.refreshDone,
+    };
 
-    return ColoredBox(
-      color: surface,
-      child: Stack(
-        children: [
-          Positioned(
-            // Match the sidebar's half-speed reveal while the page moves away.
-            top: (extent - AppTokens.refreshRestExtent) / 2,
-            left: AppTokens.s4,
-            right: AppTokens.s4,
-            height: AppTokens.refreshRestExtent,
-            child: Semantics(
-              hidden: extent < AppTokens.s6,
-              liveRegion: armed || loading,
-              label: label,
-              excludeSemantics: true,
-              child: Opacity(
-                opacity: ((extent - AppTokens.s6) / AppTokens.s5).clamp(0, 1),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    RepaintBoundary(
-                      child: CustomPaint(
-                        size: const Size(
-                          AppTokens.refreshWaveWidth,
-                          AppTokens.s6,
-                        ),
-                        painter: _RefreshWave(
-                          accent: colors.primary,
-                          track: colors.onSurface.withValues(
-                            alpha: AppTokens.refreshTrackAlpha,
-                          ),
-                          progress: progress.clamp(0, 1),
-                          loading: phase == _Phase.refresh,
-                          wave: wave,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: AppTokens.s2),
-                    Flexible(
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: AppTokens.meta(context).copyWith(
-                          color: colors.onSurface,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+    return Semantics(
+      liveRegion: armed || phase != _Phase.pull,
+      label: label,
+      excludeSemantics: true,
+      child: Opacity(
+        // Clear of the content before it shows.
+        opacity: (progress * 2 - 0.6).clamp(0.0, 1.0),
+        child: Center(
+          child: AnimatedSwitcher(
+            duration: MotionPolicy.of(context).duration(MotionTokens.fast),
+            transitionBuilder: (child, animation) => FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(scale: animation, child: child),
             ),
+            child: done
+                ? AppIcon(
+                    AppIcons.tick,
+                    size: AppTokens.s5,
+                    color: colors.primary,
+                    strokeWidth: AppTokens.iconStrokeEmphasis,
+                  )
+                : RepaintBoundary(
+                    child: CustomPaint(
+                      size: const Size(
+                        AppTokens.refreshWaveWidth,
+                        AppTokens.s5,
+                      ),
+                      painter: _RefreshWave(
+                        accent: colors.primary,
+                        track: colors.onSurface.withValues(
+                          alpha: AppTokens.refreshTrackAlpha,
+                        ),
+                        progress: progress.clamp(0, 1),
+                        loading: phase == _Phase.refresh,
+                        wave: wave,
+                      ),
+                    ),
+                  ),
           ),
-        ],
+        ),
       ),
     );
   }
-}
-
-class _RefreshRevealClipper extends CustomClipper<Path> {
-  const _RefreshRevealClipper(this.extent, this.radius);
-
-  final double extent;
-  final double radius;
-
-  @override
-  Path getClip(Size size) => Path()
-    ..lineTo(size.width, 0)
-    ..lineTo(size.width, extent + radius)
-    ..arcToPoint(
-      Offset(size.width - radius, extent),
-      radius: Radius.circular(radius),
-      clockwise: false,
-    )
-    ..lineTo(radius, extent)
-    ..arcToPoint(
-      Offset(0, extent + radius),
-      radius: Radius.circular(radius),
-      clockwise: false,
-    )
-    ..close();
-
-  @override
-  bool shouldReclip(_RefreshRevealClipper oldClipper) =>
-      extent != oldClipper.extent || radius != oldClipper.radius;
 }
 
 class _RefreshWave extends CustomPainter {

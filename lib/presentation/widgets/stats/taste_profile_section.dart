@@ -1,13 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
-import '../../../domain/models/listening_insights.dart';
 import '../../../domain/models/taste_profile.dart';
 import '../../../l10n/l10n.dart';
-import '../../components/app_surface.dart';
 import '../../tokens/app_tokens.dart';
 import '../../utils/stats_format.dart';
-import '../album_art_image.dart';
 import 'ranked_row.dart';
+import 'stats_heading.dart';
 
 /// What Smart Shuffle has learned: the artists it leans on, songs the listener
 /// is warming to or tiring of, deliberate picks, and genres.
@@ -25,119 +25,72 @@ class TasteProfileSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final profile = this.profile;
-    final note = Padding(
-      padding: const EdgeInsets.only(left: AppTokens.s1, bottom: AppTokens.s3),
-      child: Text(
-        profile == null || profile.isEmpty
-            ? l10n.statsTasteLearning
-            : l10n.statsTasteProfileNote,
-        style: AppTokens.meta(context),
-      ),
-    );
-    if (profile == null || profile.isEmpty) return note;
-
+    final bool learning = profile == null || profile.isEmpty;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        note,
-        ..._block(
-          context,
-          label: l10n.statsTasteArtists,
-          rows: {
-            for (final artist in profile.artists)
-              RankedName(
+        StatsHeading(l10n.statsSectionTasteProfile),
+        Text(
+          learning ? l10n.statsTasteLearning : l10n.statsTasteProfileNote,
+          style: AppTokens.rowSubtitle(context),
+        ),
+        if (!learning) ...[
+          if (profile.artists.isNotEmpty) ...[
+            StatsSubheading(l10n.statsTasteArtists),
+            for (final artist in profile.artists.take(_rows))
+              RankedRow(
                 name: artist.name,
                 detail: _artistDetail(context, artist),
-                plays: 0,
-                listened: Duration.zero,
-              ): (artist.mass, StatsFormat.percent(artist.share)),
-          },
-          first: true,
-        ),
-        ..._songBlock(context, l10n.statsTasteRising, profile.rising),
-        ..._songBlock(context, l10n.statsTasteCooling, profile.cooling),
-        ..._songBlock(context, l10n.statsTastePicks, profile.picks),
-        ..._block(
-          context,
-          label: l10n.statsTasteGenres,
-          rows: {
-            for (final genre in profile.genres)
-              RankedName(
+                value: StatsFormat.percent(artist.share),
+                share: artist.mass / _top(profile.artists.map((a) => a.mass)),
+                accent: accent,
+                leading: RankedArtwork.artist(artist.name),
+              ),
+          ],
+          ..._songs(l10n, l10n.statsTasteRising, profile.rising),
+          ..._songs(l10n, l10n.statsTasteCooling, profile.cooling),
+          ..._songs(l10n, l10n.statsTastePicks, profile.picks),
+          if (profile.genres.isNotEmpty) ...[
+            StatsSubheading(l10n.statsTasteGenres),
+            for (final genre in profile.genres.take(_rows))
+              RankedRow(
                 name: genre.key,
-                detail: '',
-                plays: 0,
-                listened: Duration.zero,
-              ): (genre.value, StatsFormat.percent(genre.value)),
-          },
-        ),
+                value: StatsFormat.percent(genre.value),
+                share: genre.value / _top(profile.genres.map((g) => g.value)),
+                accent: accent,
+              ),
+          ],
+        ],
       ],
     );
   }
 
-  List<Widget> _songBlock(
-    BuildContext context,
+  static const int _rows = 5;
+
+  static double _top(Iterable<double> values) {
+    final double top = values.reduce(math.max);
+    return top <= 0 ? 1 : top;
+  }
+
+  List<Widget> _songs(
+    AppLocalizations l10n,
     String label,
     List<TasteSong> songs,
   ) =>
-      _block(
-        context,
-        label: label,
-        rows: {
-          for (final song in songs)
-            RankedName(
-              name: song.title,
-              detail: song.artist,
-              filename: song.filename,
+      [
+        if (songs.isNotEmpty) StatsSubheading(label),
+        for (final song in songs.take(_rows))
+          RankedRow(
+            name: song.title,
+            detail: song.artist,
+            value: l10n.statsPlaysCount(song.plays),
+            accent: accent,
+            leading: RankedArtwork.song(
               coverUrl: song.coverUrl,
-              plays: song.plays,
-              listened: Duration.zero,
-            ): (song.weight, '${song.plays}'),
-        },
-        artwork: true,
-      );
-
-  /// One labelled ranked list. [rows] maps each row to its bar weight and the
-  /// figure on its right.
-  List<Widget> _block(
-    BuildContext context, {
-    required String label,
-    required Map<RankedName, (double, String)> rows,
-    bool artwork = false,
-    bool first = false,
-  }) {
-    if (rows.isEmpty) return const [];
-    return [
-      if (!first) const SizedBox(height: AppTokens.s4),
-      Padding(
-        padding:
-            const EdgeInsets.only(left: AppTokens.s1, bottom: AppTokens.s2),
-        child: Text(label, style: AppTokens.sectionLabel(context)),
-      ),
-      AppSurface(
-        clipContent: true,
-        padding: const EdgeInsets.all(AppTokens.s2),
-        child: RankedGroup(
-          entries: rows.keys.toList(growable: false),
-          accent: accent,
-          weightOf: (entry) => rows[entry]!.$1,
-          trailingOf: (entry) => rows[entry]!.$2,
-          leadingBuilder: artwork
-              ? (entry, _) => RankedArtwork(
-                    child: AlbumArtImage(
-                      url: entry.coverUrl ?? '',
-                      filename: entry.filename,
-                      width: RankedArtwork.size,
-                      height: RankedArtwork.size,
-                      fit: BoxFit.cover,
-                      memCacheWidth: (RankedArtwork.size * 4).toInt(),
-                      memCacheHeight: (RankedArtwork.size * 4).toInt(),
-                    ),
-                  )
-              : null,
-        ),
-      ),
-    ];
-  }
+              filename: song.filename,
+            ),
+          ),
+      ];
 
   /// Empty rather than null, so a steady artist does not fall back to a
   /// play count the profile does not measure.

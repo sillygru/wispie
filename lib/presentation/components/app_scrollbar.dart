@@ -425,6 +425,9 @@ class _ThumbPainter extends CustomPainter {
         alpha: held ? visibility : PlayerTokens.scrollbarMaxAlpha * visibility,
       );
     canvas.save();
+    // The thumb belongs to the edge of the screen, so a pulled page slides
+    // away under it.
+    canvas.translate(0, -(state._pulledPage?.extent ?? 0));
     if (rtl) {
       canvas.translate(size.width, 0);
       canvas.scale(-1, 1);
@@ -455,13 +458,6 @@ class _ThumbPainter extends CustomPainter {
       } else {
         topRadius = bottomRadius = 0;
       }
-    }
-
-    // A pulled page brings corners of its own, and those clip the thumb.
-    final sheetCorner = state._pulledPage?.cornerRadius ?? 0;
-    if (sheetCorner > topRadius - topGap) {
-      topRadius = sheetCorner;
-      topGap = 0;
     }
 
     final inset = size.width - x + sideGap;

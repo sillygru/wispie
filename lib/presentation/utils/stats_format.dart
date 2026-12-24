@@ -26,18 +26,6 @@ class StatsFormat {
         : l10n.statsDurationHoursMinutes(hours, minutes);
   }
 
-  /// Hours and minutes, for a histogram tooltip where the bar already shows
-  /// proportion and the readout carries the detail.
-  static String hoursMinutes(Duration value, AppLocalizations l10n) {
-    if (value.inHours == 0) {
-      return l10n.statsDurationMinutes(value.inMinutes);
-    }
-    final minutes = value.inMinutes.remainder(60);
-    return minutes == 0
-        ? l10n.statsDurationHours(value.inHours)
-        : l10n.statsDurationHoursMinutes(value.inHours, minutes);
-  }
-
   /// Counts that would overflow a stat tile at six digits.
   static String compactCount(int value) {
     if (value < 1000) return '$value';
@@ -51,40 +39,79 @@ class StatsFormat {
 
   static String percent(double share) => '${(share * 100).round()}%';
 
-  /// A signed change against the previous window, or null when there is no
-  /// baseline to compare against.
-  static String? signedPercent(double? change, AppLocalizations l10n) {
-    if (change == null) return null;
-    final rounded = (change * 100).round();
-    if (rounded == 0) return l10n.statsSameAsBefore;
-    return '${rounded > 0 ? '+' : ''}$rounded%';
+  /// The window's listening time next to the same length of time before it, in
+  /// words. Without anything to compare with, how much of it had music.
+  static String comparison(ListeningInsights insights, AppLocalizations l10n) {
+    final String? first = firstListen(insights);
+    if (insights.range == StatsRange.allTime && first != null) {
+      return l10n.statsSince(first);
+    }
+    final double? change = insights.listenedTrend.change;
+    if (change == null) return l10n.statsActiveDays(insights.activeDays);
+
+    final String period = l10n.statsPeriod(insights.range.name);
+    final double ratio = 1 + change;
+    if ((ratio - 1).abs() < 0.05) return l10n.statsCompareSame(period);
+    if ((ratio - 0.5).abs() < 0.05) return l10n.statsCompareHalf(period);
+    if ((ratio - 2).abs() < 0.1) return l10n.statsCompareTwice(period);
+    if (ratio >= 2.5) return l10n.statsCompareTimes(ratio.round(), period);
+    return change > 0
+        ? l10n.statsCompareMore(percent(change), period)
+        : l10n.statsCompareLess(percent(-change), period);
+  }
+
+  /// The trend without the time before the first play, which reaches back to
+  /// 1970 when everything is shown.
+  static List<TrendPoint> recordedTrend(ListeningInsights insights) {
+    final DateTime? first = insights.firstPlayAt;
+    if (insights.range != StatsRange.allTime || first == null) {
+      return insights.trend;
+    }
+    final day = DateTime(first.year, first.month, first.day);
+    final from = insights.trend.indexWhere(
+      (point) => !point.start.isBefore(day) || point.listened > Duration.zero,
+    );
+    return from <= 0 ? insights.trend : insights.trend.sublist(from);
+  }
+
+  /// Dates under the trend: each day of a week, otherwise a few evenly spread
+  /// ones that end on the last.
+  static List<String> trendTicks(
+    ListeningInsights insights,
+    List<TrendPoint> points,
+    AppLocalizations l10n,
+  ) {
+    final int last = points.length - 1;
+    final bool monthly =
+        last > 0 && points[1].start.difference(points[0].start).inDays > 1;
+    final bool years = points[last].start.year != points[0].start.year;
+    String name(int i) {
+      final TrendPoint point = points[i];
+      final String month = shortMonth(point.start.month);
+      if (monthly) return years ? '$month ${point.start.year}' : month;
+      if (i == last) return l10n.statsToday;
+      return last < 7
+          ? weekday(point.start.weekday - 1)
+          : '${point.start.day} $month';
+    }
+
+    final Set<int> shown = last < 7
+        ? {for (var i = 0; i <= last; i++) i}
+        : {for (var i = 0; i <= 3; i++) (last * i / 3).round()};
+    return [
+      for (var i = 0; i <= last; i++) shown.contains(i) ? name(i) : '',
+    ];
   }
 
   /// 0 -> 12 AM, 13 -> 1 PM. Delegates to the domain's label so this screen
   /// and the backup export cannot word the same hour differently.
   static String hour(int hour) => hourLabel(hour);
 
-  /// Compact hour for an axis tick.
-  static String hourTick(int hour, AppLocalizations l10n) {
-    if (hour == 0) return l10n.statsHourTickAm(12);
-    if (hour == 12) return l10n.statsHourTickPm(12);
-    return hour < 12
-        ? l10n.statsHourTickAm(hour)
-        : l10n.statsHourTickPm(hour - 12);
-  }
-
   /// Monday -> "Mon". Truncated from the domain's weekday names so the two
   /// cannot fall out of step.
   static String weekday(int index) {
     final name = weekdayName(index);
     return name.length >= 3 ? name.substring(0, 3) : name;
-  }
-
-  /// One-letter weekday for an axis tick, derived from the weekday name so the
-  /// chart cannot disagree with the readout above it.
-  static String weekdayInitial(int index) {
-    final name = weekdayName(index);
-    return name.isEmpty ? '' : name.substring(0, 1);
   }
 
   /// First listening day ever recorded, or null when there is none.

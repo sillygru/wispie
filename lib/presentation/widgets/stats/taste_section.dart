@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 
 import '../../../domain/models/listening_insights.dart';
 import '../../../l10n/l10n.dart';
-import '../../components/app_surface.dart';
-import '../../tokens/app_icons.dart';
 import '../../tokens/app_tokens.dart';
 import '../../utils/stats_format.dart';
 import 'share_meter.dart';
+import 'stats_heading.dart';
 
 /// Three ratios that characterise a listener rather than measure them: how much
 /// of the library they have heard, how often they reach for a favourite, and
@@ -27,80 +26,56 @@ class TasteSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final String? firstListen = StatsFormat.firstListen(insights);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AppSurface(
-          clipContent: true,
-          padding: const EdgeInsets.all(AppTokens.s5),
-          child: Column(
-            children: [
-              ShareMeter(
-                label: context.l10n.statsLibraryExplored,
-                value: _exploredLabel(context.l10n),
-                share: insights.exploredShare,
-                accent: accent,
-                icon: AppIcons.explore,
-              ),
-              const SizedBox(height: AppTokens.s5),
-              ShareMeter(
-                label: context.l10n.statsPlaysFavourites,
-                value: StatsFormat.percent(insights.favoriteShare),
-                share: insights.favoriteShare,
-                accent: accent,
-                icon: AppIcons.favorite,
-              ),
-              const SizedBox(height: AppTokens.s5),
-              ShareMeter(
-                label: context.l10n.statsPlaysSkipped,
-                value: StatsFormat.percent(insights.skipRate),
-                share: insights.skipRate,
-                accent: accent,
-                fill: AppTokens.warning,
-                icon: AppIcons.skipNext,
-              ),
-            ],
+        StatsHeading(l10n.statsSectionTaste),
+        ShareMeter(
+          label: l10n.statsLibraryExplored,
+          value: _exploredLabel(l10n),
+          share: insights.exploredShare,
+          accent: accent,
+        ),
+        const SizedBox(height: AppTokens.s5),
+        ShareMeter(
+          label: l10n.statsPlaysFavourites,
+          value: StatsFormat.percent(insights.favoriteShare),
+          share: insights.favoriteShare,
+          accent: accent,
+        ),
+        const SizedBox(height: AppTokens.s5),
+        ShareMeter(
+          label: l10n.statsPlaysSkipped,
+          value: StatsFormat.percent(insights.skipRate),
+          share: insights.skipRate,
+          accent: accent,
+          fill: AppTokens.warning,
+        ),
+        const SizedBox(height: AppTokens.s5),
+        _Fact(
+          label: l10n.statsAvgPlay,
+          value: StatsFormat.duration(insights.averagePlay, l10n),
+        ),
+        // The day's time and its plays belong on one line.
+        _Fact(
+          label: l10n.statsOnActiveDay,
+          value: l10n.statsDayTotals(
+            StatsFormat.duration(insights.averageDay, l10n),
+            l10n.statsPlaysCount(insights.averagePlaysPerDay),
           ),
         ),
-        const SizedBox(height: AppTokens.s3),
-        AppSurface(
-          clipContent: true,
-          padding: const EdgeInsets.symmetric(
-            horizontal: AppTokens.s5,
-            vertical: AppTokens.s4,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              _Fact(
-                label: context.l10n.statsAvgPlay,
-                value: StatsFormat.duration(
-                  insights.averagePlay,
-                  context.l10n,
-                ),
-              ),
-              const SizedBox(height: AppTokens.s3),
-              // The day's time and its plays belong on one line.
-              _Fact(
-                label: context.l10n.statsOnActiveDay,
-                value: context.l10n.statsDayTotals(
-                  StatsFormat.duration(
-                    insights.averageDay,
-                    context.l10n,
-                  ),
-                  context.l10n.statsPlaysCount(insights.averagePlaysPerDay),
-                ),
-              ),
-              if (firstListen != null) ...[
-                const SizedBox(height: AppTokens.s3),
-                _Fact(
-                  label: context.l10n.statsFirstListen,
-                  value: firstListen!,
-                ),
-              ],
-            ],
-          ),
+        _Fact(
+          label: l10n.statsDaysWithMusic,
+          value: '${insights.activeDays}',
         ),
+        _Fact(
+          label: l10n.statsLongestStreak,
+          value: l10n.statsStreakDays(insights.longestStreak),
+        ),
+        if (firstListen != null)
+          _Fact(label: l10n.statsFirstListen, value: firstListen),
       ],
     );
   }
@@ -115,8 +90,6 @@ class TasteSection extends StatelessWidget {
       StatsFormat.compactCount(insights.librarySize),
     );
   }
-
-  String? get firstListen => StatsFormat.firstListen(insights);
 }
 
 class _Fact extends StatelessWidget {
@@ -127,19 +100,15 @@ class _Fact extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(child: Text(label, style: AppTokens.sectionLabel(context))),
-        const SizedBox(width: AppTokens.s3),
-        Flexible(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: AppTokens.rowTitle(context),
-          ),
-        ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: AppTokens.s2),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: AppTokens.rowSubtitle(context))),
+          const SizedBox(width: AppTokens.s3),
+          Text(value, style: AppTokens.rowTitle(context)),
+        ],
+      ),
     );
   }
 }
