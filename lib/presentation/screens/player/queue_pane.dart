@@ -24,13 +24,15 @@ import '../../components/heading_tabs.dart';
 import '../../components/player_glass_surface.dart';
 import '../../components/player_section_header.dart';
 import '../../components/player_track_row.dart';
+import '../../components/pressable.dart';
 import '../../components/progressive_edge_fade.dart';
 import '../../components/queue_cover_mosaic.dart';
 import '../../components/song_cover_anchor.dart';
 import '../../components/swipe_action_row.dart';
+import '../../components/swipe_pages.dart';
 import '../../motion/motion.dart';
-import '../../tokens/app_tokens.dart';
 import '../../tokens/player_tokens.dart';
+import '../../utils/queue_label.dart';
 import '../../utils/wide_layout.dart';
 import '../../widgets/album_art_image.dart';
 import '../../widgets/duration_display.dart' show DurationFormatter;
@@ -47,7 +49,10 @@ class QueuePane extends ConsumerStatefulWidget {
 
   /// Which list is open, where the page around the pane draws the tabs, the
   /// queue's actions and the playing song. Without it the pane draws its own.
-  final ValueNotifier<bool>? history;
+  final ValueNotifier<int>? tab;
+
+  /// Follows the swipe between the lists, for tabs drawn outside.
+  final ValueNotifier<double>? tabPosition;
 
   /// Each time this turns true the list goes back to what is up next.
   final ValueListenable<bool>? paneVisible;
@@ -56,7 +61,8 @@ class QueuePane extends ConsumerStatefulWidget {
     super.key,
     required this.accent,
     this.initialShowHistory = false,
-    this.history,
+    this.tab,
+    this.tabPosition,
     this.paneVisible,
   });
 
@@ -66,8 +72,10 @@ class QueuePane extends ConsumerStatefulWidget {
 
 class _QueuePaneState extends ConsumerState<QueuePane>
     with AutomaticKeepAliveClientMixin, SingleTickerProviderStateMixin {
-  late final ValueNotifier<bool> _history =
-      widget.history ?? ValueNotifier(widget.initialShowHistory);
+  late final ValueNotifier<int> _tab =
+      widget.tab ?? ValueNotifier(widget.initialShowHistory ? 1 : 0);
+  late final ValueNotifier<double> _tabPosition =
+      widget.tabPosition ?? ValueNotifier(_tab.value.toDouble());
 
   /// 1 = chrome (own tabs + summary row) shown, 0 = collapsed. Driven by
   /// scroll direction rather than offset, so a small scroll back up brings it
@@ -92,7 +100,9 @@ class _QueuePaneState extends ConsumerState<QueuePane>
   @override
   void initState() {
     super.initState();
-    _history.addListener(_onTabChanged);
+    // Loaded ahead, so the first swipe to it has something to show.
+    ref.read(queueHistoryProvider);
+    _tab.addListener(_onTabChanged);
     _chrome = AnimationController(
       vsync: this,
       duration: PlayerTokens.dFast,
@@ -124,16 +134,14 @@ class _QueuePaneState extends ConsumerState<QueuePane>
   void dispose() {
     _playedSource?.queuePlayedRevision.removeListener(_reloadPlayed);
     _cancelChromeSettle();
-    _history.removeListener(_onTabChanged);
-    if (widget.history == null) _history.dispose();
+    _tab.removeListener(_onTabChanged);
+    if (widget.tab == null) _tab.dispose();
+    if (widget.tabPosition == null) _tabPosition.dispose();
     _chrome.dispose();
     super.dispose();
   }
 
-  void _onTabChanged() {
-    setState(() {});
-    _chrome.forward();
-  }
+  void _onTabChanged() => _chrome.forward();
 
   void _cancelChromeSettle() {
     _chromeSettleTimer?.cancel();
@@ -200,7 +208,7 @@ class _QueuePaneState extends ConsumerState<QueuePane>
 
     return Column(
       children: [
-        if (widget.history == null)
+        if (widget.tab == null)
           _CollapsibleChrome(
             animation: _chromeCurve,
             child: Padding(
@@ -212,10 +220,14 @@ class _QueuePaneState extends ConsumerState<QueuePane>
               ),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: HeadingTabs(
-                  labels: [l10n.queueTabUpNext, l10n.queueTabHistory],
-                  selected: _history.value ? 1 : 0,
-                  onSelected: (index) => _history.value = index == 1,
+                child: ValueListenableBuilder<int>(
+                  valueListenable: _tab,
+                  builder: (context, tab, _) => HeadingTabs(
+                    labels: [l10n.queueTabUpNext, l10n.queueTabHistory],
+                    selected: tab,
+                    position: _tabPosition,
+                    onSelected: (index) => _tab.value = index,
+                  ),
                 ),
               ),
             ),
@@ -223,20 +235,20 @@ class _QueuePaneState extends ConsumerState<QueuePane>
         Expanded(
           child: NotificationListener<UserScrollNotification>(
             onNotification: _onUserScroll,
-            child: AnimatedSwitcher(
-              duration: PlayerTokens.dFast,
-              child: _history.value
-                  ? ProgressiveEdgeFade(
-                      key: const ValueKey('history'),
-                      child: _HistoryList(accent: widget.accent),
-                    )
-                  : _UpNextList(
-                      key: const ValueKey('upnext'),
-                      accent: widget.accent,
-                      chrome: _chromeCurve,
-                      framed: widget.history != null,
-                      paneVisible: widget.paneVisible,
-                    ),
+            child: SwipePages(
+              page: _tab,
+              position: _tabPosition,
+              children: [
+                _UpNextList(
+                  accent: widget.accent,
+                  chrome: _chromeCurve,
+                  framed: widget.tab != null,
+                  paneVisible: widget.paneVisible,
+                ),
+                ProgressiveEdgeFade(
+                  child: _HistoryList(accent: widget.accent),
+                ),
+              ],
             ),
           ),
         ),
@@ -279,7 +291,6 @@ class _UpNextList extends ConsumerStatefulWidget {
   final ValueListenable<bool>? paneVisible;
 
   const _UpNextList({
-    super.key,
     required this.accent,
     required this.chrome,
     required this.framed,
@@ -292,14 +303,14 @@ class _UpNextList extends ConsumerStatefulWidget {
 
 class _UpNextListState extends ConsumerState<_UpNextList>
     with TickerProviderStateMixin {
-  /// Rough height of the 'Played' section header, used only to get the current
-  /// row built before [_snapCurrentToTop] measures it exactly.
-  static const double _sectionHeaderHeight = 40;
-
   final ScrollController _scrollController = ScrollController();
 
-  /// Marks the current track's row so it can be measured rather than estimated.
-  final GlobalKey _currentRowKey = GlobalKey();
+  /// Scroll offset zero. Played songs are laid out upwards from here, so the
+  /// list opens on what is up next however many of them arrive later.
+  static const Key _nowKey = ValueKey('now');
+
+  /// The next song at the last build, to notice when it starts playing.
+  String? _nextId;
 
   /// Queue ids dismissed locally, so a swiped row disappears immediately
   /// instead of flickering until the manager's notifier catches up.
@@ -318,7 +329,6 @@ class _UpNextListState extends ConsumerState<_UpNextList>
   late final AnimationController _undoIn =
       AnimationController.unbounded(vsync: this);
 
-  bool _didAutoScroll = false;
   bool _undoInFlight = false;
 
   /// The row that last changed place, and when, so [MotionPop] can announce
@@ -328,7 +338,7 @@ class _UpNextListState extends ConsumerState<_UpNextList>
 
   void _onPaneVisible() {
     if (!(widget.paneVisible?.value ?? false)) return;
-    setState(() => _didAutoScroll = false);
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
   }
 
   @override
@@ -391,72 +401,35 @@ class _UpNextListState extends ConsumerState<_UpNextList>
     });
   }
 
-  /// Opens the list on the current track, pinned to the top, so what's coming
-  /// up is what you see first — played rows stay one scroll up.
-  void _autoScrollToCurrent(int currentIndex) {
-    if (_didAutoScroll || currentIndex < 0) return;
-    _didAutoScroll = true;
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
-
-      // Estimate first: rows below the fold are never built, so the current
-      // row has no context to measure until something near it is on screen.
-      final estimate = currentIndex == 0
-          ? 0.0
-          : _sectionHeaderHeight + currentIndex * PlayerTokens.rowHeight;
-      _scrollController.jumpTo(
-        estimate.clamp(0.0, _scrollController.position.maxScrollExtent),
-      );
-
-      WidgetsBinding.instance.addPostFrameCallback((_) => _snapCurrentToTop());
-    });
-  }
-
-  /// Corrects the estimate once the row is real — row heights are uniform but
-  /// the section headers and paddings around them are not.
-  void _snapCurrentToTop() {
-    if (!mounted || !_scrollController.hasClients) return;
-
-    final box = _currentRowKey.currentContext?.findRenderObject() as RenderBox?;
-    final viewport = box == null ? null : RenderAbstractViewport.maybeOf(box);
-    if (box == null || viewport == null) return;
-
+  /// A song that starts playing leaves the top of the list. Someone reading
+  /// further down should not see their rows jump up by one.
+  void _holdPlace(QueueItem? current, List<QueueItem> upcoming) {
+    final String? before = _nextId;
+    _nextId = upcoming.firstOrNull?.queueId;
+    if (before == null || current?.queueId != before) return;
+    if (!_scrollController.hasClients) return;
     final position = _scrollController.position;
-    final target = viewport
-        .getOffsetToReveal(box, 0)
-        .offset
-        .clamp(position.minScrollExtent, position.maxScrollExtent);
-
-    if ((target - position.pixels).abs() < 0.5) return;
-    _scrollController.jumpTo(target);
+    if (position.pixels > PlayerTokens.rowHeight &&
+        !position.isScrollingNotifier.value) {
+      position.correctBy(-PlayerTokens.rowHeight);
+    }
   }
 
-  /// [hideFirst] is off when the row already has an exit animation of its own
-  /// (a [RemovableEntry] shrink); hiding it as well would cut that short.
+  /// The row has already shrunk away through its [RemovableEntry].
   ///
-  /// The index is resolved here rather than passed in: an exit animation keeps
-  /// the queue unchanged for a few frames, so a captured index can go stale.
+  /// The index is resolved here rather than passed in: that exit keeps the
+  /// queue unchanged for a few frames, so a captured index can go stale.
   Future<void> _remove(
     AudioPlayerManager audioManager,
-    QueueItem item, {
-    bool hideFirst = true,
-  }) async {
-    if (hideFirst) setState(() => _dismissed.add(item.queueId));
-
+    QueueItem item,
+  ) async {
     final int index = audioManager.queueNotifier.value
         .indexWhere((queued) => queued.queueId == item.queueId);
-    if (index < 0) {
-      if (hideFirst) _restoreRow(item.queueId);
-      return;
-    }
-
+    if (index < 0) return;
     try {
       await audioManager.removeFromQueue(index);
     } catch (_) {
-      // Rare failure path — same Dismissible hazard as _addToTop: the row must
-      // actually leave the tree before it can come back.
-      if (hideFirst) _restoreRow(item.queueId);
+      // It never left the queue, so the row comes back.
       return;
     }
 
@@ -541,7 +514,6 @@ class _UpNextListState extends ConsumerState<_UpNextList>
     final overlayBox =
         Overlay.of(context).context.findRenderObject() as RenderBox?;
     if (overlayBox == null) return;
-    final exit = MotionPolicy.read(context).duration(MotionTokens.slow);
     final position = RelativeRect.fromRect(
       globalPosition & const Size(1, 1),
       Offset.zero & overlayBox.size,
@@ -608,11 +580,7 @@ class _UpNextListState extends ConsumerState<_UpNextList>
       case 'top':
         await _moveToTopNow(audioManager, item);
       case 'remove':
-        await AnimatedRemoval.run(
-          'queue_${item.queueId}',
-          () => _remove(audioManager, item, hideFirst: false),
-          exit: exit,
-        );
+        _removeAnimated(audioManager, item);
       case 'more':
         if (!context.mounted) return;
         showSongOptionsMenu(
@@ -627,9 +595,29 @@ class _UpNextListState extends ConsumerState<_UpNextList>
 
   /// [rowContext] sits under the row's [SongCoverScope], so the menu flies
   /// that row's cover.
-  void _showSongOptions(BuildContext rowContext, Song song) {
+  void _showSongOptions(
+    BuildContext rowContext,
+    Song song, {
+    VoidCallback? onRemove,
+  }) {
     MotionHaptics.medium();
-    showSongOptionsMenu(rowContext, ref, song.filename, song.title, song: song);
+    showSongOptionsMenu(
+      rowContext,
+      ref,
+      song.filename,
+      song.title,
+      song: song,
+      onRemoveFromQueue: onRemove,
+    );
+  }
+
+  void _removeAnimated(AudioPlayerManager audioManager, QueueItem item) {
+    if (!mounted) return;
+    unawaited(AnimatedRemoval.run(
+      'queue_${item.queueId}',
+      () => _remove(audioManager, item),
+      exit: MotionPolicy.read(context).duration(MotionTokens.slow),
+    ));
   }
 
   static Widget _coverScoped(WidgetBuilder builder) =>
@@ -672,7 +660,6 @@ class _UpNextListState extends ConsumerState<_UpNextList>
           initialData: audioManager.player.currentIndex,
           builder: (context, snapshot) {
             final currentIndex = snapshot.data ?? -1;
-            _autoScrollToCurrent(currentIndex);
 
             // Played listens come from the play events recorded against this
             // queue's id, so they are what was actually heard. Slicing the
@@ -698,6 +685,7 @@ class _UpNextListState extends ConsumerState<_UpNextList>
                     .toList();
 
             if (queue.isEmpty) return _buildEmptyState(context);
+            _holdPlace(current, upcoming);
 
             return Column(
               children: [
@@ -713,6 +701,7 @@ class _UpNextListState extends ConsumerState<_UpNextList>
                         child: CustomScrollView(
                           controller: _scrollController,
                           physics: const MotionScrollPhysics(),
+                          center: _nowKey,
                           slivers: [
                             if (played.isNotEmpty) ...[
                               SliverToBoxAdapter(
@@ -725,7 +714,9 @@ class _UpNextListState extends ConsumerState<_UpNextList>
                                 itemExtent: PlayerTokens.rowHeight,
                                 itemCount: played.length,
                                 itemBuilder: (context, index) {
-                                  final listen = played[index];
+                                  // Upwards: the latest one comes first.
+                                  final listen =
+                                      played[played.length - 1 - index];
                                   return _coverScoped(
                                     (rowContext) => PlayerTrackRow(
                                       song: listen.song,
@@ -746,12 +737,15 @@ class _UpNextListState extends ConsumerState<_UpNextList>
                                   );
                                 },
                               ),
-                              if (!widget.framed)
-                                SliverToBoxAdapter(
-                                  child: PlayerSectionHeader(
-                                      label: l10n.queueSectionNowPlaying),
+                              SliverToBoxAdapter(
+                                child: PlayerSectionHeader(
+                                  label: widget.framed
+                                      ? l10n.queueSectionUpNext
+                                      : l10n.queueSectionNowPlaying,
                                 ),
+                              ),
                             ],
+                            const SliverToBoxAdapter(key: _nowKey),
                             if (current != null && !widget.framed)
                               SliverToBoxAdapter(
                                 child: StreamBuilder<PlayerState>(
@@ -761,7 +755,6 @@ class _UpNextListState extends ConsumerState<_UpNextList>
                                     final playing =
                                         stateSnapshot.data?.playing ?? false;
                                     return Padding(
-                                      key: _currentRowKey,
                                       padding: const EdgeInsets.symmetric(
                                         vertical: PlayerTokens.s1,
                                       ),
@@ -788,18 +781,11 @@ class _UpNextListState extends ConsumerState<_UpNextList>
                                 ),
                               ),
                             if (upcoming.isNotEmpty) ...[
-                              SliverToBoxAdapter(
-                                child: widget.framed && played.isEmpty
-                                    ? const SizedBox.shrink()
-                                    : PlayerSectionHeader(
-                                        label: l10n.queueSectionUpNext,
-                                      ),
-                              ),
-                              // The page's own heading already says what this
-                              // is, so opening scrolls past the one above.
-                              if (widget.framed)
+                              if (!widget.framed)
                                 SliverToBoxAdapter(
-                                  child: SizedBox(key: _currentRowKey),
+                                  child: PlayerSectionHeader(
+                                    label: l10n.queueSectionUpNext,
+                                  ),
                                 ),
                               SliverReorderableList(
                                 itemCount: upcoming.length,
@@ -898,13 +884,7 @@ class _UpNextListState extends ConsumerState<_UpNextList>
               index: index,
               onTap: () => _jumpTo(audioManager, item),
               onMoveToTop: () => _moveToTopNow(audioManager, item),
-              onRemove: () {
-                AnimatedRemoval.run(
-                  removalId,
-                  () => _remove(audioManager, item, hideFirst: false),
-                  exit: MotionPolicy.read(context).duration(MotionTokens.slow),
-                );
-              },
+              onRemove: () => _removeAnimated(audioManager, item),
               onShowOptions: (rowContext) =>
                   _showSongOptions(rowContext, item.song),
               onOpenMenu: (rowContext, position) => _showWideRowMenu(
@@ -918,40 +898,36 @@ class _UpNextListState extends ConsumerState<_UpNextList>
         ),
       );
     }
-    return SwipeActionRow(
+    return RemovableEntry(
       key: ValueKey('upnext_${item.queueId}'),
-      dismissKey: ValueKey('upnext_dismiss_${item.queueId}'),
-      startAction: SwipeAction(
-        label: AppLocalizations.of(context).queueSwipeAddToTop,
-        icon: Icons.vertical_align_top_rounded,
-        color: Theme.of(context).colorScheme.primary,
-      ),
-      endAction: SwipeAction(
-        label: AppLocalizations.of(context).queueActionRemove,
-        color: AppTokens.danger,
-        icon: Icons.delete_outline_rounded,
-      ),
-      onDismissed: (direction) {
-        if (direction == DismissDirection.startToEnd) {
-          _addToTop(audioManager, item, queue);
-        } else {
-          _remove(audioManager, item);
-        }
-      },
-      padding: EdgeInsets.zero,
-      child: MotionPop(
-        trigger: popTrigger,
-        child: _coverScoped(
-          (rowContext) => PlayerTrackRow(
-            song: item.song,
-            accent: widget.accent,
-            onTap: () => _jumpTo(audioManager, item),
-            onLongPress: () => _showSongOptions(rowContext, item.song),
-            trailing: ReorderableDragStartListener(
-              index: index,
-              child: Icon(
-                Icons.drag_handle_rounded,
-                color: Colors.white.withValues(alpha: PlayerTokens.aTertiary),
+      id: removalId,
+      child: SwipeActionRow(
+        dismissKey: ValueKey('upnext_dismiss_${item.queueId}'),
+        startAction: SwipeAction(
+          label: AppLocalizations.of(context).queueSwipeAddToTop,
+          icon: Icons.vertical_align_top_rounded,
+          color: Theme.of(context).colorScheme.primary,
+        ),
+        onDismissed: (_) => _addToTop(audioManager, item, queue),
+        padding: EdgeInsets.zero,
+        child: MotionPop(
+          trigger: popTrigger,
+          child: _coverScoped(
+            (rowContext) => PlayerTrackRow(
+              song: item.song,
+              accent: widget.accent,
+              onTap: () => _jumpTo(audioManager, item),
+              onLongPress: () => _showSongOptions(
+                rowContext,
+                item.song,
+                onRemove: () => _removeAnimated(audioManager, item),
+              ),
+              trailing: ReorderableDragStartListener(
+                index: index,
+                child: Icon(
+                  Icons.drag_handle_rounded,
+                  color: Colors.white.withValues(alpha: PlayerTokens.aTertiary),
+                ),
               ),
             ),
           ),
@@ -1496,7 +1472,7 @@ class _HistoryListState extends ConsumerState<_HistoryList> {
             }
 
             final snapshot = row as QueueSnapshot;
-            return _SnapshotCard(
+            return _SnapshotRow(
               snapshot: snapshot,
               accent: widget.accent,
               expanded: _expandedId == snapshot.id,
@@ -1536,10 +1512,9 @@ class _HistoryHeader {
   const _HistoryHeader({required this.label, required this.onClearAll});
 }
 
-/// One saved queue. The mosaic on the left is what makes a snapshot
-/// identifiable — the stored name is a timestamp, which reads as noise in a
-/// list, so covers, source and length do the recognising instead.
-class _SnapshotCard extends ConsumerWidget {
+/// One saved queue: its cover, who is in it, and a play button. Tapping the row
+/// opens its songs.
+class _SnapshotRow extends ConsumerWidget {
   final QueueSnapshot snapshot;
   final Color accent;
   final bool expanded;
@@ -1547,7 +1522,7 @@ class _SnapshotCard extends ConsumerWidget {
   final VoidCallback onRestore;
   final VoidCallback onDelete;
 
-  const _SnapshotCard({
+  const _SnapshotRow({
     required this.snapshot,
     required this.accent,
     required this.expanded,
@@ -1556,8 +1531,10 @@ class _SnapshotCard extends ConsumerWidget {
     required this.onDelete,
   });
 
+  static const double _coverSize = 60;
+
   /// How many rows an expanded snapshot lists before it stops. A shuffle of the
-  /// whole library can be hundreds of tracks, and this card lives inside
+  /// whole library can be hundreds of tracks, and this row lives inside
   /// another list, so it must not build all of them.
   static const int _maxExpandedRows = 25;
 
@@ -1583,40 +1560,18 @@ class _SnapshotCard extends ConsumerWidget {
 
     final missing = snapshot.songFilenames.length - tracks.length;
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        PlayerTokens.s3,
-        PlayerTokens.s1,
-        PlayerTokens.s3,
-        PlayerTokens.s1,
-      ),
-      // Flat row on the backdrop rather than a card — a list of stacked
-      // bordered boxes is exactly the look being avoided here. Expanding tints
-      // the whole block instead of outlining it.
-      child: AnimatedContainer(
-        duration: PlayerTokens.dFast,
-        curve: PlayerTokens.cStandard,
-        decoration: BoxDecoration(
-          color: expanded
-              ? accent.withValues(alpha: 0.10)
-              : Colors.white.withValues(alpha: 0.03),
-          borderRadius: PlayerTokens.brMd,
+    return Column(
+      children: [
+        _buildHeader(context, tracks, playlistName),
+        AnimatedSize(
+          duration: MotionPolicy.of(context).duration(PlayerTokens.dBase),
+          curve: PlayerTokens.cStandard,
+          alignment: Alignment.topCenter,
+          child: expanded
+              ? _buildTracks(context, tracks, missing)
+              : const SizedBox(width: double.infinity),
         ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            _buildHeader(context, tracks, playlistName),
-            AnimatedSize(
-              duration: PlayerTokens.dBase,
-              curve: PlayerTokens.cStandard,
-              alignment: Alignment.topCenter,
-              child: expanded
-                  ? _buildTracks(context, tracks, missing)
-                  : const SizedBox(width: double.infinity),
-            ),
-          ],
-        ),
-      ),
+      ],
     );
   }
 
@@ -1625,103 +1580,72 @@ class _SnapshotCard extends ConsumerWidget {
     List<Song> tracks,
     String? playlistName,
   ) {
-    final fromShuffle = snapshot.source == 'shuffle';
-    final total = DurationFormatter.formatTotalCompact(tracks);
-    final count = snapshot.songFilenames.length;
+    final l10n = AppLocalizations.of(context);
     final meta = [
-      AppLocalizations.of(context).libraryTrackCount(count),
-      if (total.isNotEmpty) total,
-    ].join(AppLocalizations.of(context).queueMetaSeparator);
+      l10n.libraryTrackCount(snapshot.songFilenames.length),
+      queueTime(context, snapshot.createdDateTime, underDay: true),
+    ].join(l10n.queueMetaSeparator);
 
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
+    return Semantics(
+      button: true,
+      expanded: expanded,
+      child: Pressable(
         onTap: onToggle,
         child: Padding(
-          padding: const EdgeInsets.all(PlayerTokens.s3),
+          padding: const EdgeInsets.fromLTRB(
+            PlayerTokens.gutter,
+            PlayerTokens.s2,
+            PlayerTokens.s2,
+            PlayerTokens.s2,
+          ),
           child: Row(
             children: [
               QueueCoverMosaic(
                 songs: tracks,
                 accent: accent,
                 seed: snapshot.id,
+                size: _coverSize,
               ),
-              const SizedBox(width: PlayerTokens.s3),
+              const SizedBox(width: PlayerTokens.s4),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      _title(context, playlistName),
+                      queueLabel(
+                        context,
+                        snapshot,
+                        tracks,
+                        playlistName: playlistName,
+                      ),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: PlayerTokens.trackTitle(context)
-                          .copyWith(fontSize: 15),
+                      style: PlayerTokens.trackTitle(context),
                     ),
-                    const SizedBox(height: 3),
-                    Row(
-                      children: [
-                        Icon(
-                          fromShuffle
-                              ? Icons.shuffle_rounded
-                              : Icons.queue_music_rounded,
-                          size: 12,
-                          color: Colors.white
-                              .withValues(alpha: PlayerTokens.aTertiary),
-                        ),
-                        const SizedBox(width: PlayerTokens.s1),
-                        Flexible(
-                          child: Text(
-                            meta,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: PlayerTokens.trackSubtitle(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 2),
+                    const SizedBox(height: PlayerTokens.s1),
                     Text(
-                      snapshot.displayDate,
+                      meta,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: PlayerTokens.meta(context),
+                      style: PlayerTokens.trackSubtitle(context),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: PlayerTokens.s2),
-              _PlayChip(accent: accent, onTap: onRestore),
-              AnimatedRotation(
-                turns: expanded ? 0.5 : 0,
-                duration: PlayerTokens.dFast,
-                curve: PlayerTokens.cStandard,
-                child: Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  size: 20,
-                  color: Colors.white.withValues(alpha: PlayerTokens.aTertiary),
-                ),
+              IconButton(
+                tooltip: l10n.songListPlay,
+                icon: const Icon(Icons.play_arrow_rounded, size: 30),
+                color: Colors.white,
+                onPressed: () {
+                  MotionHaptics.selection();
+                  onRestore();
+                },
               ),
             ],
           ),
         ),
       ),
     );
-  }
-
-  /// Stored names are timestamps unless the user renamed the snapshot, so a
-  /// custom name wins, then the playlist it came from, then the source.
-  String _title(BuildContext context, String? playlistName) {
-    final isDefaultName = QueueSnapshot.isDefaultName(snapshot.name);
-    if (!isDefaultName && snapshot.name.trim().isNotEmpty) return snapshot.name;
-    if (playlistName != null && playlistName.trim().isNotEmpty) {
-      return playlistName;
-    }
-    final l10n = AppLocalizations.of(context);
-    return snapshot.source == 'shuffle'
-        ? l10n.snapshotShuffledQueue
-        : l10n.snapshotSavedQueue;
   }
 
   Widget _buildTracks(BuildContext context, List<Song> tracks, int missing) {
@@ -1746,10 +1670,6 @@ class _SnapshotCard extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Divider(
-          height: 1,
-          color: Colors.white.withValues(alpha: 0.08),
-        ),
         for (var i = 0; i < shown.length; i++)
           PlayerTrackRow(
             song: shown[i],
@@ -1798,36 +1718,6 @@ class _SnapshotCard extends ConsumerWidget {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// Filled accent circle that restores a snapshot. Reads as the one primary
-/// action on the card, so the row doesn't need a second icon button competing
-/// with it.
-class _PlayChip extends StatelessWidget {
-  final Color accent;
-  final VoidCallback onTap;
-
-  const _PlayChip({required this.accent, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: accent.withValues(alpha: 0.18),
-      shape: const CircleBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () {
-          MotionHaptics.selection();
-          onTap();
-        },
-        child: SizedBox(
-          width: 38,
-          height: 38,
-          child: Icon(Icons.play_arrow_rounded, size: 22, color: accent),
-        ),
-      ),
     );
   }
 }

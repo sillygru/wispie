@@ -319,6 +319,7 @@ class AppTokens {
 
   /// Covers of rows that open a playlist or a folder.
   static const double artSizeCollection = 60;
+  static const double artSizeGrid = 180;
   static const double artSize = PlayerTokens.artSize; // 48
 
   /// Bottom padding for scroll views so content clears the now-playing bar

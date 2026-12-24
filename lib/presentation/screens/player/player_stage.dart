@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,6 +16,7 @@ import '../../components/pressable.dart';
 import '../../components/song_actions.dart';
 import '../../motion/frozen_pane.dart';
 import '../../motion/motion.dart';
+import '../../player_panel/player_morph.dart';
 import '../../player_panel/player_panel.dart';
 import '../../tokens/player_tokens.dart';
 import '../../widgets/clickable_artist_text.dart';
@@ -52,8 +55,8 @@ class PlayerStage extends ConsumerStatefulWidget {
 
 class _PlayerStageState extends ConsumerState<PlayerStage>
     with SingleTickerProviderStateMixin {
-  late final ValueNotifier<bool> _history =
-      ValueNotifier(_shell.widget.queueShowsHistory);
+  late final ValueNotifier<int> _queueTab =
+      ValueNotifier(_shell.widget.queueShowsHistory ? 1 : 0);
 
   /// How much of the lyric line's row is open. Songs without timed lyrics have
   /// no line, and the title moves down into the gap.
@@ -62,8 +65,12 @@ class _PlayerStageState extends ConsumerState<PlayerStage>
   bool _lineKnown = false;
 
   late final Listenable _moves =
-      Listenable.merge([_shell.lyricsOpen, _shell.queueOpen]);
+      Listenable.merge([_shell.lyricsOpen, _shell.queueOpen, _open]);
   late final Listenable _repaint = Listenable.merge([_moves, _lineRoom]);
+
+  /// 0 as the dock's bar, 1 as the page.
+  final Animation<double> _open =
+      PlayerPanel.controller?.progress ?? kAlwaysCompleteAnimation;
 
   /// Null until a vertical drag shows whether it pulls the queue or the player.
   bool? _dragsQueue;
@@ -80,13 +87,25 @@ class _PlayerStageState extends ConsumerState<PlayerStage>
   void initState() {
     super.initState();
     PlayerPanel.backHandler = _onBack;
+    PlayerMorph.stage = this;
+    _shell.queueVisible.addListener(_onQueueVisible);
+  }
+
+  /// The queue opens on what is up next, unless its history was asked for.
+  void _onQueueVisible() {
+    if (_shell.queueVisible.value) return;
+    final bool history = _shell.widget.queueShowsHistory &&
+        _shell.openPane.value == PlayerPane.queue;
+    _queueTab.value = history ? 1 : 0;
   }
 
   @override
   void dispose() {
     // A replacement player may already have registered its own.
     if (PlayerPanel.backHandler == _onBack) PlayerPanel.backHandler = null;
-    _history.dispose();
+    if (PlayerMorph.stage == this) PlayerMorph.stage = null;
+    _shell.queueVisible.removeListener(_onQueueVisible);
+    _queueTab.dispose();
     _lineRoom.dispose();
     super.dispose();
   }
@@ -209,6 +228,7 @@ class _PlayerStageState extends ConsumerState<PlayerStage>
                 lyrics: _shell.lyricsOpen,
                 queue: _shell.queueOpen,
                 lineRoom: _lineRoom,
+                open: _open,
                 repaint: _repaint,
               ),
               children: [
@@ -231,6 +251,14 @@ class _PlayerStageState extends ConsumerState<PlayerStage>
     final Color accent = widget.accent;
     final Color quiet = Colors.white.withValues(alpha: PlayerTokens.aSecondary);
     return switch (piece) {
+      PlayerPiece.surface => IgnorePointer(
+          child: ValueListenableBuilder<PlayerBarPose?>(
+            valueListenable: PlayerMorph.bar,
+            builder: (context, bar, _) => bar == null
+                ? const SizedBox.shrink()
+                : ColoredBox(color: bar.color),
+          ),
+        ),
       PlayerPiece.lyrics => _onlyIn(
           const {PlayerPane.lyrics},
           _pane(
@@ -248,14 +276,14 @@ class _PlayerStageState extends ConsumerState<PlayerStage>
           const {PlayerPane.queue},
           // Outside the picture of the list, which must stay whole.
           ClipRect(
-            clipper: _ClearOfControls(layout, _shell.queueOpen),
+            clipper: _ClearOfControls(layout, _shell.queueOpen, _open),
             child: _pane(
               visible: _shell.queueVisible,
               built: () => _queueBuilt,
               onBuilt: () => _queueBuilt = true,
               child: QueuePageList(
                 accent: accent,
-                history: _history,
+                tab: _queueTab,
                 paneVisible: _shell.queueVisible,
               ),
             ),
@@ -369,6 +397,8 @@ class _PlayerStageState extends ConsumerState<PlayerStage>
               cornerRadius: () => layout.coverRadius(
                 _shell.lyricsOpen.value,
                 _shell.queueOpen.value,
+                _open.value,
+                PlayerMorph.bar.value,
               ),
             ),
           ),
@@ -376,6 +406,9 @@ class _PlayerStageState extends ConsumerState<PlayerStage>
       },
     );
   }
+
+  /// Long enough for the first queue or lyrics to load.
+  static const Duration _freshFor = Duration(milliseconds: 1200);
 
   /// A whole list that only exists once needed and travels as a picture.
   Widget _pane({
@@ -393,6 +426,7 @@ class _PlayerStageState extends ConsumerState<PlayerStage>
             moving: _shell.paneMoving,
             visible: visible,
             snapshot: true,
+            freshFor: _freshFor,
             child: child,
           );
         },
@@ -570,14 +604,26 @@ class _StageActions extends StatelessWidget {
 class _ClearOfControls extends CustomClipper<Rect> {
   final PlayerStageLayout layout;
   final Animation<double> queue;
+  final Animation<double> open;
 
-  _ClearOfControls(this.layout, this.queue) : super(reclip: queue);
+  _ClearOfControls(this.layout, this.queue, this.open)
+      : super(reclip: Listenable.merge([queue, open]));
 
   @override
-  Rect getClip(Size size) =>
-      Rect.fromLTWH(0, 0, size.width, layout.queueClearAt(queue.value));
+  Rect getClip(Size size) => Rect.fromLTWH(
+        0,
+        0,
+        size.width,
+        math.max(
+          0,
+          layout.queueClearAt(queue.value) -
+              layout.queueDrop(open.value, PlayerMorph.bar.value),
+        ),
+      );
 
   @override
   bool shouldReclip(_ClearOfControls oldClipper) =>
-      oldClipper.layout != layout || oldClipper.queue != queue;
+      oldClipper.layout != layout ||
+      oldClipper.queue != queue ||
+      oldClipper.open != open;
 }

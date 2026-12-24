@@ -105,17 +105,33 @@ class QueuePageBar extends ConsumerWidget {
 }
 
 /// The list below the playing song, with its heading.
-class QueuePageList extends StatelessWidget {
+class QueuePageList extends StatefulWidget {
   final Color accent;
-  final ValueNotifier<bool> history;
+
+  /// 0 is up next, 1 the history.
+  final ValueNotifier<int> tab;
   final ValueListenable<bool> paneVisible;
 
   const QueuePageList({
     super.key,
     required this.accent,
-    required this.history,
+    required this.tab,
     required this.paneVisible,
   });
+
+  @override
+  State<QueuePageList> createState() => _QueuePageListState();
+}
+
+class _QueuePageListState extends State<QueuePageList> {
+  late final ValueNotifier<double> _position =
+      ValueNotifier(widget.tab.value.toDouble());
+
+  @override
+  void dispose() {
+    _position.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -124,19 +140,20 @@ class QueuePageList extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: PlayerTokens.gutter),
-          child: ValueListenableBuilder<bool>(
-            valueListenable: history,
-            builder: (context, showsHistory, _) => Row(
+          child: ValueListenableBuilder<int>(
+            valueListenable: widget.tab,
+            builder: (context, tab, _) => Row(
               children: [
                 Expanded(
                   child: HeadingTabs(
                     labels: [l10n.queueTabUpNext, l10n.queueTabHistory],
-                    selected: showsHistory ? 1 : 0,
-                    onSelected: (index) => history.value = index == 1,
+                    selected: tab,
+                    position: _position,
+                    onSelected: (index) => widget.tab.value = index,
                     style: PlayerTokens.trackTitle(context),
                   ),
                 ),
-                if (!showsHistory)
+                if (tab == 0)
                   QueueAhead(
                     builder: (context, _, count) => Text(
                       l10n.queueSongCount(count),
@@ -149,9 +166,10 @@ class QueuePageList extends StatelessWidget {
         ),
         Expanded(
           child: QueuePane(
-            accent: accent,
-            history: history,
-            paneVisible: paneVisible,
+            accent: widget.accent,
+            tab: widget.tab,
+            tabPosition: _position,
+            paneVisible: widget.paneVisible,
           ),
         ),
       ],

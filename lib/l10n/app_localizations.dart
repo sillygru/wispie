@@ -3147,6 +3147,12 @@ abstract class AppLocalizations {
   /// **'Shuffled queue'**
   String get snapshotShuffledQueue;
 
+  /// When a saved queue on Home is from, if that was yesterday
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday, {time}'**
+  String queueSavedYesterday(String time);
+
   /// Fallback name for a saved queue
   ///
   /// In en, this message translates to:
@@ -8282,6 +8288,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Header and bottom dock hide on downward scroll, restore on upward scroll'**
   String get homeSettingsAutoHideBarsSubtitle;
+
+  /// Subtitle of the settings row that opens the Home screen sections page
+  ///
+  /// In en, this message translates to:
+  /// **'Add, remove and reorder what Home shows'**
+  String get homeSectionsSubtitle;
+
+  /// Heading above the sections Home shows, on the page that arranges them
+  ///
+  /// In en, this message translates to:
+  /// **'On your Home'**
+  String get homeSectionsShown;
+
+  /// Heading above the sections that can be added to Home
+  ///
+  /// In en, this message translates to:
+  /// **'Add to Home'**
+  String get homeSectionsHidden;
+
+  /// Tooltip of the button that adds a section to Home
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get homeSectionAdd;
+
+  /// What the This week section of Home holds
+  ///
+  /// In en, this message translates to:
+  /// **'Played in the last 7 days'**
+  String get homeSectionWeekSubtitle;
+
+  /// What the Earlier section of Home holds
+  ///
+  /// In en, this message translates to:
+  /// **'Played the month before'**
+  String get homeSectionEarlierSubtitle;
+
+  /// What the Playlists section of Home holds
+  ///
+  /// In en, this message translates to:
+  /// **'Yours, then automatic ones'**
+  String get homeSectionPlaylistsSubtitle;
+
+  /// What the Recent Queues section of Home holds
+  ///
+  /// In en, this message translates to:
+  /// **'Your previous queues'**
+  String get homeSectionQueuesSubtitle;
+
+  /// What the Quick Picks section of Home holds
+  ///
+  /// In en, this message translates to:
+  /// **'Songs suggested for you'**
+  String get homeSectionQuickPicksSubtitle;
+
+  /// What the Favorites section of Home holds
+  ///
+  /// In en, this message translates to:
+  /// **'Songs you hearted'**
+  String get homeSectionFavoritesSubtitle;
+
+  /// What the Artists section of Home holds
+  ///
+  /// In en, this message translates to:
+  /// **'The ones you play most'**
+  String get homeSectionArtistsSubtitle;
+
+  /// What the Library section of Home holds, and that it cannot be moved
+  ///
+  /// In en, this message translates to:
+  /// **'Every song. Always last'**
+  String get homeSectionLibrarySubtitle;
+
+  /// Line under an automatic playlist in the Playlists strip on Home
+  ///
+  /// In en, this message translates to:
+  /// **'Made for you'**
+  String get homeMadeForYou;
 
   /// Group header label for the Home screen section of Home settings
   ///

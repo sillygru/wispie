@@ -563,7 +563,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                   child: CollectionCover(
                     songs: playlistSongs,
                     size: AppTokens.artSizeCollection,
-                    collage: true,
                   ),
                 ),
                 title: playlist.name,
@@ -619,7 +618,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
               child: CollectionCover(
                 songs: folderSongs,
                 size: AppTokens.artSizeCollection,
-                collage: true,
               ),
             ),
             title: folderName,
@@ -1159,6 +1157,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 ? artState.getAlbumArt(albumName, artistName: artistName)
                 : null);
 
+        // The grid stretches it; the size sets how sharp it is.
+        final Widget cover = CollectionCover(
+          songs: entry.songs,
+          size: AppTokens.artSizeGrid,
+        );
         final Widget artworkWidget = (cachedArt != null && cachedArt.isNotEmpty)
             ? ClipRRect(
                 borderRadius: AppTokens.brSm,
@@ -1169,11 +1172,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                   height: double.infinity,
                   cacheWidth: 350,
                   cacheHeight: 350,
-                  errorBuilder: (_, __, ___) =>
-                      CollectionCover(songs: entry.songs),
+                  errorBuilder: (_, __, ___) => cover,
                 ),
               )
-            : CollectionCover(songs: entry.songs);
+            : cover;
 
         return AppMediaCard(
           expand: true,

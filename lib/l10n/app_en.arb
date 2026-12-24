@@ -2204,6 +2204,15 @@
   "@snapshotShuffledQueue": {
     "description": "Fallback name for a saved queue that came from shuffle"
   },
+  "queueSavedYesterday": "Yesterday, {time}",
+  "@queueSavedYesterday": {
+    "description": "When a saved queue on Home is from, if that was yesterday",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
   "snapshotSavedQueue": "Saved queue",
   "@snapshotSavedQueue": {
     "description": "Fallback name for a saved queue"
@@ -6139,6 +6148,58 @@
   "homeSettingsAutoHideBarsSubtitle": "Header and bottom dock hide on downward scroll, restore on upward scroll",
   "@homeSettingsAutoHideBarsSubtitle": {
     "description": "Subtitle for the auto-hide header and bottom dock toggle on scroll"
+  },
+  "homeSectionsSubtitle": "Add, remove and reorder what Home shows",
+  "@homeSectionsSubtitle": {
+    "description": "Subtitle of the settings row that opens the Home screen sections page"
+  },
+  "homeSectionsShown": "On your Home",
+  "@homeSectionsShown": {
+    "description": "Heading above the sections Home shows, on the page that arranges them"
+  },
+  "homeSectionsHidden": "Add to Home",
+  "@homeSectionsHidden": {
+    "description": "Heading above the sections that can be added to Home"
+  },
+  "homeSectionAdd": "Add",
+  "@homeSectionAdd": {
+    "description": "Tooltip of the button that adds a section to Home"
+  },
+  "homeSectionWeekSubtitle": "Played in the last 7 days",
+  "@homeSectionWeekSubtitle": {
+    "description": "What the This week section of Home holds"
+  },
+  "homeSectionEarlierSubtitle": "Played the month before",
+  "@homeSectionEarlierSubtitle": {
+    "description": "What the Earlier section of Home holds"
+  },
+  "homeSectionPlaylistsSubtitle": "Yours, then automatic ones",
+  "@homeSectionPlaylistsSubtitle": {
+    "description": "What the Playlists section of Home holds"
+  },
+  "homeSectionQueuesSubtitle": "Your previous queues",
+  "@homeSectionQueuesSubtitle": {
+    "description": "What the Recent Queues section of Home holds"
+  },
+  "homeSectionQuickPicksSubtitle": "Songs suggested for you",
+  "@homeSectionQuickPicksSubtitle": {
+    "description": "What the Quick Picks section of Home holds"
+  },
+  "homeSectionFavoritesSubtitle": "Songs you hearted",
+  "@homeSectionFavoritesSubtitle": {
+    "description": "What the Favorites section of Home holds"
+  },
+  "homeSectionArtistsSubtitle": "The ones you play most",
+  "@homeSectionArtistsSubtitle": {
+    "description": "What the Artists section of Home holds"
+  },
+  "homeSectionLibrarySubtitle": "Every song. Always last",
+  "@homeSectionLibrarySubtitle": {
+    "description": "What the Library section of Home holds, and that it cannot be moved"
+  },
+  "homeMadeForYou": "Made for you",
+  "@homeMadeForYou": {
+    "description": "Line under an automatic playlist in the Playlists strip on Home"
   },
   "homeSettingsGroupHome": "Home screen",
   "@homeSettingsGroupHome": {

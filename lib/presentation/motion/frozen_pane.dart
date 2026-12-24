@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -20,12 +21,17 @@ class FrozenPane extends StatefulWidget {
     required this.child,
     this.visible,
     this.snapshot = false,
+    this.freshFor = Duration.zero,
   });
 
   final ValueListenable<bool> moving;
   final ValueListenable<bool>? visible;
   final Widget child;
   final bool snapshot;
+
+  /// How long a pane stays live after it is first built, moving or hidden. Its
+  /// providers rest with its tickers, so it could not load anything otherwise.
+  final Duration freshFor;
 
   @override
   State<FrozenPane> createState() => _FrozenPaneState();
@@ -35,9 +41,17 @@ class _FrozenPaneState extends State<FrozenPane> {
   final SnapshotController _snapshot = SnapshotController();
   final _PixelSnappedSnapshotPainter _painter = _PixelSnappedSnapshotPainter();
 
+  Timer? _fresh;
+
   @override
   void initState() {
     super.initState();
+    if (widget.freshFor > Duration.zero) {
+      _fresh = Timer(widget.freshFor, () {
+        setState(() => _fresh = null);
+        _syncSnapshot();
+      });
+    }
     widget.moving.addListener(_syncSnapshot);
     _syncSnapshot();
   }
@@ -54,6 +68,7 @@ class _FrozenPaneState extends State<FrozenPane> {
 
   @override
   void dispose() {
+    _fresh?.cancel();
     widget.moving.removeListener(_syncSnapshot);
     _snapshot.dispose();
     _painter.dispose();
@@ -61,7 +76,8 @@ class _FrozenPaneState extends State<FrozenPane> {
   }
 
   void _syncSnapshot() {
-    _snapshot.allowSnapshotting = widget.snapshot && widget.moving.value;
+    _snapshot.allowSnapshotting =
+        widget.snapshot && widget.moving.value && _fresh == null;
   }
 
   /// A pane that jumps to the current line or track as it comes into view must
@@ -78,7 +94,8 @@ class _FrozenPaneState extends State<FrozenPane> {
       listenable: Listenable.merge([widget.moving, visible]),
       child: widget.child,
       builder: (context, child) {
-        final live = !widget.moving.value && (visible?.value ?? true);
+        final live = _fresh != null ||
+            (!widget.moving.value && (visible?.value ?? true));
         final Widget pane = TickerMode(enabled: live, child: child!);
         if (!widget.snapshot) return pane;
         return NotificationListener<ScrollUpdateNotification>(

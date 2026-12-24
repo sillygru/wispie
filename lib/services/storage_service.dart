@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../models/home_section.dart';
 import '../data/rust/native_command.dart';
 import 'wispie_paths.dart';
 import '../presentation/widgets/in_app_folder_picker.dart';
@@ -623,6 +624,7 @@ class StorageService {
     'show_quick_picks',
     'show_recent_queues',
     'show_for_you',
+    HomeSection.prefsKey,
     'youtube_enabled',
     'youtube_hidden_playlists',
     'sound_reactive_particles_enabled',
@@ -741,7 +743,10 @@ class StorageService {
   }
 
   Future<void> importUISettings(Map<String, dynamic> settings) async {
-    await _importSettingsSubset(settings, _uiSettingsKeys);
+    await _importSettingsSubset(
+      settings,
+      [..._uiSettingsKeys, HomeSection.prefsKey],
+    );
   }
 
   Future<void> importBackupSettings(Map<String, dynamic> settings) async {

@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../domain/services/audio_share.dart';
 import '../models/song.dart';
 import '../services/app_icon_service.dart';
+import '../models/home_section.dart';
 import '../models/quick_action_config.dart';
 
 enum ScrollbarCornerRadius {
@@ -59,9 +60,7 @@ class SettingsState {
   final double coverMotionCustomIntensity;
   final double particleMotionCustomIntensity;
   final int playerMotionLatencyMs;
-  final bool showQuickPicks;
-  final bool showRecentQueues;
-  final bool showForYou;
+  final List<HomeSection> homeSections;
 
   /// Whether the online (YouTube) catalogue is offered at all. Off hides the
   /// tab and every account entry point; nothing here talks to YouTube.
@@ -118,9 +117,7 @@ class SettingsState {
     this.coverMotionCustomIntensity = 0.5,
     this.particleMotionCustomIntensity = 0.5,
     this.playerMotionLatencyMs = 80,
-    this.showQuickPicks = true,
-    this.showRecentQueues = true,
-    this.showForYou = true,
+    this.homeSections = HomeSection.defaults,
     this.youtubeEnabled = true,
     this.lyricsTargetLanguage = 'es',
     this.lyricsAutoTranslate = false,
@@ -181,9 +178,7 @@ class SettingsState {
     double? coverMotionCustomIntensity,
     double? particleMotionCustomIntensity,
     int? playerMotionLatencyMs,
-    bool? showQuickPicks,
-    bool? showRecentQueues,
-    bool? showForYou,
+    List<HomeSection>? homeSections,
     bool? youtubeEnabled,
     String? lyricsTargetLanguage,
     bool? lyricsAutoTranslate,
@@ -261,9 +256,7 @@ class SettingsState {
           particleMotionCustomIntensity ?? this.particleMotionCustomIntensity,
       playerMotionLatencyMs:
           playerMotionLatencyMs ?? this.playerMotionLatencyMs,
-      showQuickPicks: showQuickPicks ?? this.showQuickPicks,
-      showRecentQueues: showRecentQueues ?? this.showRecentQueues,
-      showForYou: showForYou ?? this.showForYou,
+      homeSections: homeSections ?? this.homeSections,
       youtubeEnabled: youtubeEnabled ?? this.youtubeEnabled,
       lyricsTargetLanguage: lyricsTargetLanguage ?? this.lyricsTargetLanguage,
       lyricsAutoTranslate: lyricsAutoTranslate ?? this.lyricsAutoTranslate,
@@ -331,9 +324,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
   static const _keyParticleMotionCustomIntensity =
       'particle_motion_custom_intensity';
   static const _keyPlayerMotionLatencyMs = 'player_motion_latency_ms';
-  static const _keyShowQuickPicks = 'show_quick_picks';
-  static const _keyShowRecentQueues = 'show_recent_queues';
-  static const _keyShowForYou = 'show_for_you';
+  static const _keyHomeSections = HomeSection.prefsKey;
   static const _keyYoutubeEnabled = 'youtube_enabled';
   static const _keyLyricsTargetLanguage = 'lyrics_target_language';
   static const _keyLyricsAutoTranslate = 'lyrics_auto_translate';
@@ -457,9 +448,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
       particleMotionCustomIntensity: particleCustom,
       playerMotionLatencyMs:
           (prefs.getInt(_keyPlayerMotionLatencyMs) ?? 80).clamp(-200, 500),
-      showQuickPicks: prefs.getBool(_keyShowQuickPicks) ?? true,
-      showRecentQueues: prefs.getBool(_keyShowRecentQueues) ?? true,
-      showForYou: prefs.getBool(_keyShowForYou) ?? true,
+      homeSections: HomeSection.decode(prefs.getStringList(_keyHomeSections)),
       youtubeEnabled: prefs.getBool(_keyYoutubeEnabled) ?? true,
       lyricsTargetLanguage: prefs.getString(_keyLyricsTargetLanguage) ?? 'es',
       lyricsAutoTranslate: prefs.getBool(_keyLyricsAutoTranslate) ?? false,
@@ -772,22 +761,14 @@ class SettingsNotifier extends Notifier<SettingsState> {
     await prefs.setInt(_keyPlayerMotionLatencyMs, clamped);
   }
 
-  Future<void> setShowQuickPicks(bool show) async {
-    state = state.copyWith(showQuickPicks: show);
+  Future<void> setHomeSections(List<HomeSection> sections) async {
+    final arranged = HomeSection.arrange(sections);
+    state = state.copyWith(homeSections: arranged);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyShowQuickPicks, show);
-  }
-
-  Future<void> setShowRecentQueues(bool show) async {
-    state = state.copyWith(showRecentQueues: show);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyShowRecentQueues, show);
-  }
-
-  Future<void> setShowForYou(bool show) async {
-    state = state.copyWith(showForYou: show);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyShowForYou, show);
+    await prefs.setStringList(
+      _keyHomeSections,
+      [for (final section in arranged) section.name],
+    );
   }
 
   Future<void> setYoutubeEnabled(bool enabled) async {

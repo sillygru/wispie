@@ -39,6 +39,7 @@ void showSongOptionsMenu(
   String songTitle, {
   Song? song,
   String? playlistId,
+  VoidCallback? onRemoveFromQueue,
 }) {
   final reduceMotion = MotionPolicy.isReduced(context);
   final link = reduceMotion ? null : SongCoverScope.maybeOf(context);
@@ -57,6 +58,7 @@ void showSongOptionsMenu(
           songTitle: songTitle,
           song: song,
           playlistId: playlistId,
+          onRemoveFromQueue: onRemoveFromQueue,
         ),
       ),
     ),
@@ -153,6 +155,7 @@ class _SongMenu extends ConsumerStatefulWidget {
     required this.songTitle,
     required this.song,
     required this.playlistId,
+    required this.onRemoveFromQueue,
   });
 
   final Animation<double> animation;
@@ -163,6 +166,9 @@ class _SongMenu extends ConsumerStatefulWidget {
   final String songTitle;
   final Song? song;
   final String? playlistId;
+
+  /// Set for a song waiting in the queue.
+  final VoidCallback? onRemoveFromQueue;
 
   @override
   ConsumerState<_SongMenu> createState() => _SongMenuState();
@@ -510,6 +516,7 @@ class _SongMenuState extends ConsumerState<_SongMenu> {
         .where((p) => !p.isRecommendation && _contains(p))
         .length;
     final playlistId = widget.playlistId;
+    final onRemoveFromQueue = widget.onRemoveFromQueue;
 
     final tiles = <Widget>[
       AppActionTile(
@@ -603,6 +610,16 @@ class _SongMenuState extends ConsumerState<_SongMenu> {
             onTap: () => _go(_Page.more),
           ),
         ]),
+        if (onRemoveFromQueue != null)
+          _MenuGroup([
+            _MenuRow(
+              icon: AppIcons.playlistRemove,
+              label: l10n.queueRemoveFromQueueTooltip,
+              iconColor: AppTokens.danger,
+              labelColor: AppTokens.danger,
+              onTap: () => _run(() async => onRemoveFromQueue()),
+            ),
+          ]),
         if (playlistId != null)
           _MenuGroup([
             _MenuRow(

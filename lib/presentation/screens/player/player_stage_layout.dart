@@ -3,10 +3,12 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:flutter/material.dart';
 
+import '../../player_panel/player_morph.dart';
 import '../../tokens/player_tokens.dart';
 
 /// The pieces of the phone player, back to front.
 enum PlayerPiece {
+  surface,
   lyrics,
   queue,
   seek,
@@ -145,28 +147,62 @@ class PlayerStageLayout {
   double queueClearAt(double queue) =>
       transportTopAt(queue) - queueTopAt(queue);
 
+  /// How far the list is below its place while the queue comes out of the bar:
+  /// it hangs from the artwork.
+  double queueDrop(double open, PlayerBarPose? bar) => bar == null
+      ? 0
+      : (bar.cover.rect.center.dy - queueCoverTop - queueCover / 2) *
+          (1 - flight(open, bar));
+
   Size get paneTravel => Size(width * 0.6, size.height * 0.42);
 
-  double coverScale(double lyrics, double queue) => blend(
-        lyrics,
-        queue,
-        1,
-        lyricsCover / coverSide,
-        queueCover / coverSide,
-        lead: 0.6,
-      );
+  double coverScale(
+    double lyrics,
+    double queue,
+    double open,
+    PlayerBarPose? bar,
+  ) {
+    final double page = blend(
+      lyrics,
+      queue,
+      1,
+      lyricsCover / coverSide,
+      queueCover / coverSide,
+      lead: 0.6,
+    );
+    if (bar == null) return page;
+    return lerpDouble(
+      bar.cover.rect.shortestSide / coverSide,
+      page,
+      flight(open, bar),
+    )!;
+  }
 
   /// The radius to clip the full-size artwork with, so that its scaled corners
   /// come out right.
-  double coverRadius(double lyrics, double queue) =>
-      blend(
-        lyrics,
-        queue,
-        PlayerTokens.rMd,
-        PlayerTokens.rSm,
-        PlayerTokens.rMd * 0.8,
-      ) /
-      coverScale(lyrics, queue);
+  double coverRadius(
+    double lyrics,
+    double queue,
+    double open,
+    PlayerBarPose? bar,
+  ) {
+    double radius = blend(
+      lyrics,
+      queue,
+      PlayerTokens.rMd,
+      PlayerTokens.rSm,
+      PlayerTokens.rMd * 0.8,
+    );
+    if (bar != null) {
+      final cover = bar.cover;
+      radius = lerpDouble(
+        cover.style.radius * cover.rect.shortestSide / cover.size.shortestSide,
+        radius,
+        flight(open, bar),
+      )!;
+    }
+    return radius / coverScale(lyrics, queue, open, bar);
+  }
 
   /// Between the value for the cover, the lyrics and the queue. A piece with a
   /// positive [lead] sets off first, one with a negative lead follows, and all
@@ -185,7 +221,16 @@ class PlayerStageLayout {
         _ease(queue, lead),
       )!;
 
-  static double _ease(double t, double lead) => t + lead * t * (1 - t);
+  /// Springs and fingers pass both ends. Sizes and places stop there, and the
+  /// page sways by the rest instead, see [PlayerStageDelegate].
+  static double _ease(double t, double lead) {
+    final double at = t.clamp(0.0, 1.0);
+    return at + lead * at * (1 - at);
+  }
+
+  /// How far the pieces are from the bar to the page, for a panel at [open].
+  static double flight(double open, PlayerBarPose? bar) =>
+      bar == null ? 1 : ((open - 0.04) / 0.96).clamp(0.0, 1.0);
 
   @override
   bool operator ==(Object other) =>
@@ -200,7 +245,7 @@ class PlayerStageLayout {
   int get hashCode => Object.hash(size, insets, text, playSize, hasVideo);
 }
 
-/// Places every piece for the current mix of cover, lyrics and queue. Only
+/// Places every piece for the current mix of bar, cover, lyrics and queue. Only
 /// paints: nothing is laid out again while the page moves.
 class PlayerStageDelegate extends FlowDelegate {
   PlayerStageDelegate({
@@ -208,6 +253,7 @@ class PlayerStageDelegate extends FlowDelegate {
     required this.lyrics,
     required this.queue,
     required this.lineRoom,
+    required this.open,
     required Listenable repaint,
   }) : super(repaint: repaint);
 
@@ -215,6 +261,7 @@ class PlayerStageDelegate extends FlowDelegate {
   final Animation<double> lyrics;
   final Animation<double> queue;
   final Animation<double> lineRoom;
+  final Animation<double> open;
 
   /// Low enough to be invisible, high enough for a pane to be drawn once, so
   /// its picture is taken before the page moves instead of during.
@@ -228,6 +275,7 @@ class PlayerStageDelegate extends FlowDelegate {
     final double beside =
         at.innerWidth - PlayerStageLayout.touchHeight - PlayerTokens.s2;
     return switch (PlayerPiece.values[i]) {
+      PlayerPiece.surface => BoxConstraints.tight(at.size),
       PlayerPiece.lyrics => BoxConstraints.tight(at.lyricsRect.size),
       PlayerPiece.queue => BoxConstraints.tight(at.queueRect.size),
       PlayerPiece.cover => BoxConstraints.tight(at.coverBox.size),
@@ -261,11 +309,44 @@ class PlayerStageDelegate extends FlowDelegate {
   static double _span(double t, double from, double to) =>
       ((t - from) / (to - from)).clamp(0.0, 1.0);
 
+  /// How far [t] is outside 0 to 1, never more than [room].
+  static double _past(double t, double room) {
+    final double excess = t - t.clamp(0.0, 1.0);
+    return excess.sign * room * (1 - math.exp(-excess.abs() / room));
+  }
+
+  static const Set<PlayerPiece> _still = {
+    PlayerPiece.surface,
+    PlayerPiece.seek,
+    PlayerPiece.actions,
+    PlayerPiece.transport,
+    PlayerPiece.coverBar,
+    PlayerPiece.queueBar,
+  };
+
   @override
   void paintChildren(FlowPaintingContext context) {
     final PlayerStageLayout at = layout;
-    final double l = lyrics.value;
-    final double q = queue.value;
+    final double l = lyrics.value.clamp(0.0, 1.0);
+    final double q = queue.value.clamp(0.0, 1.0);
+    final double o = open.value.clamp(0.0, 1.0);
+    final PlayerBarPose? bar = PlayerMorph.bar.value;
+    final double flight = PlayerStageLayout.flight(o, bar);
+
+    /// Whatever the bar has no place for comes in once there is room for it.
+    final double shown = _span(o, 0.4, 0.85);
+    final double rise = (1 - shown) * PlayerTokens.s6;
+    double fromBar(double? start, double page, {double lead = 0}) =>
+        start == null
+            ? page
+            : lerpDouble(start, page, PlayerStageLayout._ease(flight, lead))!;
+
+    // Past an end the page leans after the finger or the spring.
+    final Offset sway = Offset(
+      _past(lyrics.value, 0.1) * at.paneTravel.width,
+      -_past(queue.value, 0.1) * at.paneTravel.height -
+          math.max(0, _past(open.value, 0.02)) * at.size.height,
+    );
     double mix(double cover, double lyrics, double queue, {double lead = 0}) =>
         PlayerStageLayout.blend(l, q, cover, lyrics, queue, lead: lead);
     Size sizeOf(PlayerPiece piece) => context.getChildSize(piece.index)!;
@@ -279,13 +360,14 @@ class PlayerStageDelegate extends FlowDelegate {
       double opacity = 1,
     }) {
       if (opacity <= 0) return;
+      final Offset lean = _still.contains(piece) ? Offset.zero : sway;
       context.paintChild(
         piece.index,
         transform: Matrix4.identity()
           ..setEntry(0, 0, scale)
           ..setEntry(1, 1, scaleY ?? scale)
-          ..setEntry(0, 3, x)
-          ..setEntry(1, 3, y),
+          ..setEntry(0, 3, x + lean.dx)
+          ..setEntry(1, 3, y + lean.dy),
         opacity: opacity,
       );
     }
@@ -337,34 +419,38 @@ class PlayerStageDelegate extends FlowDelegate {
         _gutter + PlayerStageLayout.queueCover + PlayerTokens.s4;
 
     // Paint order is hit-test order, so this follows PlayerPiece.
+    if (bar != null) {
+      put(PlayerPiece.surface, 0, 0, opacity: 1 - _span(o, 0.08, 0.6));
+    }
     if (l != 0) {
       put(
         PlayerPiece.lyrics,
         0,
-        at.lyricsRect.top + (1 - l) * 72 - q * 48,
-        opacity: math.max(_primed, _span(l, 0.3, 0.9) * notQueue),
+        at.lyricsRect.top + (1 - l) * 72 - q * 48 + rise,
+        opacity: math.max(
+            _primed, _span(l, 0.3, 0.9) * notQueue * _span(o, 0.55, 0.95)),
       );
     }
     if (q != 0) {
       put(
         PlayerPiece.queue,
         0,
-        at.queueTopAt(q),
-        opacity: math.max(_primed, _span(q, 0.25, 0.8)),
+        at.queueTopAt(q) + at.queueDrop(o, bar),
+        opacity: math.max(_primed, _span(q, 0.25, 0.8) * shown),
       );
     }
     put(
       PlayerPiece.seek,
       _gutter,
-      seekTop + sunk + seek.height * (1 - notQueue) * 0.35,
+      seekTop + sunk + seek.height * (1 - notQueue) * 0.35 + rise,
       scaleY: lerpDouble(0.3, 1, notQueue),
-      opacity: notQueue,
+      opacity: notQueue * shown,
     );
     put(
       PlayerPiece.actions,
       PlayerTokens.s1,
-      at.actionsTop + sunk,
-      opacity: 1 - _span(q, 0, 0.3),
+      at.actionsTop + sunk + rise,
+      opacity: (1 - _span(q, 0, 0.3)) * shown,
     );
     final double transportScale =
         mix(1, 1, PlayerStageLayout.queueTransportScale);
@@ -373,8 +459,11 @@ class PlayerStageDelegate extends FlowDelegate {
       _gutter + at.innerWidth * (1 - transportScale) / 2,
       transportY + at.playSize * (1 - transportScale) / 2,
       scale: transportScale,
+      // Never skipped: play and next fly to where this was last painted.
+      opacity: math.max(_primed, shown),
     );
-    final double coverOnly = (1 - _span(l, 0, 0.3)) * (1 - _span(q, 0, 0.3));
+    final double coverOnly =
+        (1 - _span(l, 0, 0.3)) * (1 - _span(q, 0, 0.3)) * shown;
     if (at.hasVideo) {
       put(
         PlayerPiece.video,
@@ -383,27 +472,35 @@ class PlayerStageDelegate extends FlowDelegate {
         opacity: coverOnly,
       );
     }
-    final double arriving = _span(q, 0.6, 1);
+    final double arriving = _span(q, 0.6, 1) * shown;
     final double settle = (1 - arriving) * PlayerTokens.s3;
     put(PlayerPiece.nowLabel, _gutter, at.nowLabelTop + settle,
         opacity: arriving);
 
     // The two axes leave at different times, which bends the path into an arc.
-    final double coverScale = at.coverScale(l, q);
+    final double coverScale = at.coverScale(l, q, o, bar);
     final double restBottom = coverTitleTop -
         PlayerTokens.s4 -
         (at.hasVideo ? PlayerStageLayout.touchHeight : 0);
-    final double coverX = mix(
-      at.width / 2,
-      _gutter + thumb / 2,
-      _gutter + PlayerStageLayout.queueCover / 2,
+    final Offset? barCover = bar?.cover.rect.center;
+    final double coverX = fromBar(
+      barCover?.dx,
+      mix(
+        at.width / 2,
+        _gutter + thumb / 2,
+        _gutter + PlayerStageLayout.queueCover / 2,
+        lead: 0.35,
+      ),
       lead: 0.35,
     );
-    final double coverY = mix(
-      (at.coverBox.top + restBottom) / 2,
-      thumbTop + thumb / 2,
-      at.queueCoverTop + PlayerStageLayout.queueCover / 2,
-      lead: -0.1,
+    final double coverY = fromBar(
+      barCover?.dy,
+      mix(
+        (at.coverBox.top + restBottom) / 2,
+        thumbTop + thumb / 2,
+        at.queueCoverTop + PlayerStageLayout.queueCover / 2,
+        lead: -0.1,
+      ),
     );
     put(
       PlayerPiece.cover,
@@ -417,49 +514,82 @@ class PlayerStageDelegate extends FlowDelegate {
       PlayerPiece.line,
       _gutter,
       lineTop,
-      opacity: (1 - _span(l, 0, 0.15)) * (1 - _span(q, 0, 0.3)),
+      opacity: (1 - _span(l, 0, 0.15)) * (1 - _span(q, 0, 0.3)) * shown,
     );
 
     const double climb = PlayerStageLayout._climbLead;
-    final double titleTop = mix(
-      coverTitleTop,
-      lyricsTitleTop,
-      queueTitleTop,
-      lead: climb,
-    );
-    final double artistTop = mix(
-      coverArtistTop,
-      lyricsTitleTop + lyricsTitle + textGap / 2,
-      queueArtistTop,
-      lead: climb,
-    );
-    // Where the artwork and the text meet, the artwork pushes the text aside.
-    final double half = at.coverSide * coverScale / 2;
-    final double pushed =
-        coverX + half + mix(0, PlayerTokens.s3, PlayerTokens.s4);
-    final double meet =
-        _span(coverY + half - titleTop, -PlayerTokens.s3, PlayerTokens.s5);
-    final double textX = math.max(
-      mix(_gutter, lyricsTextX, queueTextX),
-      lerpDouble(_gutter, pushed, meet)!,
-    );
-    final double smallArtist = mix(1, artistScale, artistScale);
-    put(
-      PlayerPiece.timeLeft,
-      textX,
-      artistTop + artist.height * smallArtist + PlayerTokens.s2,
-      opacity: arriving,
-    );
-    put(PlayerPiece.artist, textX, artistTop, scale: smallArtist);
-    put(
-      PlayerPiece.title,
-      textX,
-      titleTop,
-      scale: mix(
+    final Rect? barTitle = bar?.title;
+    final Rect? barArtist = bar?.artist;
+    final double titleScale = fromBar(
+      barTitle == null ? null : _barTitleScale(title, barTitle.size),
+      mix(
         1,
         PlayerStageLayout.lyricsTitleScale,
         PlayerStageLayout.queueTitleScale,
       ),
+      // Small for longer, clear of the bar's buttons.
+      lead: -0.7,
+    );
+    final double pageTitleTop =
+        mix(coverTitleTop, lyricsTitleTop, queueTitleTop, lead: climb);
+    final double titleTop = fromBar(
+      barTitle == null
+          ? null
+          : barTitle.center.dy -
+              title.height * _barTitleScale(title, barTitle.size) / 2,
+      pageTitleTop,
+    );
+    final double artistScaleNow = fromBar(
+      barArtist == null ? null : barArtist.height / artist.height,
+      mix(1, artistScale, artistScale),
+    );
+    final double artistTop = fromBar(
+      barArtist?.top,
+      mix(
+        coverArtistTop,
+        lyricsTitleTop + lyricsTitle + textGap / 2,
+        queueArtistTop,
+        lead: climb,
+      ),
+    );
+    // Where the artwork and the text meet, the artwork pushes the text aside.
+    final double half = at.coverSide * coverScale / 2;
+    final double pushed = coverX +
+        half +
+        fromBar(
+          barTitle == null ? null : PlayerTokens.s3,
+          mix(0, PlayerTokens.s3, PlayerTokens.s4),
+        );
+    // On the way from the bar they are close together, so it starts sooner.
+    final double close = _span(flight, 1, 0.7);
+    final double meet = _span(
+      coverY + half - titleTop,
+      lerpDouble(-PlayerTokens.s3, -PlayerTokens.s4, close)!,
+      lerpDouble(PlayerTokens.s5, PlayerTokens.s1, close)!,
+    );
+    final double textX = math.max(
+      fromBar(barTitle?.left, mix(_gutter, lyricsTextX, queueTextX)),
+      lerpDouble(_gutter, pushed, meet)!,
+    );
+    put(
+      PlayerPiece.timeLeft,
+      textX,
+      artistTop + artist.height * artistScaleNow + PlayerTokens.s2,
+      opacity: arriving,
+    );
+    put(
+      PlayerPiece.artist,
+      textX,
+      artistTop,
+      scale: artistScaleNow,
+      opacity: barArtist == null && bar != null ? shown : 1,
+    );
+    put(
+      PlayerPiece.title,
+      textX,
+      titleTop,
+      scale: titleScale,
+      opacity: barTitle == null && bar != null ? shown : 1,
     );
     put(
       PlayerPiece.heart,
@@ -471,20 +601,34 @@ class PlayerStageDelegate extends FlowDelegate {
             queueTitleTop + queueTitle / 2,
             lead: climb,
           ) -
-          heart.height / 2,
+          heart.height / 2 +
+          titleTop -
+          pageTitleTop,
+      opacity: shown,
     );
     put(
       PlayerPiece.coverBar,
       0,
       at.barTop - q * PlayerTokens.s3,
-      opacity: notQueue,
+      opacity: notQueue * shown,
     );
-    final double bar = _span(q, 0.4, 0.9);
+    final double header = _span(q, 0.4, 0.9);
     put(
       PlayerPiece.queueBar,
       0,
-      at.barTop + (1 - bar) * PlayerTokens.s3,
-      opacity: bar,
+      at.barTop + (1 - header) * PlayerTokens.s3,
+      opacity: header * shown,
+    );
+  }
+
+  /// The bar has one line for the title, cut off where its buttons start. A
+  /// longer one starts small enough to fit instead.
+  double _barTitleScale(Size title, Size bar) {
+    final bool wrapped =
+        title.height > layout.text.scale(PlayerStageLayout.titleSize) * 1.3;
+    return math.min(
+      bar.width / title.width,
+      bar.height * (wrapped ? 1.4 : 1) / title.height,
     );
   }
 
@@ -497,5 +641,6 @@ class PlayerStageDelegate extends FlowDelegate {
       oldDelegate.layout != layout ||
       oldDelegate.lyrics != lyrics ||
       oldDelegate.queue != queue ||
-      oldDelegate.lineRoom != lineRoom;
+      oldDelegate.lineRoom != lineRoom ||
+      oldDelegate.open != open;
 }

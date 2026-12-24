@@ -877,6 +877,7 @@ class _DockMiniBarState extends ConsumerState<_DockMiniBar>
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
+                                  key: PlayerMorph.barTitleKey,
                                   song.title,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
@@ -884,6 +885,7 @@ class _DockMiniBarState extends ConsumerState<_DockMiniBar>
                                 ),
                                 const SizedBox(height: 1),
                                 Text(
+                                  key: PlayerMorph.barArtistKey,
                                   song.artist,
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,

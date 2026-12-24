@@ -18,17 +18,12 @@ class CollectionCover extends StatefulWidget {
   /// Optional live counts, falling back to each song's `playCount` snapshot.
   final Map<String, int>? playCounts;
 
-  /// Four covers in a grid when the songs span that many, for playlists and
-  /// folders, where one album cannot stand for the rest.
-  final bool collage;
-
   const CollectionCover({
     super.key,
     required this.songs,
     this.size = AppTokens.artSize,
     this.height,
     this.playCounts,
-    this.collage = false,
   });
 
   @override
@@ -36,10 +31,7 @@ class CollectionCover extends StatefulWidget {
 }
 
 class _CollectionCoverState extends State<CollectionCover> {
-  static const int _collageCount = 4;
-
   String? _cover;
-  List<String> _tiles = const [];
 
   @override
   void initState() {
@@ -51,7 +43,6 @@ class _CollectionCoverState extends State<CollectionCover> {
   void didUpdateWidget(covariant CollectionCover oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (!identical(oldWidget.songs, widget.songs) ||
-        oldWidget.collage != widget.collage ||
         !identical(oldWidget.playCounts, widget.playCounts)) {
       _selectCover();
     }
@@ -62,19 +53,6 @@ class _CollectionCoverState extends State<CollectionCover> {
       widget.songs,
       playCounts: widget.playCounts,
     )?.coverUrl?.trim();
-    _tiles = widget.collage ? _distinctCovers() : const [];
-  }
-
-  List<String> _distinctCovers() {
-    final albums = <String>{};
-    final covers = <String>[];
-    for (final song in widget.songs) {
-      final url = song.coverUrl?.trim() ?? '';
-      if (url.isEmpty || !albums.add('${song.album}|${song.artist}')) continue;
-      covers.add(url);
-      if (covers.length == _collageCount) return covers;
-    }
-    return const [];
   }
 
   @override
@@ -93,35 +71,6 @@ class _CollectionCoverState extends State<CollectionCover> {
           AppIcons.musicNote,
           size: widget.size * 0.5,
           color: AppTokens.fgTertiary,
-        ),
-      );
-    }
-
-    if (_tiles.isNotEmpty) {
-      Widget tile(String url) => Expanded(
-            child: AlbumArtImage(
-              url: url,
-              width: double.infinity,
-              height: double.infinity,
-              fit: BoxFit.cover,
-              memCacheWidth: 200,
-            ),
-          );
-      return ClipRRect(
-        borderRadius: AppTokens.brSm,
-        child: SizedBox(
-          width: widget.size,
-          height: widget.size,
-          child: Column(
-            children: [
-              for (var row = 0; row < _collageCount; row += 2)
-                Expanded(
-                  child: Row(
-                    children: [tile(_tiles[row]), tile(_tiles[row + 1])],
-                  ),
-                ),
-            ],
-          ),
         ),
       );
     }

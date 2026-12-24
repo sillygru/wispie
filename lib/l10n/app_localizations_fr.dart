@@ -1766,6 +1766,11 @@ class AppLocalizationsFr extends AppLocalizations {
   String get snapshotShuffledQueue => 'File d’attente mélangée';
 
   @override
+  String queueSavedYesterday(String time) {
+    return 'Yesterday, $time';
+  }
+
+  @override
   String get snapshotSavedQueue => 'File d’attente enregistrée';
 
   @override
@@ -4913,6 +4918,45 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get homeSettingsAutoHideBarsSubtitle =>
       'L’en-tête et le dock inférieur se masquent lors du défilement vers le bas et réapparaissent lors du défilement vers le haut';
+
+  @override
+  String get homeSectionsSubtitle => 'Add, remove and reorder what Home shows';
+
+  @override
+  String get homeSectionsShown => 'On your Home';
+
+  @override
+  String get homeSectionsHidden => 'Add to Home';
+
+  @override
+  String get homeSectionAdd => 'Add';
+
+  @override
+  String get homeSectionWeekSubtitle => 'Played in the last 7 days';
+
+  @override
+  String get homeSectionEarlierSubtitle => 'Played the month before';
+
+  @override
+  String get homeSectionPlaylistsSubtitle => 'Yours, then automatic ones';
+
+  @override
+  String get homeSectionQueuesSubtitle => 'Your previous queues';
+
+  @override
+  String get homeSectionQuickPicksSubtitle => 'Songs suggested for you';
+
+  @override
+  String get homeSectionFavoritesSubtitle => 'Songs you hearted';
+
+  @override
+  String get homeSectionArtistsSubtitle => 'The ones you play most';
+
+  @override
+  String get homeSectionLibrarySubtitle => 'Every song. Always last';
+
+  @override
+  String get homeMadeForYou => 'Made for you';
 
   @override
   String get homeSettingsGroupHome => 'Écran d’accueil';

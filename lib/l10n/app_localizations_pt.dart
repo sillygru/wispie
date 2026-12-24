@@ -1766,6 +1766,11 @@ class AppLocalizationsPt extends AppLocalizations {
   String get snapshotShuffledQueue => 'Fila embaralhada';
 
   @override
+  String queueSavedYesterday(String time) {
+    return 'Yesterday, $time';
+  }
+
+  @override
   String get snapshotSavedQueue => 'Fila salva';
 
   @override
@@ -4872,6 +4877,45 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get homeSettingsAutoHideBarsSubtitle =>
       'O cabeçalho e a barra inferior se ocultam ao rolar para baixo e reaparecem ao rolar para cima';
+
+  @override
+  String get homeSectionsSubtitle => 'Add, remove and reorder what Home shows';
+
+  @override
+  String get homeSectionsShown => 'On your Home';
+
+  @override
+  String get homeSectionsHidden => 'Add to Home';
+
+  @override
+  String get homeSectionAdd => 'Add';
+
+  @override
+  String get homeSectionWeekSubtitle => 'Played in the last 7 days';
+
+  @override
+  String get homeSectionEarlierSubtitle => 'Played the month before';
+
+  @override
+  String get homeSectionPlaylistsSubtitle => 'Yours, then automatic ones';
+
+  @override
+  String get homeSectionQueuesSubtitle => 'Your previous queues';
+
+  @override
+  String get homeSectionQuickPicksSubtitle => 'Songs suggested for you';
+
+  @override
+  String get homeSectionFavoritesSubtitle => 'Songs you hearted';
+
+  @override
+  String get homeSectionArtistsSubtitle => 'The ones you play most';
+
+  @override
+  String get homeSectionLibrarySubtitle => 'Every song. Always last';
+
+  @override
+  String get homeMadeForYou => 'Made for you';
 
   @override
   String get homeSettingsGroupHome => 'Tela inicial';

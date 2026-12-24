@@ -576,33 +576,20 @@ List<SettingsDestination> buildSettingsRegistry(AppLocalizations l) {
       ),
     ),
     SettingsDestination(
-      anchorId: 'appearance.quick_picks',
-      icon: AppIcons.autoAwesome,
-      title: l.homeQuickPicks,
-      subtitle: l.settingsSearchQuickPicksSubtitle,
-      breadcrumb: l.settingsCrumbHomeScreen,
-      keywords: _kw(l.settingsKwQuickPicks),
+      anchorId: 'appearance.home_sections',
+      icon: AppIcons.home,
+      title: l.homeSettingsGroupHome,
+      subtitle: l.homeSectionsSubtitle,
+      breadcrumb: l.settingsCrumbHomeLists,
+      keywords: _kw(
+        [
+          l.settingsKwQuickPicks,
+          l.settingsKwRecentQueues,
+          l.settingsKwForYou,
+        ].join(','),
+      ),
       open: () =>
-          const HomeSettingsScreen(highlightId: 'appearance.quick_picks'),
-    ),
-    SettingsDestination(
-      anchorId: 'appearance.recent_queues',
-      icon: AppIcons.clock,
-      title: l.homeRecentQueues,
-      subtitle: l.settingsSearchRecentQueuesSubtitle,
-      breadcrumb: l.settingsCrumbHomeScreen,
-      keywords: _kw(l.settingsKwRecentQueues),
-      open: () =>
-          const HomeSettingsScreen(highlightId: 'appearance.recent_queues'),
-    ),
-    SettingsDestination(
-      anchorId: 'appearance.for_you',
-      icon: AppIcons.explore,
-      title: l.homeForYou,
-      subtitle: l.settingsSearchForYouSubtitle,
-      breadcrumb: l.settingsCrumbHomeScreen,
-      keywords: _kw(l.settingsKwForYou),
-      open: () => const HomeSettingsScreen(highlightId: 'appearance.for_you'),
+          const HomeSettingsScreen(highlightId: 'appearance.home_sections'),
     ),
     SettingsDestination(
       anchorId: 'appearance.quick_actions',

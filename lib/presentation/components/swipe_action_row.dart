@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../tokens/player_tokens.dart';
 import '../motion/motion.dart';
+import 'swipe_pages.dart';
 
 class SwipeAction {
   final IconData icon;
@@ -22,7 +23,9 @@ class SwipeActionRow extends StatefulWidget {
   final Key dismissKey;
   final Widget child;
   final SwipeAction startAction;
-  final SwipeAction endAction;
+
+  /// Without one the row only moves the other way.
+  final SwipeAction? endAction;
   final DismissDirectionCallback onDismissed;
 
   /// Applied outside the swipe so the action slab lines up with the row.
@@ -35,7 +38,7 @@ class SwipeActionRow extends StatefulWidget {
     required this.dismissKey,
     required this.child,
     required this.startAction,
-    required this.endAction,
+    this.endAction,
     required this.onDismissed,
     this.padding = EdgeInsets.zero,
   });
@@ -160,6 +163,7 @@ class _SwipeActionRowState extends State<SwipeActionRow> {
 
   @override
   Widget build(BuildContext context) {
+    final endAction = widget.endAction;
     return Padding(
       padding: widget.padding,
       // Clipping keeps the sliding row inside the list gutter so it slips
@@ -168,7 +172,9 @@ class _SwipeActionRowState extends State<SwipeActionRow> {
         borderRadius: PlayerTokens.brMd,
         child: Dismissible(
           key: widget.dismissKey,
-          direction: DismissDirection.horizontal,
+          direction: endAction == null
+              ? DismissDirection.startToEnd
+              : DismissDirection.horizontal,
           dismissThresholds: const {
             DismissDirection.startToEnd: SwipeActionRow.threshold,
             DismissDirection.endToStart: SwipeActionRow.threshold,
@@ -177,11 +183,14 @@ class _SwipeActionRowState extends State<SwipeActionRow> {
           resizeDuration: PlayerTokens.dBase,
           onUpdate: _onUpdate,
           background: _background(widget.startAction, true),
-          secondaryBackground: _background(widget.endAction, false),
+          secondaryBackground:
+              endAction == null ? null : _background(endAction, false),
           onDismissed: widget.onDismissed,
           child: ValueListenableBuilder<double>(
             valueListenable: _progress,
-            child: widget.child,
+            child: endAction == null
+                ? SwipePagesHandle(child: widget.child)
+                : widget.child,
             builder: (context, p, child) {
               final double lift =
                   (p / SwipeActionRow.threshold).clamp(0.0, 1.0);

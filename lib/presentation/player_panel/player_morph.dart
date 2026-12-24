@@ -268,6 +268,16 @@ class PlayerMorphAnchorState extends State<PlayerMorphAnchor> {
   }
 }
 
+/// What the dock's bar shows, in the panel's coordinates: where the phone
+/// player's own cover, title and artist start from. The names are null while
+/// the bar is a ball.
+typedef PlayerBarPose = ({
+  Color color,
+  PlayerCoverGeometry cover,
+  Rect? title,
+  Rect? artist,
+});
+
 /// The registry both ends of the transition talk to.
 abstract final class PlayerMorph {
   static final Map<String, PlayerMorphAnchorState> _anchors = {};
@@ -308,6 +318,26 @@ abstract final class PlayerMorph {
     final Set<PlayerMorphSlot> next = slots.toSet();
     if (setEquals(next, flying.value)) return;
     flying.value = next;
+  }
+
+  static final GlobalKey barTitleKey = GlobalKey(debugLabel: 'bar title');
+  static final GlobalKey barArtistKey = GlobalKey(debugLabel: 'bar artist');
+
+  /// Measured when a flight starts.
+  static final ValueNotifier<PlayerBarPose?> bar = ValueNotifier(null);
+
+  /// The mounted phone player. While there is one, it moves its own cover and
+  /// text between the bar and the page, and the panel only grows around them.
+  static Object? stage;
+
+  static Rect? rectOf(GlobalKey key, RenderBox? ancestor) {
+    final RenderObject? box = key.currentContext?.findRenderObject();
+    if (ancestor == null || box is! RenderBox || !box.hasSize) return null;
+    final Rect rect = MatrixUtils.transformRect(
+      box.getTransformTo(ancestor),
+      Offset.zero & box.size,
+    );
+    return rect.isFinite && !rect.isEmpty ? rect : null;
   }
 
   static void clear() => setFlying(const <PlayerMorphSlot>{});

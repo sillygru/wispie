@@ -131,9 +131,12 @@ class PlayerTokens {
   static const Curve cPanelWiden = Curves.easeOutCubic;
   static const double panelShellHandoff = 0.18;
 
+  /// The phone player starts as a copy of the bar, so it takes over sooner.
+  static const double panelMorphHandoff = 0.06;
+
   /// Re-catch windows, timed from the start of a close: anywhere in the zone,
   /// then a band around the lift point, and a flat window for touchpad/mouse.
-  static const Duration panelCloseGrace = Duration(milliseconds: 300);
+  static const Duration panelCloseGrace = Duration(milliseconds: 380);
   static const Duration panelCloseLinger = Duration(milliseconds: 250);
   static const double panelGraceBand = 72;
   static const Duration panelCloseGraceIndirect = Duration(milliseconds: 1200);

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../domain/services/panel_release.dart';
 import '../../../l10n/l10n.dart';
 import '../../../models/song.dart';
 import '../../../providers/providers.dart';
@@ -92,6 +93,10 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
   bool _paneDragging = false;
   double _paneDragFrom = 0;
 
+  /// Where the finger has the pane; the pane itself gives way past its ends.
+  double _paneDragAt = 0;
+  static const double _paneDragRoom = 0.16;
+
   // Shared with the panel, which flies the artwork in from the dock's bar.
   final GlobalKey coverKey = PlayerCoverAnchor.panelKey;
 
@@ -106,7 +111,7 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
   /// otherwise builds a whole list on the frames that should be moving it.
   bool neighboursWarm = false;
   Timer? _warmTimer;
-  static const Duration _warmDelay = Duration(milliseconds: 400);
+  static const Duration _warmDelay = Duration(milliseconds: 150);
 
   /// Right-column tab on wide windows: 0 is Lyrics, 1 is Queue. Seeded from
   /// the opening pane so a deep link into Queue lands on Queue.
@@ -413,6 +418,13 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
     double? lyricsVelocity,
     double? queueVelocity,
   }) {
+    // Let go past an end, a pane only has its way back to make.
+    double? homeward(AnimationController pane, double? velocity) =>
+        velocity != null &&
+                ((pane.value < 0 && velocity < 0) ||
+                    (pane.value > 1 && velocity > 0))
+            ? 0
+            : velocity;
     openPane.value = queue
         ? PlayerPane.queue
         : _towardsLyrics
@@ -425,8 +437,9 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
       return;
     }
     _startPanes();
-    _drivePane(lyricsOpen, _towardsLyrics ? 1 : 0, lyricsVelocity);
-    _drivePane(queueOpen, queue ? 1 : 0, queueVelocity);
+    _drivePane(lyricsOpen, _towardsLyrics ? 1 : 0,
+        homeward(lyricsOpen, lyricsVelocity));
+    _drivePane(queueOpen, queue ? 1 : 0, homeward(queueOpen, queueVelocity));
   }
 
   void _drivePane(
@@ -471,13 +484,25 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
     pane.stop();
     _paneDragging = true;
     _paneDragFrom = pane.value;
+    _paneDragAt = PanelRelease.unresist(
+      pane.value,
+      low: 0,
+      high: 1,
+      room: _paneDragRoom,
+    );
     _startPanes();
     _syncPaneVisibility();
   }
 
   void _onPaneDragUpdate(AnimationController pane, double delta) {
     DisplayRefreshService.instance.boost120();
-    pane.value = (pane.value + delta).clamp(0.0, 1.0);
+    _paneDragAt += delta;
+    pane.value = PanelRelease.resist(
+      _paneDragAt,
+      low: 0,
+      high: 1,
+      room: _paneDragRoom,
+    );
     _syncPaneVisibility();
   }
 

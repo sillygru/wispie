@@ -15,6 +15,7 @@ import '../../theme/app_theme.dart';
 import '../motion/motion.dart';
 import '../routes/player_sheet_origin.dart';
 import '../screens/unified_player_screen.dart';
+import '../tokens/app_palette.dart';
 import '../tokens/player_tokens.dart';
 import '../widgets/collection_accent_scope.dart';
 import 'player_morph.dart';
@@ -212,11 +213,17 @@ class PlayerPanelController {
       onSettled?.call();
       return;
     }
+    // The phone player's pieces have room to pass their seats a little.
+    final bool morphs = PlayerMorph.stage != null;
     // Spring from the release speed so letting go continues the drag.
     unawaited(_snap.drive(
       _PanelSettleSimulation(
-        spring:
-            open ? PlayerTokens.panelOpenSpring : PlayerTokens.panelCloseSpring,
+        spring: morphs
+            ? MotionSprings.stage
+            : open
+                ? PlayerTokens.panelOpenSpring
+                : PlayerTokens.panelCloseSpring,
+        stopsAtTop: !morphs,
         from: value,
         target: target,
         velocity: startVelocity,
@@ -481,6 +488,11 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
   /// into the real control instead of replacing it.
   static double _strengthAt(double p, bool flying) {
     if (!flying) return 0;
+    // Over the phone player's copy of the bar the shuttles start exactly on the
+    // bar's own controls and end exactly on the page's.
+    if (PlayerMorph.stage != null) {
+      return p <= 0 ? 0 : ((1 - p) / 0.015).clamp(0.0, 1.0);
+    }
     // Wide enough for the shuttle handoff to read as a fade, not a ghost frame.
     return (math.min(p.clamp(0.0, 1.0), 1 - p.clamp(0.0, 1.0)) / 0.12)
         .clamp(0.0, 1.0);
@@ -513,8 +525,11 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
           (1 - v) / PlayerTokens.panelCoverHandoff,
         )
         .clamp(0.0, 1.0);
-    final bool hasCover =
-        _flying && handoff > 0 && _barCover() != null && _panelCover() != null;
+    final bool hasCover = PlayerMorph.stage == null &&
+        _flying &&
+        handoff > 0 &&
+        _barCover() != null &&
+        _panelCover() != null;
     final double coverStrength =
         hasCover ? handoff * handoff * (3 - 2 * handoff) : 0;
     if (PlayerMorph.coverStrength.value != coverStrength) {
@@ -646,7 +661,21 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
     if (_flying || MotionPolicy.read(context).reduceMotion) return;
     _measureTravel();
     _flying = true;
+    _measureBar();
     _captureMorphSlots();
+  }
+
+  void _measureBar() {
+    final host = _hostKey.currentContext?.findRenderObject() as RenderBox?;
+    final cover = _barCover();
+    PlayerMorph.bar.value = cover == null
+        ? null
+        : (
+            color: context.palette.panel,
+            cover: cover,
+            title: PlayerMorph.rectOf(PlayerMorph.barTitleKey, host),
+            artist: PlayerMorph.rectOf(PlayerMorph.barArtistKey, host),
+          );
   }
 
   void _captureMorphSlots() {
@@ -758,8 +787,13 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
             (size.width - from.right).clamp(0.0, size.width) * (1 - widen);
         final double radius = _originRadius * (1 - widen);
         // A fade over a wider slice of the travel, not a pop on frame two.
+        final bool morphs = PlayerMorph.stage != null;
         final double shell = Curves.easeInOut.transform(
-          (clamped / PlayerTokens.panelShellHandoff).clamp(0.0, 1.0),
+          (clamped /
+                  (morphs
+                      ? PlayerTokens.panelMorphHandoff
+                      : PlayerTokens.panelShellHandoff))
+              .clamp(0.0, 1.0),
         );
         final double offset = (1 - clamped) * _travel;
         final double strength = _strengthAt(clamped, _flying);
@@ -767,10 +801,10 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
             _hostKey.currentContext?.findRenderObject() as RenderBox?;
 
         final double coverStrength = PlayerMorph.coverStrength.value;
-        final barCover = _flying ? _barCover() : null;
+        final barCover = _flying && !morphs ? _barCover() : null;
         // Read the destination in sheet coordinates. Its screen position
         // already includes the slide, which would pull the cover twice.
-        final panelCover = _flying ? _panelCover() : null;
+        final panelCover = _flying && !morphs ? _panelCover() : null;
 
         final List<Widget> transport = <Widget>[];
         if (strength > 0.001 && _morphSlots.isNotEmpty && host != null) {
@@ -792,8 +826,9 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
             // lerp would fly it down out of the screen first. Hold it at the
             // bar's height until the risen surface can carry it up.
             final double dip = plain.center.dy - from.center.dy;
-            final Rect rect =
-                dip > 0 ? plain.shift(Offset(0, -dip * (1 - clamped))) : plain;
+            final Rect rect = dip > 0 && !morphs
+                ? plain.shift(Offset(0, -dip * (1 - clamped)))
+                : plain;
             transport.add(Positioned.fromRect(
               rect: rect,
               child: Opacity(
@@ -845,15 +880,24 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
                 IgnorePointer(
                   // Opacity doesn't affect hit testing. Give taps back
                   // as soon as the mini player starts to show through.
-                  ignoring: (!open && shell < 1) || clamped == 0,
+                  ignoring:
+                      (!open && clamped < PlayerTokens.panelShellHandoff) ||
+                          clamped == 0,
                   child: Transform.translate(
-                    offset: Offset(0, offset),
+                    // The phone player stays put and is uncovered in place.
+                    offset: Offset(0, morphs ? 0 : offset),
                     child: Opacity(
                       opacity: shell,
                       child: ClipRRect(
                         clipBehavior: clamped >= 1 ? Clip.none : Clip.antiAlias,
                         clipper: _PanelClipper(
                           left: left,
+                          top: morphs ? offset : 0,
+                          bottom: morphs
+                              ? (size.height - from.bottom)
+                                      .clamp(0.0, size.height) *
+                                  (1 - widen)
+                              : 0,
                           right: right,
                           radius: radius,
                         ),
@@ -1001,36 +1045,45 @@ class _PanelCatchRecognizer extends VerticalDragGestureRecognizer {
 class _PanelClipper extends CustomClipper<RRect> {
   const _PanelClipper({
     required this.left,
+    required this.top,
+    required this.bottom,
     required this.right,
     required this.radius,
   });
 
   final double left;
+  final double top;
   final double right;
+  final double bottom;
   final double radius;
 
   @override
   RRect getClip(Size size) => RRect.fromLTRBR(
         left,
-        0,
+        top,
         size.width - right,
-        size.height,
+        size.height - bottom,
         Radius.circular(radius),
       );
 
   @override
   bool shouldReclip(_PanelClipper old) =>
-      old.left != left || old.right != right || old.radius != radius;
+      old.left != left ||
+      old.top != top ||
+      old.right != right ||
+      old.bottom != bottom ||
+      old.radius != radius;
 }
 
-/// Settle spring in finger space: past closed it rubber-bands like a drag, and
-/// opening stops at the top edge instead of overshooting out of sight.
+/// Settle spring in finger space: past its ends it rubber-bands like a drag,
+/// or with [stopsAtTop] stops at the top edge instead of leaving the screen.
 class _PanelSettleSimulation extends Simulation {
   _PanelSettleSimulation({
     required SpringDescription spring,
     required double from,
     required double target,
     required double velocity,
+    required bool stopsAtTop,
   })  : _spring = SpringSimulation(
           spring,
           PanelRelease.unresist(
@@ -1043,7 +1096,7 @@ class _PanelSettleSimulation extends Simulation {
           velocity,
           tolerance: const Tolerance(distance: 0.0005, velocity: 0.02),
         ),
-        _stopsAtTop = target == 1 && from <= 1;
+        _stopsAtTop = stopsAtTop && target == 1 && from <= 1;
 
   final SpringSimulation _spring;
   final bool _stopsAtTop;

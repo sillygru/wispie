@@ -6,6 +6,7 @@ import '../../providers/settings_provider.dart';
 import '../components/app_screen_header.dart';
 import '../components/app_settings.dart';
 import '../routes/app_page_route.dart';
+import 'home_sections_screen.dart';
 import 'quick_actions_settings_screen.dart';
 import '../tokens/app_icons.dart';
 
@@ -37,6 +38,13 @@ class _HomeSettingsScreenState extends ConsumerState<HomeSettingsScreen> {
           label: l10n.homeSettingsGroupLists,
           icon: AppIcons.viewList,
           children: [
+            AppSettingsTile(
+              icon: AppIcons.home,
+              searchId: 'appearance.home_sections',
+              title: l10n.homeSettingsGroupHome,
+              subtitle: l10n.homeSectionsSubtitle,
+              onTap: () => context.pushApp(const HomeSectionsScreen()),
+            ),
             AppSettingsSwitch(
               icon: AppIcons.timer,
               searchId: 'appearance.song_duration',
@@ -59,36 +67,6 @@ class _HomeSettingsScreenState extends ConsumerState<HomeSettingsScreen> {
               title: l10n.quickActionsTitle,
               subtitle: l10n.settingsSearchQuickActionsSubtitle,
               onTap: () => context.pushApp(const QuickActionsSettingsScreen()),
-            ),
-          ],
-        ),
-        AppSettingsGroup(
-          label: l10n.homeSettingsGroupHome,
-          icon: AppIcons.home,
-          children: [
-            AppSettingsSwitch(
-              icon: AppIcons.autoAwesome,
-              searchId: 'appearance.quick_picks',
-              title: l10n.homeQuickPicks,
-              subtitle: l10n.settingsSearchQuickPicksSubtitle,
-              value: settings.showQuickPicks,
-              onChanged: notifier.setShowQuickPicks,
-            ),
-            AppSettingsSwitch(
-              icon: AppIcons.clock,
-              searchId: 'appearance.recent_queues',
-              title: l10n.homeRecentQueues,
-              subtitle: l10n.settingsSearchRecentQueuesSubtitle,
-              value: settings.showRecentQueues,
-              onChanged: notifier.setShowRecentQueues,
-            ),
-            AppSettingsSwitch(
-              icon: AppIcons.explore,
-              searchId: 'appearance.for_you',
-              title: l10n.homeForYou,
-              subtitle: l10n.settingsSearchForYouSubtitle,
-              value: settings.showForYou,
-              onChanged: notifier.setShowForYou,
             ),
           ],
         ),

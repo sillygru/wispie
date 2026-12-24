@@ -15,6 +15,8 @@ import 'cover_border_trim.dart';
 BoxFit coverFitFor(PlayerCoverSizingMode mode) =>
     mode == PlayerCoverSizingMode.autoFit ? BoxFit.cover : BoxFit.contain;
 
+typedef _DecodedSize = ({int width, int? height});
+
 class AlbumArtImage extends StatefulWidget {
   final String url;
   final String? filename;
@@ -70,6 +72,56 @@ class _AlbumArtImageState extends State<AlbumArtImage> {
   /// URL the server is known to have is tried instead. A clip with no
   /// `maxresdefault` still has to show its art.
   bool _fellBackToSmaller = false;
+
+  /// The sizes each local cover has been decoded at. A bigger copy of the same
+  /// cover starts from one still in memory instead of from an empty box.
+  static final Map<String, Set<_DecodedSize>> _decodedSizes = {};
+  static const int _maxDecodedPaths = 2000;
+
+  /// Below this a cover is only ever decoded to be blurred.
+  static const int _smallestPreview = 96;
+
+  /// Fixed per path, so the tree keeps its shape while the image arrives.
+  String? _previewPath;
+  _DecodedSize? _preview;
+
+  _DecodedSize? _previewFor(String path, int? wanted) {
+    if (_previewPath == path) return _preview;
+    _previewPath = path;
+    _preview = null;
+    if (wanted == null) return null;
+    for (final size in _decodedSizes[path] ?? const <_DecodedSize>{}) {
+      if (size.width >= wanted || size.width <= (_preview?.width ?? 0)) {
+        continue;
+      }
+      if (_inMemory(path, size)) _preview = size;
+    }
+    return _preview;
+  }
+
+  static bool _inMemory(String path, _DecodedSize size) {
+    bool held = false;
+    // A file's key resolves synchronously, so this has run before the return.
+    unawaited(
+      ResizeImage(
+        FileImage(File(path)),
+        width: size.width,
+        height: size.height,
+      ).obtainKey(ImageConfiguration.empty).then((key) {
+        held = PaintingBinding.instance.imageCache.containsKey(key);
+      }),
+    );
+    return held;
+  }
+
+  static void _recordDecoded(String path, int? width, int? height) {
+    if (width == null || width < _smallestPreview) return;
+    if (!_decodedSizes.containsKey(path) &&
+        _decodedSizes.length >= _maxDecodedPaths) {
+      _decodedSizes.clear();
+    }
+    (_decodedSizes[path] ??= {}).add((width: width, height: height));
+  }
 
   @override
   void didUpdateWidget(covariant AlbumArtImage oldWidget) {
@@ -160,6 +212,9 @@ class _AlbumArtImageState extends State<AlbumArtImage> {
       // No existsSync() pre-check: it ran synchronously on the UI thread for
       // every build of every tile, and errorBuilder below already handles a
       // missing file identically.
+      final int? decodeWidth = effectiveMemCacheWidth ?? widget.cacheWidth;
+      final int? decodeHeight = effectiveMemCacheHeight ?? widget.cacheHeight;
+      final preview = _previewFor(path, decodeWidth);
       content = Image.file(
         File(path),
         key: ValueKey('$path-$_imageRevision'),
@@ -167,15 +222,33 @@ class _AlbumArtImageState extends State<AlbumArtImage> {
         height: widget.height,
         fit: widget.fit,
         filterQuality: filterQuality,
-        cacheWidth: effectiveMemCacheWidth ?? widget.cacheWidth,
-        cacheHeight: effectiveMemCacheHeight ?? widget.cacheHeight,
+        cacheWidth: decodeWidth,
+        cacheHeight: decodeHeight,
         frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+          if (frame != null) _recordDecoded(path, decodeWidth, decodeHeight);
           if (wasSynchronouslyLoaded) return child;
-          return AnimatedOpacity(
+          final Widget arriving = AnimatedOpacity(
             opacity: frame == null ? 0 : 1,
             duration: widget.fadeDuration,
             curve: Curves.easeOut,
             child: child,
+          );
+          if (preview == null) return arriving;
+          return Stack(
+            fit: StackFit.passthrough,
+            children: [
+              Image.file(
+                File(path),
+                width: widget.width,
+                height: widget.height,
+                fit: widget.fit,
+                filterQuality: filterQuality,
+                cacheWidth: preview.width,
+                cacheHeight: preview.height,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+              arriving,
+            ],
           );
         },
         errorBuilder: (context, error, stackTrace) {
@@ -269,9 +342,15 @@ class _AlbumArtImageState extends State<AlbumArtImage> {
     if (path == null) return;
 
     CoverBorderTrim.forget(path);
+    final decoded = _decodedSizes.remove(path);
+    _previewPath = null;
     final provider = FileImage(File(path));
     await provider.evict();
 
+    for (final size in decoded ?? const <_DecodedSize>{}) {
+      await ResizeImage(provider, width: size.width, height: size.height)
+          .evict();
+    }
     final dimensions = _cacheDimensions(image);
     if (dimensions.width != null || dimensions.height != null) {
       await ResizeImage(
