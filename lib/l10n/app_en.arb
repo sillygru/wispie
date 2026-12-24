@@ -1620,6 +1620,10 @@
   "@songMenuTitle": {
     "description": "Title and barrier label of the song options menu sheet"
   },
+  "songSwipeMenu": "Menu",
+  "@songSwipeMenu": {
+    "description": "Short label uncovered while swiping a song row to the left, which opens the song options menu"
+  },
   "songMenuPlayNext": "Play Next",
   "@songMenuPlayNext": {
     "description": "Play Next label shared by the song menu, bulk selection, quick action bar, and quick actions settings"

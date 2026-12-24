@@ -58,6 +58,13 @@ class AppListRow extends StatelessWidget {
   /// Roomier rhythm for song rows that carry a third (meta) line.
   final bool tall;
 
+  /// The row sits on a full-width band drawn by its parent: it pads itself to
+  /// the gutter and leaves the fill to the band.
+  final bool banded;
+
+  /// Extra room at the end of a [banded] row, for a rail drawn over the list.
+  final double endInset;
+
   const AppListRow({
     super.key,
     this.leading,
@@ -75,6 +82,8 @@ class AppListRow extends StatelessWidget {
     this.onLongPress,
     this.dense = false,
     this.tall = false,
+    this.banded = false,
+    this.endInset = 0,
     this.titleMaxLines,
     this.subtitleMaxLines,
   });
@@ -89,7 +98,7 @@ class AppListRow extends StatelessWidget {
         : AppTokens.fg(isDimmed ? AppTokens.aTertiary : AppTokens.aPrimary);
 
     final row = Container(
-      decoration: isSelected
+      decoration: isSelected && !banded
           ? BoxDecoration(
               color: AppTokens.surface(2),
               borderRadius: AppTokens.brMd,
@@ -99,11 +108,19 @@ class AppListRow extends StatelessWidget {
         minHeight:
             dense ? 56 : (tall ? AppTokens.rowHeightTall : AppTokens.rowHeight),
       ),
-      padding: EdgeInsets.symmetric(
-        horizontal: AppTokens.s3,
-        vertical:
-            dense ? AppTokens.s2 : (tall ? AppTokens.s3 : AppTokens.s2 + 2),
-      ),
+      padding: banded
+          ? EdgeInsetsDirectional.fromSTEB(
+              AppTokens.gutter,
+              AppTokens.s2,
+              AppTokens.s1 + endInset,
+              AppTokens.s2,
+            )
+          : EdgeInsets.symmetric(
+              horizontal: AppTokens.s3,
+              vertical: dense
+                  ? AppTokens.s2
+                  : (tall ? AppTokens.s3 : AppTokens.s2 + 2),
+            ),
       child: Row(
         children: [
           if (leading != null) ...[
@@ -160,6 +177,7 @@ class AppListRow extends StatelessWidget {
     return PressHighlight(
       onTap: onTap,
       onLongPress: onLongPress,
+      borderRadius: banded ? BorderRadius.zero : null,
       child: row,
     );
   }

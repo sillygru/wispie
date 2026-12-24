@@ -87,6 +87,10 @@ class AppTokens {
   /// The active/now-playing row. Accent-tinted wash, never a border.
   static const double accentWashAlpha = 0.12;
 
+  /// Accent fill of a song's band in a list, and of the one that is playing.
+  static const double bandAlpha = 0.15;
+  static const double bandActiveAlpha = 0.42;
+
   /// Fill for a raised surface at [level] (1 or 2).
   static Color surface(int level) => Colors.white
       .withValues(alpha: level >= 2 ? surface2Alpha : surface1Alpha);
@@ -316,6 +320,9 @@ class AppTokens {
   static const double rowHeight = PlayerTokens.rowHeight; // 64
   static const double rowHeightTall = PlayerTokens.rowHeightTall; // 66
   static const double artSizeLarge = 50;
+
+  /// Covers of song rows.
+  static const double artSizeSong = 62;
 
   /// Covers of rows that open a playlist or a folder.
   static const double artSizeCollection = 60;

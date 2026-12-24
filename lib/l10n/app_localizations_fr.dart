@@ -1332,6 +1332,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get songMenuTitle => 'Options du morceau';
 
   @override
+  String get songSwipeMenu => 'Menu';
+
+  @override
   String get songMenuPlayNext => 'Lire ensuite';
 
   @override

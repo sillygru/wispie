@@ -94,14 +94,14 @@ class _LibrarySongsTabState extends ConsumerState<LibrarySongsTab> {
     }
     _index(songs, order);
     final bool hasRail = _letters.length > 2;
+    final double railInset = hasRail ? AlphabetRail.width - AppTokens.s2 : 0;
     final audioManager = ref.watch(audioPlayerManagerProvider);
 
     final list = CustomScrollView(
       physics: const MotionScrollPhysics(),
       slivers: [
         SliverPadding(
-          padding: EdgeInsets.only(
-            right: hasRail ? AlphabetRail.width - AppTokens.s2 : 0,
+          padding: const EdgeInsets.only(
             bottom: AppTokens.scrollBottomInset,
           ),
           // One measured row sets the height of all of them, so a jump lands
@@ -111,6 +111,7 @@ class _LibrarySongsTabState extends ConsumerState<LibrarySongsTab> {
             prototypeItem: SongListItem(
               song: songs.first,
               heroTagPrefix: 'library_prototype',
+              endInset: railInset,
               onTap: () {},
             ),
             itemCount: songs.length,
@@ -119,6 +120,7 @@ class _LibrarySongsTabState extends ConsumerState<LibrarySongsTab> {
               return SongListItem(
                 song: song,
                 heroTagPrefix: 'library_songs',
+                endInset: railInset,
                 selectionScope: songs,
                 onTap: () => audioManager.playSong(
                   song,

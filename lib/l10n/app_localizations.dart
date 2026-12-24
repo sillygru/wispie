@@ -2445,6 +2445,12 @@ abstract class AppLocalizations {
   /// **'Song Options'**
   String get songMenuTitle;
 
+  /// Short label uncovered while swiping a song row to the left, which opens the song options menu
+  ///
+  /// In en, this message translates to:
+  /// **'Menu'**
+  String get songSwipeMenu;
+
   /// Play Next label shared by the song menu, bulk selection, quick action bar, and quick actions settings
   ///
   /// In en, this message translates to:

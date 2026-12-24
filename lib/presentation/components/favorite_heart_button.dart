@@ -18,6 +18,9 @@ class FavoriteHeartButton extends ConsumerWidget {
   final double iconSize;
   final double boxSize;
 
+  /// Fills the heart in when on, for small hearts among other controls.
+  final bool solid;
+
   const FavoriteHeartButton({
     super.key,
     required this.filename,
@@ -27,6 +30,7 @@ class FavoriteHeartButton extends ConsumerWidget {
     required this.inactiveColor,
     this.iconSize = 28,
     this.boxSize = 48,
+    this.solid = false,
   });
 
   @override
@@ -38,6 +42,7 @@ class FavoriteHeartButton extends ConsumerWidget {
       isActive: isFavorite,
       size: iconSize,
       hitSize: boxSize,
+      activeSolidIcon: solid ? Icons.favorite_rounded : null,
       activeColor: accent,
       inactiveColor: inactiveColor,
       onTap: () => songActionToggleFavorite(

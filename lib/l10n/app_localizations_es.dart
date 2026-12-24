@@ -1332,6 +1332,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get songMenuTitle => 'Opciones de la canción';
 
   @override
+  String get songSwipeMenu => 'Menu';
+
+  @override
   String get songMenuPlayNext => 'Reproducir a continuación';
 
   @override
