@@ -1782,10 +1782,23 @@ fn user_list(payload: &Value) -> Result<Value, String> {
             .unwrap_or_default();
         match op {
             "add" | "remove" => {
-                let filename = required_filename(payload, table, op)?;
+                // A bulk edit names several files, and lands in one commit.
+                let filenames = match payload.get("filenames").and_then(Value::as_array) {
+                    Some(values) => values.iter().filter_map(Value::as_str).collect(),
+                    None => vec![required_filename(payload, table, op)?],
+                };
                 in_transaction(connection, |connection| {
-                    let changed =
-                        write_user_list_item(connection, list, filename, op == "add", hlc, now)?;
+                    let mut changed = 0;
+                    for filename in filenames {
+                        changed += write_user_list_item(
+                            connection,
+                            list,
+                            filename,
+                            op == "add",
+                            hlc,
+                            now,
+                        )?;
+                    }
                     Ok(json!({ "changed": changed }))
                 })
             }
@@ -3629,7 +3642,8 @@ fn song_write_batch_on(payload: &Value, connection: &Connection) -> Result<Value
                     .map_err(|error| format!("write filtered library file: {error}"))?;
             }
         }
-        let scanned: Vec<&str> = songs.iter().map(|song| song.filename.as_str()).collect();
+        let scanned: std::collections::HashSet<&str> =
+            songs.iter().map(|song| song.filename.as_str()).collect();
         let known: Vec<String> = {
             let mut statement = connection
                 .prepare("SELECT filename FROM song")
@@ -3642,7 +3656,7 @@ fn song_write_batch_on(payload: &Value, connection: &Connection) -> Result<Value
             collected
         };
         for filename in known {
-            if !scanned.contains(&filename.as_str()) {
+            if !scanned.contains(filename.as_str()) {
                 connection
                     .execute("DELETE FROM song WHERE filename = ?1", [&filename])
                     .map_err(|error| format!("drop unscanned song: {error}"))?;

@@ -129,7 +129,7 @@ fn folder_content(request: &ViewRequest) -> Value {
         .collect();
 
     let mut sub_folders: Vec<String> = Vec::new();
-    let mut sub_folder_songs: Vec<(String, Vec<usize>)> = Vec::new();
+    let mut sub_folder_songs: HashMap<String, Vec<usize>> = HashMap::new();
     let mut immediate: Vec<usize> = Vec::new();
 
     for index in &all {
@@ -144,14 +144,11 @@ fn folder_content(request: &ViewRequest) -> Value {
             continue;
         }
         let name = parts[0].to_string();
-        match sub_folder_songs
-            .iter_mut()
-            .find(|(folder, _)| *folder == name)
-        {
-            Some((_, songs)) => songs.push(*index),
+        match sub_folder_songs.get_mut(&name) {
+            Some(songs) => songs.push(*index),
             None => {
                 sub_folders.push(name.clone());
-                sub_folder_songs.push((name, vec![*index]));
+                sub_folder_songs.insert(name, vec![*index]);
             }
         }
     }
@@ -178,14 +175,10 @@ fn folder_content(request: &ViewRequest) -> Value {
 fn sort_indices(request: &ViewRequest, indices: Vec<usize>) -> Vec<usize> {
     let mut order = indices;
     match request.order.as_str() {
-        "title" => order
-            .sort_by(|a, b| lower(&request.songs[*a].title).cmp(&lower(&request.songs[*b].title))),
-        "artist" => order.sort_by(|a, b| {
-            let left = &request.songs[*a];
-            let right = &request.songs[*b];
-            lower(&left.artist)
-                .cmp(&lower(&right.artist))
-                .then_with(|| lower(&left.title).cmp(&lower(&right.title)))
+        "title" => order.sort_by_cached_key(|index| lower(&request.songs[*index].title)),
+        "artist" => order.sort_by_cached_key(|index| {
+            let song = &request.songs[*index];
+            (lower(&song.artist), lower(&song.title))
         }),
         "album" => order.sort_by(|a, b| {
             let left = &request.songs[*a];
@@ -195,11 +188,15 @@ fn sort_indices(request: &ViewRequest, indices: Vec<usize>) -> Vec<usize> {
                 return album;
             }
             // Two tagged rows order by release date only: a shared year is a
-            // tie, exactly as the Dart comparator treated it.
-            if let (Some(x), Some(y)) = (left.song_date_epoch_sec, right.song_date_epoch_sec) {
-                return x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal);
+            // tie, exactly as the Dart comparator treated it. Untagged rows
+            // follow: ordering them among the tagged ones by title is
+            // circular, and a sort may panic on that.
+            match (left.song_date_epoch_sec, right.song_date_epoch_sec) {
+                (Some(x), Some(y)) => x.partial_cmp(&y).unwrap_or(std::cmp::Ordering::Equal),
+                (Some(_), None) => std::cmp::Ordering::Less,
+                (None, Some(_)) => std::cmp::Ordering::Greater,
+                (None, None) => lower(&left.title).cmp(&lower(&right.title)),
             }
-            lower(&left.title).cmp(&lower(&right.title))
         }),
         "dateAdded" => order.sort_by(|a, b| {
             let left = date_added(&request.songs[*a]);
@@ -255,7 +252,7 @@ fn sort_indices(request: &ViewRequest, indices: Vec<usize>) -> Vec<usize> {
 fn recommended(request: &ViewRequest, order: Vec<usize>) -> Vec<usize> {
     let Some(weights) = &request.weights else {
         let mut order = order;
-        order.sort_by(|a, b| lower(&request.songs[*a].title).cmp(&lower(&request.songs[*b].title)));
+        order.sort_by_cached_key(|index| lower(&request.songs[*index].title));
         return order;
     };
 
@@ -265,7 +262,7 @@ fn recommended(request: &ViewRequest, order: Vec<usize>) -> Vec<usize> {
 
     if request.affinities.is_empty() {
         let mut order = order;
-        order.sort_by(|a, b| lower(&request.songs[*a].title).cmp(&lower(&request.songs[*b].title)));
+        order.sort_by_cached_key(|index| lower(&request.songs[*index].title));
         return order;
     }
 
@@ -366,10 +363,29 @@ fn smart_order(request: &ViewRequest, taste: &Value, order: Vec<usize>) -> Vec<u
 // Grouping
 // ---------------------------------------------------------------------------
 
+/// Groups in first-seen order, looked up by key rather than by scanning.
+#[derive(Default)]
+struct Grouping {
+    groups: Vec<(String, Vec<usize>)>,
+    positions: HashMap<String, usize>,
+}
+
+impl Grouping {
+    /// The songs filed under `key`; `display` names a group seen for the first
+    /// time.
+    fn songs(&mut self, key: String, display: &str) -> &mut Vec<usize> {
+        let groups = &mut self.groups;
+        let position = *self.positions.entry(key).or_insert_with(|| {
+            groups.push((display.to_string(), Vec::new()));
+            groups.len() - 1
+        });
+        &mut groups[position].1
+    }
+}
+
 fn group_by_artist(request: &ViewRequest) -> Vec<(String, Vec<usize>)> {
-    let mut canonical: Vec<(String, String)> = Vec::new();
-    let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
-    let mut seen: Vec<(String, std::collections::HashSet<String>)> = Vec::new();
+    let mut grouping = Grouping::default();
+    let mut seen: std::collections::HashSet<(String, &str)> = std::collections::HashSet::new();
 
     for (index, song) in request.songs.iter().enumerate() {
         let raw = song.artist.trim();
@@ -381,83 +397,46 @@ fn group_by_artist(request: &ViewRequest) -> Vec<(String, Vec<usize>)> {
         };
         for artist in artists {
             let clean = artist.trim();
-            let lower_key = clean.to_lowercase();
-            let display = match canonical.iter().find(|(key, _)| *key == lower_key) {
-                Some((_, display)) => display.clone(),
-                None => {
-                    canonical.push((lower_key.clone(), clean.to_string()));
-                    clean.to_string()
-                }
-            };
-            let group_index = match groups.iter().position(|(name, _)| *name == display) {
-                Some(position) => position,
-                None => {
-                    groups.push((display.clone(), Vec::new()));
-                    seen.push((display.clone(), std::collections::HashSet::new()));
-                    groups.len() - 1
-                }
-            };
-            let seen_group = seen
-                .iter_mut()
-                .find(|(name, _)| *name == groups[group_index].0)
-                .map(|(_, set)| set)
-                .unwrap();
-            if seen_group.insert(song.filename.clone()) {
-                groups[group_index].1.push(index);
+            let key = clean.to_lowercase();
+            let songs = grouping.songs(key.clone(), clean);
+            if seen.insert((key, song.filename.as_str())) {
+                songs.push(index);
             }
         }
     }
 
-    for (_, songs) in groups.iter_mut() {
-        songs.sort_by(|a, b| {
-            let left = &request.songs[*a];
-            let right = &request.songs[*b];
-            lower(&left.album)
-                .cmp(&lower(&right.album))
-                .then_with(|| lower(&left.title).cmp(&lower(&right.title)))
+    for (_, songs) in grouping.groups.iter_mut() {
+        songs.sort_by_cached_key(|index| {
+            let song = &request.songs[*index];
+            (lower(&song.album), lower(&song.title))
         });
     }
-    groups
+    grouping.groups
 }
 
 fn group_by_album(request: &ViewRequest) -> Vec<(String, Vec<usize>)> {
-    let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
+    let mut grouping = Grouping::default();
     for (index, song) in request.songs.iter().enumerate() {
         let album = if is_missing_album(&song.album) {
-            String::new()
+            ""
         } else {
-            song.album.clone()
+            song.album.as_str()
         };
-        match groups.iter_mut().find(|(name, _)| *name == album) {
-            Some((_, songs)) => songs.push(index),
-            None => groups.push((album, vec![index])),
-        }
+        grouping.songs(album.to_string(), album).push(index);
     }
-    for (_, songs) in groups.iter_mut() {
-        songs.sort_by(|a, b| lower(&request.songs[*a].title).cmp(&lower(&request.songs[*b].title)));
+    for (_, songs) in grouping.groups.iter_mut() {
+        songs.sort_by_cached_key(|index| lower(&request.songs[*index].title));
     }
-    groups
+    grouping.groups
 }
 
 fn group_songs_by_album(request: &ViewRequest) -> Vec<(String, Vec<usize>)> {
-    let mut canonical: Vec<(String, String)> = Vec::new();
-    let mut groups: Vec<(String, Vec<usize>)> = Vec::new();
+    let mut grouping = Grouping::default();
     for (index, song) in request.songs.iter().enumerate() {
         let display = album_group_name(song);
-        let key = display.to_lowercase();
-        let name = match canonical.iter().find(|(stored, _)| *stored == key) {
-            Some((_, name)) => name.clone(),
-            None => {
-                canonical.push((key, display.clone()));
-                display
-            }
-        };
-        match groups.iter_mut().find(|(stored, _)| *stored == name) {
-            Some((_, songs)) => songs.push(index),
-            None => groups.push((name, vec![index])),
-        }
+        grouping.songs(display.to_lowercase(), &display).push(index);
     }
-    groups
+    grouping.groups
 }
 
 fn groups_json(groups: Vec<(String, Vec<usize>)>) -> Value {
@@ -599,9 +578,13 @@ pub fn split_artist_names(artist: &str) -> Vec<String> {
     if trimmed.is_empty() {
         return Vec::new();
     }
-    let pattern =
+    // Compiling this costs far more than running it, and grouping a library
+    // splits once per song.
+    static PATTERN: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let pattern = PATTERN.get_or_init(|| {
         regex::Regex::new(r"(?i)\s*(?:,|&|/|;|\b(?:and|featuring|x)\b|\b(?:ft|feat|vs)\b\.?)\s*")
-            .expect("artist split pattern");
+            .expect("artist split pattern")
+    });
     let parts: Vec<String> = pattern
         .split(trimmed)
         .map(|part| part.trim().to_string())

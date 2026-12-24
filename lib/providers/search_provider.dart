@@ -7,6 +7,7 @@ import '../domain/services/search_service.dart';
 import '../domain/services/search_taste.dart';
 import '../domain/services/song_affinity.dart';
 import '../domain/services/taste_model.dart';
+import '../models/song.dart';
 import 'providers.dart';
 
 /// Provider for the search service
@@ -85,6 +86,27 @@ final searchTasteProvider = FutureProvider<SearchTaste>((ref) async {
   );
 });
 
+/// Streamed tracks saved to the library. Only that set matters to a search: a
+/// favourite or a play count changing must not re-run it.
+final _savedRemoteSongsProvider = Provider<List<Song>>((ref) {
+  ref.watch(userDataProvider.select((data) => [
+        for (final song in data.remoteSongs.values)
+          if (data.isInRemoteLibrary(song.filename)) song.filename,
+      ].join('\u0000')));
+  final userData = ref.read(userDataProvider);
+  return [
+    for (final song in userData.remoteSongs.values)
+      if (userData.isInRemoteLibrary(song.filename)) song,
+  ];
+});
+
+/// Everything a search looks through. Held as one list between keystrokes: the
+/// native core keeps its copy for as long as it is handed the same one.
+final _searchableSongsProvider = Provider<List<Song>>((ref) => [
+      ...?ref.watch(songsProvider).value,
+      ...ref.watch(_savedRemoteSongsProvider),
+    ]);
+
 /// Provider for search results. Auto-disposed so each keystroke's query does
 /// not stay cached; the screen keeps the last answer on screen while the next
 /// one runs.
@@ -96,21 +118,11 @@ final searchResultsProvider = FutureProvider.autoDispose
     return const [];
   }
 
-  final local = await ref.watch(songsProvider.future);
-  // Only the saved streamed set matters here; a favourite or a play count
-  // changing must not re-run the search.
-  ref.watch(userDataProvider.select((data) => [
-        for (final song in data.remoteSongs.values)
-          if (data.isInRemoteLibrary(song.filename)) song.filename,
-      ].join('\u0000')));
-  final userData = ref.read(userDataProvider);
-
+  await ref.watch(songsProvider.future);
   // A streamed track counts as a library row once it is saved, so its title,
   // artist and the lyrics the player cached for it are searchable too.
-  final remote = [
-    for (final song in userData.remoteSongs.values)
-      if (userData.isInRemoteLibrary(song.filename)) song,
-  ];
+  final remote = ref.watch(_savedRemoteSongsProvider);
+  final searchable = ref.watch(_searchableSongsProvider);
 
   final searchService = ref.read(searchServiceProvider);
   await searchService.syncRemoteLibrary(remote);
@@ -119,7 +131,7 @@ final searchResultsProvider = FutureProvider.autoDispose
   return searchService.search(
     query: query,
     filterState: filterState,
-    allSongs: [...local, ...remote],
+    allSongs: searchable,
     taste: taste,
   );
 });

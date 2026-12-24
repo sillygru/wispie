@@ -90,13 +90,12 @@ class TrackPositions {
         }
       }
       revision.value++;
-      await file.writeAsString(
-        jsonEncode({
-          for (final entry in _known.entries)
-            if (!_failed.contains(entry.key))
-              entry.key: [entry.value.$1, entry.value.$2, entry.value.$3],
-        }),
-      );
+      final rows = <String, Object?>{
+        for (final entry in _known.entries)
+          if (!_failed.contains(entry.key))
+            entry.key: [entry.value.$1, entry.value.$2, entry.value.$3],
+      };
+      await file.writeAsString(await compute(jsonEncode, rows));
     } catch (error) {
       debugPrint('Track positions unavailable: $error');
     } finally {
@@ -107,7 +106,10 @@ class TrackPositions {
   Future<void> _load(File file) async {
     if (!await file.exists()) return;
     try {
-      final saved = jsonDecode(await file.readAsString()) as Map;
+      final saved = await compute<String, dynamic>(
+        jsonDecode,
+        await file.readAsString(),
+      ) as Map;
       for (final entry in saved.entries) {
         final values = entry.value as List;
         _known[entry.key as String] = (

@@ -113,6 +113,17 @@ class DatabaseService {
     return _userDataDatabase!.coreCommand('user_list', fields);
   }
 
+  Future<void> _editUserList(
+    String kind,
+    List<String> add,
+    List<String> remove,
+  ) async {
+    await _ensureInitialized();
+    if (_userDataDatabase == null) return;
+    if (add.isNotEmpty) await _userList(kind, 'add', filenames: add);
+    if (remove.isNotEmpty) await _userList(kind, 'remove', filenames: remove);
+  }
+
   Future<Map<String, Object?>> _coverMiss(
     String op, {
     String? filename,
@@ -744,6 +755,13 @@ class DatabaseService {
     await _userList('favorite', 'remove', filename: filename);
   }
 
+  /// Adds and removes several files at once, one commit each way.
+  Future<void> editFavorites({
+    List<String> add = const [],
+    List<String> remove = const [],
+  }) =>
+      _editUserList('favorite', add, remove);
+
   Future<List<String>> getSuggestLess() async {
     await _ensureInitialized();
     if (_userDataDatabase == null) return [];
@@ -770,6 +788,13 @@ class DatabaseService {
     await _userList('suggestless', 'remove', filename: filename);
   }
 
+  /// Adds and removes several files at once, one commit each way.
+  Future<void> editSuggestLess({
+    List<String> add = const [],
+    List<String> remove = const [],
+  }) =>
+      _editUserList('suggestless', add, remove);
+
   Future<List<String>> getHidden() async {
     await _ensureInitialized();
     if (_userDataDatabase == null) return [];
@@ -795,6 +820,13 @@ class DatabaseService {
     if (_userDataDatabase == null) return;
     await _userList('hidden', 'remove', filename: filename);
   }
+
+  /// Adds and removes several files at once, one commit each way.
+  Future<void> editHidden({
+    List<String> add = const [],
+    List<String> remove = const [],
+  }) =>
+      _editUserList('hidden', add, remove);
 
   // ==========================================================================
   // PLAYLIST QUERIES

@@ -38,11 +38,16 @@ class LibraryLogic {
     required List<Song> allSongs,
     required List<String> configuredFolders,
   }) =>
-      _view({
-        'op': 'root',
-        'songs': _rows(allSongs),
-        'configuredFolders': configuredFolders,
-      })['root'] as String?;
+      _remembered(
+        ('root', configuredFolders.join('\u0000')),
+        allSongs,
+        const ['url'],
+        (rows) => {
+          'op': 'root',
+          'songs': rows,
+          'configuredFolders': configuredFolders,
+        },
+      )['root'] as String?;
 
   static List<Song> sortSongs(
     List<Song> songs,
@@ -129,11 +134,21 @@ class LibraryLogic {
     Map<String, SongAffinity>? affinities,
     TasteSnapshot? tasteSnapshot,
   }) {
-    final reply = _view({
-      'op': 'folder',
-      'root': currentFullPath,
-      ..._sortRequest(
-        allSongs,
+    // The tree depends on the paths alone; only the songs lying directly in
+    // the folder are sorted.
+    final reply = _remembered(
+      ('folder', currentFullPath),
+      allSongs,
+      const ['url'],
+      (rows) => {'op': 'folder', 'root': currentFullPath, 'songs': rows},
+    );
+
+    return LibraryFolderContent(
+      subFolders: [
+        for (final name in reply['subFolders'] as List) name as String
+      ],
+      immediateSongs: sortSongs(
+        _applyOrder(allSongs, reply['immediate'] as List),
         sortOrder,
         userData: userData,
         shuffleConfig: shuffleConfig,
@@ -142,16 +157,6 @@ class LibraryLogic {
         affinities: affinities,
         tasteSnapshot: tasteSnapshot,
       ),
-      // Folder membership reads every path, not only the sort fields.
-      'songs': _rows(allSongs),
-    });
-
-    return LibraryFolderContent(
-      subFolders: [
-        for (final name in reply['subFolders'] as List) name as String
-      ],
-      immediateSongs:
-          _applyOrder(allSongs, reply['immediate'] as List, sortOrder),
       allSongsInFolder: _applyOrder(allSongs, reply['all'] as List, sortOrder),
       subFolderSongs: {
         for (final entry
@@ -177,18 +182,22 @@ class LibraryLogic {
       })['value'] as bool;
 
   static Map<String, List<Song>> groupByArtist(List<Song> songs) => _groups(
-        _view({
-          'op': 'groupArtist',
-          'songs': _rowsOf(songs, const ['artist', 'title', 'album']),
-        }),
+        _remembered(
+          'groupArtist',
+          songs,
+          const ['artist', 'title', 'album'],
+          (rows) => {'op': 'groupArtist', 'songs': rows},
+        ),
         songs,
       );
 
   static Map<String, List<Song>> groupByAlbum(List<Song> songs) => _groups(
-        _view({
-          'op': 'groupAlbum',
-          'songs': _rowsOf(songs, const ['album', 'title']),
-        }),
+        _remembered(
+          'groupAlbum',
+          songs,
+          const ['album', 'title'],
+          (rows) => {'op': 'groupAlbum', 'songs': rows},
+        ),
         songs,
       );
 
@@ -315,8 +324,43 @@ class LibraryLogic {
   static Map<String, dynamic> _view(Map<String, Object?> request) =>
       NativeAccel.libraryView(request);
 
-  static List<Map<String, Object?>> _rows(List<Song> songs) =>
-      [for (final song in songs) song.toJson()];
+  static const int _rememberedLimit = 12;
+  static final Map<Object, (List<Song>, Map<String, dynamic>)> _replies = {};
+
+  /// A whole-library answer, kept while the [fields] it was worked out from
+  /// stay the same. Every counted play publishes a new song list, and neither
+  /// the folders nor the groups depend on play counts.
+  static Map<String, dynamic> _remembered(
+    Object key,
+    List<Song> songs,
+    List<String> fields,
+    Map<String, Object?> Function(List<Map<String, Object?>> rows) request,
+  ) {
+    final kept = _replies.remove(key);
+    final reply = kept != null && _sameRows(kept.$1, songs, fields)
+        ? kept.$2
+        : _view(request(_rowsOf(songs, fields)));
+    _replies[key] = (songs, reply);
+    if (_replies.length > _rememberedLimit) {
+      _replies.remove(_replies.keys.first);
+    }
+    return reply;
+  }
+
+  static bool _sameRows(List<Song> a, List<Song> b, List<String> fields) {
+    if (identical(a, b)) return true;
+    if (a.length != b.length) return false;
+    for (var index = 0; index < a.length; index++) {
+      final left = a[index];
+      final right = b[index];
+      if (identical(left, right)) continue;
+      if (left.filename != right.filename) return false;
+      for (final field in fields) {
+        if (_field(left, field) != _field(right, field)) return false;
+      }
+    }
+    return true;
+  }
 
   /// Only the fields the requested rule reads: a sort of a large library
   /// should not pay to encode artwork URLs and durations it never looks at.
@@ -465,7 +509,17 @@ class LibraryLogic {
     Map<String, List<Song>> groups,
     String op,
   ) {
-    final request = _groupsRequest(groups, op);
+    // Only the size of each group is read, so no song rows are sent.
+    final request = {
+      'op': op,
+      'groups': [
+        for (final entry in groups.entries)
+          {
+            'name': entry.key,
+            'indices': [for (var i = 0; i < entry.value.length; i++) i],
+          },
+      ],
+    };
     return [for (final name in _view(request)['names'] as List) name as String];
   }
 }

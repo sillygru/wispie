@@ -383,19 +383,24 @@ class ColorExtractionService {
   }
 
   static Future<void> _saveCacheToDisk() async {
-    if (_cacheFile == null) return;
+    final file = _cacheFile;
+    if (file == null) return;
     try {
-      final snapshot = _paletteCache;
-      final entries =
-          snapshot.map((key, value) => MapEntry(key, value.toJson()));
-      await _cacheFile!.writeAsString(jsonEncode({
-        'version': _cacheVersion,
-        'entries': entries,
-      }));
+      final json = await _encodeCache(Map.of(_paletteCache));
+      await file.writeAsString(json);
     } catch (e) {
       debugPrint('Error saving palette cache: $e');
     }
   }
+
+  /// Apart from its caller so the isolate is sent the entries and nothing else.
+  static Future<String> _encodeCache(Map<String, _CacheEntry> entries) =>
+      Isolate.run(
+        () => jsonEncode({
+          'version': _cacheVersion,
+          'entries': entries.map((key, value) => MapEntry(key, value.toJson())),
+        }),
+      );
 
   static Future<void> clearCache() async {
     _saveDebounceTimer?.cancel();

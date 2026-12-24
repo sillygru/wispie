@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:isolate';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -57,16 +58,27 @@ class ArtistAlbumArtNotifier extends Notifier<ArtistAlbumArtState> {
     return const ArtistAlbumArtState();
   }
 
+  static Future<Set<String>> _existing(Set<String> paths) => Isolate.run(
+        () => {
+          for (final path in paths)
+            if (File(path).existsSync()) path,
+        },
+      );
+
   Future<void> _load() async {
     try {
       final db = DatabaseService.instance;
       final rawArtists = await db.getArtistArtMap();
       final rawAlbums = await db.getAlbumArtMap();
+      // One stat per artwork, for as many as the library has: not on the UI
+      // thread.
+      final paths = {...rawArtists.values, ...rawAlbums.values};
+      final present = await _existing(paths);
 
       final validArtists = <String, String>{};
       final staleArtists = <String>[];
       for (final entry in rawArtists.entries) {
-        if (File(entry.value).existsSync()) {
+        if (present.contains(entry.value)) {
           validArtists[entry.key] = entry.value;
         } else {
           staleArtists.add(entry.key);
@@ -76,7 +88,7 @@ class ArtistAlbumArtNotifier extends Notifier<ArtistAlbumArtState> {
       final validAlbums = <String, String>{};
       final staleAlbums = <String>[];
       for (final entry in rawAlbums.entries) {
-        if (File(entry.value).existsSync()) {
+        if (present.contains(entry.value)) {
           validAlbums[entry.key] = entry.value;
         } else {
           staleAlbums.add(entry.key);

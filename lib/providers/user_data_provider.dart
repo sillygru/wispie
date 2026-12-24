@@ -611,82 +611,65 @@ class UserDataNotifier extends Notifier<UserDataState> {
   }
 
   Future<void> bulkToggleFavorite(List<String> filenames, bool favorite) async {
-    final newFavs = List<String>.from(state.favorites);
-    final newSL = List<String>.from(state.suggestLess);
-    final favoriteMatches = UserDataState._buildActualMatches(state.favorites);
-    final suggestLessMatches =
-        UserDataState._buildActualMatches(state.suggestLess);
+    final favorites = _bulkEdit(state.favorites, filenames, favorite);
+    // A new favorite stops being suggested less.
+    final suggestLess = _bulkEdit(state.suggestLess, favorites.added, false);
 
-    for (final filename in filenames) {
-      final isCurrentlyFav = state.isFavorite(filename);
+    final database = DatabaseService.instance;
+    await database.editFavorites(
+      add: favorites.added,
+      remove: favorites.removed,
+    );
+    await database.editSuggestLess(remove: suggestLess.removed);
 
-      if (favorite && !isCurrentlyFav) {
-        newFavs.add(filename);
-        await DatabaseService.instance.addFavorite(filename);
-
-        // Remove from suggestLess if present
-        if (state.isSuggestLess(filename)) {
-          final actualSLMatch =
-              suggestLessMatches[Filename.normalize(filename)] ?? filename;
-          newSL.remove(actualSLMatch);
-          await DatabaseService.instance.removeSuggestLess(actualSLMatch);
-        }
-      } else if (!favorite && isCurrentlyFav) {
-        final actualFilename =
-            favoriteMatches[Filename.normalize(filename)] ?? filename;
-        newFavs.remove(actualFilename);
-        await DatabaseService.instance.removeFavorite(actualFilename);
-      }
-    }
-
-    state = state.copyWith(favorites: newFavs, suggestLess: newSL);
+    state = state.copyWith(
+      favorites: favorites.list,
+      suggestLess: suggestLess.list,
+    );
     _updateManager();
   }
 
   Future<void> bulkHide(List<String> filenames, bool hide) async {
-    final newHidden = List<String>.from(state.hidden);
-    final hiddenMatches = UserDataState._buildActualMatches(state.hidden);
-
-    for (final filename in filenames) {
-      final isCurrentlyHidden = state.isHidden(filename);
-
-      if (hide && !isCurrentlyHidden) {
-        newHidden.add(filename);
-        await DatabaseService.instance.addHidden(filename);
-      } else if (!hide && isCurrentlyHidden) {
-        final actualFilename =
-            hiddenMatches[Filename.normalize(filename)] ?? filename;
-        newHidden.remove(actualFilename);
-        await DatabaseService.instance.removeHidden(actualFilename);
-      }
-    }
-
-    state = state.copyWith(hidden: newHidden);
+    final hidden = _bulkEdit(state.hidden, filenames, hide);
+    await DatabaseService.instance
+        .editHidden(add: hidden.added, remove: hidden.removed);
+    state = state.copyWith(hidden: hidden.list);
     _updateManager();
   }
 
   Future<void> bulkToggleSuggestLess(
       List<String> filenames, bool suggestLess) async {
-    final newSL = List<String>.from(state.suggestLess);
-    final suggestLessMatches =
-        UserDataState._buildActualMatches(state.suggestLess);
+    final edit = _bulkEdit(state.suggestLess, filenames, suggestLess);
+    await DatabaseService.instance
+        .editSuggestLess(add: edit.added, remove: edit.removed);
+    state = state.copyWith(suggestLess: edit.list);
+    _updateManager();
+  }
 
+  /// Puts [filenames] into [current] or takes them out, skipping those already
+  /// as asked. A removal uses the spelling the list was stored with.
+  static ({List<String> list, List<String> added, List<String> removed})
+      _bulkEdit(List<String> current, List<String> filenames, bool present) {
+    final matches = UserDataState._buildActualMatches(current);
+    final added = <String>[];
+    final removed = <String>{};
     for (final filename in filenames) {
-      final isCurrentlySL = state.isSuggestLess(filename);
-
-      if (suggestLess && !isCurrentlySL) {
-        newSL.add(filename);
-        await DatabaseService.instance.addSuggestLess(filename);
-      } else if (!suggestLess && isCurrentlySL) {
-        final actualSLMatch =
-            suggestLessMatches[Filename.normalize(filename)] ?? filename;
-        newSL.remove(actualSLMatch);
-        await DatabaseService.instance.removeSuggestLess(actualSLMatch);
+      final stored = matches[Filename.normalize(filename)];
+      if (present) {
+        if (stored == null) added.add(filename);
+      } else if (stored != null) {
+        removed.add(stored);
       }
     }
-
-    state = state.copyWith(suggestLess: newSL);
-    _updateManager();
+    return (
+      list: [
+        for (final filename in current)
+          if (!removed.contains(filename)) filename,
+        ...added,
+      ],
+      added: added,
+      removed: removed.toList(),
+    );
   }
 
   // --- Playlist Management ---

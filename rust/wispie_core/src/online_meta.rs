@@ -145,11 +145,25 @@ fn strip_audio_extension(value: &str) -> String {
     segment[..dot].to_string()
 }
 
-fn marker_pattern(pattern: &str) -> regex::Regex {
-    regex::RegexBuilder::new(pattern)
-        .case_insensitive(true)
-        .build()
-        .expect("static pattern")
+/// Each pattern is compiled once: the compile is slow enough to show when a
+/// lookup runs several of them.
+fn marker_pattern(pattern: &'static str) -> std::sync::Arc<regex::Regex> {
+    type Compiled = std::collections::HashMap<&'static str, std::sync::Arc<regex::Regex>>;
+    static PATTERNS: std::sync::OnceLock<std::sync::Mutex<Compiled>> = std::sync::OnceLock::new();
+    let mut compiled = PATTERNS
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    compiled
+        .entry(pattern)
+        .or_insert_with(|| {
+            let regex = regex::RegexBuilder::new(pattern)
+                .case_insensitive(true)
+                .build()
+                .expect("static pattern");
+            std::sync::Arc::new(regex)
+        })
+        .clone()
 }
 
 fn whitespace() -> &'static regex::Regex {

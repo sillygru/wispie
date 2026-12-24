@@ -1142,20 +1142,21 @@ class SongsNotifier extends AsyncNotifier<List<Song>> {
 
     final playCounts = await DatabaseService.instance.getPlayCounts();
 
-    var changed = false;
+    final changed = <Song>[];
     final updatedSongs = state.value!.map((s) {
       final newCount = playCounts[s.filename] ?? 0;
       if (newCount == s.playCount) return s;
-      changed = true;
-      return s.copyWith(playCount: newCount);
+      final updated = s.copyWith(playCount: newCount);
+      changed.add(updated);
+      return updated;
     }).toList();
 
     // Publishing an identical list still rebuilds every provider watching
     // songsProvider (stats, insights, library), and this runs on every
     // lifecycle change — a screenshot is enough.
-    if (!changed) return;
+    if (changed.isEmpty) return;
 
-    await DatabaseService.instance.insertSongsBatch(updatedSongs);
+    await DatabaseService.instance.insertSongsBatch(changed);
 
     state = AsyncValue.data(updatedSongs);
 

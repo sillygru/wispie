@@ -1,3 +1,5 @@
+import 'dart:isolate';
+
 import 'package:flutter/foundation.dart';
 import '../rust/native_database.dart';
 import 'package:path/path.dart';
@@ -63,14 +65,11 @@ class SearchIndexRepository {
         .cast<Map<String, Object?>>();
 
     // One native pass over the sidecar files, rather than one probe per song.
-    final sidecarLyrics = <String, String>{};
     final sidecars = await LyricsFilesService.instance.textsFor(songs);
-    for (final entry in sidecars.entries) {
-      final text = entry.value.text;
-      if (text == null) continue;
-      final plain = NativeAccel.plainLyricsText(text).toLowerCase().trim();
-      if (plain.isNotEmpty) sidecarLyrics[entry.key] = plain;
-    }
+    final sidecarLyrics = await _plainTexts({
+      for (final entry in sidecars.entries)
+        if (entry.value.text case final text?) entry.key: text,
+    });
 
     final remoteLyrics = <String, String>{};
     for (final song in songs) {
@@ -79,18 +78,18 @@ class SearchIndexRepository {
       if (lyrics != null) remoteLyrics[song.filename] = lyrics;
     }
 
-    final plan = NativeAccel.searchIndexPlan(
-      songs: [for (final song in songs) _songRow(song)],
-      existing: existingEntries,
-      sidecar: sidecarLyrics,
-      remote: remoteLyrics,
+    final plan = await _plan(
+      [for (final song in songs) _songRow(song)],
+      existingEntries,
+      sidecarLyrics,
+      remoteLyrics,
     );
     final decisions = plan['decisions'] as List;
     final toRemove = [
       for (final name in plan['remove'] as List) name as String
     ];
 
-    final rows = <Map<String, Object?>>[];
+    final pending = <(Song, String?)>[];
     for (var index = 0; index < songs.length; index++) {
       if (isCancelled?.call() ?? false) break;
       onProgress?.call(index + 1, songs.length);
@@ -102,9 +101,9 @@ class SearchIndexRepository {
       final lyricsContent = choice == null
           ? await _lyricsFor(song, decision)
           : _plainLyrics(choice.text);
-      rows.add(NativeAccel.searchIndexRow(
-          song: song.toJson(), lyrics: lyricsContent));
+      pending.add((song, lyricsContent));
     }
+    final rows = await _indexRows(pending);
 
     final changed = {...toRemove, for (final row in rows) row['filename']};
     await database.coreCommand('search_index', {
@@ -119,6 +118,46 @@ class SearchIndexRepository {
       'total': songs.length,
     });
   }
+
+  // A rebuild covers the whole library, and one native call per song adds up to
+  // a visible freeze. These run it on another isolate; they are static so no
+  // open database travels along.
+
+  static Future<Map<String, String>> _plainTexts(Map<String, String> texts) =>
+      Isolate.run(() {
+        final plain = <String, String>{};
+        for (final entry in texts.entries) {
+          final text =
+              NativeAccel.plainLyricsText(entry.value).toLowerCase().trim();
+          if (text.isNotEmpty) plain[entry.key] = text;
+        }
+        return plain;
+      });
+
+  static Future<Map<String, dynamic>> _plan(
+    List<Map<String, Object?>> songs,
+    List<Map<String, Object?>> existing,
+    Map<String, String> sidecar,
+    Map<String, String> remote,
+  ) =>
+      Isolate.run(
+        () => NativeAccel.searchIndexPlan(
+          songs: songs,
+          existing: existing,
+          sidecar: sidecar,
+          remote: remote,
+        ),
+      );
+
+  static Future<List<Map<String, Object?>>> _indexRows(
+    List<(Song, String?)> songs,
+  ) =>
+      Isolate.run(
+        () => [
+          for (final (song, lyrics) in songs)
+            NativeAccel.searchIndexRow(song: song.toJson(), lyrics: lyrics),
+        ],
+      );
 
   /// The lyrics a decision already resolved, or an extraction when it did not.
   Future<String?> _lyricsFor(

@@ -19,6 +19,9 @@ class SearchService {
   /// not re-read every remote row's lyrics on every keystroke.
   Set<String>? _syncedRemote;
 
+  /// The very list last reconciled, which most keystrokes hand over again.
+  Iterable<Song>? _syncedSongs;
+
   SearchService({SearchIndexRepository? indexRepository})
       : _indexRepository = indexRepository ?? SearchIndexRepository();
 
@@ -165,6 +168,7 @@ class SearchService {
   /// check rather than a database round trip, and lyrics a track gained since are
   /// picked up by [updateSong] at the moment they are saved.
   Future<void> syncRemoteLibrary(Iterable<Song> songs) async {
+    if (identical(songs, _syncedSongs)) return;
     final list = songs.toList(growable: false);
     final payload = [
       for (final song in list)
@@ -178,7 +182,10 @@ class SearchService {
       songs: payload,
       previous: previous,
     );
-    if (quick['unchanged'] as bool) return;
+    if (quick['unchanged'] as bool) {
+      _syncedSongs = songs;
+      return;
+    }
     final wanted = {
       for (final filename in quick['wanted'] as List) filename as String,
     };
@@ -201,6 +208,7 @@ class SearchService {
       for (final filename in plan['upsert'] as List)
         if (byFilename[filename] != null) byFilename[filename]!,
     ]);
+    _syncedSongs = songs;
   }
 
   /// Updates a single song in the index
@@ -223,6 +231,7 @@ class SearchService {
   Future<void> clearIndex() async {
     await init();
     _syncedRemote = null;
+    _syncedSongs = null;
     await _indexRepository.clear();
   }
 

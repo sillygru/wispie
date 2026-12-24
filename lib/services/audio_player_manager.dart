@@ -1991,8 +1991,10 @@ class AudioPlayerManager extends WidgetsBindingObserver {
       'last_song_filename': currentItem?.song.filename,
       'last_queue_id': currentItem?.queueId,
       'priority_queue_ids': List<String>.of(_sessionTopOrder),
-      'last_effective_queue': _effectiveQueue.map((e) => e.toJson()).toList(),
-      'last_original_queue': _originalQueue.map((e) => e.toJson()).toList(),
+      // Items, not maps: the writer's isolate turns them into JSON, so a long
+      // queue costs the UI thread nothing on a track change.
+      'last_effective_queue': List<QueueItem>.of(_effectiveQueue),
+      'last_original_queue': List<QueueItem>.of(_originalQueue),
       'last_position_ms': positionMs ?? _player.position.inMilliseconds,
       'current_playlist_id': _currentPlaylistId,
       'current_queue_snapshot_id': _currentQueueSnapshotId,

@@ -258,16 +258,15 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
   }
 
   Future<void> _ensurePalette(String? artworkPath, List<Song> songs) async {
-    final coverSong = LibraryLogic.pickCoverSong(songs);
-    final String key = artworkPath ?? coverSong?.filename ?? '';
+    final DetailArt cover = _coverOf(songs);
+    final String key = artworkPath ?? cover.filename ?? '';
     if (key.isEmpty || key == _paletteKey) return;
     _paletteKey = key;
     // Prefer the header artwork; fall back to the collection's most-listened
     // cover.
-    final String? path = (artworkPath == null || artworkPath.isEmpty)
-        ? coverSong?.coverUrl
-        : artworkPath;
-    if (path == null || path.isEmpty) return;
+    final String path =
+        (artworkPath == null || artworkPath.isEmpty) ? cover.url : artworkPath;
+    if (path.isEmpty) return;
     try {
       // Handles a local file and a streamed track's http cover alike.
       final palette = await ColorExtractionService.extractPaletteForCover(path);
@@ -438,12 +437,11 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
       );
     }
 
-    final Song? firstSong = LibraryLogic.pickCoverSong(sortedSongs);
     final String? customArt = artworkPath;
     if (!isWide) {
       final DetailArt art = hasCustomArtwork
           ? (url: customArt!, filename: null)
-          : (url: firstSong?.coverUrl ?? '', filename: firstSong?.filename);
+          : _coverOf(sortedSongs);
       return _pageFrame(
         appTheme: appTheme,
         pageTheme: pageTheme,
@@ -471,7 +469,8 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
     final double topPad = mq.padding.top;
     final double sidebarW = (mq.size.width * 0.32).clamp(340.0, 460.0);
     final double wideSide = sidebarW - 32;
-    final String coverUrl = firstSong?.coverUrl ?? '';
+    final DetailArt cover = _coverOf(sortedSongs);
+    final String coverUrl = cover.url;
     Widget coverArt;
     if (hasCustomArtwork && customArt != null) {
       coverArt = Image.file(
@@ -486,7 +485,7 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
     } else if (coverUrl.isNotEmpty) {
       coverArt = AlbumArtImage(
         url: coverUrl,
-        filename: firstSong?.filename,
+        filename: cover.filename,
         width: wideSide,
         height: wideSide,
         memCacheWidth: (wideSide * dpr).round(),
