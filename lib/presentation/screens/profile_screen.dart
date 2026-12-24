@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:package_info_plus/package_info_plus.dart';
 import '../../l10n/app_localizations.dart';
 import '../../providers/auth_provider.dart';
 import '../../providers/providers.dart';
+import '../../providers/version_provider.dart';
 import '../../providers/user_data_provider.dart';
 import '../../services/audio_player_manager.dart';
 import '../../models/shuffle_config.dart';
@@ -37,19 +37,7 @@ class ProfileScreen extends ConsumerStatefulWidget {
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen>
     with ScrollChromeMixin {
-  String _appVersion = '';
-
-  @override
-  void initState() {
-    super.initState();
-    _getAppVersion();
-  }
-
-  Future<void> _getAppVersion() async {
-    final packageInfo = await PackageInfo.fromPlatform();
-    if (!mounted) return;
-    setState(() => _appVersion = packageInfo.version);
-  }
+  late final String _appVersion = ref.read(versionChangeProvider).current;
 
   Future<void> _showChangeUsernameDialog(String? current) async {
     final l10n = AppLocalizations.of(context);

@@ -90,6 +90,7 @@ class _FolderPickerState extends ConsumerState<FolderPicker> {
         width: double.maxFinite,
         height: 400,
         child: songsAsyncValue.when(
+          skipLoadingOnReload: true,
           data: (allSongs) {
             final currentFullPath = _currentRelativePath.isEmpty
                 ? widget.rootPath
@@ -104,7 +105,7 @@ class _FolderPickerState extends ConsumerState<FolderPicker> {
               future: _getMergedFolders(currentFullPath, content.subFolders),
               builder: (context, snapshot) {
                 if (!snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const AppLoading();
                 }
 
                 final sortedSubFolders = snapshot.data!;
@@ -212,7 +213,7 @@ class _FolderPickerState extends ConsumerState<FolderPicker> {
               },
             );
           },
-          loading: () => const Center(child: CircularProgressIndicator()),
+          loading: () => const AppLoading(),
           error: (e, s) =>
               Center(child: Text(context.l10n.songListMergeError('$e'))),
         ),

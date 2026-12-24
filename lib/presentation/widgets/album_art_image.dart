@@ -123,6 +123,11 @@ class _AlbumArtImageState extends State<AlbumArtImage> {
     (_decodedSizes[path] ??= {}).add((width: width, height: height));
   }
 
+  /// Covers that arrive behind the splash are simply there when it lifts.
+  Duration get _fadeDuration => WidgetsBinding.instance.firstFrameRasterized
+      ? widget.fadeDuration
+      : Duration.zero;
+
   @override
   void didUpdateWidget(covariant AlbumArtImage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -229,7 +234,7 @@ class _AlbumArtImageState extends State<AlbumArtImage> {
           if (wasSynchronouslyLoaded) return child;
           final Widget arriving = AnimatedOpacity(
             opacity: frame == null ? 0 : 1,
-            duration: widget.fadeDuration,
+            duration: _fadeDuration,
             curve: Curves.easeOut,
             child: child,
           );
@@ -287,7 +292,7 @@ class _AlbumArtImageState extends State<AlbumArtImage> {
           if (wasSynchronouslyLoaded) return child;
           return AnimatedOpacity(
             opacity: frame == null ? 0 : 1,
-            duration: widget.fadeDuration,
+            duration: _fadeDuration,
             curve: Curves.easeOut,
             child: child,
           );

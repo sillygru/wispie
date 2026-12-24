@@ -41,6 +41,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   /// changing the sort used by the Library tab.
   SongSortOrder _homeSort = SongSortOrder.playCount;
 
+  /// Stays up while a new order is worked out, so the rows move only once.
+  List<Song>? _lastSorted;
+
   Future<void> _selectMusicFolder() async {
     final storage = ref.read(storageServiceProvider);
     final Map<String, String>? selection;
@@ -89,8 +92,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
   Widget build(BuildContext context) {
     final sections = ref.watch(settingsProvider.select((s) => s.homeSections));
     final bool showsLibrary = sections.contains(HomeSection.library);
-    final pullToRefreshEnabled =
-        ref.watch(pullToRefreshEnabledProvider).value ?? false;
+    final pullToRefreshEnabled = ref.watch(pullToRefreshEnabledProvider);
     final songsAsyncValue = ref.watch(songsProvider);
     final audioManager = ref.watch(audioPlayerManagerProvider);
     final accent = AppTokens.accentOf(context, ref);
@@ -98,6 +100,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     return Scaffold(
       backgroundColor: Colors.transparent,
       body: songsAsyncValue.when(
+        skipLoadingOnReload: true,
         loading: () => const AppLoading(),
         error: (error, stack) => AppEmptyState(
           icon: AppIcons.error,
@@ -125,9 +128,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             );
           }
 
-          final sort = ref.watch(sortedSongsProvider(_homeSort)).value;
-          final sortedSongs =
-              identical(sort?.source, songs) ? sort!.sorted : songs;
+          final sort = ref.watch(sortedSongsProvider(_homeSort));
+          if (identical(sort.value?.source, songs)) {
+            _lastSorted = sort.value!.sorted;
+          } else if (sort.hasError) {
+            _lastSorted = null;
+          }
+          final sortedSongs = _lastSorted ?? songs;
 
           final wide = WideLayout.isWide(context);
           final shuffleButton = HeaderShuffleButton(

@@ -15,7 +15,7 @@ class QueueHistoryNotifier extends AsyncNotifier<List<QueueSnapshot>> {
   }
 
   Future<void> refresh() async {
-    state = const AsyncLoading();
+    // The old list stays up until the new one is read.
     state = await AsyncValue.guard(_loadSnapshots);
   }
 

@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
+import '../motion/motion.dart';
 import '../tokens/app_icons.dart';
 import '../tokens/app_tokens.dart';
 import 'app_icon.dart';
@@ -111,30 +114,63 @@ class AppEmptyState extends StatelessWidget {
 }
 
 /// The app's loading state. One spinner, one size, centred.
-class AppLoading extends StatelessWidget {
+///
+/// Held back for a moment: most loads finish first, and a spinner that shows
+/// for a few frames reads as a glitch.
+class AppLoading extends StatefulWidget {
   final String? message;
 
   const AppLoading({super.key, this.message});
 
   @override
+  State<AppLoading> createState() => _AppLoadingState();
+}
+
+class _AppLoadingState extends State<AppLoading> {
+  static const Duration _patience = MotionTokens.standard;
+
+  bool _shown = false;
+  late final Timer _wait;
+
+  @override
+  void initState() {
+    super.initState();
+    _wait = Timer(_patience, () => setState(() => _shown = true));
+  }
+
+  @override
+  void dispose() {
+    _wait.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          SizedBox(
-            width: 26,
-            height: 26,
-            child: CircularProgressIndicator(
-              strokeWidth: 2.4,
-              color: Theme.of(context).colorScheme.primary,
+    final message = widget.message;
+    return AnimatedOpacity(
+      opacity: _shown ? 1 : 0,
+      duration: MotionPolicy.of(context).duration(MotionTokens.fast),
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox(
+              width: 26,
+              height: 26,
+              // Nothing spins, or schedules frames, before it can be seen.
+              child: _shown
+                  ? CircularProgressIndicator(
+                      strokeWidth: 2.4,
+                      color: Theme.of(context).colorScheme.primary,
+                    )
+                  : null,
             ),
-          ),
-          if (message != null) ...[
-            const SizedBox(height: AppTokens.s4),
-            Text(message!, style: AppTokens.meta(context)),
+            if (message != null) ...[
+              const SizedBox(height: AppTokens.s4),
+              Text(message, style: AppTokens.meta(context)),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

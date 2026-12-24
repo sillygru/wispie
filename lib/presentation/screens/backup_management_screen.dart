@@ -473,7 +473,7 @@ class _BackupManagementScreenState
     return AmbientScaffold(
       appBar: AppTopBar(title: context.l10n.backupManagementTitle),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const AppLoading()
           : WideContentCenter(
               maxWidth: WideLayout.maxNarrowWidth,
               child: Column(

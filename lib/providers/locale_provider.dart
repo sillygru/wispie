@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../l10n/app_localizations.dart';
+import 'preferences_provider.dart';
 
 const _kLocaleKey = 'app_locale';
 
@@ -26,21 +27,14 @@ final localeProvider =
 class LocaleNotifier extends Notifier<Locale?> {
   @override
   Locale? build() {
-    _load();
-    return null;
-  }
-
-  Future<void> _load() async {
-    final tag = (await SharedPreferences.getInstance()).getString(_kLocaleKey);
-    if (tag == null) return;
+    final tag = ref.watch(sharedPreferencesProvider).getString(_kLocaleKey);
+    if (tag == null) return null;
     // Tags saved by older builds may name a region this build no longer ships
     // (pt-BR before Portuguese split in two), so fall back to the language.
     final languageCode = tag.split('-').first;
     final supported = AppLocalizations.supportedLocales;
-    final match =
-        supported.where((l) => l.toLanguageTag() == tag).firstOrNull ??
-            supported.where((l) => l.languageCode == languageCode).firstOrNull;
-    if (match != null && match != state) state = match;
+    return supported.where((l) => l.toLanguageTag() == tag).firstOrNull ??
+        supported.where((l) => l.languageCode == languageCode).firstOrNull;
   }
 
   Future<void> setLocale(Locale? locale) async {

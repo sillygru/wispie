@@ -155,6 +155,7 @@ class _PlayHistoryScreenState extends ConsumerState<PlayHistoryScreen> {
   Widget _buildHistoryList(BuildContext context,
       AsyncValue<List<Song>> songsAsync, ScrollPhysics physics) {
     final songMap = songsAsync.when(
+      skipLoadingOnReload: true,
       data: (songs) => {for (var s in songs) s.filename: s},
       loading: () => <String, Song>{},
       error: (_, __) => <String, Song>{},

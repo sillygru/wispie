@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../components/app_feedback.dart';
 import '../routes/app_page_route.dart';
 import '../../l10n/l10n.dart';
 import '../../models/song.dart';
@@ -116,7 +117,7 @@ class _YouTubeCollectionScreenState
         child: error == null && message == null
             ? Semantics(
                 label: context.l10n.onlineLoading,
-                child: const CircularProgressIndicator(),
+                child: const AppLoading(),
               )
             : Padding(
                 padding: const EdgeInsets.all(AppTokens.s6),

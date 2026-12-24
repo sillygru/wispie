@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'preferences_provider.dart';
 import '../services/song_identity_service.dart';
 import '../services/stats_service.dart';
 import '../services/audio_player_manager.dart';
@@ -412,9 +413,11 @@ final storageServiceProvider = Provider<StorageService>((ref) {
   return StorageService();
 });
 
-final pullToRefreshEnabledProvider = FutureProvider<bool>((ref) {
-  return ref.watch(storageServiceProvider).getPullToRefreshEnabled();
-});
+final pullToRefreshEnabledProvider = Provider<bool>(
+  (ref) => StorageService.readPullToRefreshEnabled(
+    ref.watch(sharedPreferencesProvider),
+  ),
+);
 
 final statsServiceProvider = Provider<StatsService>((ref) {
   return StatsService();
@@ -1166,10 +1169,8 @@ class SongsNotifier extends AsyncNotifier<List<Song>> {
   }
 
   Future<void> deleteSongFile(Song song) async {
-    // Get current songs before setting loading state
     final currentSongs = state.value ?? [];
 
-    state = const AsyncValue.loading();
     state = await AsyncValue.guard(() async {
       // Delete the physical file
       await ref.read(fileManagerServiceProvider).deleteSongFile(song);
@@ -1194,7 +1195,6 @@ class SongsNotifier extends AsyncNotifier<List<Song>> {
     final currentSongs = state.value ?? [];
     final filenamesToDelete = songs.map((s) => s.filename).toSet();
 
-    state = const AsyncValue.loading();
     state = await AsyncValue.guard(() async {
       final fileManager = ref.read(fileManagerServiceProvider);
 
@@ -2171,22 +2171,19 @@ final songsProvider =
 /// stored filename list (queue snapshots, playlists, backups) should watch this
 /// rather than rebuilding its own map per widget.
 final songsByFilenameProvider = Provider<Map<String, Song>>((ref) {
-  final songsAsync = ref.watch(songsProvider);
+  // The last known library, so a reload never empties what is on screen.
+  final songs = ref.watch(songsProvider.select((async) => async.value));
   final remoteSongs = ref.watch(userDataProvider.select((s) => s.remoteSongs));
-  if (songsAsync is AsyncData<List<Song>>) {
-    return {
-      for (final song in songsAsync.value) song.filename: song,
-      ...remoteSongs,
-    };
-  }
-  return remoteSongs;
+  if (songs == null) return remoteSongs;
+  return {
+    for (final song in songs) song.filename: song,
+    ...remoteSongs,
+  };
 });
 
 final recommendationsProvider = Provider<List<Song>>((ref) {
   final userData = ref.watch(userDataProvider);
-  final songsAsync = ref.watch(songsProvider);
-
-  if (songsAsync is! AsyncData || songsAsync.value == null) {
+  if (ref.watch(songsProvider.select((async) => async.value)) == null) {
     return [];
   }
 
@@ -2206,14 +2203,9 @@ final recommendationsProvider = Provider<List<Song>>((ref) {
 });
 
 final playCountsProvider = Provider<Map<String, int>>((ref) {
-  final songsAsync = ref.watch(songsProvider);
-  if (songsAsync is AsyncData<List<Song>>) {
-    return {
-      for (final song in songsAsync.value) song.filename: song.playCount,
-    };
-  }
-
-  return const {};
+  final songs = ref.watch(songsProvider.select((async) => async.value));
+  if (songs == null) return const {};
+  return {for (final song in songs) song.filename: song.playCount};
 });
 
 final lastPlayedTimestampsProvider =
@@ -2229,10 +2221,10 @@ final lastPlayedTimestampsProvider =
 final songAffinitiesProvider =
     FutureProvider<Map<String, SongAffinity>>((ref) async {
   ref.watch(songsProvider);
-  final userData = ref.watch(userDataProvider);
+  final favorites = ref.watch(userDataProvider.select((s) => s.favorites));
 
   final events = await DatabaseService.instance.getAffinityEvents();
-  return computeAffinities(
+  return computeAffinitiesInBackground(
     events: [
       for (final e in events)
         PlayEventRecord(
@@ -2242,7 +2234,7 @@ final songAffinitiesProvider =
         ),
     ],
     now: DateTime.now(),
-    favorites: userData.favorites.toSet(),
+    favorites: favorites.toSet(),
   );
 });
 

@@ -573,26 +573,18 @@ class LibrarySettingsScreen extends ConsumerWidget {
               },
             ),
             if (!WideLayout.isWide(context))
-              StatefulBuilder(
-                builder: (context, setState) => FutureBuilder<bool>(
-                  future: ref
+              AppSettingsSwitch(
+                icon: AppIcons.touchApp,
+                searchId: 'library.pull_to_refresh',
+                title: l10n.settingsSearchPullToRefreshTitle,
+                subtitle: l10n.settingsSearchPullToRefreshSubtitle,
+                value: ref.watch(pullToRefreshEnabledProvider),
+                onChanged: (val) async {
+                  await ref
                       .read(storageServiceProvider)
-                      .getPullToRefreshEnabled(),
-                  builder: (context, snapshot) => AppSettingsSwitch(
-                    icon: AppIcons.touchApp,
-                    searchId: 'library.pull_to_refresh',
-                    title: l10n.settingsSearchPullToRefreshTitle,
-                    subtitle: l10n.settingsSearchPullToRefreshSubtitle,
-                    value: snapshot.data ?? true,
-                    onChanged: (val) async {
-                      await ref
-                          .read(storageServiceProvider)
-                          .setPullToRefreshEnabled(val);
-                      ref.invalidate(pullToRefreshEnabledProvider);
-                      setState(() {});
-                    },
-                  ),
-                ),
+                      .setPullToRefreshEnabled(val);
+                  ref.invalidate(pullToRefreshEnabledProvider);
+                },
               ),
           ],
         ),

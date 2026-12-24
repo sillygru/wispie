@@ -4,6 +4,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../components/app_feedback.dart';
 import '../routes/app_page_route.dart';
 import '../../domain/services/youtube_library.dart';
 import '../../l10n/l10n.dart';
@@ -172,6 +173,7 @@ class _OnlineScreenState extends ConsumerState<OnlineScreen> {
     String Function(AppLocalizations l10n) label,
   ) {
     return feed.when(
+      skipLoadingOnReload: true,
       loading: () => const Padding(
         padding: EdgeInsets.symmetric(vertical: AppTokens.s6),
         child: Center(
@@ -314,6 +316,7 @@ class _OnlineScreenState extends ConsumerState<OnlineScreen> {
     final hidden = ref.watch(youtubeHiddenPlaylistsProvider).asData?.value ??
         YouTubeHiddenPlaylistsNotifier.defaults;
     return playlists.when(
+      skipLoadingOnReload: true,
       loading: () => const SizedBox.shrink(),
       error: (_, __) => const SizedBox.shrink(),
       data: (items) {
@@ -460,7 +463,7 @@ class _OnlineScreenState extends ConsumerState<OnlineScreen> {
       return Center(
         child: Semantics(
           label: context.l10n.onlineLoading,
-          child: const CircularProgressIndicator(),
+          child: const AppLoading(),
         ),
       );
     }

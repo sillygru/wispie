@@ -36,12 +36,16 @@ class _LibrarySongsTabState extends ConsumerState<LibrarySongsTab> {
   /// position under the page's nested scroll view.
   final GlobalKey _listKey = GlobalKey();
 
+  /// Stays up while a new order is worked out, so the rows move only once.
+  List<Song>? _sorted;
+  SongSortOrder? _sortedOrder;
+
   List<Song>? _indexed;
   SongSortOrder? _indexedOrder;
   List<String> _letters = const [];
   List<int> _starts = const [];
 
-  void _index(List<Song> songs, SongSortOrder order) {
+  void _index(List<Song> songs, SongSortOrder? order) {
     if (identical(_indexed, songs) && _indexedOrder == order) return;
     _indexed = songs;
     _indexedOrder = order;
@@ -81,10 +85,14 @@ class _LibrarySongsTabState extends ConsumerState<LibrarySongsTab> {
   @override
   Widget build(BuildContext context) {
     final order = ref.watch(settingsProvider.select((s) => s.sortOrder));
-    final answer = ref.watch(sortedSongsProvider(order)).value;
-    final songs = answer != null && identical(answer.source, widget.songs)
-        ? answer.sorted
-        : widget.songs;
+    final answer = ref.watch(sortedSongsProvider(order));
+    if (identical(answer.value?.source, widget.songs)) {
+      _sorted = answer.value!.sorted;
+      _sortedOrder = order;
+    } else if (answer.hasError || widget.songs.isEmpty) {
+      _sorted = null;
+    }
+    final songs = _sorted ?? widget.songs;
     if (songs.isEmpty) {
       return AppEmptyState(
         icon: AppIcons.musicOff,
@@ -92,7 +100,7 @@ class _LibrarySongsTabState extends ConsumerState<LibrarySongsTab> {
         message: context.l10n.libraryScanToFillMessage,
       );
     }
-    _index(songs, order);
+    _index(songs, _sorted == null ? order : _sortedOrder);
     final bool hasRail = _letters.length > 2;
     final double railInset = hasRail ? AlphabetRail.width - AppTokens.s2 : 0;
     final audioManager = ref.watch(audioPlayerManagerProvider);

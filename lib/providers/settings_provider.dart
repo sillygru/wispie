@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'preferences_provider.dart';
 import '../domain/services/audio_share.dart';
 import '../models/song.dart';
 import '../services/app_icon_service.dart';
@@ -359,12 +360,10 @@ class SettingsNotifier extends Notifier<SettingsState> {
 
   @override
   SettingsState build() {
-    _loadSettings();
-    return SettingsState();
+    return _read(ref.watch(sharedPreferencesProvider));
   }
 
-  Future<void> _loadSettings() async {
-    final prefs = await SharedPreferences.getInstance();
+  static SettingsState _read(SharedPreferences prefs) {
     final sortOrderIndex = prefs.getInt(_keySortOrder);
     final coverSizingModeIndex = prefs.getInt(_keyCoverSizingMode);
     final oldIntensityIndex = prefs.getInt('player_motion_intensity');
@@ -408,7 +407,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
     }
 
     final bottomNavCornerRadius = prefs.get(_keyBottomNavCornerRadius);
-    state = SettingsState(
+    return SettingsState(
       visualizerMode: _readVisualizerMode(prefs),
       autoHideBottomBarOnScroll:
           prefs.getBool(_keyAutoHideBottomBarOnScroll) ?? true,

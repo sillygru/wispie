@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../components/app_feedback.dart';
 import '../routes/app_page_route.dart';
 import '../../l10n/l10n.dart';
 import '../components/ambient_scaffold.dart';
@@ -32,6 +33,7 @@ class SessionHistoryScreen extends ConsumerWidget {
         ],
       ),
       body: sessionsAsync.when(
+        skipLoadingOnReload: true,
         data: (sessions) {
           if (sessions.isEmpty) {
             return _buildEmptyState(context, colorScheme);
@@ -39,7 +41,7 @@ class SessionHistoryScreen extends ConsumerWidget {
           return _buildSessionList(context, sessions, colorScheme,
               onRefresh: () => ref.refresh(sessionHistoryProvider.future));
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const AppLoading(),
         error: (error, _) => Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,

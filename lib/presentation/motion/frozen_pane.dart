@@ -43,9 +43,16 @@ class _FrozenPaneState extends State<FrozenPane> {
 
   Timer? _fresh;
 
+  /// Glyphs and covers seen for the first time may not be uploaded yet when a
+  /// picture is taken, and it would keep the gaps. Live frames come first.
+  static const int _liveFrames = 2;
+  int _settling = 0;
+  bool _counting = false;
+
   @override
   void initState() {
     super.initState();
+    _settling = _liveFrames;
     if (widget.freshFor > Duration.zero) {
       _fresh = Timer(widget.freshFor, () {
         setState(() => _fresh = null);
@@ -76,8 +83,28 @@ class _FrozenPaneState extends State<FrozenPane> {
   }
 
   void _syncSnapshot() {
-    _snapshot.allowSnapshotting =
-        widget.snapshot && widget.moving.value && _fresh == null;
+    final wanted = widget.snapshot && widget.moving.value && _fresh == null;
+    if (!wanted) {
+      _snapshot.allowSnapshotting = false;
+      _settling = _liveFrames;
+      return;
+    }
+    if (_snapshot.allowSnapshotting || _counting) return;
+    _countLiveFrame();
+  }
+
+  void _countLiveFrame() {
+    if (_settling <= 0) {
+      _snapshot.allowSnapshotting = true;
+      return;
+    }
+    _counting = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _counting = false;
+      if (!mounted || _snapshot.allowSnapshotting) return;
+      _settling--;
+      _syncSnapshot();
+    });
   }
 
   /// A pane that jumps to the current line or track as it comes into view must

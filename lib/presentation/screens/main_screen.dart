@@ -17,6 +17,7 @@ import '../widgets/now_playing_bar.dart';
 import '../widgets/app_drawer.dart';
 import '../motion/drawer_geometry.dart';
 import '../../providers/providers.dart';
+import '../../providers/insights_provider.dart';
 import '../../providers/open_files_provider.dart';
 import '../../providers/selection_provider.dart';
 import '../../providers/settings_provider.dart';
@@ -188,9 +189,9 @@ class _MainScreenState extends ConsumerState<MainScreen>
 
   final ValueNotifier<bool> _libraryShowsYouTube = ValueNotifier(false);
 
-  /// Builds the library while Home sits idle, so the first switch to it only
-  /// has to animate.
-  Timer? _warmLibrary;
+  /// Builds the other tabs while Home sits idle, so the first switch to one
+  /// only has to animate.
+  Timer? _warmTabs;
   static const Duration _warmDelay = Duration(seconds: 2);
 
   Future<void> _closeDrawer() => _settleDrawer(open: false);
@@ -280,9 +281,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
     // unbound and is given its first real width in didChangeDependencies.
     _drawerGeometry = DrawerGeometry(_drawerController, restWidth: 0);
     _scrollControllers = List.generate(4, (_) => ScrollController());
-    _warmLibrary = Timer(_warmDelay, () {
-      if (mounted) setState(() => _builtScreens.add('library'));
-    });
+    _warmTabs = Timer(_warmDelay, () => unawaited(_buildIdleTabs()));
     PlayerPanel.openState.addListener(_applyGestureExclusion);
     WidgetsBinding.instance.addObserver(this);
     // Report app launch telemetry
@@ -296,6 +295,22 @@ class _MainScreenState extends ConsumerState<MainScreen>
       // Picks up files opened via Android Open-with / Share, cold or warm.
       unawaited(ref.read(openFilesProvider.notifier).initialize());
     });
+  }
+
+  Future<void> _buildIdleTabs() async {
+    if (!mounted) return;
+    setState(() => _builtScreens.add('library'));
+    // A hidden tab does not hear from its providers, so the profile's numbers
+    // have to be there before it is built.
+    final insights = ref.listenManual(listeningInsightsProvider, (_, __) {});
+    try {
+      await ref.read(listeningInsightsProvider.future);
+    } on Object catch (error) {
+      debugPrint('Profile warm-up failed: $error');
+    } finally {
+      insights.close();
+    }
+    if (mounted) setState(() => _builtScreens.add('profile'));
   }
 
   Future<void> _offerLibraryRescan() async {
@@ -343,7 +358,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
 
   @override
   void dispose() {
-    _warmLibrary?.cancel();
+    _warmTabs?.cancel();
     _libraryShowsYouTube.dispose();
     PlayerPanel.openState.removeListener(_applyGestureExclusion);
     GestureExclusionService.setLeftEdge(null, _devicePixelRatio);

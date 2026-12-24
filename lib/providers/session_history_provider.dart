@@ -11,12 +11,9 @@ final sessionHistoryProvider = FutureProvider<List<PlaySession>>((ref) async {
   final songs = await DatabaseService.instance.getAllSongs();
   final songMap = {for (var s in songs) s.filename: s};
 
-  final sessions = <PlaySession>[];
-
-  for (final dbSession in dbSessions) {
+  // Asked for together, so a long history does not wait on each one in turn.
+  return Future.wait(dbSessions.map((dbSession) async {
     final session = PlaySession.fromDb(dbSession);
-
-    // Load events for this session
     final dbEvents =
         await DatabaseService.instance.getPlayEventsForSession(session.id);
     final events = dbEvents.map((e) {
@@ -25,7 +22,7 @@ final sessionHistoryProvider = FutureProvider<List<PlaySession>>((ref) async {
       return SessionEvent.fromDb(e, song: song);
     }).toList();
 
-    sessions.add(PlaySession(
+    return PlaySession(
       id: session.id,
       startTime: session.startTime,
       endTime: session.endTime,
@@ -33,8 +30,6 @@ final sessionHistoryProvider = FutureProvider<List<PlaySession>>((ref) async {
       songCount: session.songCount,
       totalDuration: session.totalDuration,
       events: events,
-    ));
-  }
-
-  return sessions;
+    );
+  }));
 });

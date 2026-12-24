@@ -58,11 +58,13 @@ class _StorageManagementScreenState
     if (mounted && !inPlace) setState(() => _isBusy = true);
     try {
       final service = StorageAnalysisService.instance;
-      final usage = await service.getCacheUsage(refresh: refresh);
-      final database = await service.getDatabaseSize();
-      final backups = await service.getBackupsSize();
-      final search = await service.getSearchIndexSize();
-      final backupsDir = await BackupService.instance.backupsDir;
+      final (usage, database, backups, search, backupsDir) = await (
+        service.getCacheUsage(refresh: refresh),
+        service.getDatabaseSize(),
+        service.getBackupsSize(),
+        service.getSearchIndexSize(),
+        BackupService.instance.backupsDir,
+      ).wait;
 
       if (!mounted) return;
       setState(() {
@@ -400,7 +402,7 @@ class _StorageManagementScreenState
     return AmbientScaffold(
       appBar: AppTopBar(title: l10n.storageManageTitle),
       body: _isBusy
-          ? const Center(child: CircularProgressIndicator())
+          ? const AppLoading()
           : AppPullToRefresh(
               onRefresh: () => _load(refresh: true, inPlace: true),
               builder: (physics) => WideContentCenter(

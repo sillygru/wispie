@@ -269,6 +269,9 @@ class _PlayerStageState extends ConsumerState<PlayerStage>
             visible: _shell.lyricsVisible,
             built: () => _lyricsBuilt,
             onBuilt: () => _lyricsBuilt = true,
+            // Its lines are laid out and lit as it arrives, so a picture of it
+            // is out of date, or missing letters, by the time it is shown.
+            snapshot: false,
             child: LyricsPane(
               song: song,
               accent: accent,
@@ -418,6 +421,7 @@ class _PlayerStageState extends ConsumerState<PlayerStage>
     required bool Function() built,
     required VoidCallback onBuilt,
     required Widget child,
+    bool snapshot = true,
   }) =>
       ValueListenableBuilder<bool>(
         valueListenable: visible,
@@ -427,7 +431,7 @@ class _PlayerStageState extends ConsumerState<PlayerStage>
           return FrozenPane(
             moving: _shell.paneMoving,
             visible: visible,
-            snapshot: true,
+            snapshot: snapshot,
             freshFor: _freshFor,
             child: child,
           );

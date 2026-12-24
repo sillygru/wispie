@@ -426,6 +426,7 @@ void _showQueueApplySheet(
             innerRef.watch(queueSnapshotSongsProvider(snapshot.id));
 
         return songsAsync.when(
+          skipLoadingOnReload: true,
           loading: () => const SizedBox(height: 120, child: AppLoading()),
           error: (_, __) => const SizedBox(height: 80),
           data: (songs) => Padding(

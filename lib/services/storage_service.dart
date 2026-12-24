@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
@@ -312,7 +313,9 @@ class StorageService {
       if (!await file.exists()) return null;
 
       final content = await file.readAsString();
-      return jsonDecode(content);
+      // Two whole queues of songs: long enough to drop frames if parsed here.
+      final state = await compute<String, dynamic>(jsonDecode, content);
+      return state as Map<String, dynamic>?;
     } catch (e) {
       debugPrint('Error loading playback state: $e');
       return null;
@@ -505,9 +508,11 @@ class StorageService {
   }
 
   Future<bool> getPullToRefreshEnabled() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_pullToRefreshEnabledKey) ?? true;
+    return readPullToRefreshEnabled(await SharedPreferences.getInstance());
   }
+
+  static bool readPullToRefreshEnabled(SharedPreferences prefs) =>
+      prefs.getBool(_pullToRefreshEnabledKey) ?? true;
 
   Future<void> setPullToRefreshEnabled(bool value) async {
     final prefs = await SharedPreferences.getInstance();

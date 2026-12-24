@@ -1185,7 +1185,7 @@ class _LyricsEditorScreenState extends ConsumerState<LyricsEditorScreen> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator())
+          ? const AppLoading()
           : Padding(
               padding: const EdgeInsets.all(16.0),
               child: Column(

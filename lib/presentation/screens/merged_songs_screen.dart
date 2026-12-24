@@ -48,8 +48,9 @@ class _MergedSongsScreenState extends ConsumerState<MergedSongsScreen>
 
     return AmbientScaffold(
       body: songsAsync.when(
+        skipLoadingOnReload: true,
         data: (allSongs) => _buildContent(context, userData, allSongs),
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const AppLoading(),
         error: (e, _) =>
             Center(child: Text(context.l10n.songListMergeError('$e'))),
       ),

@@ -3398,7 +3398,7 @@ class AudioPlayerManager extends WidgetsBindingObserver {
             String eventType
           })>;
 
-      _cachedAffinities = computeAffinities(
+      _cachedAffinities = await computeAffinitiesInBackground(
         events: [
           for (final e in events)
             PlayEventRecord(

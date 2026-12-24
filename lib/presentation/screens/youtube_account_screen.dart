@@ -251,7 +251,7 @@ class _YouTubeAccountScreenState extends ConsumerState<YouTubeAccountScreen> {
         loading: () => Center(
           child: Semantics(
             label: l10n.youtubeAccountLoading,
-            child: const CircularProgressIndicator(),
+            child: const AppLoading(),
           ),
         ),
         error: (error, _) => AppEmptyState(

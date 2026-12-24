@@ -1,3 +1,5 @@
+import 'dart:isolate';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/repositories/insights_repository.dart';
@@ -30,6 +32,25 @@ final insightsRepositoryProvider = Provider<InsightsRepository>(
   (_) => InsightsRepository(),
 );
 
+/// Folded off the UI thread: it reads the whole play log at once. A function of
+/// its own, so nothing but its arguments is sent across.
+Future<ListeningInsights> _foldInsights({
+  required List<PlayEventSample> events,
+  required Map<String, Song> library,
+  required Set<String> favorites,
+  required StatsRange range,
+  required DateTime now,
+}) =>
+    Isolate.run(
+      () => buildInsights(
+        events: events,
+        library: library,
+        favorites: favorites,
+        range: range,
+        now: now,
+      ),
+    );
+
 /// The whole stats screen's data, folded for the selected range.
 ///
 /// Watching [statsRangeProvider] here rather than in the screen is what makes
@@ -44,7 +65,7 @@ final listeningInsightsProvider =
   final repository = ref.watch(insightsRepositoryProvider);
 
   final events = await repository.loadPlayEvents();
-  return buildInsights(
+  return _foldInsights(
     events: events,
     // Streamed tracks (YouTube) are played from the same play log, so
     // leaving them out of the lookup would silently drop their plays from every

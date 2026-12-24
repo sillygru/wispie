@@ -94,6 +94,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
         ],
       ),
       body: songsAsync.when(
+        skipLoadingOnReload: true,
         data: (songs) {
           var playlists =
               userData.playlists.where((p) => !p.isRecommendation).toList();
@@ -210,7 +211,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
             },
           );
         },
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const AppLoading(),
         error: (e, _) => Center(
           child: Text(context.l10n.songListMergeError('$e')),
         ),

@@ -518,6 +518,13 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
   Timer? _gapCollapseTimer;
   static const Duration _gapCollapseHold = PlayerTokens.dLyricsLoaderTransition;
 
+  /// Off while a new list is still finding its place.
+  final ValueNotifier<bool> _revealed = ValueNotifier(false);
+  Timer? _revealTimer;
+
+  /// Shown wherever it is by then, rather than not at all.
+  static const Duration _revealLimit = PlayerTokens.dSlow;
+
   StreamSubscription<Duration>? _positionSub;
   StreamSubscription<bool>? _playingSub;
   bool _appResumed = true;
@@ -681,6 +688,8 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
   @override
   void dispose() {
     _gapCollapseTimer?.cancel();
+    _revealTimer?.cancel();
+    _revealed.dispose();
     _lyricsTimingSaveTimer?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     widget.paneVisible.removeListener(_syncPositionSubscription);
@@ -825,17 +834,21 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
     _gapProgress.value = 0;
     _following = true;
     _lyricsTimingSaveTimer?.cancel();
-    final offset =
-        await DatabaseService.instance.getLyricsTimingOffset(filename);
-    if (!isCurrent()) return;
-    _timing.load(offset);
+    // An alignment still running belongs to the list being replaced.
+    _scrollRequestId++;
+    _revealTimer?.cancel();
+    _revealed.value = false;
 
     // A streamed track has no file to read tags from, so its lyrics come from
     // the lyrics API. The repository caches to disk, so the local path only
     // costs one read on re-entry.
     final repository = ref.read(songRepositoryProvider);
-    final choice = await repository.getLyricsChoice(song);
+    final (offset, choice) = await (
+      DatabaseService.instance.getLyricsTimingOffset(filename),
+      repository.getLyricsChoice(song),
+    ).wait;
     if (!isCurrent()) return;
+    _timing.load(offset);
     final content = choice?.text ??
         (song.isRemote
             ? await _fetchOnlineLyricsOrNull(song)
@@ -849,123 +862,99 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
     final parsed = filterMusicalSymbolLines(rawParsed);
 
     final settings = ref.read(settingsProvider);
-    final List<RichLyricLine?> generatedWordLines;
-    if (settings.lyricsSimulatedRichSyncEnabled) {
-      final generatedWords = RichLyrics.fromLyricLines(
-        parsed,
-        songDuration: widget.song.duration,
-        song: widget.song,
-      );
-      generatedWordLines = generatedWords.lines;
-    } else {
-      generatedWordLines = const [];
-    }
-
-    setState(() {
-      _lyrics = parsed;
-      _wordLines = generatedWordLines;
-      _rawLyricsContent = content;
-      _translatedLyrics = null;
-      _hasCachedTranslation = false;
-      _isSameLanguage = false;
-      _translating = false;
-      _hasSynced = parsed.any((l) => l.isSynced);
-      _loading = false;
-    });
-    _rebuildTimings();
-
-    final chosenSync = choice?.richSync;
-    if (choice == null) {
-      unawaited(_loadRichSync(song, generation, parsed));
-    } else if (chosenSync != null) {
+    List<RichLyricLine?> wordLines = settings.lyricsSimulatedRichSyncEnabled
+        ? RichLyrics.fromLyricLines(
+            parsed,
+            songDuration: song.duration,
+            song: song,
+          ).lines
+        : const [];
+    if (choice?.richSync case final chosenSync?) {
       final selectedLines = chosenSync.lines
           .where((line) =>
               line.text.trim().isNotEmpty && !containsMusicalSymbol(line.text))
           .toList();
       if (selectedLines.length == parsed.length) {
-        setState(() {
-          _wordLines = LyricsPane.mergeWordLines(
-            local: parsed,
-            trueAligned: selectedLines,
-            simulatedFallback: generatedWordLines,
-            simulateEnabled: settings.lyricsSimulatedRichSyncEnabled,
-          );
-        });
-        _rebuildTimings();
-      }
-    }
-
-    if (parsed.isNotEmpty) {
-      final settings = ref.read(settingsProvider);
-      final cached = await DatabaseService.instance.getTranslatedLyrics(
-        filename,
-        settings.lyricsTargetLanguage,
-        sourceContent: content,
-      );
-
-      if (!isCurrent()) return;
-
-      if (cached == '[SAME_LANG]' &&
-          LingvaTranslateService.lyricsNeedTranslation(
-            content ?? '',
-            settings.lyricsTargetLanguage,
-          )) {
-        await DatabaseService.instance.deleteTranslatedLyrics(
-          filename,
-          settings.lyricsTargetLanguage,
+        wordLines = LyricsPane.mergeWordLines(
+          local: parsed,
+          trueAligned: selectedLines,
+          simulatedFallback: wordLines,
+          simulateEnabled: settings.lyricsSimulatedRichSyncEnabled,
         );
-        if (!isCurrent()) return;
-        if (settings.lyricsAutoTranslate) {
-          unawaited(
-            _performTranslation(settings.lyricsTargetLanguage, silent: true),
-          );
-        }
-      } else if (cached == '[SAME_LANG]') {
-        setState(() {
-          _translatedLyrics = null;
-          _hasCachedTranslation = false;
-          _isSameLanguage = true;
-        });
-      } else if (cached != null &&
-          cached.trim().isNotEmpty &&
-          cached.trim() != content?.trim()) {
-        setState(() {
-          _translatedLyrics = LyricLine.alignTranslation(
-            parsed,
-            LyricLine.parse(cached),
-          );
-          _hasCachedTranslation = true;
-          _isSameLanguage = false;
-        });
-      } else {
-        if (cached != null && cached.trim() == content?.trim()) {
-          await DatabaseService.instance
-              .deleteTranslatedLyrics(filename, settings.lyricsTargetLanguage);
-          // Stale entry that duplicates the source blocks the translation UI
-          // from rebuilding through the revision notifier.
-          if (!isCurrent()) return;
-          ref.read(translationRevisionProvider.notifier).bump();
-        }
-        if (settings.lyricsAutoTranslate &&
-            content != null &&
-            content.trim().isNotEmpty) {
-          _performTranslation(settings.lyricsTargetLanguage, silent: true);
-        } else {
-          // No cache and not auto-translating — ensure the button is visible
-          // until an API round-trip proves the lyrics are already in target.
-          if (isCurrent()) {
-            setState(() {
-              _isSameLanguage = false;
-            });
-          }
-        }
       }
     }
 
+    // Read before anything is shown: a translation arriving later makes every
+    // row taller under the reader.
+    final targetLang = settings.lyricsTargetLanguage;
+    final cached = parsed.isEmpty
+        ? null
+        : await DatabaseService.instance.getTranslatedLyrics(
+            filename,
+            targetLang,
+            sourceContent: content,
+          );
     if (!isCurrent()) return;
-    // Land on the right line straight away rather than waiting for the next
-    // playhead tick.
+    final bool markedSame = cached == '[SAME_LANG]';
+    final bool sameLanguage = markedSame &&
+        !LingvaTranslateService.lyricsNeedTranslation(
+          content ?? '',
+          targetLang,
+        );
+    final bool echoesSource =
+        cached != null && cached.trim() == content?.trim();
+    final bool translated = cached != null &&
+        !markedSame &&
+        !echoesSource &&
+        cached.trim().isNotEmpty;
+
+    setState(() {
+      _lyrics = parsed;
+      _wordLines = wordLines;
+      _rawLyricsContent = content;
+      _translatedLyrics = translated
+          ? LyricLine.alignTranslation(parsed, LyricLine.parse(cached))
+          : null;
+      _hasCachedTranslation = translated;
+      _isSameLanguage = sameLanguage;
+      _translating = false;
+      _hasSynced = parsed.any((l) => l.isSynced);
+      _loading = false;
+    });
+    _rebuildTimings();
+    _revealAtCurrentLine();
+
+    if (choice == null) unawaited(_loadRichSync(song, generation, parsed));
+    if (parsed.isEmpty || translated || sameLanguage) return;
+
+    // Stale entries: a wrong "same language" mark, or a copy of the source.
+    if (markedSame || echoesSource) {
+      await DatabaseService.instance
+          .deleteTranslatedLyrics(filename, targetLang);
+      if (!isCurrent()) return;
+      if (echoesSource) ref.read(translationRevisionProvider.notifier).bump();
+    }
+    if (settings.lyricsAutoTranslate) {
+      unawaited(_performTranslation(targetLang, silent: true));
+    }
+  }
+
+  /// Shows freshly loaded lyrics once they rest on the line being sung, so the
+  /// list is never seen at its top and then moving.
+  void _revealAtCurrentLine() {
     _onPosition(ref.read(audioPlayerManagerProvider).player.position);
+    if (!_hasSynced || _activity.value.anchor < 0) {
+      _reveal();
+      return;
+    }
+    _revealTimer?.cancel();
+    _revealTimer = Timer(_revealLimit, _reveal);
+  }
+
+  void _reveal() {
+    _revealTimer?.cancel();
+    _revealTimer = null;
+    _revealed.value = true;
   }
 
   /// Session cache: the pane reloads on every track change, and a track the
@@ -1063,6 +1052,8 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
       } else {
         wordLines = filteredRich;
       }
+      _revealed.value = false;
+      _activity.value = LyricsActivity.idle;
       setState(() {
         _lyrics = onlineLines;
         _wordLines = wordLines;
@@ -1070,7 +1061,7 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
         _loading = false;
       });
       _rebuildTimings();
-      _onPosition(ref.read(audioPlayerManagerProvider).player.position);
+      _revealAtCurrentLine();
       return;
     }
 
@@ -1398,7 +1389,10 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
     // No viewport is "not ready yet", not failure: a bottom-bar seek lands before
     // the list attaches, and nothing re-requests the scroll.
     if (!_scrollController.hasClients) {
-      if (attempt >= _maxAlignAttempts || !widget.paneVisible.value) return;
+      if (attempt >= _maxAlignAttempts || !widget.paneVisible.value) {
+        _reveal();
+        return;
+      }
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _alignToLine(index, requestId, attempt: attempt + 1),
       );
@@ -1407,7 +1401,10 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
 
     final double? target = _offsetOf(index);
     if (target == null) {
-      if (attempt >= _maxAlignAttempts) return;
+      if (attempt >= _maxAlignAttempts) {
+        _reveal();
+        return;
+      }
       final pos = _scrollController.position;
       final target = LyricsPane.scrollAttemptOffset(
         index: index,
@@ -1432,7 +1429,16 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
 
     final position = _scrollController.position;
     final delta = target - position.pixels;
-    if (delta.abs() < 1) return;
+    if (delta.abs() < 1) {
+      _reveal();
+      return;
+    }
+
+    if (!_revealed.value) {
+      position.jumpTo(target);
+      _reveal();
+      return;
+    }
 
     // Tickers are off while the pager moves: an animation would hold the rows
     // at their old place until it settles.
@@ -1636,13 +1642,7 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
 
   Widget _buildContent(BuildContext context) {
     if (_loading) {
-      return const Center(
-        child: SizedBox(
-          width: 26,
-          height: 26,
-          child: CircularProgressIndicator(strokeWidth: 2.4),
-        ),
-      );
+      return const AppLoading();
     }
 
     final lyrics = _lyrics ?? const <LyricLine>[];
@@ -1656,7 +1656,7 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
 
     // Rebuilds when the singing moves on or a gap opens — not on every tick of
     // the playhead.
-    return RepaintBoundary(
+    final list = RepaintBoundary(
         child: ListenableBuilder(
       listenable: Listenable.merge([_activity, _gapSlot]),
       builder: (context, _) {
@@ -1800,6 +1800,18 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
         });
       },
     ));
+    return ValueListenableBuilder<bool>(
+      valueListenable: _revealed,
+      child: list,
+      builder: (context, revealed, child) => AnimatedOpacity(
+        opacity: revealed ? 1 : 0,
+        // A fade would stand still while the pane's tickers rest.
+        duration: revealed && TickerMode.valuesOf(context).enabled
+            ? MotionPolicy.of(context).duration(PlayerTokens.dFast)
+            : Duration.zero,
+        child: child,
+      ),
+    );
   }
 
   Widget _buildEmptyState(BuildContext context) {

@@ -248,30 +248,20 @@ class _NowPlayingLyricPeekState extends ConsumerState<NowPlayingLyricPeek> {
     _gapVisible.value = false;
     _gapProgress.value = 0;
 
-    final offset = await DatabaseService.instance.getLyricsTimingOffset(
-      filename,
-    );
+    final (offset, content) = await (
+      DatabaseService.instance.getLyricsTimingOffset(filename),
+      ref.read(songRepositoryProvider).getLyrics(widget.song),
+    ).wait;
     if (!mounted || _loadedFilename != filename) return;
     _timingOffsetSeconds = offset;
-
-    final content = await ref.read(songRepositoryProvider).getLyrics(
-          widget.song,
-        );
-    if (!mounted || _loadedFilename != filename) return;
 
     final rawParsed = (content == null || content.trim().isEmpty)
         ? const <LyricLine>[]
         : LyricLine.parse(content);
     final parsed = filterMusicalSymbolLines(rawParsed);
 
-    setState(() {
-      _lines = parsed;
-      _timings = buildLyricTimings(parsed, const []);
-      _hasSynced = parsed.any((l) => l.isSynced);
-    });
-    widget.onSynced?.call(_hasSynced);
-
-    // Load translated lyrics if available
+    // Read before the line is shown, so it never changes language in place.
+    var translatedLines = const <LyricLine?>[];
     if (parsed.isNotEmpty) {
       final settings = ref.read(settingsProvider);
       final translatedContent =
@@ -294,22 +284,24 @@ class _NowPlayingLyricPeekState extends ConsumerState<NowPlayingLyricPeek> {
           await DatabaseService.instance
               .deleteTranslatedLyrics(filename, settings.lyricsTargetLanguage);
         } else {
-          final translatedParsed = LyricLine.alignTranslation(
+          translatedLines = LyricLine.alignTranslation(
             parsed,
             LyricLine.parse(translatedContent),
           );
-          if (mounted) {
-            setState(() {
-              _translatedLines = translatedParsed;
-            });
-          }
         }
       }
     }
 
-    if (!mounted) return;
+    if (!mounted || _loadedFilename != filename) return;
+    setState(() {
+      _lines = parsed;
+      _translatedLines = translatedLines;
+      _timings = buildLyricTimings(parsed, const []);
+      _hasSynced = parsed.any((l) => l.isSynced);
+    });
     _line.value = '';
     _onPosition(ref.read(audioPlayerManagerProvider).player.position);
+    widget.onSynced?.call(_hasSynced);
   }
 
   int _activeIndexFor(Duration position) {

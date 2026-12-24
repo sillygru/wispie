@@ -1386,13 +1386,8 @@ class _HistoryListState extends ConsumerState<_HistoryList> {
     final l10n = AppLocalizations.of(context);
 
     return history.when(
-      loading: () => const Center(
-        child: SizedBox(
-          width: 26,
-          height: 26,
-          child: CircularProgressIndicator(strokeWidth: 2.4),
-        ),
-      ),
+      skipLoadingOnReload: true,
+      loading: () => const AppLoading(),
       error: (error, _) => Center(
         child: Text(AppLocalizations.of(context).historyLoadError,
             style: PlayerTokens.meta(context)),

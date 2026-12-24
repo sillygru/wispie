@@ -28,15 +28,16 @@ class InsightsSummaryRow extends ConsumerWidget {
     final insights = ref.watch(listeningInsightsProvider);
 
     final l10n = context.l10n;
+    final data = insights.value;
     final subtitle = switch (insights) {
-      AsyncData(value: final data) when !data.isEmpty => l10n.statsSummary(
+      AsyncError() => l10n.statsLoadError,
+      _ when data == null => l10n.statsReadingHistory,
+      _ when data.isEmpty => l10n.statsEmptyHint,
+      _ => l10n.statsSummary(
           StatsFormat.duration(data.listened, l10n),
           l10n.statsPlaysCount(data.plays),
           l10n.statsActiveDays(data.activeDays),
         ),
-      AsyncData() => l10n.statsEmptyHint,
-      AsyncError() => l10n.statsLoadError,
-      _ => l10n.statsReadingHistory,
     };
 
     return AppSurface(

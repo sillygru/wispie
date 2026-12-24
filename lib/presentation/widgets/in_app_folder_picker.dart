@@ -315,7 +315,7 @@ class _InAppFolderPickerState extends State<InAppFolderPicker> {
             ),
           Expanded(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator())
+                ? const AppLoading()
                 : _accessError != null
                     ? Center(
                         child: Padding(

@@ -99,7 +99,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     // one that reads as "you have no music".
     Widget buildFolderTab([LibraryTab? section]) {
       return songsAsyncValue.when(
+        skipLoadingOnReload: true,
         data: (allSongs) => rootPathAsync.when(
+          skipLoadingOnReload: true,
           data: (musicRoot) {
             if (musicRoot == null) {
               return AppEmptyState(
@@ -198,6 +200,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                     pinned: wideHeader,
                     actions: [
                       songsAsyncValue.when(
+                        skipLoadingOnReload: true,
                         data: (songs) => Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -234,6 +237,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 ];
               },
               body: songsAsyncValue.when(
+                skipLoadingOnReload: true,
                 data: (allSongs) => TabBarView(
                   children: [
                     for (final tab in tabs)

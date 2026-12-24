@@ -13,6 +13,7 @@
 /// whole model is directly testable.
 library;
 
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'native_accel.dart';
@@ -131,6 +132,16 @@ class AffinityParams {
     this.favoriteFloor = 0.6,
   });
 }
+
+/// [computeAffinities] off the UI thread: it packs and folds the whole play log.
+Future<Map<String, SongAffinity>> computeAffinitiesInBackground({
+  required List<PlayEventRecord> events,
+  required DateTime now,
+  Set<String> favorites = const {},
+}) =>
+    Isolate.run(
+      () => computeAffinities(events: events, now: now, favorites: favorites),
+    );
 
 /// Computes the affinity map in the native core.
 Map<String, SongAffinity> computeAffinities({

@@ -28,6 +28,7 @@ import 'presentation/motion/display_corners.dart';
 import 'presentation/player_panel/player_panel.dart';
 import 'presentation/widgets/orientation_policy.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'providers/preferences_provider.dart';
 import 'providers/setup_provider.dart';
 import 'providers/settings_provider.dart';
 import 'providers/theme_provider.dart';
@@ -35,6 +36,7 @@ import 'providers/auth_provider.dart';
 import 'providers/providers.dart';
 import 'services/app_icon_service.dart';
 import 'services/wispie_cache.dart';
+import 'services/startup_gate.dart';
 import 'services/storage_service.dart';
 import 'services/database_service.dart';
 import 'services/debug_sandbox.dart';
@@ -109,15 +111,22 @@ Future<void> main() async {
   final versionChange =
       await VersionTracker.evaluate(prefs, packageInfo.version);
 
-  runApp(ProviderScope(
+  final container = ProviderContainer(
     overrides: [
+      sharedPreferencesProvider.overrideWithValue(prefs),
       versionChangeProvider.overrideWithValue(versionChange),
       setupProvider
           .overrideWith(() => InitializedSetupNotifier(isSetupComplete)),
       authProvider.overrideWith(() => PreloadedAuthNotifier(username)),
     ],
-    child: const WispieApp(),
-  ));
+  );
+  final opensHome =
+      isSetupComplete && container.read(authProvider).isAuthenticated;
+  if (opensHome) StartupGate.hold();
+  runApp(
+    UncontrolledProviderScope(container: container, child: const WispieApp()),
+  );
+  if (opensHome) unawaited(StartupGate.open(container));
   unawaited(SyncService.instance.init());
 }
 

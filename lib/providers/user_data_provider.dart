@@ -158,6 +158,10 @@ class UserDataState {
 /// UserDataNotifier implements local-only data management:
 class UserDataNotifier extends Notifier<UserDataState> {
   bool _initialized = false;
+  final Completer<void> _firstLoad = Completer<void>();
+
+  /// Done once the saved data and this launch's mixes are in place.
+  Future<void> get firstLoad => _firstLoad.future;
   List<Song>? _latestSongs;
 
   Playlist? _playlistById(String playlistId) {
@@ -186,7 +190,11 @@ class UserDataNotifier extends Notifier<UserDataState> {
     if (!_initialized) {
       _initialized = true;
       Future.microtask(() async {
-        await _initLocal();
+        try {
+          await _initLocal();
+        } finally {
+          _firstLoad.complete();
+        }
       });
       return UserDataState(isLoading: true);
     }
