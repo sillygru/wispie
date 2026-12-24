@@ -219,7 +219,7 @@ class PlayerPanelController {
     unawaited(_snap.drive(
       _PanelSettleSimulation(
         spring: morphs
-            ? MotionSprings.stage
+            ? (open ? MotionSprings.stage : PlayerTokens.panelFoldSpring)
             : open
                 ? PlayerTokens.panelOpenSpring
                 : PlayerTokens.panelCloseSpring,
@@ -672,6 +672,7 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
         ? null
         : (
             color: context.palette.panel,
+            top: _travel,
             cover: cover,
             title: PlayerMorph.rectOf(PlayerMorph.barTitleKey, host),
             artist: PlayerMorph.rectOf(PlayerMorph.barArtistKey, host),
@@ -819,8 +820,11 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
                 PlayerMorph.anchorOf(slot, PlayerMorphSurface.panel);
             if (bar == null || panel == null) continue;
             final Rect? from = bar.rectIn(host);
-            final Rect? to = panel.rectIn(host);
+            Rect? to = panel.rectIn(host);
             if (from == null || to == null) continue;
+            // Before its first paint the phone player's row has no place yet
+            // and reports the top of the screen.
+            if (morphs && to.center.dy < size.height / 2) to = from;
             final Rect plain = Rect.lerp(from, to, clamped)!;
             // The player's control rests lower than the bar's, so a plain
             // lerp would fly it down out of the screen first. Hold it at the

@@ -70,10 +70,6 @@ class PlayerTokens {
   static const Duration dLyricsInstrumentalFill = Duration(milliseconds: 150);
   static const Duration dLyricsInstrumentalOscillation =
       Duration(milliseconds: 1250);
-  static const Duration dLyricsResumeSlideIn = Duration(milliseconds: 200);
-  static const Duration dLyricsResumeSlideOut = Duration(milliseconds: 150);
-  static const Duration dLyricsResumeOpacityIn = Duration(milliseconds: 150);
-  static const Duration dLyricsResumeOpacityOut = Duration(milliseconds: 100);
 
   static const Duration dLyricsWordFloat = Duration(milliseconds: 1000);
   static const double lyricsUnsungOpacity = 0.4;
@@ -113,7 +109,6 @@ class PlayerTokens {
   static const Curve cLyricsScroll = Cubic(0.86, 0.0, 0.2, 1.0);
   static const Curve cLyricsCascade = Cubic(0.3, 0.9, 0.25, 1.0);
   static const Curve cLyricsLoader = Cubic(0.22, 1.0, 0.36, 1.0);
-  static const Curve cLyricsResumeSlide = Cubic(0.5, 1.0, 0.89, 1.0);
   static const Curve cLyricsLine = Cubic(0.22, 1.0, 0.36, 1.0);
 
   /// Overshoot-and-settle, for small glyphs and badges that should feel sprung.
@@ -150,13 +145,17 @@ class PlayerTokens {
   static final SpringDescription panelCloseSpring =
       SpringDescription.withDampingRatio(mass: 1, stiffness: 380, ratio: 0.8);
 
+  /// The phone player folding back into the bar: it lands with a little bounce.
+  static final SpringDescription panelFoldSpring =
+      SpringDescription.withDampingRatio(mass: 1, stiffness: 270, ratio: 0.7);
+
   /// Share of the screen height, measured from the bottom, where the grace
   /// window listens. An upward swipe starts where the thumb ended the close, so
   /// the window has to reach well past the dock.
   static const double panelGraceZone = 0.65;
 
   /// How far the dock sinks per unit of rebound compression.
-  static const double dockDip = 115;
+  static const double dockDip = 160;
 
   /// Artwork slot inside the dock bar and the collapsed ball, so the cover
   /// flight can start on exactly the pixels the bar draws.

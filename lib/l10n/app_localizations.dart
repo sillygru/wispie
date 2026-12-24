@@ -10726,12 +10726,6 @@ abstract class AppLocalizations {
   /// **'contains \"'**
   String get lyricsMatchPrefix;
 
-  /// Label for the button to resume lyric sync
-  ///
-  /// In en, this message translates to:
-  /// **'Resume Sync'**
-  String get lyricsResumeSync;
-
   /// Lyric timing readout when its offset is zero
   ///
   /// In en, this message translates to:

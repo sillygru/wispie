@@ -30,7 +30,6 @@ import '../../tokens/player_tokens.dart';
 import '../../utils/wide_layout.dart';
 import '../../widgets/lyrics_gap_loader.dart';
 import '../../widgets/lyrics_line.dart';
-import '../../widgets/lyrics_resume_button.dart';
 import 'lyrics_timing_control.dart';
 import 'lyrics_timing_sheet.dart';
 import '../../../services/ui_position_source.dart';
@@ -411,8 +410,9 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
   /// How far down the viewport the active line sits while auto-scrolling.
   static const double _activeLineAnchor = PlayerTokens.lyricsScrollPosRatio;
 
-  /// Auto-scroll stays out of the way for this long after a manual scroll.
-  static const Duration _manualScrollGrace = Duration(milliseconds: 2500);
+  /// How near its usual place the sung line has to be, in viewports, for the
+  /// list to start following it again after a manual scroll.
+  static const double _rejoinDistance = 0.3;
 
   /// The gap loader only earns its place once the silence is long enough to
   /// read as a real instrumental break.
@@ -509,8 +509,9 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
   /// tick, so it is scoped to the loader widget alone.
   final ValueNotifier<double> _gapProgress = ValueNotifier(0);
 
-  /// True when manual scroll paused autoscroll, revealing the resume pill.
-  final ValueNotifier<bool> _autoscrollPaused = ValueNotifier(false);
+  /// Off from the moment someone scrolls away until the sung line and the view
+  /// meet again.
+  bool _following = true;
 
   /// After the gap ends we keep the slot for one collapse animation so the
   /// reserved space can AnimatedSize shut instead of vanishing in a frame.
@@ -529,7 +530,6 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
   /// 10ms nudge would drag the rest of the pane's layout along with it.
   late final LyricsTimingController _timing = LyricsTimingController()
     ..onChanged = _onLyricsTimingChanged;
-  DateTime? _lastManualScroll;
   bool _positionSubscriptionActive = false;
 
   /// Set while we drive the scroll ourselves, so our own motion is not
@@ -586,6 +586,8 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
       return;
     }
 
+    // Coming back to the lyrics means coming back to the singing.
+    if (!_following) _follow();
     final player = ref.read(audioPlayerManagerProvider).player;
     _positionSub = player.uiPositionStream.listen(_onSample);
     _playingSub = player.playingStream.listen((_) => _syncFrameTicker());
@@ -693,7 +695,6 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
     _playbackPosition.dispose();
     _gapSlot.dispose();
     _gapProgress.dispose();
-    _autoscrollPaused.dispose();
     super.dispose();
   }
 
@@ -754,20 +755,53 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
     if (_scrollController.position.userScrollDirection !=
         ScrollDirection.idle) {
       DisplayRefreshService.instance.boost120();
-      _lastManualScroll = DateTime.now();
-      if (!_autoscrollPaused.value) {
-        _autoscrollPaused.value = true;
-      }
+      _following = false;
     }
   }
 
-  void _resumeAutoscroll() {
-    _lastManualScroll = null;
-    _autoscrollPaused.value = false;
+  void _follow() {
+    _following = true;
     final anchor = _activity.value.anchor;
-    if (anchor >= 0) {
-      _maybeAutoScroll(anchor);
+    if (anchor >= 0) _scrollToLine(anchor);
+  }
+
+  bool _onScrollEnd(ScrollEndNotification _) {
+    if (_following || _autoScrolling) return false;
+    // The list is still settling into its idle state here.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _rejoin();
+    });
+    return false;
+  }
+
+  /// Follows again if the sung line is about where it would be anyway.
+  void _rejoin() {
+    if (_following || !_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    // Never out from under a finger or a fling.
+    if (position.isScrollingNotifier.value) return;
+    final double? target = _offsetOf(_activity.value.anchor);
+    if (target == null) return;
+    if ((target - position.pixels).abs() <=
+        position.viewportDimension * _rejoinDistance) {
+      _follow();
     }
+  }
+
+  /// Where the list rests for a line, or null while the line is not laid out.
+  ///
+  /// Not Scrollable.ensureVisible, which moves every enclosing scrollable too;
+  /// RenderAbstractViewport.maybeOf stops at our own list.
+  double? _offsetOf(int index) {
+    final box =
+        _lineKeys[index]?.currentContext?.findRenderObject() as RenderBox?;
+    final viewport = box == null ? null : RenderAbstractViewport.maybeOf(box);
+    if (box == null || viewport == null) return null;
+    final position = _scrollController.position;
+    return viewport
+        .getOffsetToReveal(box, _activeLineAnchor)
+        .offset
+        .clamp(position.minScrollExtent, position.maxScrollExtent);
   }
 
   Future<void> _load() async {
@@ -789,7 +823,7 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
     _activity.value = LyricsActivity.idle;
     _gapSlot.value = -1;
     _gapProgress.value = 0;
-    _autoscrollPaused.value = false;
+    _following = true;
     _lyricsTimingSaveTimer?.cancel();
     final offset =
         await DatabaseService.instance.getLyricsTimingOffset(filename);
@@ -1326,21 +1360,16 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
   }
 
   void _seekToLyric(Duration lyricTime) {
+    _following = true;
     ref.read(audioPlayerManagerProvider).player.seek(
           undoLyricsTimingOffset(lyricTime, _timing.seconds),
         );
   }
 
-  void _maybeAutoScroll(int index) {
-    final since = _lastManualScroll;
-    if (since != null) {
-      if (DateTime.now().difference(since) < _manualScrollGrace) {
-        return;
-      }
-      _lastManualScroll = null;
-      _autoscrollPaused.value = false;
-    }
+  void _maybeAutoScroll(int index) =>
+      _following ? _scrollToLine(index) : _rejoin();
 
+  void _scrollToLine(int index) {
     final requestId = ++_scrollRequestId;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _alignToLine(index, requestId, attempt: 0);
@@ -1376,11 +1405,8 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
       return;
     }
 
-    final ctx = _lineKeys[index]?.currentContext;
-    final box = ctx?.findRenderObject() as RenderBox?;
-    final viewport = box == null ? null : RenderAbstractViewport.maybeOf(box);
-
-    if (box == null || viewport == null) {
+    final double? target = _offsetOf(index);
+    if (target == null) {
       if (attempt >= _maxAlignAttempts) return;
       final pos = _scrollController.position;
       final target = LyricsPane.scrollAttemptOffset(
@@ -1404,16 +1430,7 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
       return;
     }
 
-    // Deliberately not Scrollable.ensureVisible: it walks *every* enclosing
-    // scrollable, so from inside the shell's PageView it would drag the user
-    // back to this pane whenever a line changed while they were on another.
-    // RenderAbstractViewport.maybeOf stops at our own ListView.
     final position = _scrollController.position;
-    final target = viewport
-        .getOffsetToReveal(box, _activeLineAnchor)
-        .offset
-        .clamp(position.minScrollExtent, position.maxScrollExtent);
-
     final delta = target - position.pixels;
     if (delta.abs() < 1) return;
 
@@ -1613,21 +1630,6 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
               ],
             ),
           ),
-        Positioned(
-          bottom: PlayerTokens.s4,
-          left: 0,
-          right: 0,
-          child: Center(
-            child: ValueListenableBuilder<bool>(
-              valueListenable: _autoscrollPaused,
-              builder: (context, paused, _) => LyricsResumeButton(
-                visible: paused && _hasSynced,
-                accent: widget.accent,
-                onTap: _resumeAutoscroll,
-              ),
-            ),
-          ),
-        ),
       ],
     );
   }
@@ -1665,132 +1667,135 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
           final fontSize = widget.compact
               ? null
               : LyricsLine.fontSizeForWidth(constraints.maxWidth);
-          return ListView.builder(
-            controller: _scrollController,
-            physics: const MotionScrollPhysics(),
-            // Top padding is deliberately small: the first lines belong near the
-            // top of the pane, not floating mid-screen. It only clears the
-            // find-lyrics button. The tall bottom padding is what lets the last
-            // lines still scroll up to the anchor.
-            padding: EdgeInsets.only(
-              top: widget.compact ? PlayerTokens.s2 : _actionStripHeight,
-              bottom: MediaQuery.of(context).size.height * 0.22,
-            ),
-            itemCount: lyrics.length,
-            itemBuilder: (context, index) {
-              final line = lyrics[index];
-              final key = _lineKeys.putIfAbsent(index, () => GlobalKey());
+          return NotificationListener<ScrollEndNotification>(
+            onNotification: _onScrollEnd,
+            child: ListView.builder(
+              controller: _scrollController,
+              physics: const MotionScrollPhysics(),
+              // Top padding is deliberately small: the first lines belong near the
+              // top of the pane, not floating mid-screen. It only clears the
+              // find-lyrics button. The tall bottom padding is what lets the last
+              // lines still scroll up to the anchor.
+              padding: EdgeInsets.only(
+                top: widget.compact ? PlayerTokens.s2 : _actionStripHeight,
+                bottom: MediaQuery.of(context).size.height * 0.22,
+              ),
+              itemCount: lyrics.length,
+              itemBuilder: (context, index) {
+                final line = lyrics[index];
+                final key = _lineKeys.putIfAbsent(index, () => GlobalKey());
 
-              String? lineTranslation;
-              if (_translatedLyrics != null &&
-                  index < _translatedLyrics!.length) {
-                final translated = _translatedLyrics![index];
-                // Lines the service left untouched (already in the target
-                // language) carry their original text as "translation" — do not
-                // duplicate it as subtext underneath itself.
-                if (translated != null &&
-                    translated.text.trim().isNotEmpty &&
-                    translated.text.trim() != line.text.trim()) {
-                  lineTranslation = translated.text;
+                String? lineTranslation;
+                if (_translatedLyrics != null &&
+                    index < _translatedLyrics!.length) {
+                  final translated = _translatedLyrics![index];
+                  // Lines the service left untouched (already in the target
+                  // language) carry their original text as "translation" — do not
+                  // duplicate it as subtext underneath itself.
+                  if (translated != null &&
+                      translated.text.trim().isNotEmpty &&
+                      translated.text.trim() != line.text.trim()) {
+                    lineTranslation = translated.text;
+                  }
                 }
-              }
 
-              final wordLine = LyricsPane.effectiveWordLine(
-                index < _wordLines.length ? _wordLines[index] : null,
-                simulateEnabled,
-              );
-              final isActive = activity.isActive(index);
-              final lineTime = _lineStart(index, simulateEnabled);
-              // Every sounding line follows the playhead, so a harmony written
-              // as its own line wipes alongside the lead instead of freezing.
-              final follows =
-                  isActive && wordLine != null && wordLine.words.isNotEmpty;
+                final wordLine = LyricsPane.effectiveWordLine(
+                  index < _wordLines.length ? _wordLines[index] : null,
+                  simulateEnabled,
+                );
+                final isActive = activity.isActive(index);
+                final lineTime = _lineStart(index, simulateEnabled);
+                // Every sounding line follows the playhead, so a harmony written
+                // as its own line wipes alongside the lead instead of freezing.
+                final follows =
+                    isActive && wordLine != null && wordLine.words.isNotEmpty;
 
-              // The playhead goes in as a listenable: only the words being
-              // sung rebuild on it, never the line around them.
-              final lyricWidget = KeyedSubtree(
-                key: key,
-                child: LyricsLine(
-                  text: line.text,
-                  translatedText: lineTranslation,
-                  translationMode: settings.lyricsTranslationMode,
-                  isActive: isActive,
-                  isPlayed: follows || activity.isPlayed(index),
-                  hasTime: line.isSynced,
-                  activeColor: widget.accent,
-                  glowIntensity: isActive ? 1.0 : 0.0,
-                  distance: follows ? 0 : activity.distanceFrom(index),
-                  playback: _playbackPosition,
-                  wordLine: wordLine,
-                  onTap: () => _seekToLyric(lineTime),
-                  compact: widget.compact,
-                  fontSize: fontSize,
-                ),
-              );
+                // The playhead goes in as a listenable: only the words being
+                // sung rebuild on it, never the line around them.
+                final lyricWidget = KeyedSubtree(
+                  key: key,
+                  child: LyricsLine(
+                    text: line.text,
+                    translatedText: lineTranslation,
+                    translationMode: settings.lyricsTranslationMode,
+                    isActive: isActive,
+                    isPlayed: follows || activity.isPlayed(index),
+                    hasTime: line.isSynced,
+                    activeColor: widget.accent,
+                    glowIntensity: isActive ? 1.0 : 0.0,
+                    distance: follows ? 0 : activity.distanceFrom(index),
+                    playback: _playbackPosition,
+                    wordLine: wordLine,
+                    onTap: () => _seekToLyric(lineTime),
+                    compact: widget.compact,
+                    fontSize: fontSize,
+                  ),
+                );
 
-              // AnimatedSize on every row so opening/closing a gap grows and
-              // shrinks the reserved space instead of popping the list.
-              final row = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AnimatedSize(
-                    duration: PlayerTokens.dLyricsLoaderTransition,
-                    curve: PlayerTokens.cLyricsLoader,
-                    alignment: Alignment.topCenter,
-                    child: gapSlot == index
-                        ? Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: PlayerTokens.s5,
-                              vertical: PlayerTokens.s3,
-                            ),
-                            // The only thing in the pane that follows the
-                            // playhead continuously, and it rebuilds nothing
-                            // but itself.
-                            child: ValueListenableBuilder<double>(
-                              valueListenable: _gapProgress,
-                              builder: (context, progress, _) =>
-                                  ValueListenableBuilder<bool>(
-                                valueListenable: ref
-                                    .read(audioPlayerManagerProvider)
-                                    .playingNotifier,
-                                builder: (context, playing, _) => TickerMode(
-                                  enabled: playing,
-                                  child: LyricsGapLoader(
-                                    progress: progress,
-                                    accent: widget.accent,
+                // AnimatedSize on every row so opening/closing a gap grows and
+                // shrinks the reserved space instead of popping the list.
+                final row = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AnimatedSize(
+                      duration: PlayerTokens.dLyricsLoaderTransition,
+                      curve: PlayerTokens.cLyricsLoader,
+                      alignment: Alignment.topCenter,
+                      child: gapSlot == index
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: PlayerTokens.s5,
+                                vertical: PlayerTokens.s3,
+                              ),
+                              // The only thing in the pane that follows the
+                              // playhead continuously, and it rebuilds nothing
+                              // but itself.
+                              child: ValueListenableBuilder<double>(
+                                valueListenable: _gapProgress,
+                                builder: (context, progress, _) =>
+                                    ValueListenableBuilder<bool>(
+                                  valueListenable: ref
+                                      .read(audioPlayerManagerProvider)
+                                      .playingNotifier,
+                                  builder: (context, playing, _) => TickerMode(
+                                    enabled: playing,
+                                    child: LyricsGapLoader(
+                                      progress: progress,
+                                      accent: widget.accent,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          )
-                        : const SizedBox(width: double.infinity),
-                  ),
-                  lyricWidget,
-                ],
-              );
+                            )
+                          : const SizedBox(width: double.infinity),
+                    ),
+                    lyricWidget,
+                  ],
+                );
 
-              return RepaintBoundary(
-                  child: AnimatedBuilder(
-                animation: _cascade,
-                child: row,
-                builder: (context, child) {
-                  final steps = (index - _cascadeFrom)
-                      .clamp(0, PlayerTokens.lyricsCascadeMaxSteps);
-                  final total = _cascadeTotal.inMicroseconds;
-                  final start =
-                      (_cascadeStagger * steps).inMicroseconds / total;
-                  final span =
-                      PlayerTokens.dLyricsCascade.inMicroseconds / total;
-                  final t = PlayerTokens.cLyricsCascade.transform(
-                    ((_cascade.value - start) / span).clamp(0.0, 1.0),
-                  );
-                  return Transform.translate(
-                    offset: Offset(0, _cascadeDelta * (1 - t)),
-                    child: child,
-                  );
-                },
-              ));
-            },
+                return RepaintBoundary(
+                    child: AnimatedBuilder(
+                  animation: _cascade,
+                  child: row,
+                  builder: (context, child) {
+                    final steps = (index - _cascadeFrom)
+                        .clamp(0, PlayerTokens.lyricsCascadeMaxSteps);
+                    final total = _cascadeTotal.inMicroseconds;
+                    final start =
+                        (_cascadeStagger * steps).inMicroseconds / total;
+                    final span =
+                        PlayerTokens.dLyricsCascade.inMicroseconds / total;
+                    final t = PlayerTokens.cLyricsCascade.transform(
+                      ((_cascade.value - start) / span).clamp(0.0, 1.0),
+                    );
+                    return Transform.translate(
+                      offset: Offset(0, _cascadeDelta * (1 - t)),
+                      child: child,
+                    );
+                  },
+                ));
+              },
+            ),
           );
         });
       },

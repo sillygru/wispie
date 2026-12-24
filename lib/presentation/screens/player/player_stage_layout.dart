@@ -54,7 +54,6 @@ class PlayerStageLayout {
   static const double lyricsTitleScale = 0.7;
   static const double queueTitleScale = 0.68;
   static const double smallArtistScale = 0.9;
-  static const double queueTransportScale = 0.86;
 
   static const double _gutter = PlayerTokens.gutter;
 
@@ -112,21 +111,13 @@ class PlayerStageLayout {
 
   double get nowLabelTop => barBottom + PlayerTokens.s2;
   double get queueCoverTop => nowLabelTop + text.scale(20) + PlayerTokens.s2;
-  double get queueTransportTop =>
-      size.height -
-      insets.bottom -
-      PlayerTokens.s3 -
-      playSize * (1 + queueTransportScale) / 2;
-
   Rect get queueRect {
     final double top = queueCoverTop + queueCover + PlayerTokens.s3;
-    final double controls =
-        queueTransportTop + playSize * (1 - queueTransportScale) / 2;
     return Rect.fromLTRB(
       0,
       top,
       width,
-      math.max(controls - PlayerTokens.s2, top + 1),
+      math.max(transportTop - PlayerTokens.s2, top + 1),
     );
   }
 
@@ -140,12 +131,8 @@ class PlayerStageLayout {
         _ease(queue, _climbLead),
       )!;
 
-  double transportTopAt(double queue) =>
-      lerpDouble(transportTop, queueTransportTop, _ease(queue, -0.2))!;
-
   /// How much of the list, from its top, is clear of the controls.
-  double queueClearAt(double queue) =>
-      transportTopAt(queue) - queueTopAt(queue);
+  double queueClearAt(double queue) => transportTop - queueTopAt(queue);
 
   /// How far the list is below its place while the queue comes out of the bar:
   /// it hangs from the artwork.
@@ -174,9 +161,20 @@ class PlayerStageLayout {
     return lerpDouble(
       bar.cover.rect.shortestSide / coverSide,
       page,
-      flight(open, bar),
+      _ease(flight(open, bar), coverGrowth * coverAlone(lyrics, queue)),
     )!;
   }
+
+  /// Out of the bar the artwork lifts off first and grows on the way up, so it
+  /// is clear of the title without having to shove it aside.
+  static const double coverLift = 0.3;
+  static const double coverGrowth = -0.55;
+  static const double _textLift = -0.6;
+
+  /// Over the lyrics and the queue the artwork and the text stay side by side,
+  /// and so have to travel together.
+  static double coverAlone(double lyrics, double queue) =>
+      (1 - lyrics.clamp(0.0, 1.0)) * (1 - queue.clamp(0.0, 1.0));
 
   /// The radius to clip the full-size artwork with, so that its scaled corners
   /// come out right.
@@ -334,8 +332,9 @@ class PlayerStageDelegate extends FlowDelegate {
     final double flight = PlayerStageLayout.flight(o, bar);
 
     /// Whatever the bar has no place for comes in once there is room for it.
-    final double shown = _span(o, 0.4, 0.85);
-    final double rise = (1 - shown) * PlayerTokens.s6;
+    final double shown = _span(o, 0.35, 0.8);
+    final double rise = (1 - _span(o, 0.35, 1)) * 56;
+    final double alone = PlayerStageLayout.coverAlone(l, q);
     double fromBar(double? start, double page, {double lead = 0}) =>
         start == null
             ? page
@@ -375,8 +374,6 @@ class PlayerStageDelegate extends FlowDelegate {
     final double notQueue = 1 - _span(q, 0, 0.4);
 
     // Seen from the bottom up, every row rests on the one below it.
-    final double transportY = at.transportTopAt(q);
-    final double sunk = transportY - at.transportTop;
     final Size seek = sizeOf(PlayerPiece.seek);
     final double seekTop = at.seekBottom - seek.height;
     final double lineTop = seekTop - PlayerTokens.s2 - at.lineHeight;
@@ -420,7 +417,7 @@ class PlayerStageDelegate extends FlowDelegate {
 
     // Paint order is hit-test order, so this follows PlayerPiece.
     if (bar != null) {
-      put(PlayerPiece.surface, 0, 0, opacity: 1 - _span(o, 0.08, 0.6));
+      put(PlayerPiece.surface, 0, 0, opacity: 1 - _span(o, 0.05, 0.5));
     }
     if (l != 0) {
       put(
@@ -442,23 +439,21 @@ class PlayerStageDelegate extends FlowDelegate {
     put(
       PlayerPiece.seek,
       _gutter,
-      seekTop + sunk + seek.height * (1 - notQueue) * 0.35 + rise,
+      seekTop + seek.height * (1 - notQueue) * 0.35 + rise * 0.4,
       scaleY: lerpDouble(0.3, 1, notQueue),
-      opacity: notQueue * shown,
+      // After the title has passed over it.
+      opacity: notQueue * _span(o, 0.55, 0.92),
     );
     put(
       PlayerPiece.actions,
       PlayerTokens.s1,
-      at.actionsTop + sunk + rise,
-      opacity: (1 - _span(q, 0, 0.3)) * shown,
+      at.actionsTop + rise,
+      opacity: shown,
     );
-    final double transportScale =
-        mix(1, 1, PlayerStageLayout.queueTransportScale);
     put(
       PlayerPiece.transport,
-      _gutter + at.innerWidth * (1 - transportScale) / 2,
-      transportY + at.playSize * (1 - transportScale) / 2,
-      scale: transportScale,
+      _gutter,
+      at.transportTop,
       // Never skipped: play and next fly to where this was last painted.
       opacity: math.max(_primed, shown),
     );
@@ -474,7 +469,8 @@ class PlayerStageDelegate extends FlowDelegate {
     }
     final double arriving = _span(q, 0.6, 1) * shown;
     final double settle = (1 - arriving) * PlayerTokens.s3;
-    put(PlayerPiece.nowLabel, _gutter, at.nowLabelTop + settle,
+    put(PlayerPiece.nowLabel, _gutter,
+        at.nowLabelTop + settle + at.queueDrop(o, bar),
         opacity: arriving);
 
     // The two axes leave at different times, which bends the path into an arc.
@@ -491,7 +487,8 @@ class PlayerStageDelegate extends FlowDelegate {
         _gutter + PlayerStageLayout.queueCover / 2,
         lead: 0.35,
       ),
-      lead: 0.35,
+      // As its size, which keeps its left edge on the gutter.
+      lead: PlayerStageLayout.coverGrowth * alone,
     );
     final double coverY = fromBar(
       barCover?.dy,
@@ -501,6 +498,7 @@ class PlayerStageDelegate extends FlowDelegate {
         at.queueCoverTop + PlayerStageLayout.queueCover / 2,
         lead: -0.1,
       ),
+      lead: PlayerStageLayout.coverLift * alone,
     );
     put(
       PlayerPiece.cover,
@@ -538,6 +536,7 @@ class PlayerStageDelegate extends FlowDelegate {
           : barTitle.center.dy -
               title.height * _barTitleScale(title, barTitle.size) / 2,
       pageTitleTop,
+      lead: PlayerStageLayout._textLift * alone,
     );
     final double artistScaleNow = fromBar(
       barArtist == null ? null : barArtist.height / artist.height,
@@ -551,6 +550,7 @@ class PlayerStageDelegate extends FlowDelegate {
         queueArtistTop,
         lead: climb,
       ),
+      lead: PlayerStageLayout._textLift * alone,
     );
     // Where the artwork and the text meet, the artwork pushes the text aside.
     final double half = at.coverSide * coverScale / 2;
@@ -606,18 +606,20 @@ class PlayerStageDelegate extends FlowDelegate {
           pageTitleTop,
       opacity: shown,
     );
+    // Hangs from the edge of the page as it comes up.
+    final double headerTop = at.barTop + (bar?.top ?? 0) * (1 - o);
     put(
       PlayerPiece.coverBar,
       0,
-      at.barTop - q * PlayerTokens.s3,
-      opacity: notQueue * shown,
+      headerTop - q * PlayerTokens.s3,
+      opacity: notQueue * _span(o, 0.5, 0.95),
     );
     final double header = _span(q, 0.4, 0.9);
     put(
       PlayerPiece.queueBar,
       0,
-      at.barTop + (1 - header) * PlayerTokens.s3,
-      opacity: header * shown,
+      headerTop + (1 - header) * PlayerTokens.s3,
+      opacity: header * _span(o, 0.5, 0.95),
     );
   }
 

@@ -6438,9 +6438,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get lyricsMatchPrefix => 'contient « ';
 
   @override
-  String get lyricsResumeSync => 'Reprendre la synchronisation';
-
-  @override
   String get lyricsTimingInSync => 'Synchronisé';
 
   @override

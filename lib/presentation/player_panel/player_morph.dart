@@ -273,6 +273,7 @@ class PlayerMorphAnchorState extends State<PlayerMorphAnchor> {
 /// the bar is a ball.
 typedef PlayerBarPose = ({
   Color color,
+  double top,
   PlayerCoverGeometry cover,
   Rect? title,
   Rect? artist,

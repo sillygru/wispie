@@ -8183,10 +8183,6 @@
   "@lyricsMatchPrefix": {
     "description": "Prefix text before the matched lyric line"
   },
-  "lyricsResumeSync": "Resume Sync",
-  "@lyricsResumeSync": {
-    "description": "Label for the button to resume lyric sync"
-  },
   "lyricsTimingInSync": "In sync",
   "@lyricsTimingInSync": {
     "description": "Lyric timing readout when its offset is zero"

@@ -6436,9 +6436,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get lyricsMatchPrefix => 'contiene «';
 
   @override
-  String get lyricsResumeSync => 'Reanudar sincronización';
-
-  @override
   String get lyricsTimingInSync => 'Sincronizado';
 
   @override

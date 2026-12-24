@@ -6388,9 +6388,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get lyricsMatchPrefix => 'contém \"';
 
   @override
-  String get lyricsResumeSync => 'Retomar sincronização';
-
-  @override
   String get lyricsTimingInSync => 'Sincronizado';
 
   @override
@@ -12447,9 +12444,6 @@ class AppLocalizationsPtPt extends AppLocalizationsPt {
 
   @override
   String get lyricsMatchPrefix => 'contém \"';
-
-  @override
-  String get lyricsResumeSync => 'Retomar sincronização';
 
   @override
   String get lyricsTimingInSync => 'Sincronizado';

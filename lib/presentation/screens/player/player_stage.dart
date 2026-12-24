@@ -129,6 +129,10 @@ class _PlayerStageState extends ConsumerState<PlayerStage>
             : PlayerPane.lyrics,
       );
 
+  void _toggleQueue() => _shell.openPane.value == PlayerPane.queue
+      ? _shell.closeQueue()
+      : _shell.goToPane(PlayerPane.queue);
+
   void _onLineSynced(bool synced) {
     final double room = synced ? 1 : 0;
     if (!_lineKnown || MotionPolicy.read(context).reduceMotion) {
@@ -302,13 +306,11 @@ class _PlayerStageState extends ConsumerState<PlayerStage>
             onSynced: _onLineSynced,
           ),
         ),
-      PlayerPiece.actions => _notInQueue(
-          _StageActions(
-            openPane: _shell.openPane,
-            accent: accent,
-            onLyrics: _toggleLyrics,
-            onQueue: () => _shell.goToPane(PlayerPane.queue),
-          ),
+      PlayerPiece.actions => _StageActions(
+          openPane: _shell.openPane,
+          accent: accent,
+          onLyrics: _toggleLyrics,
+          onQueue: _toggleQueue,
         ),
       PlayerPiece.video => _onlyIn(
           const {PlayerPane.player},
@@ -537,62 +539,70 @@ class _StageActions extends StatelessWidget {
     );
     return Row(
       children: [
-        ValueListenableBuilder<PlayerPane>(
-          valueListenable: openPane,
-          builder: (context, pane, _) {
-            final bool on = pane == PlayerPane.lyrics;
-            return Semantics(
-              toggled: on,
-              child: IconButton(
-                tooltip: on ? l10n.playerBackToPlayer : l10n.playerOpenLyrics,
-                icon: TweenAnimationBuilder<Color?>(
-                  tween: ColorTween(end: on ? accent : Colors.white),
-                  duration: PlayerTokens.dBase,
-                  builder: (context, color, _) =>
-                      Icon(Icons.notes_rounded, size: 26, color: color),
-                ),
-                onPressed: onLyrics,
-              ),
-            );
-          },
+        _PaneButton(
+          openPane: openPane,
+          pane: PlayerPane.lyrics,
+          icon: Icons.notes_rounded,
+          size: 26,
+          accent: accent,
+          openLabel: l10n.playerOpenLyrics,
+          onPressed: onLyrics,
         ),
         Expanded(
-          child: QueueAhead(
-            builder: (context, next, _) => next == null
-                ? const SizedBox.shrink()
-                : Tooltip(
-                    message: l10n.playerOpenQueue,
-                    child: Pressable(
-                      onTap: onQueue,
-                      child: SizedBox(
-                        height: PlayerStageLayout.touchHeight,
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              l10n.playerNextLabel,
-                              style: PlayerTokens.trackSubtitle(context),
-                            ),
-                            const SizedBox(width: PlayerTokens.s2),
-                            Flexible(
-                              child: Text(
-                                next.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: title,
+          // The open queue says what is next by itself.
+          child: ValueListenableBuilder<PlayerPane>(
+            valueListenable: openPane,
+            builder: (context, pane, child) {
+              final bool away = pane == PlayerPane.queue;
+              return IgnorePointer(
+                  ignoring: away,
+                  child: ExcludeSemantics(
+                      excluding: away,
+                      child: AnimatedOpacity(
+                          opacity: away ? 0 : 1,
+                          duration: PlayerTokens.dFast,
+                          child: child)));
+            },
+            child: QueueAhead(
+              builder: (context, next, _) => next == null
+                  ? const SizedBox.shrink()
+                  : Tooltip(
+                      message: l10n.playerOpenQueue,
+                      child: Pressable(
+                        onTap: onQueue,
+                        child: SizedBox(
+                          height: PlayerStageLayout.touchHeight,
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                l10n.playerNextLabel,
+                                style: PlayerTokens.trackSubtitle(context),
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: PlayerTokens.s2),
+                              Flexible(
+                                child: Text(
+                                  next.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: title,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
+            ),
           ),
         ),
-        IconButton(
-          tooltip: l10n.playerOpenQueue,
-          icon: const Icon(Icons.queue_music_rounded, size: 27),
-          color: Colors.white,
+        _PaneButton(
+          openPane: openPane,
+          pane: PlayerPane.queue,
+          icon: Icons.queue_music_rounded,
+          size: 27,
+          accent: accent,
+          openLabel: l10n.playerOpenQueue,
           onPressed: onQueue,
         ),
       ],
@@ -600,7 +610,49 @@ class _StageActions extends StatelessWidget {
   }
 }
 
-/// Ends the queue at the controls while both are on their way down.
+/// Opens a pane and, from the same spot, closes it again.
+class _PaneButton extends StatelessWidget {
+  final ValueNotifier<PlayerPane> openPane;
+  final PlayerPane pane;
+  final IconData icon;
+  final double size;
+  final Color accent;
+  final String openLabel;
+  final VoidCallback onPressed;
+
+  const _PaneButton({
+    required this.openPane,
+    required this.pane,
+    required this.icon,
+    required this.size,
+    required this.accent,
+    required this.openLabel,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<PlayerPane>(
+        valueListenable: openPane,
+        builder: (context, open, _) {
+          final bool on = open == pane;
+          return Semantics(
+            toggled: on,
+            child: IconButton(
+              tooltip: on ? context.l10n.playerBackToPlayer : openLabel,
+              icon: TweenAnimationBuilder<Color?>(
+                tween: ColorTween(end: on ? accent : Colors.white),
+                duration: PlayerTokens.dBase,
+                builder: (context, color, _) =>
+                    Icon(icon, size: size, color: color),
+              ),
+              onPressed: onPressed,
+            ),
+          );
+        },
+      );
+}
+
+/// Ends the queue at the controls while it is on its way in or out.
 class _ClearOfControls extends CustomClipper<Rect> {
   final PlayerStageLayout layout;
   final Animation<double> queue;

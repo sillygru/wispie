@@ -6297,9 +6297,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsMatchPrefix => 'contains \"';
 
   @override
-  String get lyricsResumeSync => 'Resume Sync';
-
-  @override
   String get lyricsTimingInSync => 'In sync';
 
   @override
