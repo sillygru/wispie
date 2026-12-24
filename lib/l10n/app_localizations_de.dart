@@ -5240,38 +5240,70 @@ class AppLocalizationsDe extends AppLocalizations {
   String get lyricsApplyUpper => 'ANWENDEN';
 
   @override
-  String get lyricsPlainText => 'Klartext';
+  String get lyricsOnlineSection => 'Online';
 
   @override
-  String get lyricsUnknownLength => 'Unbekannte Länge';
+  String get lyricsSearching => 'Searching';
 
   @override
-  String lyricsUnknownLengthWithTrack(String duration) {
-    return 'Länge der Songtexte unbekannt · Titel $duration';
+  String lyricsFoundCount(int count) {
+    return '$count found';
   }
 
   @override
-  String lyricsDurationDifference(
-      String duration, String trackDuration, String difference) {
-    return '$duration · canción $trackDuration ($difference)';
+  String get lyricsChangeSearch => 'Change search';
+
+  @override
+  String lyricsLineCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lines',
+      one: '1 line',
+    );
+    return '$_temp0';
   }
 
   @override
-  String lyricsDurationExactMatch(String duration) {
-    return '$duration · genaue Übereinstimmung';
+  String get lyricsNoAlbum => 'No album';
+
+  @override
+  String get lyricsNoLength => 'No length given';
+
+  @override
+  String get lyricsFits => 'Fits';
+
+  @override
+  String lyricsShort(String amount) {
+    return '$amount short';
   }
 
   @override
-  String get lyricsBadgeWordSync => 'WORTSYNCHRONISIERT';
+  String lyricsLong(String amount) {
+    return '$amount long';
+  }
 
   @override
-  String get lyricsBadgeLineSync => 'ZEILENSYNCHRONISIERT';
+  String lyricsSeconds(int count) {
+    return '$count s';
+  }
 
   @override
-  String get lyricsBadgeInstrumental => 'INSTRUMENTAL';
+  String lyricsMinutes(int count) {
+    return '$count min';
+  }
 
   @override
-  String get lyricsBadgePlain => 'KLARTEXT';
+  String get lyricsTagWord => 'Word';
+
+  @override
+  String get lyricsTagLine => 'Line';
+
+  @override
+  String get lyricsTagPlain => 'Plain';
+
+  @override
+  String get lyricsTagInstrumental => 'No words';
 
   @override
   String get lyricsSaved => 'Liedtext gespeichert';

@@ -8907,60 +8907,101 @@ abstract class AppLocalizations {
   /// **'APPLY'**
   String get lyricsApplyUpper;
 
-  /// Label for plain unsynced lyrics in search results
+  /// Section title above the lyrics found online
   ///
   /// In en, this message translates to:
-  /// **'Plain text'**
-  String get lyricsPlainText;
+  /// **'Online'**
+  String get lyricsOnlineSection;
 
-  /// Duration label shown when a remote lyrics result has no duration
+  /// Shown next to the online section title while the search runs
   ///
   /// In en, this message translates to:
-  /// **'Unknown length'**
-  String get lyricsUnknownLength;
+  /// **'Searching'**
+  String get lyricsSearching;
 
-  /// Timing display when lyrics have unknown duration; {duration} is the track duration.
+  /// How many lyrics the online search found
   ///
   /// In en, this message translates to:
-  /// **'Lyrics length unknown · track {duration}'**
-  String lyricsUnknownLengthWithTrack(String duration);
+  /// **'{count} found'**
+  String lyricsFoundCount(int count);
 
-  /// Lyrics timing summary; placeholders show lyric duration, track duration, and their difference.
+  /// Tooltip of the button that opens the title and artist fields of the lyrics search
   ///
   /// In en, this message translates to:
-  /// **'{duration} · track {trackDuration} ({difference})'**
-  String lyricsDurationDifference(
-      String duration, String trackDuration, String difference);
+  /// **'Change search'**
+  String get lyricsChangeSearch;
 
-  /// Duration label for a lyrics result whose length matches exactly
+  /// How many lines of text some lyrics have
   ///
   /// In en, this message translates to:
-  /// **'{duration} · exact match'**
-  String lyricsDurationExactMatch(String duration);
+  /// **'{count, plural, =1{1 line} other{{count} lines}}'**
+  String lyricsLineCount(int count);
 
-  /// Badge shown when lyrics have word-level timing
+  /// Shown for online lyrics that name neither an artist nor an album
   ///
   /// In en, this message translates to:
-  /// **'WORD SYNC'**
-  String get lyricsBadgeWordSync;
+  /// **'No album'**
+  String get lyricsNoAlbum;
 
-  /// Badge shown when lyrics have line-level timing
+  /// Shown for lyrics that do not say how long their song is
   ///
   /// In en, this message translates to:
-  /// **'LINE SYNC'**
-  String get lyricsBadgeLineSync;
+  /// **'No length given'**
+  String get lyricsNoLength;
 
-  /// Badge shown for instrumental tracks in lyrics search results
+  /// The lyrics are as long as the song
   ///
   /// In en, this message translates to:
-  /// **'INSTRUMENTAL'**
-  String get lyricsBadgeInstrumental;
+  /// **'Fits'**
+  String get lyricsFits;
 
-  /// Badge shown for plain unsynced lyrics
+  /// The lyrics are for a shorter version of the song. The amount is lyricsSeconds or lyricsMinutes
   ///
   /// In en, this message translates to:
-  /// **'PLAIN'**
-  String get lyricsBadgePlain;
+  /// **'{amount} short'**
+  String lyricsShort(String amount);
+
+  /// The lyrics are for a longer version of the song. The amount is lyricsSeconds or lyricsMinutes
+  ///
+  /// In en, this message translates to:
+  /// **'{amount} long'**
+  String lyricsLong(String amount);
+
+  /// A short amount of time in seconds, used inside lyricsShort and lyricsLong
+  ///
+  /// In en, this message translates to:
+  /// **'{count} s'**
+  String lyricsSeconds(int count);
+
+  /// An amount of time in minutes, used inside lyricsShort and lyricsLong
+  ///
+  /// In en, this message translates to:
+  /// **'{count} min'**
+  String lyricsMinutes(int count);
+
+  /// Tag on lyrics that follow the song word by word
+  ///
+  /// In en, this message translates to:
+  /// **'Word'**
+  String get lyricsTagWord;
+
+  /// Tag on lyrics that follow the song line by line
+  ///
+  /// In en, this message translates to:
+  /// **'Line'**
+  String get lyricsTagLine;
+
+  /// Tag on lyrics without timing
+  ///
+  /// In en, this message translates to:
+  /// **'Plain'**
+  String get lyricsTagPlain;
+
+  /// Tag on a search result that marks the song as instrumental
+  ///
+  /// In en, this message translates to:
+  /// **'No words'**
+  String get lyricsTagInstrumental;
 
   /// Lyrics saved snackbar shared by the lyrics pane and the metadata editor
   ///

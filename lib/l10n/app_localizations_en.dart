@@ -5165,38 +5165,70 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsApplyUpper => 'APPLY';
 
   @override
-  String get lyricsPlainText => 'Plain text';
+  String get lyricsOnlineSection => 'Online';
 
   @override
-  String get lyricsUnknownLength => 'Unknown length';
+  String get lyricsSearching => 'Searching';
 
   @override
-  String lyricsUnknownLengthWithTrack(String duration) {
-    return 'Lyrics length unknown · track $duration';
+  String lyricsFoundCount(int count) {
+    return '$count found';
   }
 
   @override
-  String lyricsDurationDifference(
-      String duration, String trackDuration, String difference) {
-    return '$duration · track $trackDuration ($difference)';
+  String get lyricsChangeSearch => 'Change search';
+
+  @override
+  String lyricsLineCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lines',
+      one: '1 line',
+    );
+    return '$_temp0';
   }
 
   @override
-  String lyricsDurationExactMatch(String duration) {
-    return '$duration · exact match';
+  String get lyricsNoAlbum => 'No album';
+
+  @override
+  String get lyricsNoLength => 'No length given';
+
+  @override
+  String get lyricsFits => 'Fits';
+
+  @override
+  String lyricsShort(String amount) {
+    return '$amount short';
   }
 
   @override
-  String get lyricsBadgeWordSync => 'WORD SYNC';
+  String lyricsLong(String amount) {
+    return '$amount long';
+  }
 
   @override
-  String get lyricsBadgeLineSync => 'LINE SYNC';
+  String lyricsSeconds(int count) {
+    return '$count s';
+  }
 
   @override
-  String get lyricsBadgeInstrumental => 'INSTRUMENTAL';
+  String lyricsMinutes(int count) {
+    return '$count min';
+  }
 
   @override
-  String get lyricsBadgePlain => 'PLAIN';
+  String get lyricsTagWord => 'Word';
+
+  @override
+  String get lyricsTagLine => 'Line';
+
+  @override
+  String get lyricsTagPlain => 'Plain';
+
+  @override
+  String get lyricsTagInstrumental => 'No words';
 
   @override
   String get lyricsSaved => 'Lyrics saved';

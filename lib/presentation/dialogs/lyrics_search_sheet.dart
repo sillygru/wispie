@@ -5,18 +5,22 @@ import 'package:path/path.dart' as p;
 import '../../data/rust/rust_library_tasks.dart';
 import '../../domain/models/lrclib_result.dart';
 import '../../l10n/l10n.dart';
-import '../../domain/services/lrclib_match.dart';
+import '../../domain/services/lyrics_text.dart';
 import '../../models/song.dart';
 import '../../providers/providers.dart';
 import '../../services/lrclib_service.dart';
 import '../../services/lyrics_files_service.dart';
 import '../components/app_feedback.dart';
-import '../components/app_sheet.dart';
-import '../tokens/app_tokens.dart';
 import '../components/app_icon.dart';
+import '../components/app_round_button.dart';
+import '../components/app_sheet.dart';
+import '../components/pressable.dart';
+import '../motion/motion.dart';
+import '../tokens/app_palette.dart';
+import '../tokens/app_tokens.dart';
 import '../tokens/app_icons.dart';
 
-/// Opens the LRCLIB lyrics picker for [song].
+/// Opens the lyrics picker for [song].
 ///
 /// Returns the confirmed lyrics and their timing payload, if available.
 Future<LyricsChoice?> showLyricsSearchSheet(
@@ -25,9 +29,86 @@ Future<LyricsChoice?> showLyricsSearchSheet(
 }) {
   return showAppSheet<LyricsChoice>(
     context,
-    title: context.l10n.lyricsFindTitle,
-    builder: (context) => _LyricsSearchSheet(song: song),
+    toBottomEdge: true,
+    builder: (context) => _AboveKeyboard(
+      child: _LyricsSearchSheet(song: song),
+    ),
   );
+}
+
+/// Keeps the sheet clear of the keyboard without rebuilding what is in it.
+class _AboveKeyboard extends StatelessWidget {
+  final Widget child;
+
+  const _AboveKeyboard({required this.child});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: child,
+      );
+}
+
+/// Lyrics that can be picked, from a file or from the search.
+class _Version {
+  final String name;
+
+  /// Artist and album, where they are known.
+  final String? release;
+  final int lines;
+  final Duration? length;
+  final LyricsSyncType type;
+
+  /// Null when there is nothing in it to use.
+  final LyricsChoice? choice;
+
+  const _Version._({
+    required this.name,
+    required this.lines,
+    required this.type,
+    required this.choice,
+    this.release,
+    this.length,
+  });
+
+  factory _Version.file(LyricsFileDetails file) {
+    final String text = file.text?.trim() ?? '';
+    return _Version._(
+      name: p.basename(file.path),
+      lines: _count(text),
+      length: file.duration,
+      type: file.syncType,
+      choice: text.isEmpty ? null : (text: text, richSync: null),
+    );
+  }
+
+  factory _Version.online(LrclibResult result, Song song) {
+    final String artist = result.artistName.trim();
+    final String album = result.albumName.trim();
+    final bool sameArtist =
+        artist.toLowerCase() == song.artist.trim().toLowerCase();
+    final choice = result.choiceFor();
+    return _Version._(
+      name: result.trackName,
+      release: [
+        if (artist.isNotEmpty && (!sameArtist || album.isEmpty)) artist,
+        if (album.isNotEmpty) album,
+      ].join(', '),
+      lines: _count(choice?.text ?? ''),
+      length: result.duration,
+      type: result.syncType,
+      choice: choice,
+    );
+  }
+
+  static int _count(String text) => text.isEmpty
+      ? 0
+      : lyricsPlainText(text)
+          .split('\n')
+          .where((line) => line.trim().isNotEmpty)
+          .length;
 }
 
 class _LyricsSearchSheet extends ConsumerStatefulWidget {
@@ -40,70 +121,77 @@ class _LyricsSearchSheet extends ConsumerStatefulWidget {
 }
 
 class _LyricsSearchSheetState extends ConsumerState<_LyricsSearchSheet> {
-  late final TextEditingController _titleController;
-  late final TextEditingController _artistController;
+  /// Of the screen. Set once, so results arriving never resize the sheet.
+  static const double _height = 0.57;
 
-  List<LrclibResult>? _results;
-  bool _searching = false;
-  bool _preferPlain = false;
+  // Start from the file's tags, but blank out the scanner's placeholders so an
+  // untagged file shows an empty artist box rather than "Unknown Artist",
+  // which the search would treat as a filter that matches nothing.
+  late final TextEditingController _title = TextEditingController(
+    text: LrclibService.cleanTag(widget.song.title) ?? '',
+  );
+  late final TextEditingController _artist = TextEditingController(
+    text: LrclibService.cleanTag(widget.song.artist) ?? '',
+  );
+  bool _editing = false;
+
+  /// Lyric files next to the song, or null until they were looked for.
+  List<_Version>? _files;
+  List<_Version> _online = const [];
+  bool _searching = true;
   String? _error;
 
   /// Drops results from a query the user has already moved on from.
   int _searchToken = 0;
 
-  /// Sidecar files already on disk, primary first. Shown while the network
-  /// search runs, so lyrics the user already has never wait on a provider.
-  List<LyricsFileDetails> _localFiles = const [];
-
   @override
   void initState() {
     super.initState();
-    // Start from the file's tags, but blank out the scanner's placeholders so
-    // an untagged file shows an empty artist box rather than "Unknown Artist"
-    // (which LRCLIB would treat as a filter that matches nothing).
-    _titleController = TextEditingController(
-        text: LrclibService.cleanTag(widget.song.title) ?? '');
-    _artistController = TextEditingController(
-        text: LrclibService.cleanTag(widget.song.artist) ?? '');
-    _loadLocal();
+    _loadFiles();
     // The song's own tags are the best first guess, so search immediately
     // rather than making the user press a button to see the obvious query.
     WidgetsBinding.instance.addPostFrameCallback((_) => _search());
   }
 
-  Future<void> _loadLocal() async {
-    final links = await LyricsFilesService.instance.linksFor([widget.song]);
-    final link = links[widget.song.filename];
-    if (!mounted || link == null) return;
-    final files = await LyricsFilesService.instance.detailsForPaths(link.paths);
-    if (mounted) setState(() => _localFiles = files);
+  Future<void> _loadFiles() async {
+    var files = const <LyricsFileDetails>[];
+    try {
+      final service = LyricsFilesService.instance;
+      final links = await service.linksFor([widget.song]);
+      final link = links[widget.song.filename];
+      if (link != null) files = await service.detailsForPaths(link.paths);
+    } catch (error) {
+      debugPrint('Lyric files could not be listed: $error');
+    }
+    if (!mounted) return;
+    setState(() => _files = [for (final file in files) _Version.file(file)]);
   }
 
   @override
   void dispose() {
-    _titleController.dispose();
-    _artistController.dispose();
+    _title.dispose();
+    _artist.dispose();
     super.dispose();
   }
 
   Future<void> _search() async {
     if (!mounted) return;
     final token = ++_searchToken;
+    FocusScope.of(context).unfocus();
     setState(() {
+      _editing = false;
       _searching = true;
       _error = null;
     });
 
-    // Never let a provider failure hold the spinner: without this the sheet
-    // stayed disabled until the user backed out and came in again.
-    List<LrclibResult>? results;
+    // Never let a provider failure leave the sheet searching for good.
+    List<LrclibResult> results = const [];
     Object? failure;
     try {
       results = await ref.read(lrclibServiceProvider).findFor(
             widget.song,
-            titleOverride: _titleController.text,
-            artistOverride: _artistController.text,
-            preferPlain: _preferPlain,
+            titleOverride: _title.text,
+            artistOverride: _artist.text,
           );
     } catch (error) {
       failure = error;
@@ -113,43 +201,28 @@ class _LyricsSearchSheetState extends ConsumerState<_LyricsSearchSheet> {
 
     setState(() {
       _searching = false;
-      _results = results ?? const [];
+      _online = [
+        for (final result in results) _Version.online(result, widget.song),
+      ];
       _error = failure != null
           ? context.l10n.lyricsSearchFailed('$failure')
-          : (results!.isEmpty ? context.l10n.lyricsNoResults : null);
+          : (results.isEmpty ? context.l10n.lyricsNoResults : null);
     });
   }
 
-  Future<void> _preview(LrclibResult result) async {
-    final choice = result.choiceFor(preferPlain: _preferPlain);
-    if (choice == null) return;
-
-    final confirmed = await _confirmPreview(
-      result.trackName,
-      result.instrumental
-          ? context.l10n.lyricsInstrumentalWarning
-          : _previewText(choice.text),
-    );
-    if (confirmed && mounted) {
-      Navigator.pop(context, choice);
-    }
-  }
-
-  /// Uses a sidecar file the user already has, previewed like a remote result.
-  Future<void> _previewLocal(LyricsFileDetails file) async {
-    final lyrics = file.text?.trim();
-    if (lyrics == null || lyrics.isEmpty) {
+  Future<void> _preview(_Version version) async {
+    final choice = version.choice;
+    if (choice == null) {
       appSnack(context, context.l10n.lyricsFileUnreadable);
       return;
     }
-
     final confirmed = await _confirmPreview(
-      p.basename(file.path),
-      _previewText(lyrics),
+      version.name,
+      version.type == LyricsSyncType.instrumental
+          ? context.l10n.lyricsInstrumentalWarning
+          : _previewText(choice.text),
     );
-    if (confirmed && mounted) {
-      Navigator.pop<LyricsChoice>(context, (text: lyrics, richSync: null));
-    }
+    if (confirmed && mounted) Navigator.pop(context, choice);
   }
 
   Future<bool> _confirmPreview(String title, String shown) async {
@@ -191,402 +264,378 @@ class _LyricsSearchSheetState extends ConsumerState<_LyricsSearchSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final accent = AppTokens.accentOf(context, ref);
     final l10n = context.l10n;
-
-    return Padding(
-      padding: EdgeInsets.only(
-        bottom: MediaQuery.of(context).viewInsets.bottom,
-      ),
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * _height,
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppTokens.s5),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            padding: const EdgeInsets.fromLTRB(
+              AppTokens.s5,
+              0,
+              AppTokens.s4,
+              AppTokens.s1,
+            ),
+            child: Row(
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: _queryField(
-                        _titleController,
-                        l10n.metadataTitleLabel,
-                      ),
-                    ),
-                    const SizedBox(width: AppTokens.s3),
-                    Expanded(
-                      child: _queryField(
-                        _artistController,
-                        l10n.metadataArtistLabel,
-                      ),
-                    ),
-                  ],
+                Expanded(
+                  child: Text(
+                    l10n.lyricsFindTitle,
+                    style: AppTokens.paneTitle(context),
+                  ),
                 ),
-                const SizedBox(height: AppTokens.s3),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _PlainToggle(
-                        value: _preferPlain,
-                        accent: accent,
-                        onChanged: (value) => setState(() {
-                          _preferPlain = value;
-                          if (_results != null) {
-                            _results = rankLrclibResults(
-                              _results!,
-                              widget.song,
-                              preferPlain: value,
-                            );
-                          }
-                        }),
-                      ),
-                    ),
-                    const SizedBox(width: AppTokens.s3),
-                    FilledButton.icon(
-                      onPressed: _searching ? null : _search,
-                      icon: const AppIcon(AppIcons.search, size: 18),
-                      label: Text(l10n.actionSearch),
-                    ),
-                  ],
+                AppRoundButton(
+                  size: 40,
+                  icon: _editing ? AppIcons.close : AppIcons.search,
+                  tooltip: _editing
+                      ? MaterialLocalizations.of(context).closeButtonTooltip
+                      : l10n.lyricsChangeSearch,
+                  onTap: () => setState(() => _editing = !_editing),
                 ),
               ],
             ),
           ),
-          const SizedBox(height: AppTokens.s3),
-          Flexible(child: _buildBody(accent)),
+          AnimatedSize(
+            duration: MotionPolicy.of(context).duration(MotionTokens.base),
+            curve: AppTokens.cStandard,
+            alignment: Alignment.topCenter,
+            child: _editing ? _query(l10n) : const SizedBox.shrink(),
+          ),
+          Expanded(child: _versions(l10n)),
         ],
       ),
     );
   }
 
-  Widget _queryField(TextEditingController controller, String label) {
-    return TextField(
-      controller: controller,
-      textInputAction: TextInputAction.search,
-      onSubmitted: (_) => _search(),
-      decoration: InputDecoration(
-        labelText: label,
-        isDense: true,
-        border: InputBorder.none,
-        filled: true,
-      ),
-    );
-  }
-
-  Widget _buildBody(Color accent) {
-    final l10n = context.l10n;
-    final children = <Widget>[];
-
-    if (_localFiles.isNotEmpty) {
-      children.add(Padding(
+  Widget _query(AppLocalizations l10n) => Padding(
         padding: const EdgeInsets.fromLTRB(
-          AppTokens.s5,
-          0,
-          AppTokens.s5,
+          AppTokens.s3,
           AppTokens.s2,
+          AppTokens.s3,
+          AppTokens.s1,
         ),
-        child: Text(
-          l10n.lyricsLocalFileSection,
-          style: AppTokens.sectionLabel(context),
-        ),
-      ));
-      for (final file in _localFiles) {
-        children.add(_LocalFileRow(
-          file: file,
-          songDuration: widget.song.duration,
-          accent: accent,
-          onTap: () => _previewLocal(file),
-        ));
-      }
-      children.add(const SizedBox(height: AppTokens.s3));
-    }
-
-    if (_searching) {
-      children.add(const Padding(
-        padding: EdgeInsets.symmetric(vertical: AppTokens.s6),
-        child: Center(
-          child: SizedBox(
-            width: 26,
-            height: 26,
-            child: CircularProgressIndicator(strokeWidth: 2.4),
-          ),
-        ),
-      ));
-    } else if (_error != null) {
-      children.add(Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppTokens.s5,
-          AppTokens.s4,
-          AppTokens.s5,
-          AppTokens.s6,
-        ),
-        child: Text(
-          _error!,
-          textAlign: TextAlign.center,
-          style: AppTokens.rowSubtitle(context),
-        ),
-      ));
-    } else {
-      final results = _results ?? const <LrclibResult>[];
-      for (final result in results) {
-        children.add(_ResultRow(
-          result: result,
-          localDuration: widget.song.duration,
-          preferPlain: _preferPlain,
-          accent: accent,
-          onTap: () => _preview(result),
-        ));
-      }
-    }
-
-    return ListView(
-      shrinkWrap: true,
-      padding: const EdgeInsets.only(bottom: AppTokens.s4),
-      children: children,
-    );
-  }
-}
-
-/// A lyric file that is already on disk, listed above the network results.
-class _LocalFileRow extends StatelessWidget {
-  final LyricsFileDetails file;
-  final Duration? songDuration;
-  final Color accent;
-  final VoidCallback onTap;
-
-  const _LocalFileRow({
-    required this.file,
-    required this.songDuration,
-    required this.accent,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      onTap: onTap,
-      contentPadding: const EdgeInsets.symmetric(horizontal: AppTokens.s5),
-      title: Text(p.basename(file.path), style: AppTokens.rowTitle(context)),
-      subtitle: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            p.dirname(file.path),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-          ),
-          if (file.text?.trim().isNotEmpty == true)
-            Text(
-              _durationLine(context.l10n, file.duration, songDuration),
-              style: AppTokens.meta(context),
-            )
-          else
-            Text(context.l10n.lyricsFileUnreadable),
-        ],
-      ),
-      trailing: file.text?.trim().isNotEmpty == true
-          ? _SyncBadge(type: file.syncType, accent: accent)
-          : null,
-    );
-  }
-}
-
-/// Switches the whole list between synced and plain, rather than asking per
-/// result — the choice is a preference, not a per-track decision.
-class _PlainToggle extends StatelessWidget {
-  final bool value;
-  final Color accent;
-  final ValueChanged<bool> onChanged;
-
-  const _PlainToggle({
-    required this.value,
-    required this.accent,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: AppTokens.brSm,
-      onTap: () => onChanged(!value),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: AppTokens.s1),
         child: Row(
+          spacing: AppTokens.s1,
           children: [
-            SizedBox(
-              width: 24,
-              height: 24,
-              child: Checkbox(
-                value: value,
-                activeColor: accent,
-                onChanged: (v) => onChanged(v ?? false),
-              ),
+            Expanded(
+              child: _field(_title, l10n.metadataTitleLabel, focus: true),
             ),
-            const SizedBox(width: AppTokens.s2),
-            Flexible(
-              child: Text(
-                context.l10n.lyricsPlainText,
-                style: AppTokens.rowSubtitle(context),
-                overflow: TextOverflow.ellipsis,
-              ),
+            Expanded(child: _field(_artist, l10n.metadataArtistLabel)),
+            const SizedBox(width: AppTokens.s1),
+            AppRoundButton(
+              size: 44,
+              solid: true,
+              icon: AppIcons.search,
+              tooltip: l10n.actionSearch,
+              onTap: _search,
             ),
           ],
         ),
+      );
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    bool focus = false,
+  }) =>
+      ClipRRect(
+        borderRadius: AppTokens.brMd,
+        child: TextField(
+          controller: controller,
+          autofocus: focus,
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => _search(),
+          decoration: InputDecoration(labelText: label, isDense: true),
+        ),
+      );
+
+  Widget _versions(AppLocalizations l10n) {
+    final files = _files;
+    // Files take a moment to list. Until then nothing, or they would push the
+    // online ones down.
+    if (files == null) return const SizedBox.shrink();
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        AppTokens.s3,
+        0,
+        AppTokens.s3,
+        AppTokens.s4 + MediaQuery.viewPaddingOf(context).bottom,
       ),
+      children: [
+        if (files.isNotEmpty) ...[
+          _Heading(l10n.lyricsLocalFileSection),
+          for (final file in files) _row(file, level: 2),
+        ],
+        _Heading(
+          l10n.lyricsOnlineSection,
+          detail: _searching
+              ? l10n.lyricsSearching
+              : _online.isEmpty
+                  ? null
+                  : l10n.lyricsFoundCount(_online.length),
+        ),
+        if (_searching)
+          for (var i = 0; i < 4; i++) const _Placeholder()
+        else if (_error != null)
+          Padding(
+            padding: const EdgeInsets.all(AppTokens.s3),
+            child: Text(_error!, style: AppTokens.rowSubtitle(context)),
+          )
+        else
+          for (final version in _online) _row(version, level: 1),
+      ],
     );
   }
+
+  Widget _row(_Version version, {required int level}) => _VersionRow(
+        version: version,
+        song: widget.song.duration,
+        level: level,
+        onTap: () => _preview(version),
+      );
 }
 
-class _ResultRow extends StatelessWidget {
-  final LrclibResult result;
-  final Duration? localDuration;
-  final bool preferPlain;
-  final Color accent;
+class _Heading extends StatelessWidget {
+  final String label;
+  final String? detail;
+
+  const _Heading(this.label, {this.detail});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppTokens.s3,
+          AppTokens.s3,
+          AppTokens.s3,
+          AppTokens.s2,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text(label, style: AppTokens.sectionLabel(context)),
+              ),
+            ),
+            if (detail != null) Text(detail!, style: AppTokens.meta(context)),
+          ],
+        ),
+      );
+}
+
+/// Between two versions.
+const double _gap = AppTokens.s1;
+
+class _VersionRow extends StatelessWidget {
+  final _Version version;
+  final Duration? song;
+
+  /// Tone of the row: files stand out from what was found online.
+  final int level;
   final VoidCallback onTap;
 
-  const _ResultRow({
-    required this.result,
-    required this.localDuration,
-    required this.preferPlain,
-    required this.accent,
+  const _VersionRow({
+    required this.version,
+    required this.song,
+    required this.level,
     required this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    final available = result.isUsable;
-    final syncType = preferPlain && result.hasPlain && !result.instrumental
-        ? LyricsSyncType.plain
-        : result.syncType;
+    final l10n = context.l10n;
+    final bool readable = version.choice != null;
+    final String? release = version.release;
+    final details = [
+      if (release != null) release.isEmpty ? l10n.lyricsNoAlbum : release,
+      if (version.lines > 0) l10n.lyricsLineCount(version.lines),
+    ].join(', ');
 
-    return Opacity(
-      opacity: available ? 1 : 0.4,
-      child: InkWell(
-        onTap: available ? onTap : null,
-        child: Padding(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: _gap),
+      child: Pressable(
+        onTap: onTap,
+        haptic: PressHaptic.selection,
+        child: Container(
           padding: const EdgeInsets.symmetric(
-            horizontal: AppTokens.s5,
+            horizontal: AppTokens.s3 + 2,
             vertical: AppTokens.s3,
+          ),
+          decoration: BoxDecoration(
+            color: AppTokens.surface(level),
+            borderRadius: AppTokens.brMd,
           ),
           child: Row(
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      result.trackName,
+                      version.name,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTokens.rowTitle(context),
                     ),
-                    const SizedBox(height: 2),
                     Text(
-                      _subtitle(),
+                      readable ? details : l10n.lyricsFileUnreadable,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppTokens.rowSubtitle(context),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _durationLine(
-                          context.l10n, result.duration, localDuration),
-                      style: AppTokens.meta(context),
-                    ),
+                    if (readable) ...[
+                      const SizedBox(height: AppTokens.s1),
+                      _Fit(length: version.length, song: song),
+                    ],
                   ],
                 ),
               ),
-              const SizedBox(width: AppTokens.s3),
-              _SyncBadge(type: syncType, accent: accent),
+              if (readable) ...[
+                const SizedBox(width: AppTokens.s3),
+                _TypeTag(version.type),
+              ],
             ],
           ),
         ),
       ),
     );
   }
-
-  String _subtitle() {
-    final artist = result.artistName.trim();
-    final album = result.albumName.trim();
-    if (artist.isEmpty) return album;
-    if (album.isEmpty) return artist;
-    return '$artist · $album';
-  }
 }
 
-String _durationLine(
-  AppLocalizations l10n,
-  Duration? lyricsDuration,
-  Duration? songDuration,
-) {
-  final local = songDuration?.inMilliseconds ?? 0;
-  final remote = lyricsDuration?.inMilliseconds ?? 0;
-  if (remote <= 0) {
-    return local <= 0
-        ? l10n.lyricsUnknownLength
-        : l10n.lyricsUnknownLengthWithTrack(_formatDuration(local));
-  }
-  final formatted = _formatDuration(remote);
-  if (local <= 0) return formatted;
-  final delta = remote - local;
-  if (delta == 0) return l10n.lyricsDurationExactMatch(formatted);
-  final sign = delta > 0 ? '+' : '−';
-  return l10n.lyricsDurationDifference(
-    formatted,
-    _formatDuration(local),
-    '$sign${_formatDuration(delta.abs())}',
-  );
-}
+/// How long the lyrics run, and whether that suits the song.
+class _Fit extends StatelessWidget {
+  final Duration? length;
+  final Duration? song;
 
-String _formatDuration(int milliseconds) {
-  final minutes = milliseconds ~/ Duration.millisecondsPerMinute;
-  final seconds = (milliseconds ~/ 1000) % 60;
-  final whole = '$minutes:${seconds.toString().padLeft(2, '0')}';
-  final fraction = milliseconds % 1000;
-  if (fraction == 0) return whole;
-  return '$whole.${fraction.toString().padLeft(3, '0').replaceFirst(RegExp(r'0+$'), '')}';
-}
+  const _Fit({required this.length, required this.song});
 
-class _SyncBadge extends StatelessWidget {
-  const _SyncBadge({required this.type, required this.accent});
-
-  final LyricsSyncType type;
-  final Color accent;
+  /// Lengths are rounded by whoever wrote the lyrics down.
+  static const int _slack = 2;
 
   @override
   Widget build(BuildContext context) {
-    final (label, color) = switch (type) {
-      LyricsSyncType.word => (context.l10n.lyricsBadgeWordSync, accent),
-      LyricsSyncType.line => (context.l10n.lyricsBadgeLineSync, accent),
-      LyricsSyncType.instrumental => (
-          context.l10n.lyricsBadgeInstrumental,
-          AppTokens.fgTertiary,
+    final l10n = context.l10n;
+    final style = AppTokens.rowSubtitle(context);
+    final int seconds = ((length?.inMilliseconds ?? 0) / 1000).round();
+    if (seconds <= 0) return Text(l10n.lyricsNoLength, style: style);
+
+    final strong = style.copyWith(
+      color: AppTokens.fgPrimary,
+      fontWeight: FontWeight.w600,
+    );
+    final time = Text(
+      '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
+      style: strong,
+    );
+    final int songSeconds = ((song?.inMilliseconds ?? 0) / 1000).round();
+    if (songSeconds <= 0) return time;
+
+    final int off = seconds - songSeconds;
+    final bool fits = off.abs() <= _slack;
+    final String amount = off.abs() < 60
+        ? l10n.lyricsSeconds(off.abs())
+        : l10n.lyricsMinutes((off.abs() / 60).round());
+    return Row(
+      children: [
+        time,
+        const SizedBox(width: AppTokens.s2),
+        if (fits) ...[
+          const AppIcon(AppIcons.tick, size: AppTokens.iconSm),
+          const SizedBox(width: AppTokens.s1),
+        ],
+        Flexible(
+          child: Text(
+            fits
+                ? l10n.lyricsFits
+                : off < 0
+                    ? l10n.lyricsShort(amount)
+                    : l10n.lyricsLong(amount),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: fits ? strong : strong.copyWith(color: AppTokens.warning),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// What follows the song: every word, every line or nothing. The more does,
+/// the stronger the tag.
+class _TypeTag extends StatelessWidget {
+  final LyricsSyncType type;
+
+  const _TypeTag(this.type);
+
+  static const double _minWidth = 60;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = context.l10n;
+    final palette = context.palette;
+    final (String label, Color fill, Color text) = switch (type) {
+      LyricsSyncType.word => (l10n.lyricsTagWord, palette.ink, palette.onInk),
+      LyricsSyncType.line => (
+          l10n.lyricsTagLine,
+          AppTokens.fg(0.22),
+          AppTokens.fgPrimary,
         ),
       LyricsSyncType.plain => (
-          context.l10n.lyricsBadgePlain,
-          AppTokens.fgTertiary,
+          l10n.lyricsTagPlain,
+          AppTokens.surface(1),
+          AppTokens.fgSecondary,
+        ),
+      LyricsSyncType.instrumental => (
+          l10n.lyricsTagInstrumental,
+          AppTokens.surface(1),
+          AppTokens.fgSecondary,
         ),
     };
-
     return Container(
+      constraints: const BoxConstraints(minWidth: _minWidth),
       padding: const EdgeInsets.symmetric(
-        horizontal: AppTokens.s2,
-        vertical: AppTokens.s1,
+        horizontal: AppTokens.s3,
+        vertical: AppTokens.s1 + 1,
       ),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.16),
-        borderRadius: AppTokens.brPill,
-      ),
+      decoration: BoxDecoration(color: fill, borderRadius: AppTokens.brSm),
       child: Text(
         label,
-        style: AppTokens.meta(context).copyWith(
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
+        textAlign: TextAlign.center,
+        style: AppTokens.rowSubtitle(context)
+            .copyWith(color: text, fontWeight: FontWeight.w700),
       ),
     );
   }
+}
+
+/// Holds the place of a version while the search runs.
+class _Placeholder extends StatelessWidget {
+  const _Placeholder();
+
+  @override
+  Widget build(BuildContext context) => Container(
+        height: 92,
+        margin: const EdgeInsets.only(bottom: _gap),
+        padding: const EdgeInsets.symmetric(horizontal: AppTokens.s3 + 2),
+        decoration: BoxDecoration(
+          color: AppTokens.fg(0.04),
+          borderRadius: AppTokens.brMd,
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: AppTokens.s2,
+          children: [_bar(150), _bar(210)],
+        ),
+      );
+
+  Widget _bar(double width) => Container(
+        width: width,
+        height: AppTokens.s3,
+        decoration: BoxDecoration(
+          color: AppTokens.surface(1),
+          borderRadius: AppTokens.brSm,
+        ),
+      );
 }

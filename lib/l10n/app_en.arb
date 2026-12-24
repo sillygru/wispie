@@ -6648,54 +6648,99 @@
   "@lyricsApplyUpper": {
     "description": "Label for the apply button in the lyrics search preview dialog"
   },
-  "lyricsPlainText": "Plain text",
-  "@lyricsPlainText": {
-    "description": "Label for plain unsynced lyrics in search results"
+  "lyricsOnlineSection": "Online",
+  "@lyricsOnlineSection": {
+    "description": "Section title above the lyrics found online"
   },
-  "lyricsUnknownLength": "Unknown length",
-  "@lyricsUnknownLength": {
-    "description": "Duration label shown when a remote lyrics result has no duration"
+  "lyricsSearching": "Searching",
+  "@lyricsSearching": {
+    "description": "Shown next to the online section title while the search runs"
   },
-  "lyricsUnknownLengthWithTrack": "Lyrics length unknown · track {duration}",
-  "@lyricsUnknownLengthWithTrack": {
-    "description": "Timing display when lyrics have unknown duration; {duration} is the track duration.",
+  "lyricsFoundCount": "{count} found",
+  "@lyricsFoundCount": {
+    "description": "How many lyrics the online search found",
     "placeholders": {
-      "duration": {"type": "String"}
+      "count": {
+        "type": "int"
+      }
     }
   },
-  "lyricsDurationDifference": "{duration} · track {trackDuration} ({difference})",
-  "@lyricsDurationDifference": {
-    "description": "Lyrics timing summary; placeholders show lyric duration, track duration, and their difference.",
+  "lyricsChangeSearch": "Change search",
+  "@lyricsChangeSearch": {
+    "description": "Tooltip of the button that opens the title and artist fields of the lyrics search"
+  },
+  "lyricsLineCount": "{count, plural, =1{1 line} other{{count} lines}}",
+  "@lyricsLineCount": {
+    "description": "How many lines of text some lyrics have",
     "placeholders": {
-      "duration": {"type": "String"},
-      "trackDuration": {"type": "String"},
-      "difference": {"type": "String"}
+      "count": {
+        "type": "int"
+      }
     }
   },
-  "lyricsDurationExactMatch": "{duration} · exact match",
-  "@lyricsDurationExactMatch": {
-    "description": "Duration label for a lyrics result whose length matches exactly",
+  "lyricsNoAlbum": "No album",
+  "@lyricsNoAlbum": {
+    "description": "Shown for online lyrics that name neither an artist nor an album"
+  },
+  "lyricsNoLength": "No length given",
+  "@lyricsNoLength": {
+    "description": "Shown for lyrics that do not say how long their song is"
+  },
+  "lyricsFits": "Fits",
+  "@lyricsFits": {
+    "description": "The lyrics are as long as the song"
+  },
+  "lyricsShort": "{amount} short",
+  "@lyricsShort": {
+    "description": "The lyrics are for a shorter version of the song. The amount is lyricsSeconds or lyricsMinutes",
     "placeholders": {
-      "duration": {
+      "amount": {
         "type": "String"
       }
     }
   },
-  "lyricsBadgeWordSync": "WORD SYNC",
-  "@lyricsBadgeWordSync": {
-    "description": "Badge shown when lyrics have word-level timing"
+  "lyricsLong": "{amount} long",
+  "@lyricsLong": {
+    "description": "The lyrics are for a longer version of the song. The amount is lyricsSeconds or lyricsMinutes",
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
   },
-  "lyricsBadgeLineSync": "LINE SYNC",
-  "@lyricsBadgeLineSync": {
-    "description": "Badge shown when lyrics have line-level timing"
+  "lyricsSeconds": "{count} s",
+  "@lyricsSeconds": {
+    "description": "A short amount of time in seconds, used inside lyricsShort and lyricsLong",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
-  "lyricsBadgeInstrumental": "INSTRUMENTAL",
-  "@lyricsBadgeInstrumental": {
-    "description": "Badge shown for instrumental tracks in lyrics search results"
+  "lyricsMinutes": "{count} min",
+  "@lyricsMinutes": {
+    "description": "An amount of time in minutes, used inside lyricsShort and lyricsLong",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
-  "lyricsBadgePlain": "PLAIN",
-  "@lyricsBadgePlain": {
-    "description": "Badge shown for plain unsynced lyrics"
+  "lyricsTagWord": "Word",
+  "@lyricsTagWord": {
+    "description": "Tag on lyrics that follow the song word by word"
+  },
+  "lyricsTagLine": "Line",
+  "@lyricsTagLine": {
+    "description": "Tag on lyrics that follow the song line by line"
+  },
+  "lyricsTagPlain": "Plain",
+  "@lyricsTagPlain": {
+    "description": "Tag on lyrics without timing"
+  },
+  "lyricsTagInstrumental": "No words",
+  "@lyricsTagInstrumental": {
+    "description": "Tag on a search result that marks the song as instrumental"
   },
   "lyricsSaved": "Lyrics saved",
   "@lyricsSaved": {

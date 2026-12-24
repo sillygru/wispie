@@ -5242,38 +5242,70 @@ class AppLocalizationsPt extends AppLocalizations {
   String get lyricsApplyUpper => 'APLICAR';
 
   @override
-  String get lyricsPlainText => 'Texto simples';
+  String get lyricsOnlineSection => 'Online';
 
   @override
-  String get lyricsUnknownLength => 'Duração desconhecida';
+  String get lyricsSearching => 'Searching';
 
   @override
-  String lyricsUnknownLengthWithTrack(String duration) {
-    return 'Duração das letras desconhecida · faixa $duration';
+  String lyricsFoundCount(int count) {
+    return '$count found';
   }
 
   @override
-  String lyricsDurationDifference(
-      String duration, String trackDuration, String difference) {
-    return '$duration · faixa $trackDuration ($difference)';
+  String get lyricsChangeSearch => 'Change search';
+
+  @override
+  String lyricsLineCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count lines',
+      one: '1 line',
+    );
+    return '$_temp0';
   }
 
   @override
-  String lyricsDurationExactMatch(String duration) {
-    return '$duration · correspondência exata';
+  String get lyricsNoAlbum => 'No album';
+
+  @override
+  String get lyricsNoLength => 'No length given';
+
+  @override
+  String get lyricsFits => 'Fits';
+
+  @override
+  String lyricsShort(String amount) {
+    return '$amount short';
   }
 
   @override
-  String get lyricsBadgeWordSync => 'SINC. POR PALAVRA';
+  String lyricsLong(String amount) {
+    return '$amount long';
+  }
 
   @override
-  String get lyricsBadgeLineSync => 'SINC. POR LINHA';
+  String lyricsSeconds(int count) {
+    return '$count s';
+  }
 
   @override
-  String get lyricsBadgeInstrumental => 'INSTRUMENTAL';
+  String lyricsMinutes(int count) {
+    return '$count min';
+  }
 
   @override
-  String get lyricsBadgePlain => 'SIMPLES';
+  String get lyricsTagWord => 'Word';
+
+  @override
+  String get lyricsTagLine => 'Line';
+
+  @override
+  String get lyricsTagPlain => 'Plain';
+
+  @override
+  String get lyricsTagInstrumental => 'No words';
 
   @override
   String get lyricsSaved => 'Letras salvas';
@@ -11430,40 +11462,6 @@ class AppLocalizationsPtPt extends AppLocalizationsPt {
 
   @override
   String get lyricsApplyUpper => 'APLICAR';
-
-  @override
-  String get lyricsPlainText => 'Texto simples';
-
-  @override
-  String get lyricsUnknownLength => 'Duração desconhecida';
-
-  @override
-  String lyricsUnknownLengthWithTrack(String duration) {
-    return 'Duração das letras desconhecida · faixa $duration';
-  }
-
-  @override
-  String lyricsDurationDifference(
-      String duration, String trackDuration, String difference) {
-    return '$duration · faixa $trackDuration ($difference)';
-  }
-
-  @override
-  String lyricsDurationExactMatch(String duration) {
-    return '$duration · correspondência exata';
-  }
-
-  @override
-  String get lyricsBadgeWordSync => 'SINC. POR PALAVRA';
-
-  @override
-  String get lyricsBadgeLineSync => 'SINC. POR LINHA';
-
-  @override
-  String get lyricsBadgeInstrumental => 'INSTRUMENTAL';
-
-  @override
-  String get lyricsBadgePlain => 'SIMPLES';
 
   @override
   String get lyricsSaved => 'Letras guardadas';

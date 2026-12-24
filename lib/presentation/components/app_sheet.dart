@@ -18,6 +18,7 @@ Future<T?> showAppSheet<T>(
   String? title,
   bool isScrollControlled = true,
   bool showHandle = true,
+  bool toBottomEdge = false,
 }) {
   return showModalBottomSheet<T>(
     context: context,
@@ -34,6 +35,7 @@ Future<T?> showAppSheet<T>(
       final sheet = AppSheet(
         title: title,
         showHandle: showHandle,
+        toBottomEdge: toBottomEdge,
         child: Builder(builder: builder),
       );
       // Capped on wide windows so sheets read as centered dialogs rather
@@ -65,6 +67,10 @@ class AppSheet extends StatelessWidget {
   final String? title;
   final bool showHandle;
 
+  /// For a sheet whose list runs under the system bar. The list then keeps its
+  /// own end clear of it.
+  final bool toBottomEdge;
+
   /// Trailing action in the title row — a "Done", a clear button.
   final Widget? action;
 
@@ -73,6 +79,7 @@ class AppSheet extends StatelessWidget {
     required this.child,
     this.title,
     this.showHandle = true,
+    this.toBottomEdge = false,
     this.action,
   });
 
@@ -97,6 +104,7 @@ class AppSheet extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         child: SafeArea(
           top: false,
+          bottom: !toBottomEdge,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -141,7 +149,7 @@ class AppSheet extends StatelessWidget {
                   ),
                 ),
               Flexible(child: child),
-              const SizedBox(height: AppTokens.s2),
+              if (!toBottomEdge) const SizedBox(height: AppTokens.s2),
             ],
           ),
         ),
