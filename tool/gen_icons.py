@@ -131,14 +131,18 @@ for d, f in dens.items():
     save(rounded(SRC, leg_px, 0.18), f"{R}/mipmap-{d}/ic_launcher_new.png")
 
 # Splash: a 288 logical pixel canvas at 3x, seen through its middle 192 circle.
-# Android 12+ cuts that circle itself; older Android and iOS get it cut here.
+# The circle is cut here for every native splash. Android 12+ should cut it too,
+# but some phones only cut a square, and the ghost then changed shape when
+# StartupSplash took over.
 parts = {p: Image.open(f"{ART}/splash_{p}.png").convert("RGBA") for p in ("body", "eyes")}
 for p, art in parts.items():
     save(small(art), f"assets/splash/{p}.png")
 ghost = Image.alpha_composite(parts["body"], parts["eyes"])
+window = Image.new("L", ghost.size, 0)
+window.paste(mask_rounded(576, 0.5), (144, 144))
+ghost.putalpha(ImageChops.multiply(ghost.split()[3], window))
 save(small(ghost), f"{R}/drawable-xxhdpi/splash_icon.png")
 mark = ghost.crop((144, 144, 720, 720))
-mark.putalpha(ImageChops.multiply(mark.split()[3], mask_rounded(576, 0.5)))
 save(small(mark), f"{R}/drawable-xxhdpi/splash_mark.png")
 folder = "ios/Runner/Assets.xcassets/SplashMark.imageset"
 for scale in (2, 3):
