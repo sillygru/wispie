@@ -26,7 +26,7 @@ Future<T?> showAppSheet<T>(
     useRootNavigator: true,
     isScrollControlled: isScrollControlled,
     backgroundColor: Colors.transparent,
-    barrierColor: AppTokens.black.withValues(alpha: 0.7),
+    barrierColor: AppTokens.black.withValues(alpha: AppTokens.sheetScrimAlpha),
     sheetAnimationStyle: const AnimationStyle(
       duration: MotionTokens.medium,
       reverseDuration: MotionTokens.exit,

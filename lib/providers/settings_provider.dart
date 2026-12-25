@@ -91,7 +91,7 @@ class SettingsState {
     this.autoPauseOnVolumeZero = true,
     this.autoResumeOnVolumeRestore = true,
     this.sortOrder = SongSortOrder.title,
-    this.showSongDuration = false,
+    this.showSongDuration = true,
     this.swipeRightAction = SongSwipeAction.playNext,
     this.swipeLeftAction = SongSwipeAction.menu,
     this.animatedSoundWaveEnabled = true,
@@ -417,7 +417,7 @@ class SettingsNotifier extends Notifier<SettingsState> {
       sortOrder: sortOrderIndex != null
           ? SongSortOrder.values[sortOrderIndex]
           : SongSortOrder.title,
-      showSongDuration: prefs.getBool(_keyShowSongDuration) ?? false,
+      showSongDuration: prefs.getBool(_keyShowSongDuration) ?? true,
       swipeRightAction: SongSwipeAction.parse(
         prefs.getString(_keySwipeRightAction),
         SongSwipeAction.playNext,

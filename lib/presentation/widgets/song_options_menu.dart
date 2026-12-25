@@ -13,8 +13,6 @@ import '../../models/playlist.dart';
 import '../../models/song.dart';
 import '../../providers/providers.dart';
 import '../../providers/settings_provider.dart';
-import '../../services/color_extraction_service.dart';
-import '../components/app_action_tile.dart';
 import '../components/app_icon.dart';
 import '../components/app_round_button.dart';
 import '../components/press_highlight.dart';
@@ -29,6 +27,7 @@ import '../utils/wide_layout.dart';
 import 'album_art_image.dart';
 import 'audio_visualizer.dart';
 import 'duration_display.dart';
+import '../components/favorite_heart_button.dart';
 
 /// Opens the song options popup. When [context] sits inside a
 /// [SongCoverScope], the row's cover flies into the popup header and back.
@@ -80,7 +79,7 @@ class _SongMenuRoute extends PopupRoute<void> {
 
   @override
   Color get barrierColor =>
-      Colors.black.withValues(alpha: AppTokens.popupScrimAlpha);
+      Colors.black.withValues(alpha: AppTokens.sheetScrimAlpha);
 
   @override
   bool get barrierDismissible => true;
@@ -135,15 +134,15 @@ final Curve _openCurve = _SpringCurve(
 );
 
 const double _cardWidth = 420;
-const double _cardMaxHeight = 640;
-const double _coverSize = 64;
-const double _playSize = 44;
-const double _rowHeight = 48;
-const double _factLabelWidth = 88;
+const double _cardMaxHeight = 720;
+const double _coverSize = 84;
+const double _circleSize = 58;
+const double _rowHeight = 50;
+const double _factHeight = 34;
 const int _coverCacheWidth = 320;
 const int _rowCacheWidth = 140;
 
-enum _Page { root, playlists, info, more }
+enum _Page { root, playlists, info, remove }
 
 class _SongMenu extends ConsumerStatefulWidget {
   const _SongMenu({
@@ -188,16 +187,7 @@ class _SongMenuState extends ConsumerState<_SongMenu> {
   Rect? _slot;
   Offset _cardOrigin = Offset.zero;
   bool _measured = false;
-  Color? _coverAccent;
   _Page _page = _Page.root;
-
-  /// Opened on the playing song, where a play button would say nothing.
-  late final bool _wasCurrent = ref
-          .read(audioPlayerManagerProvider)
-          .currentSongNotifier
-          .value
-          ?.filename ==
-      _filename;
 
   /// Playlist order, fixed when first seen so a row does not jump away from
   /// the finger that just toggled it.
@@ -215,7 +205,6 @@ class _SongMenuState extends ConsumerState<_SongMenu> {
       _measure();
       if (_from != null) widget.link?.setHidden(true);
     });
-    unawaited(_loadAccent());
   }
 
   @override
@@ -224,14 +213,6 @@ class _SongMenuState extends ConsumerState<_SongMenu> {
     widget.link?.setHidden(false);
     _scroll.dispose();
     super.dispose();
-  }
-
-  Future<void> _loadAccent() async {
-    final cover =
-        (ref.read(songsByFilenameProvider)[_filename] ?? widget.song)?.coverUrl;
-    final palette = await ColorExtractionService.extractPaletteForCover(cover);
-    if (!mounted || palette == null || palette.isNeutral) return;
-    setState(() => _coverAccent = palette.accent);
   }
 
   void _onStatus(AnimationStatus status) {
@@ -301,13 +282,11 @@ class _SongMenuState extends ConsumerState<_SongMenu> {
     final song =
         ref.watch(songsByFilenameProvider.select((m) => m[_filename])) ??
             widget.song;
-    final appAccent = AppTokens.accentOf(context, ref);
 
     // Built once and handed to the animation, which only moves it.
     final card = RepaintBoundary(
       child: _buildCard(
         context,
-        accent: _coverAccent ?? appAccent,
         song: song,
         slotVisible: !_flying && (widget.link == null || _measured),
       ),
@@ -356,7 +335,7 @@ class _SongMenuState extends ConsumerState<_SongMenu> {
         Positioned.fill(
           child: SafeArea(
             child: Padding(
-              padding: const EdgeInsets.all(AppTokens.s3),
+              padding: const EdgeInsets.all(AppTokens.s2 + 2),
               child: CustomSingleChildLayout(
                 delegate: _CardLayout(
                   _anchor,
@@ -394,24 +373,18 @@ class _SongMenuState extends ConsumerState<_SongMenu> {
     );
     final along = p.clamp(0.0, 1.0);
     final rect = MaterialRectArcTween(begin: _from, end: target).lerp(along);
-    // Lifted off the row mid-flight: slightly larger and casting a shadow,
-    // flat again at both ends where it meets a surface.
+    // Slightly larger mid-flight.
     final lift = math.sin(math.pi * along);
-    final radius = lerpDouble(widget.link!.radius, AppTokens.rSm, along)!;
+    final radius = lerpDouble(widget.link!.radius, AppTokens.rMd, along)!;
     final shape = BorderRadius.circular(radius);
     return Positioned.fromRect(
       rect: rect,
       child: IgnorePointer(
         child: Transform.scale(
           scale: 1 + 0.06 * lift,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              borderRadius: shape,
-            ),
-            child: ClipRRect(
-              borderRadius: shape,
-              child: _CoverArt(song: song, size: rect.width),
-            ),
+          child: ClipRRect(
+            borderRadius: shape,
+            child: _CoverArt(song: song, size: rect.width),
           ),
         ),
       ),
@@ -420,7 +393,6 @@ class _SongMenuState extends ConsumerState<_SongMenu> {
 
   Widget _buildCard(
     BuildContext context, {
-    required Color accent,
     required Song? song,
     required bool slotVisible,
   }) {
@@ -432,10 +404,9 @@ class _SongMenuState extends ConsumerState<_SongMenu> {
       _Page.info => _InfoPage(
           song: song,
           filename: _filename,
-          accent: accent,
           onBack: back,
         ),
-      _Page.more => _morePage(context, song),
+      _Page.remove => _removePage(context, song),
     };
     final pageDuration =
         widget.reduceMotion ? MotionTokens.fast : MotionTokens.medium;
@@ -445,10 +416,10 @@ class _SongMenuState extends ConsumerState<_SongMenu> {
       child: Container(
         decoration: BoxDecoration(
           color: context.palette.sheet,
-          borderRadius: AppTokens.brLg,
+          borderRadius: BorderRadius.circular(AppTokens.rSheet),
         ),
         clipBehavior: Clip.antiAlias,
-        padding: const EdgeInsets.all(AppTokens.s3),
+        padding: const EdgeInsets.all(AppTokens.s4),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -458,8 +429,7 @@ class _SongMenuState extends ConsumerState<_SongMenu> {
               slotVisible: slotVisible,
               song: song,
               title: song?.title ?? widget.songTitle,
-              showPlay: !_wasCurrent,
-              parentContext: _parent,
+              filename: _filename,
             ),
             Flexible(
               child: SingleChildScrollView(
@@ -505,132 +475,148 @@ class _SongMenuState extends ConsumerState<_SongMenu> {
   Widget _rootPage(BuildContext context, Song? song) {
     final l10n = AppLocalizations.of(context);
     final userData = ref.watch(userDataProvider);
-    final isFavorite = userData.isFavorite(_filename);
-    final memberships = userData.playlists
-        .where((p) => !p.isRecommendation && _contains(p))
-        .length;
+    final isSuggestLess = userData.isSuggestLess(_filename);
     final playlistId = widget.playlistId;
     final onRemoveFromQueue = widget.onRemoveFromQueue;
-
-    final tiles = <Widget>[
-      AppActionTile(
-        icon: AppIcons.favorite,
-        label: l10n.bulkFavorite,
-        active: isFavorite,
-        // Stays open: the tile lighting up is the confirmation.
-        onTap: () => songActionToggleFavorite(
-          _parent,
-          ref,
-          _filename,
-          widget.songTitle,
-          song: song,
-          showFeedback: false,
-        ),
-      ),
-      if (song != null) ...[
-        AppActionTile(
-          icon: AppIcons.queuePlayNext,
-          label: l10n.songMenuPlayNext,
-          onTap: () => _run(() => songActionPlayNext(_parent, ref, song)),
-        ),
-        AppActionTile(
-          icon: AppIcons.queue,
-          label: l10n.playerPaneQueue,
-          onTap: () => _run(() => songActionAddToQueue(_parent, ref, song)),
-        ),
-      ],
-      AppActionTile(
-        icon: AppIcons.playlistAdd,
-        label: memberships == 0
-            ? l10n.songMenuPlaylistTile
-            : l10n.songMenuPlaylistTileCount(memberships),
-        onTap: () => _go(_Page.playlists),
-      ),
-    ];
+    final local = song != null && song.isLocal ? song : null;
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            for (var t = 0; t < tiles.length; t++) ...[
-              if (t > 0) const SizedBox(width: AppTokens.s2),
-              Expanded(child: tiles[t]),
+            if (song != null) ...[
+              Expanded(child: _playCircle(song)),
+              Expanded(
+                child: _CircleAction(
+                  icon: AppIcons.queuePlayNext,
+                  label: l10n.songMenuPlayNext,
+                  onTap: () =>
+                      _run(() => songActionPlayNext(_parent, ref, song)),
+                ),
+              ),
+              Expanded(
+                child: _CircleAction(
+                  icon: AppIcons.queue,
+                  label: l10n.playerPaneQueue,
+                  onTap: () =>
+                      _run(() => songActionAddToQueue(_parent, ref, song)),
+                ),
+              ),
             ],
+            Expanded(
+              child: _CircleAction(
+                icon: AppIcons.playlistAdd,
+                label: l10n.songMenuPlaylistTile,
+                onTap: () => _go(_Page.playlists),
+              ),
+            ),
+            if (local != null)
+              Expanded(
+                child: _CircleAction(
+                  icon: AppIcons.share,
+                  label: l10n.songMenuShare,
+                  onTap: () => _run(() => songActionShare(_parent, local)),
+                ),
+              ),
           ],
         ),
-        _MenuGroup([
-          if (song != null && song.artist.trim().isNotEmpty)
-            _MenuRow(
-              icon: AppIcons.person,
-              label: l10n.quickActionsGoToArtist,
-              detail: song.artist,
-              onTap: () => _run(() => songActionGoToArtist(_parent, ref, song)),
-            ),
-          if (song != null && song.album.trim().isNotEmpty)
-            _MenuRow(
-              icon: AppIcons.album,
-              label: l10n.quickActionsGoToAlbum,
-              detail: song.album,
-              onTap: () => _run(() => songActionGoToAlbum(_parent, ref, song)),
-            ),
-        ]),
-        _MenuGroup([
-          if (song != null && song.isRemote)
-            _MenuRow(
-              icon: AppIcons.library,
-              label: userData.isInRemoteLibrary(_filename)
-                  ? l10n.onlineLibraryRemove
-                  : l10n.onlineLibraryAdd,
-              onTap: () => songActionToggleRemoteLibrary(_parent, ref, song),
-            ),
+        const SizedBox(height: AppTokens.s3),
+        if (song != null && song.artist.trim().isNotEmpty)
           _MenuRow(
-            icon: AppIcons.info,
-            label: l10n.songMenuInfo,
+            icon: AppIcons.person,
+            label: l10n.quickActionsGoToArtist,
+            detail: song.artist,
             trailing: const _Chevron(),
-            onTap: () => _go(_Page.info),
+            onTap: () => _run(() => songActionGoToArtist(_parent, ref, song)),
           ),
-          if (song != null && song.isLocal)
-            _MenuRow(
-              icon: AppIcons.share,
-              label: l10n.songMenuShare,
-              onTap: () => _run(() => songActionShare(_parent, song)),
-            ),
+        if (song != null && song.album.trim().isNotEmpty)
           _MenuRow(
-            icon: AppIcons.more,
-            label: l10n.songMenuMore,
+            icon: AppIcons.album,
+            label: l10n.quickActionsGoToAlbum,
+            detail: song.album,
             trailing: const _Chevron(),
-            onTap: () => _go(_Page.more),
+            onTap: () => _run(() => songActionGoToAlbum(_parent, ref, song)),
           ),
-        ]),
+        _MenuRow(
+          icon: AppIcons.info,
+          label: l10n.songMenuInfo,
+          trailing: const _Chevron(),
+          onTap: () => _go(_Page.info),
+        ),
+        if (local != null)
+          _MenuRow(
+            icon: AppIcons.edit,
+            label: l10n.songMenuEditMetadata,
+            trailing: const _Chevron(),
+            onTap: () => _run(() => songActionEditMetadata(_parent, local)),
+          ),
+        _MenuRow(
+          icon: AppIcons.heartBroken,
+          label: isSuggestLess
+              ? l10n.songMenuSuggestMore
+              : l10n.songMenuSuggestLess,
+          onTap: () => _run(() => songActionToggleSuggestLess(
+                _parent,
+                ref,
+                _filename,
+                widget.songTitle,
+              )),
+        ),
+        if (song != null && song.isRemote)
+          _MenuRow(
+            icon: AppIcons.library,
+            label: userData.isInRemoteLibrary(_filename)
+                ? l10n.onlineLibraryRemove
+                : l10n.onlineLibraryAdd,
+            onTap: () => songActionToggleRemoteLibrary(_parent, ref, song),
+          ),
         if (onRemoveFromQueue != null)
-          _MenuGroup([
-            _MenuRow(
-              icon: AppIcons.playlistRemove,
-              label: l10n.queueRemoveFromQueueTooltip,
-              iconColor: AppTokens.danger,
-              labelColor: AppTokens.danger,
-              onTap: () => _run(() async => onRemoveFromQueue()),
-            ),
-          ]),
+          _MenuRow(
+            icon: AppIcons.playlistRemove,
+            label: l10n.queueRemoveFromQueueTooltip,
+            onTap: () => _run(() async => onRemoveFromQueue()),
+          ),
         if (playlistId != null)
-          _MenuGroup([
-            _MenuRow(
-              icon: AppIcons.playlistRemove,
-              label: l10n.songMenuRemoveFromPlaylist,
-              iconColor: AppTokens.danger,
-              labelColor: AppTokens.danger,
-              onTap: () => _run(() => songActionRemoveFromPlaylist(
-                    _parent,
-                    ref,
-                    playlistId,
-                    _filename,
-                    widget.songTitle,
-                  )),
-            ),
-          ]),
+          _MenuRow(
+            icon: AppIcons.playlistRemove,
+            label: l10n.songMenuRemoveFromPlaylist,
+            onTap: () => _run(() => songActionRemoveFromPlaylist(
+                  _parent,
+                  ref,
+                  playlistId,
+                  _filename,
+                  widget.songTitle,
+                )),
+          ),
+        if (local != null)
+          _MenuRow(
+            icon: AppIcons.delete,
+            label: l10n.songMenuRemove,
+            color: AppTokens.danger,
+            onTap: () => _go(_Page.remove),
+          ),
       ],
+    );
+  }
+
+  /// Plays the song and closes. On the song already playing it pauses instead,
+  /// and the menu stays.
+  Widget _playCircle(Song song) {
+    final l10n = AppLocalizations.of(context);
+    return _watchPlayback(
+      ref,
+      song,
+      (isCurrent, playing) => _CircleAction(
+        icon: isCurrent && playing ? AppIcons.pause : AppIcons.playSolid,
+        label: isCurrent && playing ? l10n.songListPause : l10n.songListPlay,
+        solid: true,
+        onTap: () => isCurrent
+            ? ref.read(audioPlayerManagerProvider).togglePlayPause()
+            : _run(() => songActionPlayNow(_parent, ref, song)),
+      ),
     );
   }
 
@@ -679,96 +665,57 @@ class _SongMenuState extends ConsumerState<_SongMenu> {
       title: l10n.songMenuAddToPlaylist,
       onBack: () => _go(_Page.root),
       children: [
-        _MenuGroup([
+        _MenuRow(
+          icon: AppIcons.add,
+          label: l10n.songMenuAddToNewPlaylist,
+          onTap: () => _run(() => songActionAddToNewPlaylist(
+                _parent,
+                ref,
+                _filename,
+                song: song,
+              )),
+        ),
+        for (final playlist in ordered)
           _MenuRow(
-            icon: AppIcons.add,
-            label: l10n.songMenuAddToNewPlaylist,
-            onTap: () => _run(() => songActionAddToNewPlaylist(
-                  _parent,
-                  ref,
-                  _filename,
-                  song: song,
-                )),
+            icon: AppIcons.playlist,
+            label: playlist.name,
+            selected: _contains(playlist),
+            trailing: SelectionCheck(selected: _contains(playlist), size: 22),
+            onTap: () => toggle(playlist),
           ),
-          for (final playlist in ordered)
-            _MenuRow(
-              icon: AppIcons.playlist,
-              label: playlist.name,
-              selected: _contains(playlist),
-              trailing: SelectionCheck(selected: _contains(playlist), size: 22),
-              onTap: () => toggle(playlist),
-            ),
-        ]),
       ],
     );
   }
 
-  // ------------------------------------------------------------------- more
+  // ----------------------------------------------------------------- remove
 
-  Widget _morePage(BuildContext context, Song? song) {
+  Widget _removePage(BuildContext context, Song? song) {
     final l10n = AppLocalizations.of(context);
-    final isSuggestLess = ref.watch(
-      userDataProvider.select((d) => d.isSuggestLess(_filename)),
-    );
-    final local = song != null && song.isLocal ? song : null;
-
+    if (song == null) return const SizedBox.shrink();
     return _SubPage(
-      title: l10n.songMenuMore,
+      title: l10n.songMenuRemoveTitle,
       onBack: () => _go(_Page.root),
       children: [
-        _MenuGroup([
-          _MenuRow(
-            icon: AppIcons.heartBroken,
-            label: isSuggestLess
-                ? l10n.songMenuSuggestMore
-                : l10n.songMenuSuggestLess,
-            onTap: () => _run(() => songActionToggleSuggestLess(
-                  _parent,
-                  ref,
-                  _filename,
-                  widget.songTitle,
-                )),
-          ),
-          if (local != null) ...[
-            _MenuRow(
-              icon: AppIcons.edit,
-              label: l10n.songMenuEditMetadata,
-              onTap: () => _run(() => songActionEditMetadata(_parent, local)),
-            ),
-            _MenuRow(
-              icon: AppIcons.imageSearch,
-              label: l10n.songMenuFetchCover,
-              onTap: () =>
-                  _run(() => songActionFetchMissingCover(_parent, ref, local)),
-            ),
-            _MenuRow(
-              icon: AppIcons.folderMove,
-              label: l10n.songMenuMoveToFolder,
-              onTap: () =>
-                  _run(() => songActionMoveToFolder(_parent, ref, local)),
-            ),
-          ],
-        ]),
-        if (local != null)
-          _MenuGroup([
-            _MenuRow(
-              icon: AppIcons.visibilityOff,
-              label: l10n.songMenuRemoveFromLibrary,
-              iconColor: AppTokens.danger,
-              labelColor: AppTokens.danger,
-              onTap: () => _run(() => songActionHide(_parent, ref, local)),
-            ),
-            _MenuRow(
-              icon: AppIcons.delete,
-              label: l10n.actionDeletePermanently,
-              iconColor: AppTokens.danger,
-              labelColor: AppTokens.danger,
-              onTap: () => _run(() async {
-                if (!_parent.mounted) return;
-                await songActionDelete(_parent, ref, local);
-              }),
-            ),
-          ]),
+        const SizedBox(height: AppTokens.s1),
+        _RemoveChoice(
+          icon: AppIcons.visibilityOff,
+          label: l10n.songMenuHide,
+          detail: l10n.songMenuHideDetail,
+          onTap: () => _run(() => songActionHide(_parent, ref, song)),
+        ),
+        const SizedBox(height: AppTokens.s2),
+        _RemoveChoice(
+          icon: AppIcons.delete,
+          label: l10n.songMenuDeleteFile,
+          detail: l10n.songMenuDeleteFileDetail,
+          danger: true,
+          onTap: () => _run(() => songActionDelete(_parent, ref, song)),
+        ),
+        const SizedBox(height: AppTokens.s3),
+        FilledButton(
+          onPressed: () => _go(_Page.root),
+          child: Text(l10n.songMenuKeep),
+        ),
       ],
     );
   }
@@ -899,7 +846,6 @@ class _SubPage extends StatelessWidget {
                     const AppIcon(
                       AppIcons.arrowBack,
                       size: AppTokens.iconMd,
-                      color: AppTokens.fgSecondary,
                     ),
                     const SizedBox(width: AppTokens.s3),
                     Expanded(
@@ -922,25 +868,105 @@ class _SubPage extends StatelessWidget {
   }
 }
 
-/// Rows that belong together, on one tonal block.
-class _MenuGroup extends StatelessWidget {
-  const _MenuGroup(this.rows);
+/// One of the actions on top: a circle with its name under it.
+class _CircleAction extends StatelessWidget {
+  const _CircleAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.solid = false,
+  });
 
-  final List<Widget> rows;
+  final AppIconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool solid;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppRoundButton(
+              icon: icon,
+              tooltip: label,
+              size: _circleSize,
+              solid: solid,
+              onTap: onTap,
+            ),
+            const SizedBox(height: AppTokens.s2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.center,
+              textScaler:
+                  MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
+              style: AppTokens.meta(context).copyWith(
+                fontWeight: FontWeight.w600,
+                color: solid ? AppTokens.fgPrimary : AppTokens.fgSecondary,
+              ),
+            ),
+          ],
+        ),
+      );
+}
+
+/// One of the two ways to remove a song, with what it means for the file.
+class _RemoveChoice extends StatelessWidget {
+  const _RemoveChoice({
+    required this.icon,
+    required this.label,
+    required this.detail,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  final AppIconData icon;
+  final String label;
+  final String detail;
+  final VoidCallback onTap;
+  final bool danger;
 
   @override
   Widget build(BuildContext context) {
-    if (rows.isEmpty) return const SizedBox.shrink();
-    return Container(
-      margin: const EdgeInsets.only(top: AppTokens.s2),
+    final Color color = danger ? AppTokens.danger : AppTokens.fgPrimary;
+    return DecoratedBox(
       decoration: BoxDecoration(
-        color: AppTokens.surface(1),
+        color: context.palette.tile,
         borderRadius: AppTokens.brMd,
       ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: rows,
+      child: PressHighlight(
+        onTap: onTap,
+        borderRadius: AppTokens.brMd,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppTokens.s4,
+            vertical: AppTokens.s3,
+          ),
+          child: Row(
+            children: [
+              AppIcon(icon, size: AppTokens.iconMd, color: color),
+              const SizedBox(width: AppTokens.s4),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: AppTokens.rowTitle(context).copyWith(color: color),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(detail, style: AppTokens.rowSubtitle(context)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -952,8 +978,7 @@ class _MenuRow extends StatelessWidget {
     required this.onTap,
     this.icon,
     this.detail,
-    this.iconColor,
-    this.labelColor,
+    this.color = AppTokens.fgPrimary,
     this.trailing,
     this.selected = false,
   });
@@ -964,8 +989,7 @@ class _MenuRow extends StatelessWidget {
   /// Quiet text at the end, such as the artist the row leads to.
   final String? detail;
   final VoidCallback onTap;
-  final Color? iconColor;
-  final Color? labelColor;
+  final Color color;
   final Widget? trailing;
   final bool selected;
 
@@ -979,9 +1003,7 @@ class _MenuRow extends StatelessWidget {
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: AppTokens.rowTitle(context).copyWith(
-        fontSize: 15,
-        fontWeight: FontWeight.w600,
-        color: labelColor ?? AppTokens.fgPrimary,
+        color: color,
       ),
     );
     return Semantics(
@@ -1001,9 +1023,9 @@ class _MenuRow extends StatelessWidget {
                   AppIcon(
                     icon!,
                     size: AppTokens.iconMd,
-                    color: iconColor ?? AppTokens.fgSecondary,
+                    color: color,
                   ),
-                  const SizedBox(width: AppTokens.s3),
+                  const SizedBox(width: AppTokens.s4),
                 ],
                 // The label keeps its own width so the detail can run to the
                 // far edge; two flexible halves would leave it mid-row.
@@ -1057,16 +1079,14 @@ class _Header extends StatelessWidget {
     required this.slotVisible,
     required this.song,
     required this.title,
-    required this.showPlay,
-    required this.parentContext,
+    required this.filename,
   });
 
   final GlobalKey slotKey;
   final bool slotVisible;
   final Song? song;
   final String title;
-  final bool showPlay;
-  final BuildContext parentContext;
+  final String filename;
 
   @override
   Widget build(BuildContext context) {
@@ -1083,12 +1103,7 @@ class _Header extends StatelessWidget {
     ];
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        AppTokens.s1,
-        AppTokens.s1,
-        AppTokens.s1,
-        AppTokens.s4,
-      ),
+      padding: const EdgeInsets.only(bottom: AppTokens.s5 - AppTokens.s1),
       child: Row(
         children: [
           SizedBox(
@@ -1098,7 +1113,7 @@ class _Header extends StatelessWidget {
             child: Opacity(
               opacity: slotVisible ? 1 : 0,
               child: ClipRRect(
-                borderRadius: AppTokens.brSm,
+                borderRadius: AppTokens.brMd,
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -1109,7 +1124,7 @@ class _Header extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(width: AppTokens.s3),
+          const SizedBox(width: AppTokens.s4),
           Expanded(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1119,11 +1134,7 @@ class _Header extends StatelessWidget {
                   title,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: AppTokens.rowTitle(context).copyWith(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w700,
-                    height: 1.2,
-                  ),
+                  style: AppTokens.paneTitle(context).copyWith(height: 1.15),
                 ),
                 if (song != null && song.artist.trim().isNotEmpty) ...[
                   const SizedBox(height: 2),
@@ -1131,16 +1142,13 @@ class _Header extends StatelessWidget {
                     song.artist,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: AppTokens.rowSubtitle(context).copyWith(
-                      color: AppTokens.fgPrimary,
-                      fontSize: 14,
-                    ),
+                    style: AppTokens.rowSubtitle(context),
                   ),
                 ],
                 if (meta.isNotEmpty) ...[
                   const SizedBox(height: 2),
                   Text(
-                    meta.join(' · '),
+                    meta.join(', '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppTokens.meta(context).copyWith(
@@ -1152,10 +1160,14 @@ class _Header extends StatelessWidget {
               ],
             ),
           ),
-          if (song != null && showPlay) ...[
-            const SizedBox(width: AppTokens.s2),
-            _PlayButton(song: song, parentContext: parentContext),
-          ],
+          FavoriteHeartButton(
+            filename: filename,
+            title: title,
+            song: song,
+            solid: true,
+            accent: AppTokens.blush,
+            inactiveColor: AppTokens.fgSecondary,
+          ),
         ],
       ),
     );
@@ -1239,47 +1251,10 @@ class _NowPlayingOverlay extends ConsumerWidget {
               playing: playing,
               mode: mode,
               size: 20,
-              radius: AppTokens.brSm,
+              radius: AppTokens.brMd,
             )
           : const SizedBox.shrink(),
     );
-  }
-}
-
-/// Starts the song, or pauses and resumes it once it is the current track.
-/// The popup stays open so the cover can show it playing.
-class _PlayButton extends ConsumerWidget {
-  const _PlayButton({
-    required this.song,
-    required this.parentContext,
-  });
-
-  final Song song;
-  final BuildContext parentContext;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final l10n = AppLocalizations.of(context);
-    return _watchPlayback(ref, song, (isCurrent, playing) {
-      final label = !isCurrent
-          ? l10n.songMenuCoverPlay
-          : playing
-              ? l10n.songMenuCoverPause
-              : l10n.songMenuCoverResume;
-      return AppRoundButton(
-        icon: isCurrent && playing ? AppIcons.pause : AppIcons.play,
-        tooltip: label,
-        size: _playSize,
-        solid: true,
-        onTap: () {
-          if (isCurrent) {
-            ref.read(audioPlayerManagerProvider).togglePlayPause();
-          } else {
-            unawaited(songActionPlayNow(parentContext, ref, song));
-          }
-        },
-      );
-    });
   }
 }
 
@@ -1289,13 +1264,11 @@ class _InfoPage extends ConsumerWidget {
   const _InfoPage({
     required this.song,
     required this.filename,
-    required this.accent,
     required this.onBack,
   });
 
   final Song? song;
   final String filename;
-  final Color accent;
   final VoidCallback onBack;
 
   @override
@@ -1327,7 +1300,6 @@ class _InfoPage extends ConsumerWidget {
         : null;
 
     final facts = <(String, String)>[
-      if (ext != null && ext.isNotEmpty) (l10n.songMenuFactFormat, ext),
       if (added != null && added > 0)
         (
           l10n.songMenuFactAdded,
@@ -1337,128 +1309,86 @@ class _InfoPage extends ConsumerWidget {
         ),
       if (genres != null && genres.isNotEmpty)
         (l10n.songMenuFactGenre, genres.join(', ')),
-      if (folder != null && folder.isNotEmpty && folder != '.')
-        (l10n.songMenuFactFolder, folder),
       if (song != null)
         (
           l10n.songMenuFactLyrics,
           song.hasLyrics ? l10n.songMenuFactYes : l10n.songMenuFactNo,
         ),
+      if (ext != null && ext.isNotEmpty) (l10n.songMenuFactFormat, ext),
+      if (folder != null && folder.isNotEmpty && folder != '.')
+        (l10n.songMenuFactFolder, folder),
+    ];
+
+    final stats = <(String, String, Color)>[
+      ('$plays', l10n.songMenuStatPlays, AppTokens.blush),
+      (
+        rank == null ? '-' : l10n.songMenuRank(rank),
+        l10n.songMenuStatRank,
+        AppTokens.fgPrimary,
+      ),
+      (
+        _lastPlayedLabel(l10n, affinity?.lastPlayedAt),
+        l10n.songMenuStatLastPlayed,
+        AppTokens.fgPrimary,
+      ),
+      (
+        percent(affinity?.affinity),
+        l10n.songMenuTasteMatch,
+        AppTokens.fgPrimary,
+      ),
+      (
+        percent(affinity?.completionRate),
+        l10n.songMenuStatCompletion,
+        AppTokens.fgPrimary,
+      ),
+      (
+        percent(affinity?.skipRate),
+        l10n.songMenuStatSkips,
+        AppTokens.fgPrimary,
+      ),
     ];
 
     return _SubPage(
       title: l10n.songMenuInfo,
       onBack: onBack,
       children: [
-        const SizedBox(height: AppTokens.s2),
-        Row(
-          children: [
-            Expanded(
-              child: _StatTile(
-                label: l10n.songMenuStatPlays,
-                value: '$plays',
-                color: accent,
-                foreground: AppTokens.onAccent(accent),
-              ),
-            ),
-            const SizedBox(width: AppTokens.s2),
-            Expanded(
-              child: _StatTile(
-                label: l10n.songMenuStatLastPlayed,
-                value: _lastPlayedLabel(l10n, affinity?.lastPlayedAt),
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: AppTokens.s2),
-        Row(
-          children: [
-            Expanded(
-              child: _StatTile(
-                label: l10n.songMenuTasteMatch,
-                value: percent(affinity?.affinity),
-              ),
-            ),
-            const SizedBox(width: AppTokens.s2),
-            Expanded(
-              child: _StatTile(
-                label: l10n.songMenuStatCompletion,
-                value: percent(affinity?.completionRate),
-              ),
-            ),
-            const SizedBox(width: AppTokens.s2),
-            Expanded(
-              child: _StatTile(
-                label: l10n.songMenuStatSkips,
-                value: percent(affinity?.skipRate),
-              ),
-            ),
-          ],
-        ),
-        if (rank != null)
+        for (var row = 0; row < stats.length; row += 3)
           Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTokens.s3,
-              AppTokens.s3,
-              AppTokens.s3,
-              0,
-            ),
+            padding: const EdgeInsets.only(top: AppTokens.s2),
             child: Row(
+              spacing: AppTokens.s2,
               children: [
-                AppIcon(AppIcons.star, size: AppTokens.iconSm, color: accent),
-                const SizedBox(width: AppTokens.s2),
-                Expanded(
-                  child: Text(
-                    l10n.songMenuRank(rank),
-                    style: AppTokens.rowSubtitle(context).copyWith(
-                      color: AppTokens.fgPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
+                for (final (value, label, color) in stats.skip(row).take(3))
+                  Expanded(
+                    child: _StatTile(value: value, label: label, color: color),
                   ),
-                ),
               ],
             ),
           ),
-        if (facts.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppTokens.s3,
-              AppTokens.s2,
-              AppTokens.s3,
-              AppTokens.s1,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final (label, value) in facts)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      vertical: AppTokens.s1 + 2,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          width: _factLabelWidth,
-                          child: Text(
-                            label,
-                            style: AppTokens.rowSubtitle(context)
-                                .copyWith(color: AppTokens.fgTertiary),
-                          ),
-                        ),
-                        Expanded(
-                          child: Text(
-                            value,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: AppTokens.rowSubtitle(context)
-                                .copyWith(color: AppTokens.fgPrimary),
-                          ),
-                        ),
-                      ],
+        const SizedBox(height: AppTokens.s3),
+        for (final (label, value) in facts)
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: _factHeight),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppTokens.s2),
+              child: Row(
+                children: [
+                  Text(label, style: AppTokens.rowSubtitle(context)),
+                  const SizedBox(width: AppTokens.s4),
+                  Expanded(
+                    child: Text(
+                      value,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: AppTokens.rowSubtitle(context).copyWith(
+                        color: AppTokens.fgPrimary,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
-              ],
+                ],
+              ),
             ),
           ),
       ],
@@ -1480,43 +1410,38 @@ class _StatTile extends StatelessWidget {
   const _StatTile({
     required this.label,
     required this.value,
-    this.color,
-    this.foreground = AppTokens.fgPrimary,
+    required this.color,
   });
 
   final String label;
   final String value;
-  final Color? color;
-  final Color foreground;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(AppTokens.s3),
       decoration: BoxDecoration(
-        color: color ?? AppTokens.surface(1),
+        color: context.palette.tile,
         borderRadius: AppTokens.brMd,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            value,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: AppTokens.stat(context).copyWith(
-              color: foreground,
-              fontSize: 18,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: AlignmentDirectional.centerStart,
+            child: Text(
+              value,
+              style: AppTokens.stat(context).copyWith(color: color),
             ),
           ),
-          const SizedBox(height: 2),
           Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: AppTokens.meta(context).copyWith(
-              color: foreground.withValues(alpha: AppTokens.aSecondary),
-            ),
+            style:
+                AppTokens.meta(context).copyWith(color: AppTokens.fgSecondary),
           ),
         ],
       ),

@@ -79,18 +79,18 @@ class AppTokens {
   static const double pressScale = 0.96;
 
   // --------------------------------------------------------- tonal surfaces
-  /// Resting raised surface — grouped row blocks, cards, tiles.
-  static const double surface1Alpha = 0.062;
-
-  /// Pressed, hovered or selected. One step, not a ramp of five.
-  static const double surface2Alpha = 0.12;
+  /// A cool wash that turns the page into the panel colour, and a panel into
+  /// the tile colour, so the same fill works on both.
+  static const Color _lift = Color(0xFFC0CEE9);
+  static const double surface1Alpha = 0.077;
+  static const double surface2Alpha = 0.15;
 
   /// The active/now-playing row. Accent-tinted wash, never a border.
   static const double accentWashAlpha = 0.12;
 
   /// Fill for a raised surface at [level] (1 or 2).
-  static Color surface(int level) => PlayerTokens.cream
-      .withValues(alpha: level >= 2 ? surface2Alpha : surface1Alpha);
+  static Color surface(int level) =>
+      _lift.withValues(alpha: level >= 2 ? surface2Alpha : surface1Alpha);
 
   /// Style for a secondary button, beside the cream [FilledButton].
   static ButtonStyle get tonalButton => FilledButton.styleFrom(
@@ -119,9 +119,7 @@ class AppTokens {
   static const double wellAlpha = 0.3;
   static Color get wellFill => Colors.black.withValues(alpha: wellAlpha);
 
-  static const double floatingAlpha = 0.062;
-  static Color get floatingFill =>
-      PlayerTokens.cream.withValues(alpha: floatingAlpha);
+  static Color get floatingFill => surface(1);
 
   // ------------------------------------------------------- foreground ladder
   static const double aPrimary = PlayerTokens.aPrimary; // 1.0
@@ -230,9 +228,10 @@ class AppTokens {
   /// where a number is a measurement rather than a token, so they get their
   /// own named values instead of literals scattered across painters.
   static const double chartBarHeight = 8;
+  static const double chartRowBarHeight = 5;
   static const double chartPlotGap = AppTokens.s1;
   static const double chartHeight = 150;
-  static const double chartHeightSmall = 84;
+  static const double chartHeightSmall = 100;
 
   /// Bars that are neither the busiest nor under the finger.
   static const double chartRestAlpha = 0.3;
@@ -264,6 +263,9 @@ class AppTokens {
   static const double popupMinHeight = 72;
   static const double popupTileSize = 40;
   static const double popupScrimAlpha = 0.55;
+
+  /// How dark the page gets behind a bottom panel.
+  static const double sheetScrimAlpha = 0.7;
   static const double popupTintAlpha = 0.16;
   static const double popupTileAlpha = 0.2;
 

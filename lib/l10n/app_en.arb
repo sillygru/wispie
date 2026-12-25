@@ -1568,14 +1568,6 @@
   "@songRemovedFromLibrary": {
     "description": "Snackbar shown after removing a song from the library"
   },
-  "songDeleteTitle": "Delete Song",
-  "@songDeleteTitle": {
-    "description": "Title of the delete song confirmation dialog"
-  },
-  "songDeleteConfirm": "Are you sure you want to permanently delete ''{title}'' from your device? This cannot be undone.",
-  "@songDeleteConfirm": {
-    "description": "Body of the delete song confirmation dialog"
-  },
   "songDeleted": "Deleted {title}",
   "@songDeleted": {
     "description": "Snackbar shown after a song file is deleted"
@@ -1616,7 +1608,7 @@
   "@metaUnknownArtist": {
     "description": "Fallback artist name when unknown"
   },
-  "songMenuTitle": "Song Options",
+  "songMenuTitle": "Song options",
   "@songMenuTitle": {
     "description": "Title and barrier label of the song options menu sheet"
   },
@@ -1632,15 +1624,15 @@
   "@songSwipePlaylist": {
     "description": "Short label uncovered while swiping a song row, which opens the add to playlist picker"
   },
-  "songMenuPlayNext": "Play Next",
+  "songMenuPlayNext": "Play next",
   "@songMenuPlayNext": {
     "description": "Play Next label shared by the song menu, bulk selection, quick action bar, and quick actions settings"
   },
-  "songMenuAddToPlaylist": "Add to Playlist",
+  "songMenuAddToPlaylist": "Add to playlist",
   "@songMenuAddToPlaylist": {
     "description": "Add to Playlist label shared by the song menu, heart menu, quick action bar, and quick actions settings"
   },
-  "songMenuAddToNewPlaylist": "Add to New Playlist",
+  "songMenuAddToNewPlaylist": "Add to new playlist",
   "@songMenuAddToNewPlaylist": {
     "description": "Add to New Playlist label shared by the song menu, heart menu, quick action bar, and quick actions settings"
   },
@@ -1765,39 +1757,35 @@
   "@songMenuShare": {
     "description": "Share label shared by the song menu, bulk selection bar, and quick actions"
   },
-  "songMenuFetchCover": "Fetch Missing Cover",
-  "@songMenuFetchCover": {
-    "description": "Action label to fetch missing cover art"
-  },
-  "songMenuMoveToFolder": "Move to Folder",
+  "songMenuMoveToFolder": "Move to folder",
   "@songMenuMoveToFolder": {
     "description": "Move to Folder label shared by the song menu, quick action bar, and quick actions settings"
   },
-  "songMenuEditMetadata": "Edit Metadata",
+  "songMenuEditMetadata": "Edit song",
   "@songMenuEditMetadata": {
     "description": "Edit Metadata label shared by the song menu, quick action bar, and quick actions settings"
   },
-  "songMenuRemoveFavorite": "Remove from Favorites",
+  "songMenuRemoveFavorite": "Remove from favorites",
   "@songMenuRemoveFavorite": {
     "description": "Action label to remove from favorites"
   },
-  "songMenuAddFavorite": "Add to Favorites",
+  "songMenuAddFavorite": "Add to favorites",
   "@songMenuAddFavorite": {
     "description": "Action label to add to favorites"
   },
-  "songMenuSuggestMore": "Suggest More",
+  "songMenuSuggestMore": "Suggest more",
   "@songMenuSuggestMore": {
     "description": "Action label to suggest the song more often again"
   },
-  "songMenuSuggestLess": "Suggest Less",
+  "songMenuSuggestLess": "Suggest less",
   "@songMenuSuggestLess": {
     "description": "Suggest Less label shared by the song menu, heart menu, bulk selection, and quick actions settings"
   },
-  "songMenuRemoveFromPlaylist": "Remove from Current Playlist",
+  "songMenuRemoveFromPlaylist": "Remove from this playlist",
   "@songMenuRemoveFromPlaylist": {
     "description": "Action label to remove song from current playlist"
   },
-  "songMenuRemoveFromLibrary": "Remove from Library",
+  "songMenuRemoveFromLibrary": "Remove from library",
   "@songMenuRemoveFromLibrary": {
     "description": "Action label to hide song from library"
   },
@@ -1810,19 +1798,7 @@
       }
     }
   },
-  "songMenuCoverPlay": "Play now",
-  "@songMenuCoverPlay": {
-    "description": "Accessibility label for the play button on the cover in the song options popup header"
-  },
-  "songMenuCoverPause": "Pause",
-  "@songMenuCoverPause": {
-    "description": "Accessibility label for the cover button in the song options popup header while this song is playing"
-  },
-  "songMenuCoverResume": "Resume",
-  "@songMenuCoverResume": {
-    "description": "Accessibility label for the cover button in the song options popup header while this song is the current one but paused"
-  },
-  "songMenuTasteMatch": "Taste match",
+  "songMenuTasteMatch": "taste match",
   "@songMenuTasteMatch": {
     "description": "Label of the meter in the song options popup's Insights tab showing how strongly the song matches the listener's taste"
   },
@@ -1835,19 +1811,19 @@
       }
     }
   },
-  "songMenuStatPlays": "Plays",
+  "songMenuStatPlays": "plays",
   "@songMenuStatPlays": {
     "description": "Stat tile label in the song options popup's Insights tab: how many times the song was played"
   },
-  "songMenuStatCompletion": "Heard",
+  "songMenuStatCompletion": "heard",
   "@songMenuStatCompletion": {
     "description": "Stat tile label in the song options popup's Insights tab: average share of the song listened to before moving on"
   },
-  "songMenuStatSkips": "Skipped",
+  "songMenuStatSkips": "skipped",
   "@songMenuStatSkips": {
     "description": "Stat tile label in the song options popup's Insights tab: share of plays abandoned early"
   },
-  "songMenuStatLastPlayed": "Last played",
+  "songMenuStatLastPlayed": "last played",
   "@songMenuStatLastPlayed": {
     "description": "Stat tile label in the song options popup's Insights tab: when the song was last played"
   },
@@ -1868,7 +1844,7 @@
       }
     }
   },
-  "songMenuRank": "#{rank} most played in your library",
+  "songMenuRank": "#{rank}",
   "@songMenuRank": {
     "description": "Line in the song options popup's Insights tab ranking the song by play count among all library songs",
     "placeholders": {
@@ -1905,11 +1881,11 @@
   "@songMenuFactNo": {
     "description": "Value for the Lyrics detail in the song options popup when the song has no lyrics"
   },
-  "songMenuAddToQueue": "Add to Queue",
+  "songMenuAddToQueue": "Add to queue",
   "@songMenuAddToQueue": {
     "description": "Button in the song options popup that appends the song to the end of the play queue"
   },
-  "songMenuInfo": "Song Info",
+  "songMenuInfo": "Song info",
   "@songMenuInfo": {
     "description": "Button and page title in the song options popup that shows play stats and file details for the song"
   },
@@ -2125,7 +2101,7 @@
       }
     }
   },
-  "queueRemainingSuffix": "  ·  {remaining}",
+  "queueRemainingSuffix": ", {remaining}",
   "@queueRemainingSuffix": {
     "description": "Appended after the song count with the remaining duration",
     "placeholders": {
@@ -2251,7 +2227,7 @@
       }
     }
   },
-  "queueMetaSeparator": " · ",
+  "queueMetaSeparator": ", ",
   "@queueMetaSeparator": {
     "description": "Separator between metadata items on a single line"
   },
@@ -3218,7 +3194,7 @@
       "error": {}
     }
   },
-  "metadataRemoveCoverTitle": "Remove Cover",
+  "metadataRemoveCoverTitle": "Remove cover",
   "@metadataRemoveCoverTitle": {
     "description": "Title of the remove cover art confirmation dialog"
   },
@@ -3277,7 +3253,7 @@
       "error": {}
     }
   },
-  "metadataFixThumbnail": "Fix Thumbnail",
+  "metadataFixThumbnail": "Fix thumbnail",
   "@metadataFixThumbnail": {
     "description": "Button label to fix a song's thumbnail"
   },
@@ -3289,7 +3265,7 @@
   "@metadataGotIt": {
     "description": "Button label to dismiss a help dialog"
   },
-  "metadataExportCover": "Export Cover",
+  "metadataExportCover": "Export cover",
   "@metadataExportCover": {
     "description": "Title of the cover export file picker dialog"
   },
@@ -3311,7 +3287,7 @@
       "error": {}
     }
   },
-  "metadataReplaceSong": "Replace Song",
+  "metadataReplaceSong": "Replace song file",
   "@metadataReplaceSong": {
     "description": "Title and action label to replace a song's file"
   },
@@ -3432,7 +3408,7 @@
   "@metadataSelectMatchTitle": {
     "description": "Title of the online metadata match picker dialog"
   },
-  "metadataResultDetail": "{artist} · {album} ({source})",
+  "metadataResultDetail": "{artist}, {album} ({source})",
   "@metadataResultDetail": {
     "description": "Subtitle showing artist, album and source for an online match",
     "placeholders": {
@@ -3455,11 +3431,11 @@
       "error": {}
     }
   },
-  "metadataSectionCover": "Cover Art",
+  "metadataSectionCover": "Cover",
   "@metadataSectionCover": {
     "description": "Section header for cover art in the metadata editor"
   },
-  "metadataChangeCover": "Change Cover",
+  "metadataChangeCover": "Change cover",
   "@metadataChangeCover": {
     "description": "Button label to pick a local cover image"
   },
@@ -3467,11 +3443,11 @@
   "@metadataWhatDoesThisDo": {
     "description": "Tooltip for the help button on thumbnail fix and replace actions"
   },
-  "metadataSectionFile": "File Information",
+  "metadataSectionFile": "File",
   "@metadataSectionFile": {
     "description": "Section header for file information in the metadata editor"
   },
-  "metadataFilenameLabel": "Filename (without extension)",
+  "metadataFilenameLabel": "Filename",
   "@metadataFilenameLabel": {
     "description": "Label for the filename field"
   },
@@ -3483,7 +3459,7 @@
   "@metadataSectionSong": {
     "description": "Section header for song metadata fields"
   },
-  "metadataFetchOnline": "Fetch Online",
+  "metadataFetchOnline": "Fetch online",
   "@metadataFetchOnline": {
     "description": "Button label to fetch metadata online"
   },
@@ -3551,15 +3527,15 @@
   "@metadataSectionExtra": {
     "description": "Section header for additional content such as lyrics"
   },
-  "metadataEditLyrics": "Edit Lyrics",
+  "metadataEditLyrics": "Edit lyrics",
   "@metadataEditLyrics": {
     "description": "Title and action to edit a song's lyrics"
   },
-  "metadataEditLyricsSubtitle": "View or edit embedded lyrics",
+  "metadataEditLyricsSubtitle": "View or change the lyrics",
   "@metadataEditLyricsSubtitle": {
     "description": "Subtitle for the edit lyrics entry"
   },
-  "metadataSaveUpper": "SAVE",
+  "metadataSaveUpper": "Save",
   "@metadataSaveUpper": {
     "description": "Button label to save metadata or lyrics"
   },
@@ -3577,7 +3553,7 @@
       "error": {}
     }
   },
-  "metadataLyricsLoaded": "Lyrics loaded — press SAVE to apply",
+  "metadataLyricsLoaded": "Lyrics loaded. Press Save to apply.",
   "@metadataLyricsLoaded": {
     "description": "Snackbar shown after loading lyrics from an online search"
   },
@@ -5313,7 +5289,7 @@
   "@indexerTitle": {
     "description": "Indexer label shared by the Indexer screen app bar and the settings search entry"
   },
-  "indexerArtistsAlbumsProgress": "Artists {artists} · Albums {albums}...",
+  "indexerArtistsAlbumsProgress": "Artists {artists}, albums {albums}...",
   "@indexerArtistsAlbumsProgress": {
     "description": "Progress subtitle showing artists and albums counts",
     "placeholders": {
@@ -5595,7 +5571,7 @@
   "@libraryFilterCollectionsHint": {
     "description": "Placeholder for the library filter input in collections view"
   },
-  "libraryTrackCount": "{count, plural, =1{1 track} other{{count} tracks}}",
+  "libraryTrackCount": "{count, plural, =1{1 song} other{{count} songs}}",
   "@libraryTrackCount": {
     "description": "Track count shared by folder rows, home, search results, saved queues, and the sleep timer",
     "placeholders": {
@@ -5636,11 +5612,11 @@
   "@actionShuffleAll": {
     "description": "Tooltip for shuffle-all action on home and library"
   },
-  "actionSeeAll": "See All",
+  "actionSeeAll": "See all",
   "@actionSeeAll": {
     "description": "Action label to open the full recent queues list"
   },
-  "homeQueueCardSubtitle": "{date} · {count, plural, =1{1 track} other{{count} tracks}}",
+  "homeQueueCardSubtitle": "{date}, {count, plural, =1{1 song} other{{count} songs}}",
   "@homeQueueCardSubtitle": {
     "description": "Subtitle on recent queue cards showing date and track count",
     "placeholders": {
@@ -5965,7 +5941,7 @@
   "@sleepTimerMinSuffix": {
     "description": "Suffix for minutes"
   },
-  "sleepTimerTracksLabel": "Number of Tracks",
+  "sleepTimerTracksLabel": "Number of songs",
   "@sleepTimerTracksLabel": {
     "description": "Label for the number of tracks selector"
   },
@@ -5993,7 +5969,7 @@
   "@sleepTimerStopAfterCurrentSubtitle": {
     "description": "Subtitle explaining the stop after current option"
   },
-  "sleepTimerStopAfterTracksTitle": "Stop After Tracks",
+  "sleepTimerStopAfterTracksTitle": "Stop after songs",
   "@sleepTimerStopAfterTracksTitle": {
     "description": "Option title to stop after X tracks"
   },
@@ -6013,7 +5989,7 @@
   "@sleepTimerLetFinishTitle": {
     "description": "Option to let the current song finish before stopping"
   },
-  "sleepTimerLetFinishSubtitle": "Wait for the current song to end before stopping",
+  "sleepTimerLetFinishSubtitle": "Wait for the song to end first",
   "@sleepTimerLetFinishSubtitle": {
     "description": "Subtitle for the let current song finish option"
   },
@@ -7274,7 +7250,7 @@
   "@statsNoListening": {
     "description": "Readout shown when no listening is recorded for a bucket"
   },
-  "statsDayTotals": "{time} · {plays}",
+  "statsDayTotals": "{time}, {plays}",
   "@statsDayTotals": {
     "description": "Averages for one active day: time heard and plays inside it",
     "placeholders": {
@@ -7591,7 +7567,7 @@
       }
     }
   },
-  "statsSummary": "{duration} · {plays} · {days}",
+  "statsSummary": "{duration}, {plays}, {days}",
   "@statsSummary": {
     "description": "Compact summary line of listening stats on the profile row",
     "placeholders": {
@@ -7755,7 +7731,7 @@
   "@playHistorySkip": {
     "description": "Legend and row label for a skipped play"
   },
-  "playHistorySummary": "{count, plural, =1{1 play} other{{count} plays}} · {duration}",
+  "playHistorySummary": "{count, plural, =1{1 play} other{{count} plays}}, {duration}",
   "@playHistorySummary": {
     "description": "Daily summary in the play history header",
     "placeholders": {
@@ -7986,7 +7962,7 @@
       }
     }
   },
-  "searchAlbumSubtitle": "{artist} · {count, plural, =1{1 track} other{{count} tracks}}",
+  "searchAlbumSubtitle": "{artist}, {count, plural, =1{1 song} other{{count} songs}}",
   "@searchAlbumSubtitle": {
     "description": "Subtitle for an album result showing artist and track count",
     "placeholders": {
@@ -8331,7 +8307,7 @@
   "@transportRepeatOne": {
     "description": "Tooltip and state label for repeat one"
   },
-  "durationSongsWithTotal": "{count, plural, =1{1 song} other{{count} songs}} • {duration}",
+  "durationSongsWithTotal": "{count, plural, =1{1 song} other{{count} songs}}, {duration}",
   "@durationSongsWithTotal": {
     "description": "Text showing song count and total duration",
     "placeholders": {
@@ -8431,7 +8407,7 @@
   "@lyricsTimingResetTooltip": {
     "description": "Tooltip for double-tap to reset timing to zero"
   },
-  "quickActionsTitle": "Quick Actions",
+  "quickActionsTitle": "Quick actions",
   "@quickActionsTitle": {
     "description": "Quick Actions label shared by the quick actions settings screen and the settings search entry"
   },
@@ -8453,11 +8429,11 @@
       }
     }
   },
-  "quickActionsGoToAlbum": "Go to Album",
+  "quickActionsGoToAlbum": "Go to album",
   "@quickActionsGoToAlbum": {
     "description": "Label for the Go to Album quick action"
   },
-  "quickActionsGoToArtist": "Go to Artist",
+  "quickActionsGoToArtist": "Go to artist",
   "@quickActionsGoToArtist": {
     "description": "Label for the Go to Artist quick action"
   },
@@ -9524,15 +9500,6 @@
   "@songMenuPlaylistTile": {
     "description": "Short label of the song menu tile that opens the playlist picker"
   },
-  "songMenuPlaylistTileCount": "In {count, plural, =1{1 playlist} other{{count} playlists}}",
-  "@songMenuPlaylistTileCount": {
-    "description": "Same tile when the song is already in one or more playlists",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "bulkRangeHint": "Hold another song to select everything in between",
   "@bulkRangeHint": {
     "description": "Tip in the selection bar while exactly one song is selected"
@@ -9609,5 +9576,46 @@
   "drawerSleepOn": "On",
   "@drawerSleepOn": {
     "description": "State shown beside Sleep Timer in the side menu while a timer is running"
+  },
+  "songMenuStatRank": "most played",
+  "@songMenuStatRank": {
+    "description": "Caption under a rank such as #2 in the song info panel: how this song ranks by plays in the library"
+  },
+  "songMenuRemove": "Remove",
+  "@songMenuRemove": {
+    "description": "Song menu row that opens the choice between hiding a song and deleting its file"
+  },
+  "songMenuRemoveTitle": "Remove this song?",
+  "@songMenuRemoveTitle": {
+    "description": "Heading of the page that asks how to remove a song"
+  },
+  "songMenuHide": "Hide from library",
+  "@songMenuHide": {
+    "description": "Choice to take a song out of the library while keeping its file"
+  },
+  "songMenuHideDetail": "The file stays on your phone",
+  "@songMenuHideDetail": {
+    "description": "Explains what hiding a song from the library means"
+  },
+  "songMenuDeleteFile": "Delete file",
+  "@songMenuDeleteFile": {
+    "description": "Choice to delete a song file from the device for good"
+  },
+  "songMenuDeleteFileDetail": "Gone for good, cannot be undone",
+  "@songMenuDeleteFileDetail": {
+    "description": "Warns that deleting a song file is permanent"
+  },
+  "songMenuKeep": "Keep it",
+  "@songMenuKeep": {
+    "description": "Button that leaves the remove page without removing the song"
+  },
+  "metadataCurrentFolder": "Now in {folder}",
+  "@metadataCurrentFolder": {
+    "description": "Under the Move to folder row of the song editor: the folder the file is in now",
+    "placeholders": {
+      "folder": {
+        "type": "String"
+      }
+    }
   }
 }

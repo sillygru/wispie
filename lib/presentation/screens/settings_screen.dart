@@ -612,7 +612,6 @@ class LibrarySettingsScreen extends ConsumerWidget {
               onChanged: notifier.setIncludeVideos,
             ),
             AppSettingsSlider(
-              icon: AppIcons.dataUsage,
               searchId: 'library.min_file_size',
               title: l10n.settingsSearchMinFileSizeTitle,
               valueLabel: _formatFileSize(l10n, settings.minimumFileSizeBytes),
@@ -625,7 +624,6 @@ class LibrarySettingsScreen extends ConsumerWidget {
                   notifier.setMinimumFileSizeBytes(_fileSizeSteps[val.round()]),
             ),
             AppSettingsSlider(
-              icon: AppIcons.timer,
               searchId: 'library.min_duration',
               title: l10n.settingsSearchMinDurationTitle,
               valueLabel:

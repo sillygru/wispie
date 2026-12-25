@@ -16,17 +16,12 @@ class ShareMeter extends StatelessWidget {
   final double share;
   final Color accent;
 
-  /// Overrides the fill for figures that are not "more is better" — a skip
-  /// rate fills in warning, not in the accent.
-  final Color? fill;
-
   const ShareMeter({
     super.key,
     required this.label,
     required this.value,
     required this.share,
     required this.accent,
-    this.fill,
   });
 
   @override
@@ -49,7 +44,7 @@ class ShareMeter extends StatelessWidget {
           ],
         ),
         const SizedBox(height: AppTokens.s2),
-        _MeterTrack(share: share, accent: fill ?? accent),
+        _MeterTrack(share: share, accent: accent),
       ],
     );
   }

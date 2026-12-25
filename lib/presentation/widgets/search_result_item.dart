@@ -7,20 +7,13 @@ import '../../domain/models/search_result.dart';
 import '../../l10n/l10n.dart';
 import '../../models/song.dart';
 import '../../providers/artist_album_art_provider.dart';
-import '../../providers/providers.dart';
-import '../../providers/selection_provider.dart';
-import '../../providers/settings_provider.dart';
 import '../components/app_icon.dart';
 import '../components/app_list_row.dart';
-import '../components/pop_icon.dart';
-import '../components/selection_marks.dart';
-import '../components/song_cover_anchor.dart';
 import '../tokens/app_icons.dart';
 import '../tokens/app_tokens.dart';
-import 'album_art_image.dart';
 import 'collection_cover.dart';
 import 'lyrics_match_widget.dart';
-import 'song_options_menu.dart';
+import 'song_list_item.dart';
 
 /// A song hit in search. Same anatomy as a library row, with the matched part
 /// of the title and byline emphasised and the song menu on the right.
@@ -42,184 +35,47 @@ class SearchResultItem extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final song = ref.watch(
-          songsByFilenameProvider
-              .select((byFilename) => byFilename[result.song.filename]),
-        ) ??
-        result.song;
-    final isSelectionMode =
-        ref.watch(selectionProvider.select((s) => s.isSelectionMode));
-    final isSelected =
-        ref.watch(selectionProvider.select((s) => s.contains(song.filename)));
-    final isFavorite =
-        ref.watch(userDataProvider.select((d) => d.isFavorite(song.filename)));
-    final isSuggestLess = ref
-        .watch(userDataProvider.select((d) => d.isSuggestLess(song.filename)));
-    final coverFit = coverFitFor(
-      ref.watch(settingsProvider.select((s) => s.coverSizingMode)),
-    );
-    final accent = AppTokens.accentOf(context, ref);
-    final currentSong =
-        ref.watch(audioPlayerManagerProvider).currentSongNotifier;
-    return SongCoverScope(
-        child: ValueListenableBuilder<Song?>(
-      valueListenable: currentSong,
-      builder: (context, current, _) => _build(
-        context,
-        ref,
-        song: song,
-        accent: accent,
-        coverFit: coverFit,
-        isSelectionMode: isSelectionMode,
-        isSelected: isSelected,
-        isFavorite: isFavorite,
-        isSuggestLess: isSuggestLess,
-        isActive: isSelected || current?.filename == song.filename,
-      ),
-    ));
-  }
+    final song = result.song;
+    const emphasis = TextStyle(fontWeight: FontWeight.w800);
+    final album = song.album.trim();
+    final bool albumHit = album.isNotEmpty &&
+        highlightMatches(album, searchQuery, emphasis)
+            .any((span) => span.style != null);
 
-  Widget _build(
-    BuildContext context,
-    WidgetRef ref, {
-    required Song song,
-    required Color accent,
-    required BoxFit coverFit,
-    required bool isSelectionMode,
-    required bool isSelected,
-    required bool isFavorite,
-    required bool isSuggestLess,
-    required bool isActive,
-  }) {
-    final titleColor =
-        AppTokens.fg(isSuggestLess ? AppTokens.aTertiary : AppTokens.aPrimary);
-    final titleStyle = AppTokens.rowTitle(context).copyWith(
-      color: titleColor,
-      decoration: isSuggestLess ? TextDecoration.lineThrough : null,
-      decorationColor: titleColor,
-    );
-    final subtitleStyle = AppTokens.rowSubtitle(context).copyWith(
-      color: AppTokens.fg(
-        isSuggestLess ? AppTokens.aTertiary : AppTokens.aSecondary,
-      ),
-    );
-    final emphasis = TextStyle(
-      fontWeight: FontWeight.w700,
-      color: accent,
-    );
-    final byline = [
-      song.artist,
-      if (song.album.trim().isNotEmpty) song.album,
-    ].join('  ·  ');
-
-    void openMenu() => showSongOptionsMenu(
-          context,
-          ref,
-          song.filename,
-          song.title,
-          song: song,
-        );
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppTokens.gutter - AppTokens.s3),
-      child: AppListRow(
-        isActive: isActive,
-        isDimmed: isSuggestLess,
-        tall: true,
-        title: song.title,
-        titleWidget: Text.rich(
-          TextSpan(
-            children: highlightMatches(song.title, searchQuery, emphasis),
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: titleStyle,
+    return SongListItem(
+      song: song,
+      heroTagPrefix: 'search',
+      selectionScope: selectionScope,
+      onTap: onTap,
+      titleWidget: Text.rich(
+        TextSpan(
+          children: highlightMatches(song.title, searchQuery, emphasis),
         ),
-        subtitleWidget: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text.rich(
-              TextSpan(
-                children: highlightMatches(byline, searchQuery, emphasis),
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppTokens.rowTitle(context),
+      ),
+      subtitleWidget: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text.rich(
+            TextSpan(
+              children: highlightMatches(
+                albumHit ? '${song.artist}, $album' : song.artist,
+                searchQuery,
+                emphasis,
               ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: subtitleStyle,
             ),
-            if (result.hasLyricsMatch)
-              LyricsMatchWidget(
-                lyricsMatch: result.lyricsMatch!,
-                searchQuery: searchQuery,
-              ),
-          ],
-        ),
-        onTap: isSelectionMode
-            ? () => SongSelection.toggle(ref, song, scope: selectionScope)
-            : onTap,
-        onLongPress: () => SongSelection.longPress(
-          ref,
-          song,
-          scope: selectionScope,
-          orElse: openMenu,
-        ),
-        leading: SizedBox(
-          width: AppTokens.artSizeLarge,
-          height: AppTokens.artSizeLarge,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              SongCoverAnchor(
-                child: AppRowArt(
-                  size: AppTokens.artSizeLarge,
-                  child: AlbumArtImage(
-                    url: song.coverUrl ?? '',
-                    filename: song.filename,
-                    width: AppTokens.artSizeLarge,
-                    height: AppTokens.artSizeLarge,
-                    fit: coverFit,
-                    memCacheWidth: 140,
-                  ),
-                ),
-              ),
-            ],
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
           ),
-        ),
-        trailing: SelectionTrailing(
-          selecting: isSelectionMode,
-          selected: isSelected,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Semantics(
-                button: true,
-                label: isFavorite
-                    ? context.l10n.songMenuRemoveFavorite
-                    : context.l10n.songMenuAddFavorite,
-                child: PopIcon(
-                  isActive: isFavorite,
-                  activeColor: AppTokens.blush,
-                  inactiveColor: AppTokens.fgTertiary,
-                  size: 20,
-                  onTap: () => ref
-                      .read(userDataProvider.notifier)
-                      .toggleFavorite(song.filename, remoteSong: song),
-                ),
-              ),
-              IconButton(
-                iconSize: 20,
-                visualDensity: VisualDensity.compact,
-                tooltip: context.l10n.songMenuTitle,
-                icon: const AppIcon(
-                  AppIcons.moreVert,
-                  color: AppTokens.fgSecondary,
-                ),
-                onPressed: openMenu,
-              ),
-            ],
-          ),
-        ),
+          if (result.hasLyricsMatch)
+            LyricsMatchWidget(
+              lyricsMatch: result.lyricsMatch!,
+              searchQuery: searchQuery,
+            ),
+        ],
       ),
     );
   }
@@ -288,7 +144,8 @@ class ArtistSearchResultItem extends ConsumerWidget {
     final Widget fallbackCover = CollectionCover(songs: songs, size: size);
     // errorBuilder replaces a sync existsSync() on the UI thread per row;
     // cacheWidth keeps a full-size artist photo from being decoded for a tile.
-    final Widget artwork = ClipOval(
+    final Widget artwork = AppRowArt(
+      size: size,
       child: SizedBox(
         width: size,
         height: size,
@@ -323,7 +180,7 @@ class ArtistSearchResultItem extends ConsumerWidget {
           ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppTokens.rowTitle(context).copyWith(fontSize: 16.5),
+          style: AppTokens.rowTitle(context),
         ),
         subtitle: context.l10n.queueSongCount(songs.length),
         subtitleMaxLines: 1,
@@ -377,7 +234,7 @@ class PlaylistSearchResultItem extends StatelessWidget {
           ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppTokens.rowTitle(context).copyWith(fontSize: 16.5),
+          style: AppTokens.rowTitle(context),
         ),
         subtitle: automatic
             ? context.l10n.detailFactPair(context.l10n.homeMadeForYou, count)
@@ -433,7 +290,7 @@ class AlbumSearchResultItem extends StatelessWidget {
           ),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: AppTokens.rowTitle(context).copyWith(fontSize: 16.5),
+          style: AppTokens.rowTitle(context),
         ),
         subtitle: context.l10n.searchAlbumSubtitle(
           context.l10n.artistLabel(artistName),

@@ -8,21 +8,21 @@ import '../../../providers/insights_provider.dart';
 import '../../../providers/providers.dart';
 import '../../components/app_icon.dart';
 import '../../components/app_section_header.dart';
-import '../../components/cover_mosaic.dart';
-import '../../components/pressable.dart';
 import '../../routes/app_page_route.dart';
 import '../../screens/stats_screen.dart';
 import '../../tokens/app_icons.dart';
 import '../../tokens/app_tokens.dart';
 import '../../utils/stats_format.dart';
-import '../album_art_image.dart';
+import '../../components/app_surface.dart';
+import '../song_list_item.dart';
+import 'bar_series_chart.dart';
 
 /// Listening at a glance: how long, on which days, and the songs behind it.
 /// Shares its window with the stats screen, which opens on tap.
 class ListeningGlance extends ConsumerWidget {
   const ListeningGlance({super.key});
 
-  static const int _coverCount = 6;
+  static const int _songCount = 5;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -33,19 +33,20 @@ class ListeningGlance extends ConsumerWidget {
     final bool hasData = data != null && !data.isEmpty;
 
     final songs = ref.watch(songsByFilenameProvider);
-    final covers = [
+    final top = [
       if (hasData)
         for (final ranked in data.topSongs)
           if (songs[ranked.filename] case final song?) song,
-    ].take(_coverCount).toList();
+    ].take(_songCount).toList();
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Pressable(
-          onTap: () => context.pushApp(const StatsScreen()),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppTokens.gutter),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppTokens.gutter),
+          child: AppSurface(
+            padding: const EdgeInsets.all(AppTokens.gutter),
+            onTap: () => context.pushApp(const StatsScreen()),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -57,12 +58,12 @@ class ListeningGlance extends ConsumerWidget {
                         range == StatsRange.month
                             ? l10n.profileThisMonth
                             : range.title,
-                        style: AppTokens.paneTitle(context),
+                        style: AppTokens.rowSubtitle(context),
                       ),
                     ),
                     const AppIcon(
                       AppIcons.chevronRight,
-                      size: AppTokens.iconMd,
+                      size: AppTokens.iconSm,
                       color: AppTokens.fgTertiary,
                     ),
                   ],
@@ -86,105 +87,59 @@ class ListeningGlance extends ConsumerWidget {
                 ),
                 if (hasData) ...[
                   const SizedBox(height: AppTokens.s4),
-                  _Bars(points: data.trend),
+                  _Bars(insights: data),
                 ],
               ],
             ),
           ),
         ),
-        if (covers.isNotEmpty) ...[
+        if (top.isNotEmpty) ...[
           AppSectionHeader(label: l10n.profileTopSongs, large: true),
-          CoverMosaic(
-            featured: true,
-            items: [
-              for (final song in covers)
-                MosaicItem(
-                  title: song.title,
-                  artwork: (width, height) => AlbumArtImage(
-                    url: song.coverUrl ?? '',
-                    filename: song.filename,
-                    width: width,
-                    height: height,
-                    fit: BoxFit.cover,
-                    memCacheWidth:
-                        (width * MediaQuery.devicePixelRatioOf(context))
-                            .round(),
+          for (final song in top)
+            SongListItem(
+              key: ValueKey('you_${song.filename}'),
+              song: song,
+              heroTagPrefix: 'you',
+              selectionScope: top,
+              onTap: () => ref.read(audioPlayerManagerProvider).playSong(
+                    song,
+                    contextQueue: top,
+                    origin: PlayOrigin.home,
                   ),
-                  onTap: () => ref.read(audioPlayerManagerProvider).playSong(
-                        song,
-                        contextQueue: covers,
-                        origin: PlayOrigin.home,
-                      ),
-                ),
-            ],
-          ),
+            ),
         ],
       ],
     );
   }
 }
 
-/// One bar per day, the busiest in the accent. Days without music keep a stub
-/// so the row still reads as a calendar.
+/// One bar per day, the busiest in pink. Days without music keep a stub so the
+/// row still reads as a calendar.
 class _Bars extends StatelessWidget {
-  final List<TrendPoint> points;
+  final ListeningInsights insights;
 
-  const _Bars({required this.points});
-
-  static const double _height = 96;
-  static const double _stub = 3;
+  const _Bars({required this.insights});
 
   @override
   Widget build(BuildContext context) {
+    final points = StatsFormat.recordedTrend(insights);
     if (points.isEmpty) return const SizedBox.shrink();
-    var peak = 0;
-    for (var i = 1; i < points.length; i++) {
-      if (points[i].listened > points[peak].listened) peak = i;
-    }
-    final int top = points[peak].listened.inSeconds;
-    final Color accent = Theme.of(context).colorScheme.primary;
-
-    return Column(
-      children: [
-        SizedBox(
-          height: _height,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            children: [
-              for (var i = 0; i < points.length; i++)
-                Expanded(
-                  child: Container(
-                    height: top == 0
-                        ? _stub
-                        : _stub +
-                            (_height - _stub) *
-                                points[i].listened.inSeconds /
-                                top,
-                    margin: const EdgeInsets.symmetric(horizontal: 1.5),
-                    decoration: BoxDecoration(
-                      color: points[i].plays == 0
-                          ? AppTokens.surface(2)
-                          : i == peak
-                              ? accent
-                              : AppTokens.fgSecondary,
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(3),
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        const SizedBox(height: AppTokens.s1),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(points.first.caption, style: AppTokens.axisLabel(context)),
-            Text(points.last.caption, style: AppTokens.axisLabel(context)),
-          ],
-        ),
-      ],
+    final TrendPoint? peak = insights.peakTrendPoint;
+    final ticks = StatsFormat.trendTicks(insights, points, context.l10n);
+    return IgnorePointer(
+      child: BarSeriesChart(
+        values: [
+          for (final point in points) point.listened.inMilliseconds.toDouble(),
+        ],
+        labels: [
+          for (final (i, tick) in ticks.indexed)
+            i == 0 || i == ticks.length - 1 ? tick : '',
+        ],
+        peakIndex: peak == null ? null : points.indexOf(peak),
+        accent: AppTokens.fgPrimary,
+        height: AppTokens.chartHeightSmall,
+        onSelect: (_) {},
+      ),
     );
   }
 }

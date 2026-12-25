@@ -37,6 +37,13 @@ class SongListItem extends ConsumerWidget {
   /// Replaces the artist line, for lists where the artist is a given.
   final String? subtitle;
 
+  /// Replace the two lines of text, for search hits that mark what matched.
+  final Widget? titleWidget;
+  final Widget? subtitleWidget;
+
+  /// Runs before a hold selects the song or opens its menu.
+  final VoidCallback? onBeforeSelect;
+
   /// Shows this instead of the cover, for the songs of a single album. The
   /// second line then only appears with a [subtitle].
   final int? trackNumber;
@@ -54,6 +61,9 @@ class SongListItem extends ConsumerWidget {
     this.playlistId,
     this.selectionScope,
     this.subtitle,
+    this.titleWidget,
+    this.subtitleWidget,
+    this.onBeforeSelect,
     this.trackNumber,
     this.endInset = 0,
   });
@@ -115,15 +125,22 @@ class SongListItem extends ConsumerWidget {
           strikeThrough: isSuggestLess,
           title: song.title,
           titleMaxLines: 1,
+          titleWidget: titleWidget,
           onTap: isSelectionMode
-              ? () => SongSelection.toggle(ref, song, scope: selectionScope)
+              ? () {
+                  onBeforeSelect?.call();
+                  SongSelection.toggle(ref, song, scope: selectionScope);
+                }
               : onTap,
-          onLongPress: () => SongSelection.longPress(
-            ref,
-            song,
-            scope: selectionScope,
-            orElse: openMenu,
-          ),
+          onLongPress: () {
+            onBeforeSelect?.call();
+            SongSelection.longPress(
+              ref,
+              song,
+              scope: selectionScope,
+              orElse: openMenu,
+            );
+          },
           leading: trackNumber != null
               ? _TrackNumber(
                   number: trackNumber!,
@@ -140,9 +157,10 @@ class SongListItem extends ConsumerWidget {
                   visualizerMode: settings.visualizerMode,
                   coverFit: coverFitFor(settings.coverSizingMode),
                 ),
-          subtitleWidget: numbered && subtitle == null
-              ? null
-              : _SongMeta(song: song, lead: subtitle ?? song.artist),
+          subtitleWidget: subtitleWidget ??
+              (numbered && subtitle == null
+                  ? null
+                  : _SongMeta(song: song, lead: subtitle ?? song.artist)),
           trailing: !showMenu && !isSelectionMode
               ? null
               : SelectionTrailing(

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../components/app_settings.dart';
-import '../tokens/app_icons.dart';
 
 class ShuffleDiscoverySlider extends StatefulWidget {
   final double value;
@@ -33,7 +32,6 @@ class _ShuffleDiscoverySliderState extends State<ShuffleDiscoverySlider> {
             ? l10n.profileDiscover
             : l10n.appearanceIntensityBalanced;
     return AppSettingsSlider(
-      icon: AppIcons.tune,
       searchId: widget.searchId,
       title: l10n.profileFamiliarToDiscover,
       valueLabel: label,

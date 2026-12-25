@@ -94,7 +94,6 @@ class _PlaybackSettingsScreenState
           label: l10n.playbackGroupTransitions,
           children: [
             AppSettingsSlider(
-              icon: AppIcons.hourglass,
               searchId: 'playback.gap',
               title: isFadeMode
                   ? l10n.playbackGapOff
@@ -108,7 +107,6 @@ class _PlaybackSettingsScreenState
               onChanged: isFadeMode ? (_) {} : notifier.setDelayDuration,
             ),
             AppSettingsSlider(
-              icon: AppIcons.volumeDown,
               searchId: 'playback.fade_out',
               title: isGapMode
                   ? l10n.playbackFadeOutOff
@@ -122,7 +120,6 @@ class _PlaybackSettingsScreenState
               onChanged: isGapMode ? (_) {} : notifier.setFadeOutDuration,
             ),
             AppSettingsSlider(
-              icon: AppIcons.volumeUp,
               searchId: 'playback.fade_in',
               title: isGapMode
                   ? l10n.playbackFadeInOff
@@ -141,7 +138,6 @@ class _PlaybackSettingsScreenState
           label: l10n.playbackGroupPlayPause,
           children: [
             AppSettingsSlider(
-              icon: AppIcons.play,
               searchId: 'playback.fade_play',
               title: l10n.settingsSearchFadePlayTitle,
               valueLabel: _fadeLabel(l10n, settings.playFadeDuration),
@@ -152,7 +148,6 @@ class _PlaybackSettingsScreenState
               onChanged: notifier.setPlayFadeDuration,
             ),
             AppSettingsSlider(
-              icon: AppIcons.pause,
               searchId: 'playback.fade_pause',
               title: l10n.settingsSearchFadePauseTitle,
               valueLabel: _fadeLabel(l10n, settings.pauseFadeDuration),

@@ -117,9 +117,7 @@ class AppListRow extends StatelessWidget {
             )
           : EdgeInsets.symmetric(
               horizontal: AppTokens.s3,
-              vertical: dense
-                  ? AppTokens.s2
-                  : (tall ? AppTokens.s3 : AppTokens.s2 + 2),
+              vertical: dense ? AppTokens.s2 : AppTokens.s2,
             ),
       child: Row(
         children: [

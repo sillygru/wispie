@@ -298,6 +298,14 @@ class _DockBody extends ConsumerWidget {
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
+                  // Lists end behind the dock instead of showing below it.
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    height: navBottom + navHeight / 2,
+                    child: ColoredBox(color: context.palette.page),
+                  ),
                   Positioned(
                     left: gutter,
                     bottom: navBottom,
@@ -495,7 +503,13 @@ class _MorphingMini extends ConsumerWidget {
     // than appearing on the bar and travelling with it.
     final double ballOpacity = ((collapse - 0.7) / 0.3).clamp(0.0, 1.0);
     final bool barInteractive = collapse <= 0.05;
-    final BorderRadius br = BorderRadius.circular(radius);
+    // The bar and the tabs are one panel, so its foot is square until it leaves.
+    final BorderRadius br = BorderRadius.vertical(
+      top: Radius.circular(radius),
+      bottom: Radius.circular(
+        radius * (collapse / 0.3).clamp(0.0, 1.0),
+      ),
+    );
 
     return LayoutBuilder(
       builder: (context, constraints) {

@@ -2,18 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../../../domain/models/listening_insights.dart';
 import '../../../l10n/l10n.dart';
-import '../../tokens/app_tokens.dart';
 import '../../utils/stats_format.dart';
 import 'share_meter.dart';
 import 'stats_heading.dart';
+import '../../tokens/app_tokens.dart';
 
 /// Three ratios that characterise a listener rather than measure them: how much
 /// of the library they have heard, how often they reach for a favourite, and
 /// how quickly they skip.
-///
-/// Skips are the only figure here where less is better, so it fills in warning
-/// instead of the accent — the one place on the screen where the colour
-/// contradicts the bar next to it, which is exactly what makes it readable.
 class TasteSection extends StatelessWidget {
   final ListeningInsights insights;
   final Color accent;
@@ -51,7 +47,6 @@ class TasteSection extends StatelessWidget {
           value: StatsFormat.percent(insights.skipRate),
           share: insights.skipRate,
           accent: accent,
-          fill: AppTokens.warning,
         ),
         const SizedBox(height: AppTokens.s5),
         _Fact(

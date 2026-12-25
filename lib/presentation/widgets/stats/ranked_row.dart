@@ -85,16 +85,22 @@ class RankedRow extends StatelessWidget {
                 ),
                 if (share != null) ...[
                   const SizedBox(height: AppTokens.s2),
-                  FractionallySizedBox(
-                    // A sliver of a bar still says there was something.
-                    widthFactor: share.clamp(0.02, 1.0),
-                    child: Container(
-                      height: AppTokens.chartBarHeight,
-                      decoration: BoxDecoration(
-                        color: accent,
-                        borderRadius: const BorderRadius.horizontal(
-                          right: Radius.circular(AppTokens.s1),
+                  Container(
+                    height: AppTokens.chartRowBarHeight,
+                    alignment: AlignmentDirectional.centerStart,
+                    decoration: BoxDecoration(
+                      color: AppTokens.surface(2),
+                      borderRadius: AppTokens.brPill,
+                    ),
+                    child: FractionallySizedBox(
+                      // A sliver of a bar still says there was something.
+                      widthFactor: share.clamp(0.02, 1.0),
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: accent,
+                          borderRadius: AppTokens.brPill,
                         ),
+                        child: const SizedBox.expand(),
                       ),
                     ),
                   ),
@@ -146,7 +152,7 @@ class RankedArtwork extends ConsumerWidget {
     final photo = ref.watch(
       artistAlbumArtProvider.select((art) => art.getArtistArt(artist)),
     );
-    return ClipOval(
+    return AppRowArt(
       child: SizedBox.square(
         dimension: size,
         child: photo == null

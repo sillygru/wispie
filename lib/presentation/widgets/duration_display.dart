@@ -5,36 +5,30 @@ import '../tokens/app_tokens.dart';
 import '../components/app_icon.dart';
 import '../tokens/app_icons.dart';
 
-/// "12 tracks · 48:20" — the one-line summary shown under a collection card.
+/// "12 songs, 48m" — the one-line summary shown under a collection card.
 /// Lives here next to [DurationFormatter] so artists, albums, folders and
 /// playlists all describe themselves the same way.
 String collectionSummary(List<Song> songs) {
-  final count = '${songs.length} ${songs.length == 1 ? 'track' : 'tracks'}';
+  final count = '${songs.length} ${songs.length == 1 ? 'song' : 'songs'}';
   final total = songs.fold<Duration>(
     Duration.zero,
     (sum, song) => sum + (song.duration ?? Duration.zero),
   );
   if (total == Duration.zero) return count;
-  return '$count · ${DurationFormatter.format(total)}';
+  return '$count, ${DurationFormatter.formatTotal(total)}';
 }
 
 /// Utility class for formatting durations
 class DurationFormatter {
-  /// Formats a duration as MM:SS or HH:MM:SS
-  static String format(Duration? duration) {
-    if (duration == null || duration.inSeconds == 0) {
-      return '--:--';
-    }
+  /// The length of a track, or dashes when it is not known yet.
+  static String format(Duration? duration) =>
+      duration == null || duration.inSeconds == 0 ? '--:--' : clock(duration);
 
-    final hours = duration.inHours;
+  /// The length of a whole collection: `48m`, `12h 48m`.
+  static String formatTotal(Duration duration) {
     final minutes = duration.inMinutes.remainder(60);
-    final seconds = duration.inSeconds.remainder(60);
-
-    if (hours > 0) {
-      return '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-    } else {
-      return '${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-    }
+    if (duration.inHours > 0) return '${duration.inHours}h ${minutes}m';
+    return minutes > 0 ? '${minutes}m' : '${duration.inSeconds}s';
   }
 
   /// A playhead position: `0:07`, `3:42`, `1:02:03`.

@@ -26,7 +26,7 @@ class PlayingVisualizerOverlay extends StatelessWidget {
     super.key,
     required this.playing,
     required this.mode,
-    this.color = AppTokens.fgPrimary,
+    this.color = AppTokens.blush,
     this.scrim = const Color(0x6B000000),
     required this.size,
     this.radius,

@@ -125,7 +125,7 @@ class HomeKeepListeningSection extends ConsumerWidget {
                           style: AppTokens.rowSubtitle(context),
                         ),
                         const SizedBox(height: 2),
-                        Flexible(
+                        Expanded(
                           child: Text(
                             album.isEmpty ? song.title : album,
                             maxLines: 2,
@@ -133,7 +133,6 @@ class HomeKeepListeningSection extends ConsumerWidget {
                             style: AppTokens.paneTitle(context),
                           ),
                         ),
-                        const Spacer(),
                         Row(
                           children: [
                             Expanded(

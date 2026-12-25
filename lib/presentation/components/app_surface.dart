@@ -63,11 +63,7 @@ class AppSurface extends StatelessWidget {
         : depth == AppDepth.well
             ? Color.alphaBlend(AppTokens.wellFill, canvas)
             : Color.alphaBlend(
-                AppTokens.fgPrimary.withValues(
-                  alpha: level >= 2
-                      ? AppTokens.surface2Alpha
-                      : AppTokens.surface1Alpha,
-                ),
+                AppTokens.surface(level),
                 canvas,
               );
     if (accentTint != null && !transparent) {

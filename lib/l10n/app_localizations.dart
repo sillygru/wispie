@@ -2373,18 +2373,6 @@ abstract class AppLocalizations {
   /// **'Removed {title} from library'**
   String songRemovedFromLibrary(Object title);
 
-  /// Title of the delete song confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'Delete Song'**
-  String get songDeleteTitle;
-
-  /// Body of the delete song confirmation dialog
-  ///
-  /// In en, this message translates to:
-  /// **'Are you sure you want to permanently delete \'\'{title}\'\' from your device? This cannot be undone.'**
-  String songDeleteConfirm(Object title);
-
   /// Snackbar shown after a song file is deleted
   ///
   /// In en, this message translates to:
@@ -2442,7 +2430,7 @@ abstract class AppLocalizations {
   /// Title and barrier label of the song options menu sheet
   ///
   /// In en, this message translates to:
-  /// **'Song Options'**
+  /// **'Song options'**
   String get songMenuTitle;
 
   /// Short label uncovered while swiping a song row to the left, which opens the song options menu
@@ -2466,19 +2454,19 @@ abstract class AppLocalizations {
   /// Play Next label shared by the song menu, bulk selection, quick action bar, and quick actions settings
   ///
   /// In en, this message translates to:
-  /// **'Play Next'**
+  /// **'Play next'**
   String get songMenuPlayNext;
 
   /// Add to Playlist label shared by the song menu, heart menu, quick action bar, and quick actions settings
   ///
   /// In en, this message translates to:
-  /// **'Add to Playlist'**
+  /// **'Add to playlist'**
   String get songMenuAddToPlaylist;
 
   /// Add to New Playlist label shared by the song menu, heart menu, quick action bar, and quick actions settings
   ///
   /// In en, this message translates to:
-  /// **'Add to New Playlist'**
+  /// **'Add to new playlist'**
   String get songMenuAddToNewPlaylist;
 
   /// Title of the dialog shown when sharing a large or high-quality audio file.
@@ -2631,58 +2619,52 @@ abstract class AppLocalizations {
   /// **'Share'**
   String get songMenuShare;
 
-  /// Action label to fetch missing cover art
-  ///
-  /// In en, this message translates to:
-  /// **'Fetch Missing Cover'**
-  String get songMenuFetchCover;
-
   /// Move to Folder label shared by the song menu, quick action bar, and quick actions settings
   ///
   /// In en, this message translates to:
-  /// **'Move to Folder'**
+  /// **'Move to folder'**
   String get songMenuMoveToFolder;
 
   /// Edit Metadata label shared by the song menu, quick action bar, and quick actions settings
   ///
   /// In en, this message translates to:
-  /// **'Edit Metadata'**
+  /// **'Edit song'**
   String get songMenuEditMetadata;
 
   /// Action label to remove from favorites
   ///
   /// In en, this message translates to:
-  /// **'Remove from Favorites'**
+  /// **'Remove from favorites'**
   String get songMenuRemoveFavorite;
 
   /// Action label to add to favorites
   ///
   /// In en, this message translates to:
-  /// **'Add to Favorites'**
+  /// **'Add to favorites'**
   String get songMenuAddFavorite;
 
   /// Action label to suggest the song more often again
   ///
   /// In en, this message translates to:
-  /// **'Suggest More'**
+  /// **'Suggest more'**
   String get songMenuSuggestMore;
 
   /// Suggest Less label shared by the song menu, heart menu, bulk selection, and quick actions settings
   ///
   /// In en, this message translates to:
-  /// **'Suggest Less'**
+  /// **'Suggest less'**
   String get songMenuSuggestLess;
 
   /// Action label to remove song from current playlist
   ///
   /// In en, this message translates to:
-  /// **'Remove from Current Playlist'**
+  /// **'Remove from this playlist'**
   String get songMenuRemoveFromPlaylist;
 
   /// Action label to hide song from library
   ///
   /// In en, this message translates to:
-  /// **'Remove from Library'**
+  /// **'Remove from library'**
   String get songMenuRemoveFromLibrary;
 
   /// Snackbar after adding one song to the end of the play queue
@@ -2691,28 +2673,10 @@ abstract class AppLocalizations {
   /// **'{title} added to the queue'**
   String songAddedToQueue(String title);
 
-  /// Accessibility label for the play button on the cover in the song options popup header
-  ///
-  /// In en, this message translates to:
-  /// **'Play now'**
-  String get songMenuCoverPlay;
-
-  /// Accessibility label for the cover button in the song options popup header while this song is playing
-  ///
-  /// In en, this message translates to:
-  /// **'Pause'**
-  String get songMenuCoverPause;
-
-  /// Accessibility label for the cover button in the song options popup header while this song is the current one but paused
-  ///
-  /// In en, this message translates to:
-  /// **'Resume'**
-  String get songMenuCoverResume;
-
   /// Label of the meter in the song options popup's Insights tab showing how strongly the song matches the listener's taste
   ///
   /// In en, this message translates to:
-  /// **'Taste match'**
+  /// **'taste match'**
   String get songMenuTasteMatch;
 
   /// A whole-number percentage in the song options popup's Insights tab
@@ -2724,25 +2688,25 @@ abstract class AppLocalizations {
   /// Stat tile label in the song options popup's Insights tab: how many times the song was played
   ///
   /// In en, this message translates to:
-  /// **'Plays'**
+  /// **'plays'**
   String get songMenuStatPlays;
 
   /// Stat tile label in the song options popup's Insights tab: average share of the song listened to before moving on
   ///
   /// In en, this message translates to:
-  /// **'Heard'**
+  /// **'heard'**
   String get songMenuStatCompletion;
 
   /// Stat tile label in the song options popup's Insights tab: share of plays abandoned early
   ///
   /// In en, this message translates to:
-  /// **'Skipped'**
+  /// **'skipped'**
   String get songMenuStatSkips;
 
   /// Stat tile label in the song options popup's Insights tab: when the song was last played
   ///
   /// In en, this message translates to:
-  /// **'Last played'**
+  /// **'last played'**
   String get songMenuStatLastPlayed;
 
   /// Last played value in the song options popup when the song has never been played
@@ -2766,7 +2730,7 @@ abstract class AppLocalizations {
   /// Line in the song options popup's Insights tab ranking the song by play count among all library songs
   ///
   /// In en, this message translates to:
-  /// **'#{rank} most played in your library'**
+  /// **'#{rank}'**
   String songMenuRank(int rank);
 
   /// File detail label in the song options popup's Insights tab: the file extension, such as FLAC
@@ -2814,13 +2778,13 @@ abstract class AppLocalizations {
   /// Button in the song options popup that appends the song to the end of the play queue
   ///
   /// In en, this message translates to:
-  /// **'Add to Queue'**
+  /// **'Add to queue'**
   String get songMenuAddToQueue;
 
   /// Button and page title in the song options popup that shows play stats and file details for the song
   ///
   /// In en, this message translates to:
-  /// **'Song Info'**
+  /// **'Song info'**
   String get songMenuInfo;
 
   /// Button and page title in the song options popup that opens less common actions such as editing metadata, moving the file, and deleting it
@@ -3054,7 +3018,7 @@ abstract class AppLocalizations {
   /// Appended after the song count with the remaining duration
   ///
   /// In en, this message translates to:
-  /// **'  ·  {remaining}'**
+  /// **', {remaining}'**
   String queueRemainingSuffix(String remaining);
 
   /// Empty state when there are no tracks in the queue
@@ -3198,7 +3162,7 @@ abstract class AppLocalizations {
   /// Separator between metadata items on a single line
   ///
   /// In en, this message translates to:
-  /// **' · '**
+  /// **', '**
   String get queueMetaSeparator;
 
   /// Shuffle-and-play button on the song list header
@@ -4512,7 +4476,7 @@ abstract class AppLocalizations {
   /// Title of the remove cover art confirmation dialog
   ///
   /// In en, this message translates to:
-  /// **'Remove Cover'**
+  /// **'Remove cover'**
   String get metadataRemoveCoverTitle;
 
   /// Body of the remove cover art confirmation dialog
@@ -4584,7 +4548,7 @@ abstract class AppLocalizations {
   /// Button label to fix a song's thumbnail
   ///
   /// In en, this message translates to:
-  /// **'Fix Thumbnail'**
+  /// **'Fix thumbnail'**
   String get metadataFixThumbnail;
 
   /// Help text explaining the thumbnail fix tool
@@ -4602,7 +4566,7 @@ abstract class AppLocalizations {
   /// Title of the cover export file picker dialog
   ///
   /// In en, this message translates to:
-  /// **'Export Cover'**
+  /// **'Export cover'**
   String get metadataExportCover;
 
   /// Export label shared by the metadata editor and the backup management actions
@@ -4626,7 +4590,7 @@ abstract class AppLocalizations {
   /// Title and action label to replace a song's file
   ///
   /// In en, this message translates to:
-  /// **'Replace Song'**
+  /// **'Replace song file'**
   String get metadataReplaceSong;
 
   /// Help text explaining song file replacement
@@ -4758,7 +4722,7 @@ abstract class AppLocalizations {
   /// Subtitle showing artist, album and source for an online match
   ///
   /// In en, this message translates to:
-  /// **'{artist} · {album} ({source})'**
+  /// **'{artist}, {album} ({source})'**
   String metadataResultDetail(Object artist, Object album, Object source);
 
   /// Snackbar shown after loading metadata from an online source
@@ -4776,13 +4740,13 @@ abstract class AppLocalizations {
   /// Section header for cover art in the metadata editor
   ///
   /// In en, this message translates to:
-  /// **'Cover Art'**
+  /// **'Cover'**
   String get metadataSectionCover;
 
   /// Button label to pick a local cover image
   ///
   /// In en, this message translates to:
-  /// **'Change Cover'**
+  /// **'Change cover'**
   String get metadataChangeCover;
 
   /// Tooltip for the help button on thumbnail fix and replace actions
@@ -4794,13 +4758,13 @@ abstract class AppLocalizations {
   /// Section header for file information in the metadata editor
   ///
   /// In en, this message translates to:
-  /// **'File Information'**
+  /// **'File'**
   String get metadataSectionFile;
 
   /// Label for the filename field
   ///
   /// In en, this message translates to:
-  /// **'Filename (without extension)'**
+  /// **'Filename'**
   String get metadataFilenameLabel;
 
   /// Helper text under the filename field
@@ -4818,7 +4782,7 @@ abstract class AppLocalizations {
   /// Button label to fetch metadata online
   ///
   /// In en, this message translates to:
-  /// **'Fetch Online'**
+  /// **'Fetch online'**
   String get metadataFetchOnline;
 
   /// Title label shared by metadata fields, the lyrics search sheet, the wide track table, and bulk rename
@@ -4914,19 +4878,19 @@ abstract class AppLocalizations {
   /// Title and action to edit a song's lyrics
   ///
   /// In en, this message translates to:
-  /// **'Edit Lyrics'**
+  /// **'Edit lyrics'**
   String get metadataEditLyrics;
 
   /// Subtitle for the edit lyrics entry
   ///
   /// In en, this message translates to:
-  /// **'View or edit embedded lyrics'**
+  /// **'View or change the lyrics'**
   String get metadataEditLyricsSubtitle;
 
   /// Button label to save metadata or lyrics
   ///
   /// In en, this message translates to:
-  /// **'SAVE'**
+  /// **'Save'**
   String get metadataSaveUpper;
 
   /// Snackbar shown when loading lyrics fails
@@ -4944,7 +4908,7 @@ abstract class AppLocalizations {
   /// Snackbar shown after loading lyrics from an online search
   ///
   /// In en, this message translates to:
-  /// **'Lyrics loaded — press SAVE to apply'**
+  /// **'Lyrics loaded. Press Save to apply.'**
   String get metadataLyricsLoaded;
 
   /// Tooltip for the online lyrics search button
@@ -7374,7 +7338,7 @@ abstract class AppLocalizations {
   /// Progress subtitle showing artists and albums counts
   ///
   /// In en, this message translates to:
-  /// **'Artists {artists} · Albums {albums}...'**
+  /// **'Artists {artists}, albums {albums}...'**
   String indexerArtistsAlbumsProgress(String artists, String albums);
 
   /// Progress subtitle while processing
@@ -7662,7 +7626,7 @@ abstract class AppLocalizations {
   /// Track count shared by folder rows, home, search results, saved queues, and the sleep timer
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 track} other{{count} tracks}}'**
+  /// **'{count, plural, =1{1 song} other{{count} songs}}'**
   String libraryTrackCount(int count);
 
   /// Label for the All collection or folder, also used by search filters, folder selection, and the restore dialog
@@ -7716,13 +7680,13 @@ abstract class AppLocalizations {
   /// Action label to open the full recent queues list
   ///
   /// In en, this message translates to:
-  /// **'See All'**
+  /// **'See all'**
   String get actionSeeAll;
 
   /// Subtitle on recent queue cards showing date and track count
   ///
   /// In en, this message translates to:
-  /// **'{date} · {count, plural, =1{1 track} other{{count} tracks}}'**
+  /// **'{date}, {count, plural, =1{1 song} other{{count} songs}}'**
   String homeQueueCardSubtitle(String date, int count);
 
   /// Snackbar message after replacing the queue with selected tracks
@@ -8088,7 +8052,7 @@ abstract class AppLocalizations {
   /// Label for the number of tracks selector
   ///
   /// In en, this message translates to:
-  /// **'Number of Tracks'**
+  /// **'Number of songs'**
   String get sleepTimerTracksLabel;
 
   /// Option title to loop the current song for a set time
@@ -8130,7 +8094,7 @@ abstract class AppLocalizations {
   /// Option title to stop after X tracks
   ///
   /// In en, this message translates to:
-  /// **'Stop After Tracks'**
+  /// **'Stop after songs'**
   String get sleepTimerStopAfterTracksTitle;
 
   /// Subtitle explaining the stop after tracks option
@@ -8160,7 +8124,7 @@ abstract class AppLocalizations {
   /// Subtitle for the let current song finish option
   ///
   /// In en, this message translates to:
-  /// **'Wait for the current song to end before stopping'**
+  /// **'Wait for the song to end first'**
   String get sleepTimerLetFinishSubtitle;
 
   /// Subtitle for the stop immediately option
@@ -9702,7 +9666,7 @@ abstract class AppLocalizations {
   /// Averages for one active day: time heard and plays inside it
   ///
   /// In en, this message translates to:
-  /// **'{time} · {plays}'**
+  /// **'{time}, {plays}'**
   String statsDayTotals(String time, String plays);
 
   /// Label for the share of library tracks ever played
@@ -10008,7 +9972,7 @@ abstract class AppLocalizations {
   /// Compact summary line of listening stats on the profile row
   ///
   /// In en, this message translates to:
-  /// **'{duration} · {plays} · {days}'**
+  /// **'{duration}, {plays}, {days}'**
   String statsSummary(String duration, String plays, String days);
 
   /// Hint shown on the profile row when stats are empty
@@ -10188,7 +10152,7 @@ abstract class AppLocalizations {
   /// Daily summary in the play history header
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 play} other{{count} plays}} · {duration}'**
+  /// **'{count, plural, =1{1 play} other{{count} plays}}, {duration}'**
   String playHistorySummary(int count, String duration);
 
   /// Date header format for a play history day
@@ -10446,7 +10410,7 @@ abstract class AppLocalizations {
   /// Subtitle for an album result showing artist and track count
   ///
   /// In en, this message translates to:
-  /// **'{artist} · {count, plural, =1{1 track} other{{count} tracks}}'**
+  /// **'{artist}, {count, plural, =1{1 song} other{{count} songs}}'**
   String searchAlbumSubtitle(String artist, int count);
 
   /// Status title while checking for updates
@@ -10872,7 +10836,7 @@ abstract class AppLocalizations {
   /// Text showing song count and total duration
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 song} other{{count} songs}} • {duration}'**
+  /// **'{count, plural, =1{1 song} other{{count} songs}}, {duration}'**
   String durationSongsWithTotal(int count, String duration);
 
   /// Label for scrub delta in minutes and seconds on the waveform
@@ -10968,7 +10932,7 @@ abstract class AppLocalizations {
   /// Quick Actions label shared by the quick actions settings screen and the settings search entry
   ///
   /// In en, this message translates to:
-  /// **'Quick Actions'**
+  /// **'Quick actions'**
   String get quickActionsTitle;
 
   /// Header for the enabled quick actions section (with count)
@@ -10986,13 +10950,13 @@ abstract class AppLocalizations {
   /// Label for the Go to Album quick action
   ///
   /// In en, this message translates to:
-  /// **'Go to Album'**
+  /// **'Go to album'**
   String get quickActionsGoToAlbum;
 
   /// Label for the Go to Artist quick action
   ///
   /// In en, this message translates to:
-  /// **'Go to Artist'**
+  /// **'Go to artist'**
   String get quickActionsGoToArtist;
 
   /// Title of the update available dialog
@@ -12321,12 +12285,6 @@ abstract class AppLocalizations {
   /// **'Playlist'**
   String get songMenuPlaylistTile;
 
-  /// Same tile when the song is already in one or more playlists
-  ///
-  /// In en, this message translates to:
-  /// **'In {count, plural, =1{1 playlist} other{{count} playlists}}'**
-  String songMenuPlaylistTileCount(int count);
-
   /// Tip in the selection bar while exactly one song is selected
   ///
   /// In en, this message translates to:
@@ -12422,6 +12380,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'On'**
   String get drawerSleepOn;
+
+  /// Caption under a rank such as #2 in the song info panel: how this song ranks by plays in the library
+  ///
+  /// In en, this message translates to:
+  /// **'most played'**
+  String get songMenuStatRank;
+
+  /// Song menu row that opens the choice between hiding a song and deleting its file
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get songMenuRemove;
+
+  /// Heading of the page that asks how to remove a song
+  ///
+  /// In en, this message translates to:
+  /// **'Remove this song?'**
+  String get songMenuRemoveTitle;
+
+  /// Choice to take a song out of the library while keeping its file
+  ///
+  /// In en, this message translates to:
+  /// **'Hide from library'**
+  String get songMenuHide;
+
+  /// Explains what hiding a song from the library means
+  ///
+  /// In en, this message translates to:
+  /// **'The file stays on your phone'**
+  String get songMenuHideDetail;
+
+  /// Choice to delete a song file from the device for good
+  ///
+  /// In en, this message translates to:
+  /// **'Delete file'**
+  String get songMenuDeleteFile;
+
+  /// Warns that deleting a song file is permanent
+  ///
+  /// In en, this message translates to:
+  /// **'Gone for good, cannot be undone'**
+  String get songMenuDeleteFileDetail;
+
+  /// Button that leaves the remove page without removing the song
+  ///
+  /// In en, this message translates to:
+  /// **'Keep it'**
+  String get songMenuKeep;
+
+  /// Under the Move to folder row of the song editor: the folder the file is in now
+  ///
+  /// In en, this message translates to:
+  /// **'Now in {folder}'**
+  String metadataCurrentFolder(String folder);
 }
 
 class _AppLocalizationsDelegate

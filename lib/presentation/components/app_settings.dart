@@ -235,7 +235,6 @@ class AppSettingsSwitch extends StatelessWidget {
 
 /// A numeric setting with a live value label above its track.
 class AppSettingsSlider extends StatelessWidget {
-  final AppIconData icon;
   final String title;
   final String valueLabel;
   final double value;
@@ -250,7 +249,6 @@ class AppSettingsSlider extends StatelessWidget {
 
   const AppSettingsSlider({
     super.key,
-    required this.icon,
     required this.title,
     required this.valueLabel,
     required this.value,

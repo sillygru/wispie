@@ -8,7 +8,6 @@ import '../../models/song.dart';
 import '../../providers/providers.dart';
 import '../../services/library_logic.dart';
 import '../../services/youtube_service.dart';
-import '../../services/online_metadata_service.dart';
 import '../components/app_feedback.dart';
 import 'song_share.dart';
 import '../utils/youtube_error_message.dart';
@@ -252,6 +251,7 @@ Future<void> songActionHide(BuildContext host, WidgetRef ref, Song song) async {
   appSnack(host, l10n.songRemovedFromLibrary(song.title));
 }
 
+/// Deletes the file at once: the menu has asked by then.
 Future<void> songActionDelete(
   BuildContext host,
   WidgetRef ref,
@@ -260,28 +260,6 @@ Future<void> songActionDelete(
   if (!song.isLocal) return;
   if (!host.mounted) return;
   final l10n = AppLocalizations.of(host);
-
-  final confirm = await showDialog<bool>(
-        context: host,
-        builder: (dialogContext) => AlertDialog(
-          title: Text(l10n.songDeleteTitle),
-          content: Text(l10n.songDeleteConfirm(song.title)),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: Text(l10n.actionCancel),
-            ),
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              style: TextButton.styleFrom(foregroundColor: Colors.red),
-              child: Text(l10n.actionDeletePermanently),
-            ),
-          ],
-        ),
-      ) ??
-      false;
-
-  if (!confirm) return;
 
   try {
     await ref.read(songsProvider.notifier).deleteSongFile(song);
@@ -406,69 +384,4 @@ void songActionGoToArtist(BuildContext host, WidgetRef ref, Song song) {
   final artists = LibraryLogic.splitArtistNames(song.artist);
   final targetArtist = artists.isNotEmpty ? artists.first : song.artist;
   songActionGoToArtistByName(host, ref, targetArtist, remote: song.isRemote);
-}
-
-Future<void> songActionFetchMissingCover(
-  BuildContext host,
-  WidgetRef ref,
-  Song song,
-) async {
-  final l10n = AppLocalizations.of(host);
-  appSnack(host, l10n.coverSearching, duration: const Duration(seconds: 2));
-
-  try {
-    final onlineService = OnlineMetadataService.instance;
-
-    String? coverUrl;
-    String? source;
-    final cleanArtist = OnlineMetadataService.cleanTag(song.artist);
-    final cleanAlbum = OnlineMetadataService.cleanTag(song.album);
-    if (cleanArtist != null && cleanAlbum != null) {
-      final candidates = await onlineService.searchAlbumImageCandidates(
-        cleanAlbum,
-        artistName: cleanArtist,
-      );
-      if (candidates.isNotEmpty) {
-        coverUrl = candidates.first['url'];
-        source = candidates.first['source'];
-      }
-    }
-
-    if (coverUrl == null || coverUrl.isEmpty) {
-      final results = await onlineService.searchParallelForSong(song);
-      for (final res in results) {
-        if (res.coverUrl != null && res.coverUrl!.isNotEmpty) {
-          coverUrl = res.coverUrl;
-          source = res.source;
-          break;
-        }
-      }
-    }
-
-    if (coverUrl == null || coverUrl.isEmpty) {
-      if (!host.mounted) return;
-      appSnack(host, l10n.coverNoneFound, tone: AppTone.warning);
-      return;
-    }
-
-    final localPath = await onlineService.downloadAndCacheCover(
-      coverUrl,
-      song.filename,
-    );
-
-    if (localPath != null && host.mounted) {
-      await ref.read(songsProvider.notifier).updateSongCover(song, localPath);
-      if (!host.mounted) return;
-      appSnack(
-        host,
-        l10n.coverUpdated(song.title, '$source'),
-        tone: AppTone.success,
-      );
-    } else if (host.mounted) {
-      appSnack(host, l10n.coverDownloadFailed, tone: AppTone.danger);
-    }
-  } catch (e) {
-    if (!host.mounted) return;
-    appSnack(host, l10n.coverFetchError('$e'), tone: AppTone.danger);
-  }
 }

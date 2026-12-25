@@ -1286,14 +1286,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get songDeleteTitle => 'Excluir música';
-
-  @override
-  String songDeleteConfirm(Object title) {
-    return 'Tem certeza de que deseja excluir permanentemente \'\'$title\'\' do seu dispositivo? Essa ação não pode ser desfeita.';
-  }
-
-  @override
   String songDeleted(Object title) {
     return '$title excluída';
   }
@@ -1441,9 +1433,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get songMenuShare => 'Compartilhar';
 
   @override
-  String get songMenuFetchCover => 'Buscar capa faltando';
-
-  @override
   String get songMenuMoveToFolder => 'Mover para pasta';
 
   @override
@@ -1473,16 +1462,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get songMenuCoverPlay => 'Play now';
-
-  @override
-  String get songMenuCoverPause => 'Pause';
-
-  @override
-  String get songMenuCoverResume => 'Resume';
-
-  @override
-  String get songMenuTasteMatch => 'Taste match';
+  String get songMenuTasteMatch => 'taste match';
 
   @override
   String songMenuPercent(int value) {
@@ -1490,16 +1470,16 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get songMenuStatPlays => 'Plays';
+  String get songMenuStatPlays => 'plays';
 
   @override
-  String get songMenuStatCompletion => 'Heard';
+  String get songMenuStatCompletion => 'heard';
 
   @override
-  String get songMenuStatSkips => 'Skipped';
+  String get songMenuStatSkips => 'skipped';
 
   @override
-  String get songMenuStatLastPlayed => 'Last played';
+  String get songMenuStatLastPlayed => 'last played';
 
   @override
   String get songMenuNever => 'Never';
@@ -1520,7 +1500,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String songMenuRank(int rank) {
-    return '#$rank most played in your library';
+    return '#$rank';
   }
 
   @override
@@ -1545,10 +1525,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get songMenuFactNo => 'None';
 
   @override
-  String get songMenuAddToQueue => 'Add to Queue';
+  String get songMenuAddToQueue => 'Add to queue';
 
   @override
-  String get songMenuInfo => 'Song Info';
+  String get songMenuInfo => 'Song info';
 
   @override
   String get songMenuMore => 'More';
@@ -7416,17 +7396,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get songMenuPlaylistTile => 'Playlist';
 
   @override
-  String songMenuPlaylistTileCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count playlists',
-      one: '1 playlist',
-    );
-    return 'In $_temp0';
-  }
-
-  @override
   String get bulkRangeHint =>
       'Hold another song to select everything in between';
 
@@ -7485,6 +7454,35 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get drawerSleepOn => 'On';
+
+  @override
+  String get songMenuStatRank => 'most played';
+
+  @override
+  String get songMenuRemove => 'Remove';
+
+  @override
+  String get songMenuRemoveTitle => 'Remove this song?';
+
+  @override
+  String get songMenuHide => 'Hide from library';
+
+  @override
+  String get songMenuHideDetail => 'The file stays on your phone';
+
+  @override
+  String get songMenuDeleteFile => 'Delete file';
+
+  @override
+  String get songMenuDeleteFileDetail => 'Gone for good, cannot be undone';
+
+  @override
+  String get songMenuKeep => 'Keep it';
+
+  @override
+  String metadataCurrentFolder(String folder) {
+    return 'Now in $folder';
+  }
 }
 
 /// The translations for Portuguese, as used in Portugal (`pt_PT`).
@@ -7863,14 +7861,6 @@ class AppLocalizationsPtPt extends AppLocalizationsPt {
   }
 
   @override
-  String get songDeleteTitle => 'Eliminar música';
-
-  @override
-  String songDeleteConfirm(Object title) {
-    return 'Tens a certeza de que queres eliminar permanentemente \'\'$title\'\' do teu dispositivo? Esta ação não pode ser desfeita.';
-  }
-
-  @override
   String songDeleted(Object title) {
     return '$title eliminada';
   }
@@ -7921,9 +7911,6 @@ class AppLocalizationsPtPt extends AppLocalizationsPt {
 
   @override
   String get songMenuShare => 'Partilhar';
-
-  @override
-  String get songMenuFetchCover => 'Procurar capa em falta';
 
   @override
   String get songMenuMoveToFolder => 'Mover para pasta';

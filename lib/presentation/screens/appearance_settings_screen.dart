@@ -320,7 +320,6 @@ class _AppearanceSettingsScreenState
             ),
             if (settings.bottomNavCornerStyle == BottomNavCornerStyle.custom)
               AppSettingsSlider(
-                icon: AppIcons.gridView,
                 title: l10n.appearanceBottomNavRadiusTitle,
                 valueLabel: l10n.appearanceBottomNavRadiusValue(
                   settings.bottomNavCornerRadius,

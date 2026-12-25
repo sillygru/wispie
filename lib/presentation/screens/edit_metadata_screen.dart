@@ -22,6 +22,10 @@ import '../components/replacement_labels.dart';
 import '../dialogs/lyrics_search_sheet.dart';
 import '../components/app_icon.dart';
 import '../tokens/app_icons.dart';
+import '../components/app_list_row.dart';
+import '../components/app_screen_header.dart';
+import '../components/app_settings.dart';
+import '../components/song_actions.dart';
 
 class EditMetadataScreen extends ConsumerStatefulWidget {
   final Song song;
@@ -811,253 +815,273 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
       (byFilename) => byFilename[_activeFilename] ?? widget.song,
     ));
 
+    final bool hasCover = currentSong.coverUrl != null;
+    final String folder = p.basename(p.dirname(currentSong.url));
     return AmbientScaffold(
-      appBar: AppBar(
-        title: Text(l10n.songMenuEditMetadata),
+      appBar: AppTopBar(
+        title: l10n.songMenuEditMetadata,
+        leading: IconButton(
+          tooltip: l10n.actionClose,
+          icon: const AppIcon(AppIcons.close),
+          onPressed: () => Navigator.maybePop(context),
+        ),
         actions: [
-          if (_isSaving)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16.0),
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            )
-          else
-            TextButton(
-              onPressed: _isLoadingExtra ? null : _save,
-              child: Text(l10n.metadataSaveUpper,
-                  style: const TextStyle(color: AppTokens.fgPrimary)),
-            ),
+          _SaveButton(
+            isSaving: _isSaving,
+            onPressed: _isLoadingExtra ? null : _save,
+          ),
         ],
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildSectionTitle(l10n.metadataSectionCover),
-            const SizedBox(height: 16),
+      body: AppSettingsList(
+        children: [
+          const SizedBox(height: AppTokens.s3),
+          _inset(
             Row(
               children: [
                 ClipRRect(
-                  borderRadius: AppTokens.brSm,
+                  borderRadius: AppTokens.brLg,
                   child: AlbumArtImage(
                     url: currentSong.coverUrl ?? '',
                     cacheVersion: currentSong.mtime,
-                    width: 100,
-                    height: 100,
+                    width: _coverSize,
+                    height: _coverSize,
                     fit: BoxFit.cover,
                   ),
                 ),
-                const SizedBox(width: 16),
+                const SizedBox(width: AppTokens.s4),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      FilledButton.icon(
+                      FilledButton(
                         onPressed:
                             _isSaving ? null : () => _pickImage(currentSong),
-                        icon: const AppIcon(AppIcons.image),
-                        label: Text(l10n.metadataChangeCover),
                         style: AppTokens.tonalButton,
+                        child: Text(l10n.metadataChangeCover),
                       ),
-                      const SizedBox(height: 8),
-                      FilledButton.icon(
-                        onPressed: _isSaving
+                      const SizedBox(height: AppTokens.s2 + 2),
+                      FilledButton(
+                        onPressed: _isSaving || _isLoadingExtra
                             ? null
-                            : () => _fetchCoverOnline(currentSong),
-                        icon: const AppIcon(AppIcons.travelExplore),
-                        label: Text(l10n.songListFetchCover),
+                            : () => _fetchMetadataOnline(currentSong),
                         style: AppTokens.tonalButton,
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: FilledButton.icon(
-                              onPressed:
-                                  _isSaving || currentSong.coverUrl == null
-                                      ? null
-                                      : () => _fixThumbnail(currentSong),
-                              icon: const AppIcon(AppIcons.autoFix),
-                              label: Text(l10n.metadataFixThumbnail),
-                              style: AppTokens.tonalButton,
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: _showFixHelp,
-                            icon: const AppIcon(AppIcons.help),
-                            tooltip: l10n.metadataWhatDoesThisDo,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: FilledButton.icon(
-                              onPressed:
-                                  _isSaving || currentSong.coverUrl == null
-                                      ? null
-                                      : () => _exportImage(currentSong),
-                              icon: const AppIcon(AppIcons.download),
-                              label: Text(l10n.metadataExport),
-                              style: AppTokens.tonalButton,
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: FilledButton.icon(
-                              onPressed:
-                                  _isSaving || currentSong.coverUrl == null
-                                      ? null
-                                      : () => _removeImage(currentSong),
-                              icon: const AppIcon(AppIcons.delete),
-                              label: Text(l10n.queueActionRemove),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: AppTokens.surface(2),
-                                foregroundColor: AppTokens.danger,
-                              ),
-                            ),
-                          ),
-                        ],
+                        child: Text(l10n.metadataFetchOnline),
                       ),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 24),
-            _buildSectionTitle(l10n.metadataSectionFile),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _filenameController,
-              decoration: InputDecoration(
-                labelText: l10n.metadataFilenameLabel,
-                border: const OutlineInputBorder(),
-                helperText: l10n.metadataFilenameHelper,
+          ),
+          const SizedBox(height: AppTokens.s2),
+          _field(_titleController, l10n.metadataTitleLabel),
+          _field(_artistController, l10n.metadataArtistLabel),
+          _field(_albumController, l10n.metadataAlbumLabel),
+          if (_isLoadingExtra)
+            const Padding(
+              padding: EdgeInsets.all(AppTokens.s5),
+              child: AppLoading(),
+            )
+          else if (_originalExtra == null)
+            AppListRow(
+              title: l10n.metadataExtraLoadError,
+              trailing: TextButton(
+                onPressed:
+                    _isSaving ? null : () => _loadExtraMetadata(currentSong),
+                child: Text(l10n.actionRetry),
               ),
-            ),
-            const SizedBox(height: 8),
+            )
+          else ...[
             Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Expanded(
-                  child: FilledButton.icon(
-                    onPressed:
-                        _isSaving ? null : () => _replaceSong(currentSong),
-                    icon: const AppIcon(AppIcons.swapHoriz),
-                    label: Text(l10n.metadataReplaceSong),
-                    style: AppTokens.tonalButton,
+                  child: _extraField(
+                    l10n,
+                    MetadataField.date,
+                    hint: l10n.metadataReleaseDateHint,
                   ),
                 ),
-                IconButton(
-                  onPressed: _showReplaceHelp,
-                  icon: const AppIcon(AppIcons.help),
-                  tooltip: l10n.metadataWhatDoesThisDo,
+                Expanded(
+                  child: _extraField(
+                    l10n,
+                    MetadataField.track,
+                    hint: l10n.metadataPositionHint,
+                  ),
                 ),
               ],
             ),
-            const SizedBox(height: 24),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                _buildSectionTitle(l10n.metadataSectionSong),
-                TextButton.icon(
-                  onPressed: _isSaving || _isLoadingExtra
-                      ? null
-                      : () => _fetchMetadataOnline(currentSong),
-                  icon: const AppIcon(AppIcons.travelExplore,
-                      size: AppTokens.iconSm),
-                  label: Text(l10n.metadataFetchOnline),
-                ),
-              ],
+            _extraField(l10n, MetadataField.albumArtist),
+            _extraField(l10n, MetadataField.genre),
+            _extraField(
+              l10n,
+              MetadataField.disc,
+              hint: l10n.metadataPositionHint,
             ),
-            const SizedBox(height: AppTokens.s2),
-            _metadataField(_titleController, l10n.metadataTitleLabel),
-            _metadataField(_artistController, l10n.metadataArtistLabel),
-            _metadataField(_albumController, l10n.metadataAlbumLabel),
-            if (_isLoadingExtra)
-              const LinearProgressIndicator()
-            else if (_originalExtra == null)
-              ListTile(
-                title: Text(l10n.metadataExtraLoadError),
-                trailing: TextButton(
-                  onPressed:
-                      _isSaving ? null : () => _loadExtraMetadata(currentSong),
-                  child: Text(l10n.actionRetry),
-                ),
-              )
-            else
-              for (final field in MetadataField.values)
-                _metadataField(
-                  _extraControllers[field]!,
-                  _fieldLabel(l10n, field),
-                  hint: switch (field) {
-                    MetadataField.date => l10n.metadataReleaseDateHint,
-                    MetadataField.track ||
-                    MetadataField.disc =>
-                      l10n.metadataPositionHint,
-                    _ => null,
-                  },
-                ),
-            const SizedBox(height: 32),
-            _buildSectionTitle(l10n.metadataSectionExtra),
-            const SizedBox(height: 8),
-            ListTile(
-              leading: const AppIcon(AppIcons.lyrics),
-              title: Text(l10n.metadataEditLyrics),
-              subtitle: Text(l10n.metadataEditLyricsSubtitle),
-              trailing: const AppIcon(AppIcons.chevronRight),
-              shape: RoundedRectangleBorder(
-                borderRadius: AppTokens.brSm,
+          ],
+          const SizedBox(height: AppTokens.s4),
+          AppSettingsTile(
+            icon: AppIcons.lyrics,
+            title: l10n.metadataEditLyrics,
+            subtitle: l10n.metadataEditLyricsSubtitle,
+            onTap: () => Navigator.push(
+              context,
+              AppPageRoute(
+                builder: (context) => LyricsEditorScreen(song: currentSong),
               ),
-              onTap: () {
-                Navigator.push(
-                  context,
-                  AppPageRoute(
-                    builder: (context) => LyricsEditorScreen(song: currentSong),
-                  ),
-                );
-              },
+            ),
+          ),
+          AppSettingsTile(
+            icon: AppIcons.folderMove,
+            title: l10n.songMenuMoveToFolder,
+            subtitle: l10n.metadataCurrentFolder(folder),
+            onTap: _isSaving
+                ? null
+                : () => songActionMoveToFolder(context, ref, currentSong),
+          ),
+          AppSettingsGroup(
+            label: l10n.metadataSectionCover,
+            children: [
+              AppSettingsTile(
+                icon: AppIcons.imageSearch,
+                title: l10n.songListFetchCover,
+                onTap: _isSaving ? null : () => _fetchCoverOnline(currentSong),
+              ),
+              AppSettingsTile(
+                icon: AppIcons.autoFix,
+                title: l10n.metadataFixThumbnail,
+                onTap: _isSaving || !hasCover
+                    ? null
+                    : () => _fixThumbnail(currentSong),
+                trailing: _help(l10n, _showFixHelp),
+              ),
+              AppSettingsTile(
+                icon: AppIcons.download,
+                title: l10n.metadataExportCover,
+                onTap: _isSaving || !hasCover
+                    ? null
+                    : () => _exportImage(currentSong),
+              ),
+              AppSettingsTile(
+                icon: AppIcons.delete,
+                title: l10n.metadataRemoveCoverTitle,
+                isDanger: true,
+                onTap: _isSaving || !hasCover
+                    ? null
+                    : () => _removeImage(currentSong),
+              ),
+            ],
+          ),
+          AppSettingsGroup(
+            label: l10n.metadataSectionFile,
+            children: [
+              _field(
+                _filenameController,
+                l10n.metadataFilenameLabel,
+                helper: l10n.metadataFilenameHelper,
+              ),
+              AppSettingsTile(
+                icon: AppIcons.swapHoriz,
+                title: l10n.metadataReplaceSong,
+                onTap: _isSaving ? null : () => _replaceSong(currentSong),
+                trailing: _help(l10n, _showReplaceHelp),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  static const double _coverSize = 120;
+
+  Widget _inset(Widget child) => Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppTokens.s3),
+        child: child,
+      );
+
+  Widget _help(AppLocalizations l10n, VoidCallback onPressed) => IconButton(
+        tooltip: l10n.metadataWhatDoesThisDo,
+        icon: const AppIcon(AppIcons.help, color: AppTokens.fgSecondary),
+        onPressed: onPressed,
+      );
+
+  Widget _extraField(
+    AppLocalizations l10n,
+    MetadataField field, {
+    String? hint,
+  }) =>
+      _field(_extraControllers[field]!, _fieldLabel(l10n, field), hint: hint);
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    String? hint,
+    String? helper,
+  }) =>
+      Padding(
+        padding: const EdgeInsets.fromLTRB(
+          AppTokens.s3,
+          AppTokens.s3,
+          AppTokens.s3,
+          0,
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: AppTokens.s1),
+              child: ExcludeSemantics(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTokens.rowSubtitle(context),
+                ),
+              ),
+            ),
+            const SizedBox(height: AppTokens.s2 - 2),
+            Semantics(
+              label: label,
+              child: TextField(
+                controller: controller,
+                enabled: !_isSaving,
+                style: AppTokens.rowTitle(context),
+                decoration: InputDecoration(
+                  hintText: hint,
+                  helperText: helper,
+                  helperMaxLines: 2,
+                ),
+              ),
             ),
           ],
         ),
-      ),
-    );
-  }
+      );
+}
 
-  Widget _metadataField(TextEditingController controller, String label,
-      {String? hint}) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppTokens.s3),
-      child: TextField(
-        controller: controller,
-        enabled: !_isSaving,
-        decoration: InputDecoration(
-          labelText: label,
-          hintText: hint,
-          filled: true,
-          fillColor: AppTokens.surface(2),
-          border: UnderlineInputBorder(
-            borderRadius: AppTokens.brSm,
-            borderSide: BorderSide.none,
+/// Saves the page, or shows that it is being saved.
+class _SaveButton extends StatelessWidget {
+  final bool isSaving;
+  final VoidCallback? onPressed;
+
+  const _SaveButton({required this.isSaving, required this.onPressed});
+
+  @override
+  Widget build(BuildContext context) => isSaving
+      ? const Padding(
+          padding: EdgeInsets.symmetric(horizontal: AppTokens.s4),
+          child: SizedBox.square(
+            dimension: AppTokens.iconSm,
+            child: CircularProgressIndicator(strokeWidth: 2),
           ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSectionTitle(String title) {
-    return Text(
-      title,
-      style: TextStyle(
-        fontSize: 12,
-        fontWeight: FontWeight.bold,
-        color: Theme.of(context).colorScheme.primary,
-        letterSpacing: 1.2,
-      ),
-    );
-  }
+        )
+      : TextButton(
+          onPressed: onPressed,
+          child: Text(
+            AppLocalizations.of(context).metadataSaveUpper,
+            style: AppTokens.rowTitle(context),
+          ),
+        );
 }
 
 class LyricsEditorScreen extends ConsumerStatefulWidget {
@@ -1074,6 +1098,11 @@ class _LyricsEditorScreenState extends ConsumerState<LyricsEditorScreen> {
   bool _isLoading = true;
   bool _isSaving = false;
   LyricsChoice? _choice;
+
+  static final _areaBorder = OutlineInputBorder(
+    borderRadius: AppTokens.brMd,
+    borderSide: BorderSide.none,
+  );
 
   @override
   void initState() {
@@ -1161,41 +1190,31 @@ class _LyricsEditorScreenState extends ConsumerState<LyricsEditorScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return AmbientScaffold(
-      appBar: AppBar(
-        title: Text(l10n.metadataEditLyrics),
+      appBar: AppTopBar(
+        title: l10n.metadataEditLyrics,
         actions: [
           IconButton(
-            icon: const AppIcon(AppIcons.travelExplore),
+            icon: const AppIcon(AppIcons.search),
             tooltip: l10n.metadataSearchOnline,
             onPressed: _isSaving || _isLoading ? null : _searchOnline,
           ),
-          if (_isSaving)
-            const Center(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16.0),
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            )
-          else
-            TextButton(
-              onPressed: _isLoading ? null : _save,
-              child: Text(l10n.metadataSaveUpper,
-                  style: const TextStyle(color: AppTokens.fgPrimary)),
-            ),
+          _SaveButton(
+            isSaving: _isSaving,
+            onPressed: _isLoading ? null : _save,
+          ),
         ],
       ),
       body: _isLoading
           ? const AppLoading()
           : Padding(
-              padding: const EdgeInsets.all(16.0),
+              padding: const EdgeInsets.all(AppTokens.gutter),
               child: Column(
                 children: [
                   Text(
                     l10n.metadataLyricsHint,
-                    style: const TextStyle(
-                        fontSize: 12, color: AppTokens.fgTertiary),
+                    style: AppTokens.rowSubtitle(context),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: AppTokens.s4),
                   Expanded(
                     child: TextField(
                       controller: _controller,
@@ -1204,7 +1223,9 @@ class _LyricsEditorScreenState extends ConsumerState<LyricsEditorScreen> {
                       textAlignVertical: TextAlignVertical.top,
                       decoration: InputDecoration(
                         hintText: l10n.metadataLyricsFieldHint,
-                        border: const OutlineInputBorder(),
+                        border: _areaBorder,
+                        enabledBorder: _areaBorder,
+                        focusedBorder: _areaBorder,
                       ),
                       style: const TextStyle(fontFamily: 'monospace'),
                     ),

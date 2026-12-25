@@ -81,6 +81,7 @@ class AppSearchField extends StatelessWidget {
               style: style,
               decoration: InputDecoration(
                 isCollapsed: true,
+                contentPadding: EdgeInsets.zero,
                 filled: false,
                 border: InputBorder.none,
                 enabledBorder: InputBorder.none,

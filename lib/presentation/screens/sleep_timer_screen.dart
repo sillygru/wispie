@@ -9,10 +9,10 @@ import '../components/app_feedback.dart';
 import '../components/app_icon.dart';
 import '../components/app_list_row.dart';
 import '../components/app_screen_header.dart';
-import '../components/app_section_header.dart';
-import '../components/app_surface.dart';
 import '../tokens/app_icons.dart';
 import '../tokens/app_tokens.dart';
+import '../components/app_settings.dart';
+import '../widgets/album_art_image.dart';
 
 /// Arms and configures the sleep timer.
 ///
@@ -30,15 +30,12 @@ class _SleepTimerScreenState extends ConsumerState<SleepTimerScreen> {
   int _tracks = 5;
   bool _letCurrentFinish = true;
 
-  // Start from 5 minutes, go to 120 minutes in 5-min increments
-  final List<int> _minuteOptions =
-      List.generate(24, (i) => (i + 1) * 5); // 5-120
-  // Start from 1 track, go to 40 tracks
-  final List<int> _trackOptions = List.generate(40, (i) => i + 1); // 1-40
+  static const int _minuteStep = 5;
+  static const int _maxMinutes = 120;
+  static const int _maxTracks = 40;
 
   @override
   Widget build(BuildContext context) {
-    final accent = AppTokens.accentOf(context, ref);
     final audioManager = ref.watch(audioPlayerManagerProvider);
     final currentSong = audioManager.currentSongNotifier.value;
 
@@ -48,60 +45,50 @@ class _SleepTimerScreenState extends ConsumerState<SleepTimerScreen> {
       // service rather than from this screen's local setState calls.
       body: ListenableBuilder(
         listenable: SleepTimerService.instance,
-        builder: (context, _) => ListView(
-          padding: const EdgeInsets.fromLTRB(
-            AppTokens.s4,
-            0,
-            AppTokens.s4,
-            AppTokens.scrollBottomInset,
-          ),
+        builder: (context, _) => AppSettingsList(
           children: [
-            AppSectionHeader(
+            AppSettingsGroup(
               label: context.l10n.sleepTimerModeLabel,
-              padding: const EdgeInsets.fromLTRB(
-                AppTokens.s3,
-                AppTokens.s3,
-                AppTokens.s3,
-                AppTokens.s2,
-              ),
+              children: _modeRows(),
             ),
-            _buildModeSelector(accent),
+            const SizedBox(height: AppTokens.s4),
             if (_mode == SleepTimerMode.playForTime ||
                 _mode == SleepTimerMode.loopCurrent) ...[
-              _buildStepperSection(
-                label: context.l10n.sleepTimerDurationLabel,
+              AppSettingsSlider(
+                title: context.l10n.sleepTimerDurationLabel,
                 valueLabel: context.l10n.settingsDurationMinutes(_minutes),
-                accent: accent,
-                options: _minuteOptions,
-                selected: _minutes,
-                suffix: context.l10n.sleepTimerMinSuffix,
-                width: 62,
-                onSelected: (value) => setState(() => _minutes = value),
+                value: _minutes.toDouble(),
+                min: _minuteStep.toDouble(),
+                max: _maxMinutes.toDouble(),
+                divisions: _maxMinutes ~/ _minuteStep - 1,
+                onChanged: (value) => setState(() => _minutes = value.round()),
               ),
-              const SizedBox(height: AppTokens.s4),
               _buildFinishToggle(),
             ],
             if (_mode == SleepTimerMode.stopAfterTracks)
-              _buildStepperSection(
-                label: context.l10n.sleepTimerTracksLabel,
+              AppSettingsSlider(
+                title: context.l10n.sleepTimerTracksLabel,
                 valueLabel: context.l10n.libraryTrackCount(_tracks),
-                accent: accent,
-                options: _trackOptions,
-                selected: _tracks,
-                width: 54,
-                onSelected: (value) => setState(() => _tracks = value),
+                value: _tracks.toDouble(),
+                min: 1,
+                max: _maxTracks.toDouble(),
+                divisions: _maxTracks - 1,
+                onChanged: (value) => setState(() => _tracks = value.round()),
               ),
             if (_mode == SleepTimerMode.stopAfterCurrent)
               _buildCurrentSongInfo(currentSong),
-            const SizedBox(height: AppTokens.s6),
-            _buildActionButtons(),
+            const SizedBox(height: AppTokens.s5),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppTokens.s3),
+              child: _buildActionButtons(),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildModeSelector(Color accent) {
+  List<Widget> _modeRows() {
     final l10n = context.l10n;
     final modes = [
       (
@@ -130,208 +117,66 @@ class _SleepTimerScreenState extends ConsumerState<SleepTimerScreen> {
       ),
     ];
 
-    return AppSurfaceGroup(
-      children: [
-        for (final (modeValue, icon, title, subtitle) in modes)
-          AppListRow(
+    return [
+      for (final (modeValue, icon, title, subtitle) in modes)
+        Semantics(
+          selected: _mode == modeValue,
+          child: AppListRow(
             title: title,
             subtitle: subtitle,
-            isActive: _mode == modeValue,
-            leading: AppRowIcon(icon: icon, active: _mode == modeValue),
+            leading: AppRowIcon(icon: icon),
             onTap: () => setState(() => _mode = modeValue),
-            trailing: _mode == modeValue
-                ? AppIcon(AppIcons.checkCircle,
-                    color: accent, size: AppTokens.iconSm)
-                : null,
-          ),
-      ],
-    );
-  }
-
-  /// Horizontal picker of pill options. Used by both the minutes and the
-  /// tracks selector, which were previously two near-identical blocks.
-  Widget _buildStepperSection({
-    required String label,
-    required String valueLabel,
-    required Color accent,
-    required List<int> options,
-    required int selected,
-    required double width,
-    required ValueChanged<int> onSelected,
-    String? suffix,
-  }) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppTokens.s2,
-            AppTokens.s2,
-            AppTokens.s2,
-            0,
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  label,
-                  style: AppTokens.sectionLabel(context),
-                ),
-              ),
-              Text(
-                valueLabel,
-                style: AppTokens.meta(context).copyWith(
-                  color: accent,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
+            trailing: _mode == modeValue ? const AppIcon(AppIcons.tick) : null,
           ),
         ),
-        SizedBox(
-          height: 64,
-          child: ListView.builder(
-            scrollDirection: Axis.horizontal,
-            itemCount: options.length,
-            itemBuilder: (context, index) {
-              final option = options[index];
-              final isSelected = selected == option;
-
-              return GestureDetector(
-                onTap: () => onSelected(option),
-                child: Container(
-                  width: width,
-                  margin: const EdgeInsets.only(right: AppTokens.s2),
-                  decoration: BoxDecoration(
-                    color: isSelected ? accent : AppTokens.surface(1),
-                    borderRadius: AppTokens.brSm,
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        '$option',
-                        style: AppTokens.stat(context).copyWith(
-                          fontSize: 18,
-                          color: isSelected
-                              ? AppTokens.onAccent(accent)
-                              : AppTokens.fgPrimary,
-                        ),
-                      ),
-                      if (suffix != null)
-                        Text(
-                          suffix,
-                          style: AppTokens.meta(context).copyWith(
-                            color: isSelected
-                                ? AppTokens.onAccent(accent)
-                                    .withValues(alpha: 0.7)
-                                : AppTokens.fgTertiary,
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
+    ];
   }
 
-  Widget _buildCurrentSongInfo(Song? song) {
-    if (song == null) {
-      return Padding(
-        padding: const EdgeInsets.only(top: AppTokens.s5),
-        child: AppSurface(
-          child: Row(
-            children: [
-              const AppIcon(AppIcons.error, color: AppTokens.danger, size: 20),
-              const SizedBox(width: AppTokens.s3),
-              Expanded(
-                child: Text(
-                  context.l10n.sleepTimerNoSong,
-                  style: AppTokens.rowSubtitle(context),
+  Widget _buildCurrentSongInfo(Song? song) => AppListRow(
+        leading: song == null
+            ? const AppRowIcon(icon: AppIcons.error, color: AppTokens.danger)
+            : AppRowArt(
+                child: AlbumArtImage(
+                  url: song.coverUrl ?? '',
+                  filename: song.filename,
+                  width: AppTokens.artSize,
+                  height: AppTokens.artSize,
                 ),
               ),
-            ],
-          ),
+        title: song?.title ?? context.l10n.sleepTimerNoSong,
+        subtitle: song?.artist,
+      );
+
+  Widget _buildFinishToggle() => AppListRow(
+        title: context.l10n.sleepTimerLetFinishTitle,
+        subtitle: _letCurrentFinish
+            ? context.l10n.sleepTimerLetFinishSubtitle
+            : context.l10n.sleepTimerStopImmediatelySubtitle,
+        onTap: () => setState(() => _letCurrentFinish = !_letCurrentFinish),
+        trailing: Switch(
+          value: _letCurrentFinish,
+          onChanged: (value) => setState(() => _letCurrentFinish = value),
         ),
       );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(top: AppTokens.s5),
-      child: AppSurface(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              context.l10n.sleepTimerCurrentSongLabel,
-              style: AppTokens.sectionLabel(context),
-            ),
-            const SizedBox(height: AppTokens.s2),
-            Text(
-              song.title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTokens.rowTitle(context),
-            ),
-            Text(
-              song.artist,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTokens.rowSubtitle(context),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildFinishToggle() {
-    return AppSurface(
-      padding: const EdgeInsets.symmetric(vertical: AppTokens.s1),
-      child: SwitchListTile(
-        title: Text(context.l10n.sleepTimerLetFinishTitle),
-        subtitle: Text(
-          _letCurrentFinish
-              ? context.l10n.sleepTimerLetFinishSubtitle
-              : context.l10n.sleepTimerStopImmediatelySubtitle,
-        ),
-        value: _letCurrentFinish,
-        onChanged: (value) => setState(() => _letCurrentFinish = value),
-      ),
-    );
-  }
 
   Widget _buildActionButtons() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        FilledButton.icon(
+        FilledButton(
           onPressed: _startTimer,
-          icon: const AppIcon(AppIcons.play),
-          label: Text(context.l10n.sleepTimerStart),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-          ),
+          child: Text(context.l10n.sleepTimerStart),
         ),
         if (SleepTimerService.instance.isActive) ...[
           const SizedBox(height: AppTokens.s3),
-          FilledButton.icon(
+          FilledButton(
             onPressed: () {
               SleepTimerService.instance.cancel();
               setState(() {});
               appSnack(context, context.l10n.sleepTimerCancelled);
             },
-            icon: const AppIcon(AppIcons.stop),
-            label: Text(context.l10n.sleepTimerCancelActive),
-            style: FilledButton.styleFrom(
-              backgroundColor: AppTokens.surface(2),
-              foregroundColor: AppTokens.fgPrimary,
-              minimumSize: const Size.fromHeight(52),
-            ),
+            style: AppTokens.tonalButton,
+            child: Text(context.l10n.sleepTimerCancelActive),
           ),
         ],
       ],

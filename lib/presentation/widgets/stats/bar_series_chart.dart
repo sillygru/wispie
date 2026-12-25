@@ -6,7 +6,7 @@ import '../../tokens/app_tokens.dart';
 
 /// A column chart with a scrubbable selection.
 ///
-/// The accent at full strength marks one bar: the one under the finger, or the
+/// Pink marks one bar: the one under the finger, or the
 /// tallest when nothing is touched. A bar with no value keeps a stub, so the
 /// row still reads as a calendar.
 class BarSeriesChart extends StatelessWidget {
@@ -138,21 +138,20 @@ class _BarSeriesPainter extends CustomPainter {
       final barHeight = empty
           ? _stub
           : math.max(_stub * 2, values[i] / maxValue * plotHeight);
-      bars.color = i == strong
-          ? accent
+      bars.color = i == strong && !empty
+          ? AppTokens.blush
           : empty
               ? emptyColor
               : accent.withValues(alpha: AppTokens.chartRestAlpha);
       canvas.drawRRect(
-        RRect.fromRectAndCorners(
+        RRect.fromRectAndRadius(
           Rect.fromLTWH(
             (i + 0.5) * step - barWidth / 2,
             plotHeight - barHeight,
             barWidth,
             barHeight,
           ),
-          topLeft: radius,
-          topRight: radius,
+          radius,
         ),
         bars,
       );

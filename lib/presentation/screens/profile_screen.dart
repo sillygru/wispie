@@ -85,7 +85,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
               physics: physics,
               slivers: [
                 AppSliverHeader(
-                  title: authState.username ?? l10n.profileDefaultName,
+                  title: l10n.shellNavYou,
                   isScrolled: isScrolled,
                   actions: [
                     IconButton(
@@ -93,7 +93,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                       icon: const AppIcon(AppIcons.settings),
                       onPressed: () => context.pushApp(const SettingsScreen()),
                     ),
-                    const SizedBox(width: AppTokens.s2),
                   ],
                 ),
                 const SliverToBoxAdapter(
@@ -171,23 +170,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                     ),
                     child: Column(
                       children: [
-                        AppListRow(
+                        _navRow(
+                          icon: AppIcons.person,
                           title: l10n.profileChangeName,
                           subtitle:
                               l10n.profileCurrentName(authState.username ?? ''),
                           onTap: () =>
                               _showChangeUsernameDialog(authState.username),
                         ),
-                        AppListRow(
+                        _navRow(
+                          icon: AppIcons.cloudUpload,
                           title: l10n.backupManageBackups,
                           subtitle: l10n.backupManageBackupsSubtitle,
                           onTap: () =>
                               context.pushApp(const BackupManagementScreen()),
-                        ),
-                        AppListRow(
-                          title: l10n.settingsTitle,
-                          subtitle: l10n.profileThemeStorage,
-                          onTap: () => context.pushApp(const SettingsScreen()),
                         ),
                       ],
                     ),
@@ -359,7 +355,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                                     title: l10n.profileChangeName,
                                     subtitle: l10n.profileCurrentName(
                                         authState.username ?? ''),
-                                    accent: accent,
                                     onTap: () => _showChangeUsernameDialog(
                                       authState.username,
                                     ),
@@ -368,7 +363,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                                     icon: AppIcons.cloudUpload,
                                     title: l10n.backupManageBackups,
                                     subtitle: l10n.backupManageBackupsSubtitle,
-                                    accent: accent,
                                     onTap: () => context.pushApp(
                                       const BackupManagementScreen(),
                                     ),
@@ -377,7 +371,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
                                     icon: AppIcons.settings,
                                     title: l10n.settingsTitle,
                                     subtitle: l10n.profileThemeStorage,
-                                    accent: accent,
                                     onTap: () => context.pushApp(
                                       const SettingsScreen(),
                                     ),
@@ -482,11 +475,10 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen>
     required AppIconData icon,
     required String title,
     required String subtitle,
-    required Color accent,
     required VoidCallback onTap,
   }) {
     return AppListRow(
-      leading: AppRowIcon(icon: icon, color: accent),
+      leading: AppRowIcon(icon: icon),
       title: title,
       subtitle: subtitle,
       onTap: onTap,
