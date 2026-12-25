@@ -16,6 +16,7 @@ import '../tokens/app_tokens.dart';
 import '../utils/youtube_error_message.dart';
 import '../widgets/album_card_selector.dart';
 import 'youtube_collection_screen.dart';
+import '../components/app_screen_header.dart';
 
 /// Fetches one artist's catalogue page, then opens the shared artist screen.
 ///
@@ -106,13 +107,8 @@ class _YouTubeArtistScreenState extends ConsumerState<YouTubeArtistScreen> {
 
     final error = _error;
     return AmbientScaffold(
-      appBar: AppBar(
-        title: Text(
-          _title.isEmpty ? context.l10n.onlineTab : _title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
+      appBar:
+          AppTopBar(title: _title.isEmpty ? context.l10n.onlineTab : _title),
       body: Center(
         child: error == null && songs == null
             ? Semantics(

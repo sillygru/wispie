@@ -24,6 +24,7 @@ import '../components/track_swipe_switcher.dart';
 import '../components/transport_controls.dart';
 import '../tokens/app_icons.dart';
 import '../../services/ui_position_source.dart';
+import '../tokens/app_palette.dart';
 
 class NowPlayingBar extends ConsumerStatefulWidget {
   final EdgeInsetsGeometry padding;
@@ -265,7 +266,7 @@ class _NowPlayingContent extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(8),
               child: AppIcon(
-                AppIcons.skipPrevious,
+                AppIcons.skipPreviousSolid,
                 size: compact ? 22 : 28,
                 color: AppTokens.fgPrimary,
               ),
@@ -338,7 +339,7 @@ class _NowPlayingContent extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.all(8),
               child: AppIcon(
-                AppIcons.skipNext,
+                AppIcons.skipNextSolid,
                 size: compact ? 22 : 28,
                 color: AppTokens.fgPrimary,
               ),
@@ -519,17 +520,7 @@ class _NowPlayingContent extends ConsumerWidget {
       );
     }
 
-    // The bar floats over scrolling content as an L2 slab. Opaque fill (never
-    // glass — content must not show through) lifted one notch off the canvas,
-    // and a soft floating shadow does the lifting.
-    // A light accent wash ties the bar to the current cover palette.
-    final Color fill = Color.alphaBlend(
-      accent.withValues(alpha: 0.10),
-      Color.alphaBlend(
-        AppTokens.floatingFill,
-        Theme.of(context).colorScheme.surface,
-      ),
-    );
+    final Color fill = context.palette.panel;
 
     if (docked) {
       return PlayerSheetOrigin(
@@ -552,15 +543,9 @@ class _NowPlayingContent extends ConsumerWidget {
       ),
     );
 
-    // Shadow lives outside the clip so it is not cropped to the bar's corners.
     return PlayerSheetOrigin(
       radius: borderRadius.topLeft.x,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: borderRadius,
-        ),
-        child: bar,
-      ),
+      child: bar,
     );
   }
 }

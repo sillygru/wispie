@@ -2,23 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../models/song.dart';
-import '../../providers/providers.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/sleep_timer_service.dart';
 import '../../l10n/l10n.dart';
 import '../components/app_icon.dart';
 import '../components/player_segmented_pill.dart';
-import '../cover_gradient/full_bleed_player_screen.dart';
 import '../player_panel/player_panel.dart';
 import '../routes/app_page_route.dart';
 import '../tokens/app_icons.dart';
 import '../tokens/player_tokens.dart';
 import '../utils/wide_layout.dart';
 import '../motion/frozen_pane.dart';
-import '../widgets/beat_cover_glow.dart';
 import '../widgets/beat_particle_field.dart';
-import '../widgets/blurred_background.dart';
-import '../widgets/smooth_color_builder.dart';
 import '../widgets/song_options_menu.dart';
 import 'player/lyrics_pane.dart';
 import 'player/now_playing_pane.dart';
@@ -28,61 +23,29 @@ import 'player/transport_dock.dart';
 import 'player/queue_pane.dart';
 import 'sleep_timer_screen.dart';
 import '../tokens/app_tokens.dart';
+import '../widgets/ambient_background.dart';
 
 export 'player/player_shell_state.dart' show PlayerPane;
 
 /// The unified player: Lyrics ◀ Player ▶ Queue.
 ///
-/// The panes render content only. [PlayerStage] frames them on phones and each
-/// design frames them itself on wide windows, so the panes cannot drift apart.
-class UnifiedPlayerScreen extends ConsumerWidget {
-  final PlayerPane initialPane;
-
-  /// Opens the Queue pane directly on its History segment.
-  final bool queueShowsHistory;
-
+/// The panes render content only. [PlayerStage] frames them on phones, this
+/// screen on wide windows.
+class UnifiedPlayerScreen extends PlayerShell {
   const UnifiedPlayerScreen({
     super.key,
-    this.initialPane = PlayerPane.player,
-    this.queueShowsHistory = false,
-  });
+    super.initialPane = PlayerPane.player,
 
-  /// Each design owns its whole lifecycle, so only one motion controller and
-  /// one set of listeners ever runs.
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final bool useFullBleed = ref.watch(
-      settingsProvider.select((s) => s.fullBleedDesignEnabled),
-    );
-    return useFullBleed
-        ? FullBleedPlayerScreen(
-            initialPane: initialPane,
-            queueShowsHistory: queueShowsHistory,
-          )
-        : _ClassicPlayerScreen(
-            initialPane: initialPane,
-            queueShowsHistory: queueShowsHistory,
-          );
-  }
-}
-
-class _ClassicPlayerScreen extends PlayerShell {
-  const _ClassicPlayerScreen({
-    required super.initialPane,
-    required super.queueShowsHistory,
+    /// Opens the Queue pane directly on its History segment.
+    super.queueShowsHistory = false,
   });
 
   @override
-  ConsumerState<_ClassicPlayerScreen> createState() =>
-      _ClassicPlayerScreenState();
+  ConsumerState<UnifiedPlayerScreen> createState() =>
+      _UnifiedPlayerScreenState();
 }
 
-class _ClassicPlayerScreenState extends PlayerShellState<_ClassicPlayerScreen> {
-  /// Let the glow layer locate the artwork inside the pane, and convert it into
-  /// the shell's coordinates. The glow is painted up here so it can spill past
-  /// the pane, which clips.
-  final GlobalKey _shellKey = GlobalKey(debugLabel: 'player shell');
-
+class _UnifiedPlayerScreenState extends PlayerShellState<UnifiedPlayerScreen> {
   @override
   String get wakeLockReason => 'unified_player_lyrics';
 
@@ -97,7 +60,7 @@ class _ClassicPlayerScreenState extends PlayerShellState<_ClassicPlayerScreen> {
     return PlayerTransportDock(
       song: song,
       accent: accent,
-      idleColor: AppTokens.fgPrimary.withValues(alpha: PlayerTokens.aTertiary),
+      idleColor: AppTokens.fgPrimary.withValues(alpha: PlayerTokens.aSecondary),
       padding: EdgeInsets.fromLTRB(
         gutter,
         PlayerTokens.s2,
@@ -112,46 +75,25 @@ class _ClassicPlayerScreenState extends PlayerShellState<_ClassicPlayerScreen> {
     final showParticles = !reduceMotion &&
         ref.watch(
             settingsProvider.select((s) => s.beatReactiveParticlesEnabled));
-    final showGlow = !reduceMotion &&
-        ref.watch(settingsProvider.select((s) => s.beatReactiveCoverEnabled));
     final isWide = WideLayout.isWide(context);
     syncLayout(isWide: isWide);
 
     return Stack(
-      key: _shellKey,
       children: [
-        // Backdrop — built outside the PageView so swiping never re-blurs it.
-        Positioned.fill(
-          child: _PlayerBackdrop(
-            song: song,
-            accent: accent,
-            allowSpin: !reduceMotion,
-          ),
-        ),
-        // Above the backdrop but below the content column, so the glow bleeds
-        // across the whole screen while the pill, title and dock stay crisp on
-        // top of it.
-        if (showGlow)
-          Positioned.fill(
-            child: ValueListenableBuilder<bool>(
-              valueListenable: nowPlayingVisible,
-              child: BeatCoverGlow(
-                controller: motion,
-                coverKey: coverKey,
-                shellKey: _shellKey,
-                accent: accent,
-              ),
-              builder: (context, visible, child) {
-                if (!visible || child == null) return const SizedBox.shrink();
-                return child;
-              },
-            ),
-          ),
+        const Positioned.fill(child: AmbientLayer()),
         // Chrome, so the field carries across all three panes rather than
         // living inside one of them.
         if (showParticles)
           Positioned.fill(
-            child: BeatParticleField(controller: motion, accent: accent),
+            child: IgnorePointer(
+              child: RepaintBoundary(
+                child: BeatParticleField(
+                  controller: motion,
+                  accent: accent,
+                  opacity: 0.55,
+                ),
+              ),
+            ),
           ),
         if (isWide)
           SafeArea(child: _buildWideContent(context, song, accent))
@@ -163,7 +105,7 @@ class _ClassicPlayerScreenState extends PlayerShellState<_ClassicPlayerScreen> {
 
   /// Wide-window arrangement: cover and transport pinned left, Lyrics/Queue
   /// tabbed on the right. Reuses the same panes as portrait, so playback,
-  /// motion and glow wiring stay untouched. The cover column shrinks below
+  /// and motion wiring stay untouched. The cover column shrinks below
   /// [WideLayout.playerSideWidth] on small-landscape tablets so the queue
   /// keeps enough room for its rows and drag targets.
   Widget _buildWideContent(BuildContext context, Song song, Color accent) {
@@ -318,61 +260,6 @@ class _ClassicPlayerScreenState extends PlayerShellState<_ClassicPlayerScreen> {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// Cover-derived backdrop shared by all three panes. The accent scrim is driven
-/// through [SmoothColorBuilder] so palette changes between tracks crossfade
-/// instead of snapping.
-class _PlayerBackdrop extends ConsumerWidget {
-  final Song song;
-  final Color accent;
-
-  /// False when the OS has asked for less motion. The spin is decoration; it is
-  /// the first thing to go.
-  final bool allowSpin;
-
-  const _PlayerBackdrop({
-    required this.song,
-    required this.accent,
-    required this.allowSpin,
-  });
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    return SmoothColorBuilder(
-      targetColor: accent,
-      builder: (context, color) {
-        final gradientColors = [
-          Color.alphaBlend(
-            color.withValues(alpha: 0.18),
-            Colors.black.withValues(alpha: 0.68),
-          ),
-          Colors.black.withValues(alpha: 0.94),
-        ];
-        // The spin follows playback rather than running forever. Rotating and
-        // scaling a full-screen image repaints the whole backdrop every frame,
-        // and a paused player left it doing that indefinitely with nothing to
-        // be in time with.
-        return ValueListenableBuilder<bool>(
-          valueListenable:
-              ref.watch(audioPlayerManagerProvider).playingNotifier,
-          builder: (context, playing, _) {
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                BlurredBackground(
-                  url: song.coverUrl ?? '',
-                  filename: song.filename,
-                  slowSpin: playing && allowSpin,
-                  gradientColors: gradientColors,
-                ),
-              ],
-            );
-          },
-        );
-      },
     );
   }
 }

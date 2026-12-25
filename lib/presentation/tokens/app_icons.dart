@@ -196,7 +196,9 @@ abstract final class AppIcons {
       {
         'd': 'M5 12h.01M12 12h.01M19 12h.01',
         'strokeLinecap': 'round',
-        'strokeLinejoin': 'round'
+        'strokeLinejoin': 'round',
+        'strokeWidth': '3.6',
+        'role': 'line'
       }
     ],
   ];
@@ -206,7 +208,9 @@ abstract final class AppIcons {
       {
         'd': 'M5 12h.01M12 12h.01M19 12h.01',
         'strokeLinecap': 'round',
-        'strokeLinejoin': 'round'
+        'strokeLinejoin': 'round',
+        'strokeWidth': '3.6',
+        'role': 'line'
       }
     ],
   ];

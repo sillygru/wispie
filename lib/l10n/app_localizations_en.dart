@@ -1128,7 +1128,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPageAppearanceSubtitle => 'Now playing, motion, app icon';
 
   @override
-  String get settingsPageHomeNavigationTitle => 'Home & Navigation';
+  String get settingsPageHomeNavigationTitle => 'Home & navigation';
 
   @override
   String get settingsPageHomeNavigationSubtitle =>
@@ -1164,7 +1164,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsPageSyncSubtitle => 'Encrypted cross-device sync';
 
   @override
-  String get settingsPageBackupRestoreTitle => 'Backup & Restore';
+  String get settingsPageBackupRestoreTitle => 'Backup & restore';
 
   @override
   String get settingsPageBackupRestoreSubtitle =>
@@ -1201,7 +1201,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get actionHide => 'Hide';
 
   @override
-  String get actionDeletePermanently => 'Delete Permanently';
+  String get actionDeletePermanently => 'Delete permanently';
 
   @override
   String get actionBack => 'Back';
@@ -1210,10 +1210,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get actionClose => 'Close';
 
   @override
-  String get playlistNewTitle => 'New Playlist';
+  String get playlistNewTitle => 'New playlist';
 
   @override
-  String get playlistNameHint => 'Playlist Name';
+  String get playlistNameHint => 'Playlist name';
 
   @override
   String playlistCreated(Object name) {
@@ -1286,19 +1286,9 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get coverSearching =>
-      'Searching Last.fm, Deezer and iTunes for cover art...';
-
-  @override
-  String get coverNoneFound => 'No missing cover art found online';
-
-  @override
   String coverUpdated(Object title, Object source) {
     return 'Updated cover art for \"$title\" ($source)';
   }
-
-  @override
-  String get coverDownloadFailed => 'Failed to download cover art';
 
   @override
   String coverFetchError(Object error) {
@@ -1306,10 +1296,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get metaUnknownAlbum => 'Unknown Album';
+  String get metaUnknownAlbum => 'Unknown album';
 
   @override
-  String get metaUnknownArtist => 'Unknown Artist';
+  String get metaUnknownArtist => 'Unknown artist';
 
   @override
   String get songMenuTitle => 'Song options';
@@ -1318,7 +1308,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get songSwipeMenu => 'Menu';
 
   @override
-  String get songSwipeMenuTitle => 'Song Menu';
+  String get songSwipeMenuTitle => 'Song menu';
 
   @override
   String get songSwipePlaylist => 'Playlist';
@@ -1571,7 +1561,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bulkMetadata => 'Metadata';
 
   @override
-  String get bulkHideTitle => 'Hide Songs';
+  String get bulkHideTitle => 'Hide songs';
 
   @override
   String bulkHideMessage(int count) {
@@ -1579,7 +1569,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get bulkDeleteChoiceTitle => 'Delete Songs';
+  String get bulkDeleteChoiceTitle => 'Delete songs';
 
   @override
   String bulkDeleteChoiceMessage(int count) {
@@ -1630,14 +1620,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get queueActionSongOptions => 'Song options…';
 
   @override
-  String get queueClearDialogTitle => 'Clear Queue?';
+  String get queueClearDialogTitle => 'Clear queue?';
 
   @override
   String get queueClearDialogMessage =>
       'This will remove all upcoming songs from the current queue.';
 
   @override
-  String get queueClearAll => 'Clear All';
+  String get queueClearAll => 'Clear all';
 
   @override
   String get queueSectionPlayed => 'Played';
@@ -1686,7 +1676,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get queueUndo => 'Undo';
 
   @override
-  String get historyClearDialogTitle => 'Clear History?';
+  String get historyClearDialogTitle => 'Clear history?';
 
   @override
   String get historyClearDialogMessage =>
@@ -1780,22 +1770,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get songListPause => 'Pause';
 
   @override
-  String get songListResume => 'Resume';
+  String get songListFetchArtistCover => 'Fetch artist cover online';
 
   @override
-  String get songListFetchArtistCover => 'Fetch Artist Cover Online';
+  String get songListFetchAlbumCover => 'Fetch album cover online';
 
   @override
-  String get songListFetchAlbumCover => 'Fetch Album Cover Online';
+  String get songListFetchCover => 'Fetch cover online';
 
   @override
-  String get songListFetchCover => 'Fetch Cover Online';
+  String get songListPlaylistOptions => 'Playlist options';
 
   @override
-  String get songListPlaylistOptions => 'Playlist Options';
-
-  @override
-  String get songListSelectSongsToMerge => 'Select Songs to Merge';
+  String get songListSelectSongsToMerge => 'Select songs to merge';
 
   @override
   String songListMergedSongs(int count) {
@@ -1808,7 +1795,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get songListMergeSongs => 'Merge Songs';
+  String get songListMergeSongs => 'Merge songs';
 
   @override
   String get songListEmpty => 'No songs in this list';
@@ -1817,10 +1804,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get actionRename => 'Rename';
 
   @override
-  String get songListRenamePlaylist => 'Rename Playlist';
+  String get songListRenamePlaylist => 'Rename playlist';
 
   @override
-  String get songListDeletePlaylist => 'Delete Playlist';
+  String get songListDeletePlaylist => 'Delete playlist';
 
   @override
   String songListDeletePlaylistConfirm(Object title) {
@@ -1834,17 +1821,17 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String songListSelectArtwork(Object name) {
-    return 'Select Artwork for $name';
+    return 'Select artwork for $name';
   }
 
   @override
-  String get songListUseDefaultArtwork => 'Use Default Artwork';
+  String get songListUseDefaultArtwork => 'Use default artwork';
 
   @override
   String get songListRemoveCustomArtwork => 'Remove custom artwork';
 
   @override
-  String get songListChooseCustomImage => 'Choose Custom Image';
+  String get songListChooseCustomImage => 'Choose custom image';
 
   @override
   String get songListSelectFromDevice => 'Select image from device storage';
@@ -2045,16 +2032,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncWhatGetsSynced => 'What gets synced';
 
   @override
-  String get syncDeviceStatsAttribution => 'Device Stats Attribution';
+  String get syncDeviceStatsAttribution => 'Device stats attribution';
 
   @override
-  String get syncThisDevice => 'This Device';
+  String get syncThisDevice => 'This device';
 
   @override
-  String get syncOtherDevices => 'Other Devices';
+  String get syncOtherDevices => 'Other devices';
 
   @override
-  String get syncTotalLibraryStats => 'Total Library Stats';
+  String get syncTotalLibraryStats => 'Total library stats';
 
   @override
   String syncPlays(int count) {
@@ -2152,7 +2139,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get syncGenerate => 'Generate';
 
   @override
-  String get appearanceGroupNowPlaying => 'Now Playing';
+  String get appearanceGroupNowPlaying => 'Now playing';
 
   @override
   String get appearanceGroupNavigation => 'Navigation';
@@ -2210,11 +2197,11 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get appearanceVisualizerTitle => 'Audio Visualizer';
+  String get appearanceVisualizerTitle => 'Audio visualizer';
 
   @override
   String get appearanceVisualizerSubtitle =>
-      'Bars over the artwork while playing — synced follows the song, bass on the left';
+      'Bars over the artwork while playing. Synced follows the song, bass on the left';
 
   @override
   String get appearanceVisualizerClassic => 'Classic';
@@ -2223,7 +2210,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearanceVisualizerSynced => 'Synced';
 
   @override
-  String get appearanceProgressBarTitle => 'Progress Bar Style';
+  String get appearanceProgressBarTitle => 'Progress bar style';
 
   @override
   String get appearanceProgressBasicSubtitle => 'Simple line progress bar';
@@ -2242,34 +2229,27 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearanceProgressWaveform => 'Waveform';
 
   @override
-  String get appearanceProgressSoundReactive => 'Sound Reactive';
+  String get appearanceProgressSoundReactive => 'Sound reactive';
 
   @override
-  String get appearanceHapticsTitle => 'Waveform Scrubbing Haptics';
+  String get appearanceHapticsTitle => 'Waveform scrubbing haptics';
 
   @override
   String get appearanceHapticsSubtitle =>
       'Haptic feedback for each bar while seeking';
 
   @override
-  String get appearanceCoverSizingTitle => 'Player Cover Sizing';
+  String get appearanceCoverSizingTitle => 'Player cover sizing';
 
   @override
   String get appearanceCoverSizingSubtitle =>
       'Auto-fit or preserve source aspect ratio';
 
   @override
-  String get appearanceCoverAutoFit => 'Auto Fit';
+  String get appearanceCoverAutoFit => 'Auto fit';
 
   @override
-  String get appearanceCoverSourceSize => 'Source Size';
-
-  @override
-  String get appearanceImmersiveTitle => 'Immersive design';
-
-  @override
-  String get appearanceImmersiveSubtitle =>
-      'Colour from the cover on the player, album and artist pages';
+  String get appearanceCoverSourceSize => 'Source size';
 
   @override
   String get appearancePlayerSwipeTitle => 'Swipe changes pane';
@@ -2283,10 +2263,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get appearanceBeatCoverTitle => 'Beat-reactive cover';
-
-  @override
-  String get appearanceBeatCoverUnavailable =>
-      'Unavailable while immersive design is on';
 
   @override
   String get appearanceBeatCoverSubtitle => 'Album art pulses with the beat';
@@ -2323,17 +2299,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearanceBeatOffsetTitle => 'Beat sync offset';
 
   @override
-  String get appearanceBeatOffsetNone =>
-      'No offset — raise it if the pulse feels early';
-
-  @override
   String appearanceBeatOffsetValue(int ms) {
     return '$ms ms';
-  }
-
-  @override
-  String appearanceBeatOffsetBluetooth(int ms) {
-    return '$ms ms (raise for Bluetooth)';
   }
 
   @override
@@ -2365,7 +2332,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get appearanceIntensityCustom => 'Custom';
 
   @override
-  String get backupExportAppData => 'Export App Data';
+  String get backupExportAppData => 'Export app data';
 
   @override
   String get backupExportAppDataSubtitle =>
@@ -2377,30 +2344,30 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get backupImportAppData => 'Import App Data';
+  String get backupImportAppData => 'Import app data';
 
   @override
   String get backupImportAppDataSubtitle =>
       'Restore data from a backup (replaces all)';
 
   @override
-  String get backupManageBackups => 'Manage Backups';
+  String get backupManageBackups => 'Manage backups';
 
   @override
   String get backupManageBackupsSubtitle =>
       'Create, restore, and manage app backups';
 
   @override
-  String get backupAutomaticBackups => 'Automatic Backups';
+  String get backupAutomaticBackups => 'Automatic backups';
 
   @override
-  String get backupAutoBackup => 'Auto Backup';
+  String get backupAutoBackup => 'Auto backup';
 
   @override
   String get backupAutoBackupSubtitle => 'How often a backup is taken';
 
   @override
-  String get backupAutoBackupContent => 'Auto Backup Content';
+  String get backupAutoBackupContent => 'Auto backup content';
 
   @override
   String get backupAutoBackupContentSubtitle =>
@@ -2414,7 +2381,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupSave => 'Save';
 
   @override
-  String get backupAutoDeleteOld => 'Auto-Delete Old Backups';
+  String get backupAutoDeleteOld => 'Auto-delete old backups';
 
   @override
   String get backupAutoDeleteOldSubtitle => 'Discard backups older than this';
@@ -2440,26 +2407,26 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get backupExportOptionsTitle => 'Export Options';
+  String get backupExportOptionsTitle => 'Export options';
 
   @override
   String get backupExportSelectContent => 'Select content to export:';
 
   @override
-  String get backupContentUserStats => 'User Stats';
+  String get backupContentUserStats => 'User stats';
 
   @override
   String get backupContentUserStatsSubtitle =>
       'Play counts, sessions, fun stats';
 
   @override
-  String get backupContentUserData => 'User Data';
+  String get backupContentUserData => 'User data';
 
   @override
   String get backupContentUserDataSubtitle => 'Favorites, hidden, playlists';
 
   @override
-  String get backupContentUserSettings => 'User Settings';
+  String get backupContentUserSettings => 'User settings';
 
   @override
   String get backupContentUserSettingsSubtitle =>
@@ -2484,16 +2451,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupContentLyricsCacheSubtitle => 'Stored lyrics data';
 
   @override
-  String get backupCancelUpper => 'CANCEL';
+  String get backupCancelUpper => 'Cancel';
 
   @override
-  String get backupExportUpper => 'EXPORT';
+  String get backupExportUpper => 'Export';
 
   @override
-  String get backupContinueUpper => 'CONTINUE';
+  String get backupContinueUpper => 'Continue';
 
   @override
-  String get backupImportDataTitle => 'Import Data';
+  String get backupImportDataTitle => 'Import data';
 
   @override
   String get backupImportWarning =>
@@ -2526,7 +2493,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Are you sure you want to remove the cover art?';
 
   @override
-  String get metadataRemoveUpper => 'REMOVE';
+  String get metadataRemoveUpper => 'Remove';
 
   @override
   String metadataRemoveCoverError(Object error) {
@@ -2534,7 +2501,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get metadataFixResultTitle => 'Fix Thumbnail Result';
+  String get metadataFixResultTitle => 'Fix thumbnail result';
 
   @override
   String get metadataFixReviewBody => 'Review the changes below:';
@@ -2551,7 +2518,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get metadataFixSeeAlternatives => 'See Alternatives';
+  String get metadataFixSeeAlternatives => 'See alternatives';
 
   @override
   String get metadataFixApply => 'Apply';
@@ -2639,10 +2606,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get metadataKeepHideUpper => 'KEEP, HIDE IT';
+  String get metadataKeepHideUpper => 'Keep, hide it';
 
   @override
-  String get metadataDeleteItUpper => 'DELETE IT';
+  String get metadataDeleteItUpper => 'Delete it';
 
   @override
   String metadataSaveError(Object error) {
@@ -2653,7 +2620,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get metadataNoOnlineCover => 'No online cover art found';
 
   @override
-  String get metadataSelectCoverTitle => 'Select Cover Art';
+  String get metadataSelectCoverTitle => 'Select cover art';
 
   @override
   String metadataResultTitleArtist(Object title, Object artist) {
@@ -2674,7 +2641,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get metadataNoOnlineMatch => 'No matching metadata found online';
 
   @override
-  String get metadataSelectMatchTitle => 'Select Online Match';
+  String get metadataSelectMatchTitle => 'Select online match';
 
   @override
   String metadataResultDetail(Object artist, Object album, Object source) {
@@ -2709,9 +2676,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get metadataFilenameHelper =>
       'Renaming the file will update it locally.';
-
-  @override
-  String get metadataSectionSong => 'Song Metadata';
 
   @override
   String get metadataFetchOnline => 'Fetch online';
@@ -2762,9 +2726,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String metadataMatchTag(String label, String value) {
     return '$label: $value';
   }
-
-  @override
-  String get metadataSectionExtra => 'Additional Content';
 
   @override
   String get metadataEditLyrics => 'Edit lyrics';
@@ -2831,7 +2792,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileSmartSubtitle => 'Learns your taste, trends and context';
 
   @override
-  String get profileChangeName => 'Change Display Name';
+  String get profileChangeName => 'Change display name';
 
   @override
   String get profileNewNameHint => 'New name';
@@ -2857,7 +2818,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get profileDiscover => 'Discover';
 
   @override
-  String get profileFamiliarToDiscover => 'Familiar to Discover';
+  String get profileFamiliarToDiscover => 'Familiar to discover';
 
   @override
   String get playbackShuffleDiscoverySubtitle =>
@@ -2878,10 +2839,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Leave more room between tracks by the same artist or from the same album.';
 
   @override
-  String get storageManageTitle => 'Manage Storage';
+  String get storageManageTitle => 'Manage storage';
 
   @override
-  String get storageRepairCardTitle => 'Repair Library Links';
+  String get storageRepairCardTitle => 'Repair library links';
 
   @override
   String get storageRepairCardBody =>
@@ -2891,7 +2852,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageRepair => 'Repair';
 
   @override
-  String get storageRepairTitle => 'Repair Library Links?';
+  String get storageRepairTitle => 'Repair library links?';
 
   @override
   String get storageRepairBody =>
@@ -2909,7 +2870,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageDatabaseSubtitle => 'User data, statistics, and settings';
 
   @override
-  String get storageCoverCacheTitle => 'Cover Cache';
+  String get storageCoverCacheTitle => 'Cover cache';
 
   @override
   String get storageCoverCacheSubtitle => 'Cached song album art';
@@ -2921,63 +2882,63 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageBackupsSubtitle => 'Local backup files';
 
   @override
-  String get storageLibraryCacheTitle => 'Library Cache';
+  String get storageLibraryCacheTitle => 'Library cache';
 
   @override
-  String get storageSearchIndexTitle => 'Search Index';
+  String get storageSearchIndexTitle => 'Search index';
 
   @override
   String get storageSearchIndexSubtitle => 'Search index for fast queries';
 
   @override
-  String get storageWaveformCacheTitle => 'Waveform Cache';
+  String get storageWaveformCacheTitle => 'Waveform cache';
 
   @override
   String get storageWaveformCacheSubtitle =>
       'Cached song waveforms for visualizers';
 
   @override
-  String get storageBeatAnalysisTitle => 'Beat Analysis';
+  String get storageBeatAnalysisTitle => 'Beat analysis';
 
   @override
   String get storageBeatAnalysisSubtitle =>
       'Cached beat maps for the reactive player';
 
   @override
-  String get storageColorCacheTitle => 'Color Cache';
+  String get storageColorCacheTitle => 'Color cache';
 
   @override
   String get storageColorCacheSubtitle => 'Cached theme colors from album art';
 
   @override
-  String get storageLyricsCacheTitle => 'Lyrics Cache';
+  String get storageLyricsCacheTitle => 'Lyrics cache';
 
   @override
   String get storageLyricsCacheSubtitle =>
       'Cached lyrics availability and text';
 
   @override
-  String get storageOnlineAudioTitle => 'Online Audio Cache';
+  String get storageOnlineAudioTitle => 'Online audio cache';
 
   @override
   String get storageOnlineAudioSubtitle =>
       'Streamed tracks kept on disk for instant, offline replay';
 
   @override
-  String get storageBlurredCacheTitle => 'Blurred Cache';
+  String get storageBlurredCacheTitle => 'Blurred cache';
 
   @override
   String get storageBlurredCacheSubtitle => 'Pre-generated blurred backgrounds';
 
   @override
-  String get storageClearDatabaseTitle => 'Clear Database?';
+  String get storageClearDatabaseTitle => 'Clear database?';
 
   @override
   String get storageClearDatabaseBody =>
       'This will permanently delete all your user data, including:\n\n• All playlists\n• Favorites and hidden songs\n• Playback statistics\n• App settings and preferences\n\nThe app will reset. This action cannot be undone.';
 
   @override
-  String get storageClearDatabaseAction => 'Clear Database';
+  String get storageClearDatabaseAction => 'Clear database';
 
   @override
   String storageClearDatabaseError(Object error) {
@@ -2985,40 +2946,40 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get storageClearBackupsTitle => 'Clear Backups?';
+  String get storageClearBackupsTitle => 'Clear backups?';
 
   @override
   String get storageClearBackupsBody =>
       'This will delete all local backup files.\n\nMake sure you have exported any important backups before proceeding.';
 
   @override
-  String get storageClearBackupsAction => 'Clear Backups';
+  String get storageClearBackupsAction => 'Clear backups';
 
   @override
   String get storageClearBackupsSuccess => 'Backups cleared successfully';
 
   @override
-  String get storageClearSearchTitle => 'Clear Search Index?';
+  String get storageClearSearchTitle => 'Clear search index?';
 
   @override
   String get storageClearSearchBody =>
       'This will delete the search index.\n\nThe search index will be rebuilt automatically when you rescan your library.';
 
   @override
-  String get storageClearSearchAction => 'Clear Index';
+  String get storageClearSearchAction => 'Clear index';
 
   @override
   String get storageClearSearchSuccess => 'Search index cleared successfully';
 
   @override
-  String get storageClearAllTitle => 'Clear All App Data?';
+  String get storageClearAllTitle => 'Clear all app data?';
 
   @override
   String get storageClearAllBody =>
       'This action is dangerous and cannot be undone.\n\nIt will permanently delete:\n• All your preferences and settings\n• Playback statistics and history\n• Cached song covers\n• All local backups\n• Library cache\n• Search index\n• Waveform cache\n• Lyrics cache\n\nThe app will reset.';
 
   @override
-  String get storageClearAllAction => 'Clear Everything';
+  String get storageClearAllAction => 'Clear everything';
 
   @override
   String storageClearAllError(Object error) {
@@ -3026,14 +2987,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get storageClearAllTile => 'Clear All User Data';
+  String get storageClearAllTile => 'Clear all user data';
 
   @override
   String get storageClearAllTileSubtitle =>
       'Permanently delete all data and reset app';
 
   @override
-  String get storageFinalConfirmTitle => 'Final Confirmation';
+  String get storageFinalConfirmTitle => 'Final confirmation';
 
   @override
   String storageConfirmTypePrompt(Object word) {
@@ -3044,7 +3005,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageDeleteKeyword => 'DELETE';
 
   @override
-  String get storageConfirmUpper => 'CONFIRM';
+  String get storageConfirmUpper => 'Confirm';
 
   @override
   String get storageTypeExactly => 'Please type the confirmation text exactly.';
@@ -3073,35 +3034,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsSearchIndexerSubtitle => 'Rebuild indexes and caches';
 
   @override
-  String get settingsSearchMusicFoldersTitle => 'Music Folders';
+  String get settingsSearchMusicFoldersTitle => 'Music folders';
 
   @override
   String get settingsSearchMusicFoldersSubtitle =>
       'Manage music library folders';
 
   @override
-  String get settingsSearchRescanTitle => 'Re-scan Library Now';
+  String get settingsSearchRescanTitle => 'Re-scan library now';
 
   @override
   String get settingsSearchRescanSubtitle =>
       'Manually refresh all songs from disk';
 
   @override
-  String get settingsSearchIncludeVideosTitle => 'Include Videos';
+  String get settingsSearchIncludeVideosTitle => 'Include videos';
 
   @override
   String get settingsSearchIncludeVideosSubtitle =>
       'Show video files in your song library';
 
   @override
-  String get settingsSearchMinFileSizeTitle => 'Minimum File Size';
+  String get settingsSearchMinFileSizeTitle => 'Minimum file size';
 
   @override
   String get settingsSearchMinFileSizeSubtitle =>
       'Ignore files smaller than this';
 
   @override
-  String get settingsSearchMinDurationTitle => 'Minimum Duration';
+  String get settingsSearchMinDurationTitle => 'Minimum duration';
 
   @override
   String get settingsSearchMinDurationSubtitle =>
@@ -3115,53 +3076,53 @@ class AppLocalizationsEn extends AppLocalizations {
       'Add, remove and rescan individual folders';
 
   @override
-  String get settingsSearchPullToRefreshTitle => 'Pull to Refresh';
+  String get settingsSearchPullToRefreshTitle => 'Pull to refresh';
 
   @override
   String get settingsSearchPullToRefreshSubtitle =>
       'Swipe down to refresh the library';
 
   @override
-  String get settingsSearchAutoPauseMuteTitle => 'Auto-Pause on Mute';
+  String get settingsSearchAutoPauseMuteTitle => 'Auto-pause on mute';
 
   @override
   String get settingsSearchAutoPauseMuteSubtitle =>
       'Pause playback when volume reaches 0';
 
   @override
-  String get settingsSearchAutoResumeUnmuteTitle => 'Auto-Resume on Unmute';
+  String get settingsSearchAutoResumeUnmuteTitle => 'Auto-resume on unmute';
 
   @override
   String get settingsSearchAutoResumeUnmuteSubtitle =>
       'Resume playback when volume is restored';
 
   @override
-  String get settingsSearchGapTitle => 'Gap / Delay';
+  String get settingsSearchGapTitle => 'Gap / delay';
 
   @override
   String get settingsSearchGapSubtitle => 'Silence between tracks';
 
   @override
-  String get settingsSearchFadeOutTitle => 'Fade Out';
+  String get settingsSearchFadeOutTitle => 'Fade out';
 
   @override
   String get settingsSearchFadeOutSubtitle => 'Fade the outgoing track';
 
   @override
-  String get settingsSearchFadeInTitle => 'Fade In';
+  String get settingsSearchFadeInTitle => 'Fade in';
 
   @override
   String get settingsSearchFadeInSubtitle => 'Fade the incoming track';
 
   @override
-  String get settingsSearchFadePlayTitle => 'Fade on Play';
+  String get settingsSearchFadePlayTitle => 'Fade on play';
 
   @override
   String get settingsSearchFadePlaySubtitle =>
       'Ease the volume up when playback starts';
 
   @override
-  String get settingsSearchFadePauseTitle => 'Fade on Pause';
+  String get settingsSearchFadePauseTitle => 'Fade on pause';
 
   @override
   String get settingsSearchFadePauseSubtitle =>
@@ -3187,26 +3148,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'Standard, waveform, or sound-reactive progress bar';
 
   @override
-  String get settingsSearchSongDurationTitle => 'Show Song Duration';
+  String get settingsSearchSongDurationTitle => 'Show song duration';
 
   @override
   String get settingsSearchSongDurationSubtitle =>
       'Display duration in song lists';
 
   @override
-  String get settingsSwipeRightTitle => 'Swipe Right';
+  String get settingsSwipeRightTitle => 'Swipe right';
 
   @override
   String get settingsSwipeRightSubtitle => 'Pull a song to the right';
 
   @override
-  String get settingsSwipeLeftTitle => 'Swipe Left';
+  String get settingsSwipeLeftTitle => 'Swipe left';
 
   @override
   String get settingsSwipeLeftSubtitle => 'Pull a song to the left';
 
   @override
-  String get settingsSearchAutoHideBarsTitle => 'Auto-Hide Bars';
+  String get settingsSearchAutoHideBarsTitle => 'Auto-hide bars';
 
   @override
   String get settingsSearchAutoHideBarsSubtitle =>
@@ -3258,7 +3219,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Choose and order the long-press actions on a song';
 
   @override
-  String get settingsSearchBulkRenameTitle => 'Bulk Rename Files';
+  String get settingsSearchBulkRenameTitle => 'Bulk rename files';
 
   @override
   String get settingsSearchBulkRenameSubtitle =>
@@ -3287,7 +3248,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsCrumbLibraryFolders =>
-      'Settings › Library › Music Folders';
+      'Settings › Library › Music folders';
 
   @override
   String get settingsCrumbLibraryMaintenance =>
@@ -3306,11 +3267,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsCrumbPlaybackPlayPause =>
-      'Settings › Playback › Play / Pause';
+      'Settings › Playback › Play / pause';
 
   @override
   String get settingsCrumbLyricsTiming =>
-      'Settings › Lyrics › Display & Timing';
+      'Settings › Lyrics › Display & timing';
 
   @override
   String get settingsCrumbLyricsTranslation =>
@@ -3322,7 +3283,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsCrumbAppearanceNowPlaying =>
-      'Settings › Appearance › Now Playing';
+      'Settings › Appearance › Now playing';
 
   @override
   String get settingsCrumbAppearanceAppIcon =>
@@ -3334,30 +3295,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsCrumbAppearanceLists =>
-      'Settings › Appearance › Lists & Navigation';
+      'Settings › Appearance › Lists & navigation';
 
   @override
   String get settingsCrumbHomeLists =>
-      'Settings › Home & Navigation › Lists & Navigation';
+      'Settings › Home & navigation › Lists & navigation';
 
   @override
   String get settingsCrumbHomeScreen =>
-      'Settings › Home & Navigation › Home screen';
+      'Settings › Home & navigation › Home screen';
 
   @override
-  String get settingsCrumbBackup => 'Settings › Backup & Restore';
+  String get settingsCrumbBackup => 'Settings › Backup & restore';
 
   @override
   String get settingsCrumbAutoBackups =>
-      'Settings › Backup & Restore › Automatic Backups';
+      'Settings › Backup & restore › Automatic backups';
 
   @override
   String get settingsCrumbManageBackups =>
-      'Settings › Data Management › Manage Backups';
+      'Settings › Data management › Manage backups';
 
   @override
   String get settingsCrumbManageStorage =>
-      'Settings › Data Management › Manage Storage';
+      'Settings › Data management › Manage storage';
 
   @override
   String get settingsKwLibrary => 'scan,folders,filters,songs';
@@ -3473,10 +3434,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsKwCoverSizing => 'artwork,album art,aspect,crop';
-
-  @override
-  String get settingsKwImmersive =>
-      'immersive,full bleed,player,detail,gradient,cover,design';
 
   @override
   String get settingsKwAppIcon => 'icon,logo,launcher,dock,classic,new';
@@ -3614,10 +3571,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Everything on this page also lives in Settings, so you can change it whenever you want.';
 
   @override
-  String get setupImmersiveSubtitle =>
-      'Colour from the cover on the player, album and artist pages.';
-
-  @override
   String get setupVisualizerSubtitle =>
       'Bars over the artwork while you listen. Synced follows the song rather than a random pattern.';
 
@@ -3683,9 +3636,6 @@ class AppLocalizationsEn extends AppLocalizations {
       'Here is what we set up. You can change any of it later from Settings.';
 
   @override
-  String get setupOn => 'On';
-
-  @override
   String get setupOff => 'Off';
 
   @override
@@ -3709,7 +3659,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get backupReplaceTitle => 'DANGER: Full Data Replace';
+  String get backupReplaceTitle => 'Replace all data?';
 
   @override
   String backupReplaceConfirm(Object name) {
@@ -3744,13 +3694,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get backupReplaceIrreversible =>
-      'YOUR CURRENT DATA WILL BE PERMANENTLY LOST!';
+      'Your current data will be permanently lost.';
 
   @override
   String get backupReplaceNoUndo => 'There is NO way to undo this action.';
 
   @override
-  String get backupReplaceConfirmAction => 'YES, REPLACE EVERYTHING';
+  String get backupReplaceConfirmAction => 'Yes, replace everything';
 
   @override
   String get backupRestoringLabel => 'Restoring data…';
@@ -3771,7 +3721,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Refreshing playlists and mixes…';
 
   @override
-  String get backupDeleteTitle => 'Delete Backup';
+  String get backupDeleteTitle => 'Delete backup';
 
   @override
   String backupDeleteConfirm(Object name) {
@@ -3779,7 +3729,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get backupDeleteUpper => 'DELETE';
+  String get backupDeleteUpper => 'Delete';
 
   @override
   String get backupDeleted => 'Backup deleted';
@@ -3806,16 +3756,16 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get backupDiffStatsRows => 'Stats Rows';
+  String get backupDiffStatsRows => 'Stats rows';
 
   @override
   String get backupDiffSize => 'Size';
 
   @override
-  String get backupDiffDataAdded => 'Data Added';
+  String get backupDiffDataAdded => 'Data added';
 
   @override
-  String get backupCloseUpper => 'CLOSE';
+  String get backupCloseUpper => 'Close';
 
   @override
   String backupCompareError(Object error) {
@@ -3826,13 +3776,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupNoChange => 'No change';
 
   @override
-  String get backupManagementTitle => 'Backup Management';
+  String get backupManagementTitle => 'Backup management';
 
   @override
   String get backupCreating => 'Creating...';
 
   @override
-  String get backupCreateAction => 'Create Backup';
+  String get backupCreateAction => 'Create backup';
 
   @override
   String get backupEmptyTitle => 'No backups yet';
@@ -3853,23 +3803,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupActionCompare => 'Compare';
 
   @override
-  String get backupRestartTitle => 'Restart Required';
+  String get backupRestartTitle => 'Restart required';
 
   @override
   String get backupRestartMessage =>
       'Backup restore has been completed successfully.\n\nThe app needs to restart to apply all changes properly.';
 
   @override
-  String get backupRestartNow => 'Restart Now';
+  String get backupRestartNow => 'Restart now';
 
   @override
   String get backupSelectContentSubtitle => 'Select content to backup';
 
   @override
-  String get backupContentArtistArtCache => 'Artist Art Cache';
+  String get backupContentArtistArtCache => 'Artist art cache';
 
   @override
-  String get backupContentAlbumArtCache => 'Album Art Cache';
+  String get backupContentAlbumArtCache => 'Album art cache';
 
   @override
   String get backupContentDescUserStats => 'Play history, stats, merged groups';
@@ -3909,16 +3859,16 @@ class AppLocalizationsEn extends AppLocalizations {
   String get backupRestoringDataTitle => 'Restoring data';
 
   @override
-  String get importSelectTitle => 'Select Data to Restore';
+  String get importSelectTitle => 'Select data to restore';
 
   @override
   String get importSectionCache => 'Cache';
 
   @override
-  String get importOptionsTitle => 'Restore Options';
+  String get importOptionsTitle => 'Restore options';
 
   @override
-  String get importReplaceDatabases => 'Replace Databases';
+  String get importReplaceDatabases => 'Replace databases';
 
   @override
   String get importReplaceDatabasesSubtitle =>
@@ -4094,10 +4044,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get autoBackupRunningSubtitle => 'Creating backup...';
 
   @override
-  String get autoBackupCompleteTitle => 'Auto-Backup Complete';
+  String get autoBackupCompleteTitle => 'Auto-backup complete';
 
   @override
-  String get autoBackupFailedTitle => 'Auto-Backup Failed';
+  String get autoBackupFailedTitle => 'Auto-backup failed';
 
   @override
   String get autoBackupPermissionSubtitle => 'Auto-backup needs storage access';
@@ -4120,31 +4070,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get downgradeRiskIt => 'Risk it';
 
   @override
-  String get indexerSettingsGroupTitle => 'Indexer Settings';
+  String get indexerSettingsGroupTitle => 'Indexer settings';
 
   @override
-  String get indexerPreventDuplicatesTitle => 'Prevent Duplicate Tracks';
+  String get indexerPreventDuplicatesTitle => 'Prevent duplicate tracks';
 
   @override
   String get indexerPreventDuplicatesSubtitle =>
       'Hide songs with the same filename across folders';
 
   @override
-  String get indexerExtractFeaturedTitle => 'Extract Featured Artists';
+  String get indexerExtractFeaturedTitle => 'Extract featured artists';
 
   @override
   String get indexerExtractFeaturedSubtitle =>
       'Move \"ft./feat.\" artists from title to artist field';
 
   @override
-  String get indexerDatabaseOpsGroupTitle => 'Database Operations';
+  String get indexerDatabaseOpsGroupTitle => 'Database operations';
 
   @override
   String get indexerWarnRestart =>
       'This operation requires an app restart to apply changes.';
 
   @override
-  String get indexerCoverSearchGroupTitle => 'Cover & Search';
+  String get indexerCoverSearchGroupTitle => 'Cover & search';
 
   @override
   String get indexerWarnRepairLinks =>
@@ -4155,7 +4105,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'You may need to restart the app for search index changes to fully apply.';
 
   @override
-  String get indexerContentCachesGroupTitle => 'Content Caches';
+  String get indexerContentCachesGroupTitle => 'Content caches';
 
   @override
   String get indexerRecommendationsGroupTitle => 'Recommendations';
@@ -4209,14 +4159,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String indexerViewFailed(int failed) {
-    return 'View $failed Failed';
+    return 'View $failed failed';
   }
 
   @override
-  String get indexerRetryFailed => 'Retry Failed';
+  String get indexerRetryFailed => 'Retry failed';
 
   @override
-  String get indexerForceRebuild => 'Force Rebuild';
+  String get indexerForceRebuild => 'Force rebuild';
 
   @override
   String indexerAlreadyCompleteQuestion(int processed, int total) {
@@ -4224,7 +4174,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get indexerDoIt => 'Do It';
+  String get indexerDoIt => 'Do it';
 
   @override
   String get indexerDoNotClose => 'Please do not close the app';
@@ -4238,8 +4188,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count Failed Items',
-      one: '1 Failed Item',
+      other: '$count failed items',
+      one: '1 failed item',
     );
     return '$_temp0';
   }
@@ -4249,10 +4199,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'The following items could not be processed:';
 
   @override
-  String get indexerJustMissing => 'Just Missing';
+  String get indexerJustMissing => 'Just missing';
 
   @override
-  String get indexerForceAll => 'Force All';
+  String get indexerForceAll => 'Force all';
 
   @override
   String get beatSyncTitle => 'Beat sync';
@@ -4415,10 +4365,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get homeOpenPlayer => 'Open Player';
+  String get homeOpenPlayer => 'Open player';
 
   @override
-  String get homePlayNow => 'Play Now';
+  String get homePlayNow => 'Play now';
 
   @override
   String homePlayAfterCount(int count) {
@@ -4432,7 +4382,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get homePlayAfterCurrent => 'Play After Current Song';
+  String get homePlayAfterCurrent => 'Play after current song';
 
   @override
   String get homeSaveToNewPlaylist => 'Save to new playlist';
@@ -4447,7 +4397,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeRenameRecommendation => 'Rename recommendation';
 
   @override
-  String get homeRenameRecommendationTitle => 'Rename Recommendation';
+  String get homeRenameRecommendationTitle => 'Rename recommendation';
 
   @override
   String get homeRemoveRecommendation => 'Remove recommendation';
@@ -4464,7 +4414,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeErrorTitle => 'Something went wrong';
 
   @override
-  String get homeTryAgain => 'Try Again';
+  String get homeTryAgain => 'Try again';
 
   @override
   String get homeNoSongsTitle => 'No songs found';
@@ -4474,22 +4424,22 @@ class AppLocalizationsEn extends AppLocalizations {
       'Select your music folder to start listening offline.';
 
   @override
-  String get homeSelectFolder => 'Select Music Folder';
+  String get homeSelectFolder => 'Select music folder';
 
   @override
-  String get homeQuickPicks => 'Quick Picks';
+  String get homeQuickPicks => 'Quick picks';
 
   @override
-  String get homeRecentQueues => 'Recent Queues';
+  String get homeRecentQueues => 'Recent queues';
 
   @override
-  String get homePlaylists => 'Your Playlists';
+  String get homePlaylists => 'Your playlists';
 
   @override
-  String get homeForYou => 'For You';
+  String get homeForYou => 'For you';
 
   @override
-  String get mergedTitle => 'Merged Songs';
+  String get mergedTitle => 'Merged songs';
 
   @override
   String get mergedCreateGroupTooltip => 'Create merge group';
@@ -4523,7 +4473,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Group different versions of the same song (remixes, live versions, acoustics) so they share one spot during shuffle.';
 
   @override
-  String get mergedCreateGroupButton => 'Create Merge Group';
+  String get mergedCreateGroupButton => 'Create merge group';
 
   @override
   String mergedPrioritySet(String title) {
@@ -4552,10 +4502,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mergedMergeAll => 'Merge All';
+  String get mergedMergeAll => 'Merge all';
 
   @override
-  String get mergedMergeAllTitle => 'Merge All Suggestions';
+  String get mergedMergeAllTitle => 'Merge all suggestions';
 
   @override
   String mergedMergeAllConfirm(int count) {
@@ -4580,7 +4530,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mergedUnmergeTitle => 'Unmerge Song';
+  String get mergedUnmergeTitle => 'Unmerge song';
 
   @override
   String mergedUnmergeConfirm(String title) {
@@ -4596,19 +4546,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get mergedDeleteGroupTitle => 'Delete Merge Group';
+  String get mergedDeleteGroupTitle => 'Delete merge group';
 
   @override
   String get mergedDeleteGroupConfirm => 'Unmerge all songs in this group?';
 
   @override
-  String get mergedUnmergeAllAction => 'Unmerge All';
+  String get mergedUnmergeAllAction => 'Unmerge all';
 
   @override
   String get mergedGroupDeleted => 'Merge group deleted';
 
   @override
-  String get mergedGroupLabel => 'Merge Group';
+  String get mergedGroupLabel => 'Merge group';
 
   @override
   String mergedVersionsCount(int count) {
@@ -4645,34 +4595,31 @@ class AppLocalizationsEn extends AppLocalizations {
   String get mergedMergeAction => 'Merge';
 
   @override
-  String get sleepTimerTitle => 'Sleep Timer';
+  String get sleepTimerTitle => 'Sleep timer';
 
   @override
-  String get sleepTimerModeLabel => 'Timer Mode';
+  String get sleepTimerModeLabel => 'Timer mode';
 
   @override
   String get sleepTimerDurationLabel => 'Duration';
 
   @override
-  String get sleepTimerMinSuffix => 'min';
-
-  @override
   String get sleepTimerTracksLabel => 'Number of songs';
 
   @override
-  String get sleepTimerLoopTitle => 'Loop Current Song';
+  String get sleepTimerLoopTitle => 'Loop current song';
 
   @override
   String get sleepTimerLoopSubtitle => 'Repeat the current song for a set time';
 
   @override
-  String get sleepTimerPlayForTimeTitle => 'Play for Time';
+  String get sleepTimerPlayForTimeTitle => 'Play for time';
 
   @override
   String get sleepTimerPlayForTimeSubtitle => 'Stop after a specified duration';
 
   @override
-  String get sleepTimerStopAfterCurrentTitle => 'Stop After Current';
+  String get sleepTimerStopAfterCurrentTitle => 'Stop after current';
 
   @override
   String get sleepTimerStopAfterCurrentSubtitle =>
@@ -4689,9 +4636,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sleepTimerNoSong => 'No song is currently playing';
 
   @override
-  String get sleepTimerCurrentSongLabel => 'Current song';
-
-  @override
   String get sleepTimerLetFinishTitle => 'Let current song finish';
 
   @override
@@ -4702,10 +4646,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Stop immediately when timer expires';
 
   @override
-  String get sleepTimerStart => 'Start Timer';
+  String get sleepTimerStart => 'Start timer';
 
   @override
-  String get sleepTimerCancelActive => 'Cancel Active Timer';
+  String get sleepTimerCancelActive => 'Cancel active timer';
 
   @override
   String get sleepTimerCancelled => 'Sleep timer cancelled';
@@ -4759,7 +4703,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsGroupLookAndFeel => 'Look & Feel';
+  String get settingsGroupLookAndFeel => 'Look & feel';
 
   @override
   String get settingsGroupData => 'Data';
@@ -4804,7 +4748,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get homeSettingsGroupLists => 'Lists & Navigation';
+  String get homeSettingsGroupLists => 'Lists & navigation';
 
   @override
   String get homeSettingsAutoHideBarsSubtitle =>
@@ -4856,19 +4800,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playbackGroupTransitions => 'Transitions';
 
   @override
-  String get playbackGroupPlayPause => 'Play / Pause';
+  String get playbackGroupPlayPause => 'Play / pause';
 
   @override
   String get playbackGroupAudio => 'Audio';
 
   @override
-  String get playbackGapOff => 'Gap / Delay (off)';
+  String get playbackGapOff => 'Gap / delay (off)';
 
   @override
-  String get playbackFadeOutOff => 'Fade Out (off)';
+  String get playbackFadeOutOff => 'Fade out (off)';
 
   @override
-  String get playbackFadeInOff => 'Fade In (off)';
+  String get playbackFadeInOff => 'Fade in (off)';
 
   @override
   String playbackSecondsValue(String seconds) {
@@ -4919,7 +4863,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bulkRenamePhaseStarting => 'Starting';
 
   @override
-  String get bulkRenameTitle => 'Bulk Rename';
+  String get bulkRenameTitle => 'Bulk rename';
 
   @override
   String get bulkRenameFormatArtistTitle => 'Artist - Title';
@@ -4931,13 +4875,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bulkRenameCustomSubtitle => 'Your own arrangement';
 
   @override
-  String get bulkRenameSectionFormat => 'FORMAT';
+  String get bulkRenameSectionFormat => 'Format';
 
   @override
-  String get bulkRenameSectionArrange => 'ARRANGE';
+  String get bulkRenameSectionArrange => 'Arrange';
 
   @override
-  String get bulkRenameSectionPreview => 'PREVIEW';
+  String get bulkRenameSectionPreview => 'Preview';
 
   @override
   String get bulkRenameEmptySegments =>
@@ -5035,24 +4979,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get shuffleReset => 'Reset';
 
   @override
-  String get lyricsGroupDisplayTiming => 'Display & Timing';
+  String get lyricsGroupDisplayTiming => 'Display & timing';
 
   @override
-  String get lyricsSimulateWordSyncTitle => 'Simulate Word Sync';
+  String get lyricsSimulateWordSyncTitle => 'Simulate word sync';
 
   @override
   String get lyricsSimulateWordSyncSubtitle =>
       'Generate word-level timing from line-synced lyrics using prosodic estimation';
 
   @override
-  String get lyricsDesktopSidebarTitle => 'Lyrics & Queue Sidebar';
+  String get lyricsDesktopSidebarTitle => 'Lyrics & queue sidebar';
 
   @override
   String get lyricsDesktopSidebarSubtitle =>
       'Show the hover expand handle to reopen the lyrics and queue sidebar once hidden';
 
   @override
-  String get lyricsKeepScreenAwakeTitle => 'Keep Screen Awake on Lyrics';
+  String get lyricsKeepScreenAwakeTitle => 'Keep screen awake on lyrics';
 
   @override
   String get lyricsKeepScreenAwakeSubtitle =>
@@ -5062,17 +5006,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsGroupTranslation => 'Translation';
 
   @override
-  String get lyricsAutoTranslateTitle => 'Auto-Translate Lyrics';
+  String get lyricsAutoTranslateTitle => 'Auto-translate lyrics';
 
   @override
   String get lyricsAutoTranslateSubtitle =>
       'Automatically translate lyrics using selected target language';
 
   @override
-  String get lyricsTargetLanguageTitle => 'Target Language';
+  String get lyricsTargetLanguageTitle => 'Target language';
 
   @override
-  String get lyricsTranslationDisplayTitle => 'Translation Display';
+  String get lyricsTranslationDisplayTitle => 'Translation display';
 
   @override
   String get lyricsTranslationModeReplaceSubtitle => 'Replace base lyrics';
@@ -5141,7 +5085,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get lyricsFileUnreadable => 'This lyrics file could not be read.';
 
   @override
-  String get lyricsApplyUpper => 'APPLY';
+  String get lyricsApplyUpper => 'Apply';
 
   @override
   String get lyricsOnlineSection => 'Online';
@@ -5336,7 +5280,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get languageNorwegian => 'Norwegian';
 
   @override
-  String get selectSongsTitle => 'Select Songs';
+  String get selectSongsTitle => 'Select songs';
 
   @override
   String get selectSongsWhatIsMerging => 'What is merging?';
@@ -5385,9 +5329,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get selectSongsSetPriorityTooltip => 'Set as priority';
 
   @override
-  String get selectSongsPriorityBadge => 'PRIORITY';
-
-  @override
   String selectSongsMinSelection(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5403,8 +5344,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Merge $count Songs',
-      one: 'Merge 1 Song',
+      other: 'Merge $count songs',
+      one: 'Merge 1 song',
     );
     return '$_temp0';
   }
@@ -5414,8 +5355,8 @@ class AppLocalizationsEn extends AppLocalizations {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: 'Select $count Songs',
-      one: 'Select 1 Song',
+      other: 'Select $count songs',
+      one: 'Select 1 song',
     );
     return '$_temp0';
   }
@@ -5433,7 +5374,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get foldersEmptyMessage => 'Add a folder to build your library.';
 
   @override
-  String get foldersAddButton => 'Add Folder';
+  String get foldersAddButton => 'Add folder';
 
   @override
   String get foldersLyricsTitle => 'Lyrics folders (optional)';
@@ -5472,7 +5413,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get foldersAllFilesAllowButton => 'Allow all files access';
 
   @override
-  String get foldersShortcutInternalStorage => 'Internal Storage';
+  String get foldersShortcutInternalStorage => 'Internal storage';
 
   @override
   String get foldersShortcutMusic => 'Music';
@@ -5481,7 +5422,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get foldersShortcutDownload => 'Download';
 
   @override
-  String get foldersShortcutStorageRoot => 'Storage Root';
+  String get foldersShortcutStorageRoot => 'Storage root';
 
   @override
   String get foldersShortcutDownloads => 'Downloads';
@@ -5497,10 +5438,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Permission denied or error reading folder';
 
   @override
-  String get foldersNewFolderTitle => 'New Folder';
+  String get foldersNewFolderTitle => 'New folder';
 
   @override
-  String get foldersFolderNameLabel => 'Folder Name';
+  String get foldersFolderNameLabel => 'Folder name';
 
   @override
   String get foldersFolderNameHint => 'Enter folder name';
@@ -5521,10 +5462,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'No subfolders found.\nSelect this folder if it contains your music.';
 
   @override
-  String get foldersSelectThisFolder => 'Select This Folder';
+  String get foldersSelectThisFolder => 'Select this folder';
 
   @override
-  String get foldersSelectDestination => 'Select Destination Folder';
+  String get foldersSelectDestination => 'Select destination folder';
 
   @override
   String get foldersEmptyFolder => 'Empty folder. You can select it below.';
@@ -5538,7 +5479,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get foldersRoot => 'Root';
 
   @override
-  String get foldersMoveFolder => 'Move Folder';
+  String get foldersMoveFolder => 'Move folder';
 
   @override
   String foldersMovedTo(String name, String path) {
@@ -5557,43 +5498,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playlistsSearchHint => 'Search playlists...';
 
   @override
-  String get playlistsCreate => 'Create Playlist';
+  String get playlistsCreate => 'Create playlist';
 
   @override
   String get playlistsNoMatches => 'No matching playlists found';
-
-  @override
-  String playlistsCreatedOn(String date) {
-    return 'Created $date';
-  }
-
-  @override
-  String get playlistsCreatedToday => 'today';
-
-  @override
-  String get playlistsCreatedYesterday => 'yesterday';
-
-  @override
-  String playlistsDaysAgo(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count days ago',
-      one: '1 day ago',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String playlistsWeeksAgo(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count weeks ago',
-      one: '1 week ago',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get playlistsEmptyTitle => 'No playlists yet';
@@ -5916,7 +5824,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get refreshLoading => 'Refreshing…';
 
   @override
-  String get sessionDetailTitle => 'Session Details';
+  String get sessionDetailTitle => 'Session details';
 
   @override
   String sessionStartedAt(String time) {
@@ -5924,16 +5832,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sessionSongSingular => 'Song';
-
-  @override
-  String get sessionSongsPlayed => 'Songs Played';
-
-  @override
   String get sessionNoSongs => 'No songs recorded';
 
   @override
-  String get sessionRepeatNow => 'Repeat Queue Now';
+  String get sessionRepeatNow => 'Repeat queue now';
 
   @override
   String get sessionNoSongsAvailable => 'No songs available to play';
@@ -5961,20 +5863,20 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get sessionHistoryTitle => 'Session History';
+  String get sessionHistoryTitle => 'Session history';
 
   @override
   String get sessionLoadFailed => 'Failed to load sessions';
 
   @override
-  String get sessionEmptyTitle => 'No Sessions Yet';
+  String get sessionEmptyTitle => 'No sessions yet';
 
   @override
   String get sessionEmptyMessage =>
       'Start listening to build your session history';
 
   @override
-  String get playHistoryTitle => 'Song History';
+  String get playHistoryTitle => 'Song history';
 
   @override
   String get playHistoryEmptyTitle => 'No play history yet';
@@ -6253,7 +6155,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageSettingsDiskGroup => 'Disk';
 
   @override
-  String get storageSettingsIndexesGroup => 'Indexes & Caches';
+  String get storageSettingsIndexesGroup => 'Indexes & caches';
 
   @override
   String get shellNavHome => 'Home';
@@ -6295,7 +6197,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playerShowVideo => 'Show video';
 
   @override
-  String get drawerQueueHistory => 'Queue History';
+  String get drawerQueueHistory => 'Queue history';
 
   @override
   String get nowPlayingBarShuffleTooltip => 'Shuffle (hold for a new shuffle)';
@@ -6338,19 +6240,19 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sortTitleAZ => 'Title (A-Z)';
 
   @override
-  String get sortDateAdded => 'Date Added';
+  String get sortDateAdded => 'Date added';
 
   @override
-  String get sortSongDateOldNew => 'Song Date (Old - New)';
+  String get sortSongDateOldNew => 'Song date (old to new)';
 
   @override
-  String get sortSongDateNewOld => 'Song Date (New - Old)';
+  String get sortSongDateNewOld => 'Song date (new to old)';
 
   @override
-  String get sortMostPlayed => 'Most Played';
+  String get sortMostPlayed => 'Most played';
 
   @override
-  String get sortRecentlyPlayed => 'Recently Played';
+  String get sortRecentlyPlayed => 'Recently played';
 
   @override
   String get sortRecommended => 'Recommended';
@@ -6362,7 +6264,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playlistDialogAddTo => 'Add to...';
 
   @override
-  String get playlistDialogBulkAddTo => 'Bulk Add to...';
+  String get playlistDialogBulkAddTo => 'Bulk add to...';
 
   @override
   String get playlistDialogUpdatedSelections => 'Updated selections';
@@ -6481,7 +6383,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get quickActionsGoToArtist => 'Go to artist';
 
   @override
-  String get updateAvailableTitle => 'Update Available';
+  String get updateAvailableTitle => 'Update available';
 
   @override
   String get updateCurrentLabel => 'Current';
@@ -6509,49 +6411,49 @@ class AppLocalizationsEn extends AppLocalizations {
   String get barSeekLabel => 'Seek';
 
   @override
-  String get indexerOpOptimizeDatabasesTitle => 'Optimize Databases';
+  String get indexerOpOptimizeDatabasesTitle => 'Optimize databases';
 
   @override
   String get indexerOpOptimizeDatabasesDesc =>
       'Clean and optimize all app databases';
 
   @override
-  String get indexerOpRepairLinksTitle => 'Repair Library Links';
+  String get indexerOpRepairLinksTitle => 'Repair library links';
 
   @override
   String get indexerOpRepairLinksDesc =>
       'Re-link album art and file paths after a restore or new device';
 
   @override
-  String get indexerOpMatchIdentityTitle => 'Match Songs by Audio';
+  String get indexerOpMatchIdentityTitle => 'Match songs by audio';
 
   @override
   String get indexerOpMatchIdentityDesc =>
       'Fingerprint every file so renamed songs keep their favourites, playlists and stats, and match across synced devices';
 
   @override
-  String get indexerOpCoverCacheTitle => 'Rebuild Cover Caches';
+  String get indexerOpCoverCacheTitle => 'Rebuild cover caches';
 
   @override
   String get indexerOpCoverCacheDesc =>
       'Extract and cache embedded album artwork';
 
   @override
-  String get indexerOpSearchIndexTitle => 'Rebuild Search Indexes';
+  String get indexerOpSearchIndexTitle => 'Rebuild search indexes';
 
   @override
   String get indexerOpSearchIndexDesc =>
       'Rebuild the search index for all songs';
 
   @override
-  String get indexerOpLyricsCacheTitle => 'Rebuild Lyrics Cache';
+  String get indexerOpLyricsCacheTitle => 'Rebuild lyrics cache';
 
   @override
   String get indexerOpLyricsCacheDesc =>
       'Extract and cache lyrics for all songs';
 
   @override
-  String get indexerOpWaveformCacheTitle => 'Rebuild Waveform Cache';
+  String get indexerOpWaveformCacheTitle => 'Rebuild waveform cache';
 
   @override
   String get indexerOpWaveformCacheDesc =>
@@ -6564,21 +6466,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get indexerOpColorCacheDesc => 'Extract color themes from all covers';
 
   @override
-  String get indexerOpBlurredCacheTitle => 'Rebuild Blurred Background Cache';
+  String get indexerOpBlurredCacheTitle => 'Rebuild blurred background cache';
 
   @override
   String get indexerOpBlurredCacheDesc =>
       'Pre-generate optimized blurred backgrounds';
 
   @override
-  String get indexerOpRecommendationsTitle => 'Rebuild Recommendations';
+  String get indexerOpRecommendationsTitle => 'Rebuild recommendations';
 
   @override
   String get indexerOpRecommendationsDesc =>
       'Force rebuild all recommendation playlists';
 
   @override
-  String get indexerOpArtistAlbumArtTitle => 'Fetch Artist & Album Covers';
+  String get indexerOpArtistAlbumArtTitle => 'Fetch artist & album covers';
 
   @override
   String get indexerOpArtistAlbumArtDesc =>
@@ -6865,7 +6767,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get playlistSyncFromYoutube => 'Sync from YouTube';
 
   @override
-  String get batchReplaceTitle => 'Batch Replace';
+  String get batchReplaceTitle => 'Batch replace';
 
   @override
   String get batchReplaceIntro =>
@@ -7074,7 +6976,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsSearchBatchReplaceTitle => 'Batch Replace Songs';
+  String get settingsSearchBatchReplaceTitle => 'Batch replace songs';
 
   @override
   String get settingsSearchBatchReplaceSubtitle =>
@@ -7138,20 +7040,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get storageClearWispieCacheSuccess => 'wispie cache cleared';
 
   @override
-  String get storageRemoteArtTitle => 'Downloaded Artwork';
+  String get storageRemoteArtTitle => 'Downloaded artwork';
 
   @override
   String get storageRemoteArtSubtitle => 'Artwork fetched online for themes';
 
   @override
-  String get storageNotificationCacheTitle => 'Notification Art';
+  String get storageNotificationCacheTitle => 'Notification art';
 
   @override
   String get storageNotificationCacheSubtitle =>
       'Square covers for the media notification';
 
   @override
-  String get storageYoutubeCacheTitle => 'Online Pages';
+  String get storageYoutubeCacheTitle => 'Online pages';
 
   @override
   String get storageYoutubeCacheSubtitle =>
@@ -7238,32 +7140,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get homeEarlier => 'Earlier';
 
   @override
-  String get homeShuffleAlbums => 'Shuffle these albums';
-
-  @override
   String get libraryAlphabetRail => 'Jump to letter';
-
-  @override
-  String libraryAlbumCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count albums',
-      one: '1 album',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String libraryArtistCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count artists',
-      one: '1 artist',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get playerOpenQueue => 'Open queue';

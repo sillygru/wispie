@@ -11,6 +11,7 @@ import '../tokens/player_tokens.dart';
 import 'spectrum_controller.dart';
 import 'waveform_progress_bar.dart';
 import 'waveform_seek_bar.dart';
+import '../tokens/app_tokens.dart';
 
 /// A sound-reactive progress bar driven by the offline beat analysis pipeline
 /// and real-time [SpectrumController].
@@ -97,7 +98,7 @@ class _ReactiveWaveformProgressBarState
         dragPositionNotifier: dragPositionNotifier,
         total: widget.total,
         primaryColor: colorScheme.primary,
-        accentColor: colorScheme.secondary,
+        accentColor: AppTokens.blush,
         inactiveColor: colorScheme.onSurface.withValues(alpha: 0.16),
       ),
     );
@@ -385,29 +386,6 @@ class ReactiveWaveformPainter extends CustomPainter {
 
     final paint = Paint()..color = accentColor;
     const barRadius = Radius.circular(clusterBarWidth / 2);
-
-    // Soft bloom behind the cursor that breathes with the music.
-    final energy = isScrubbing
-        ? 0.6
-        : (levels[0] * 0.45 +
-                levels[1] * 0.3 +
-                levels[2] * 0.15 +
-                levels[3] * 0.1)
-            .clamp(0.0, 1.0);
-    const clusterWidth = 4 * clusterBarWidth + 3 * clusterGap;
-    final glowH = size.height * (0.35 + 0.55 * energy);
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-        startX - 3,
-        (size.height - glowH) / 2,
-        startX + clusterWidth + 3,
-        (size.height + glowH) / 2,
-        const Radius.circular(6),
-      ),
-      Paint()
-        ..color = accentColor.withValues(alpha: 0.18 + 0.32 * energy)
-        ..maskFilter = MaskFilter.blur(BlurStyle.normal, 5 + 5 * energy),
-    );
 
     for (var b = 0; b < 4; b++) {
       final level = levels[b].clamp(SpectrumBars.floor, 1.0);

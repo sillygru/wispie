@@ -9,13 +9,8 @@ import '../../domain/models/rich_lyrics.dart';
 import '../tokens/player_tokens.dart';
 import '../tokens/app_tokens.dart';
 
-/// Lyric ink is tinted from the cover accent so the text belongs to the
-/// cover-derived theme: lit text is the accent lifted toward white for
-/// legibility, resting text a pale wash of it.
-Color lyricsLitInk(Color accent) =>
-    Color.lerp(accent, AppTokens.fgPrimary, 0.35)!;
-Color lyricsDimInk(Color accent) =>
-    Color.lerp(AppTokens.fgPrimary, accent, 0.5)!;
+/// Lyrics are one ink: opacity alone says which line is being sung.
+const Color lyricsInk = AppTokens.fgPrimary;
 
 /// Vocal voice alignment for lead, backing, or multi-singer lines.
 enum LyricsVoiceAlignment {
@@ -178,11 +173,10 @@ class LyricsLine extends StatelessWidget {
                 duration: baked ? Duration.zero : ripple,
                 curve: PlayerTokens.cLyricsLine,
                 style: TextStyle(
+                  fontFamily: PlayerTokens.fontFamily,
                   fontSize: _fontSize,
                   fontWeight: FontWeight.w800,
-                  color: (isActive
-                          ? lyricsLitInk(activeColor)
-                          : lyricsDimInk(activeColor))
+                  color: (isActive ? lyricsInk : lyricsInk)
                       .withValues(alpha: lineOpacity),
                   height: 1.28,
                   letterSpacing: -0.4,
@@ -213,12 +207,13 @@ class LyricsLine extends StatelessWidget {
                           translation,
                           textAlign: textAlign,
                           style: TextStyle(
+                            fontFamily: PlayerTokens.fontFamily,
                             fontSize:
                                 _fontSize * PlayerTokens.lyricsTranslationScale,
                             fontWeight: FontWeight.w500,
                             color: isActive
                                 ? activeColor.withValues(alpha: 0.88)
-                                : lyricsDimInk(activeColor).withValues(
+                                : lyricsInk.withValues(
                                     alpha: isPlayed ? 0.50 : 0.30,
                                   ),
                             height: 1.22,
@@ -310,10 +305,10 @@ class LyricsLine extends StatelessWidget {
             primaryText.replaceAll(RegExp(r'\s*\([^)]+\)\s*'), ' ').trim();
 
         final backingStyle = TextStyle(
+          fontFamily: PlayerTokens.fontFamily,
           fontSize: _fontSize * 0.72,
           fontWeight: FontWeight.w600,
-          color:
-              lyricsDimInk(activeColor).withValues(alpha: lineOpacity * 0.88),
+          color: lyricsInk.withValues(alpha: lineOpacity * 0.88),
           height: 1.25,
           letterSpacing: -0.2,
         );
@@ -346,18 +341,20 @@ class LyricsLine extends StatelessWidget {
   }) {
     final style = isBacking
         ? TextStyle(
+            fontFamily: PlayerTokens.fontFamily,
             fontSize: _fontSize * 0.72,
             fontWeight: FontWeight.w600,
             height: 1.25,
             letterSpacing: -0.2,
-            color: lyricsDimInk(activeColor).withValues(alpha: lineOpacity),
+            color: lyricsInk.withValues(alpha: lineOpacity),
           )
         : TextStyle(
+            fontFamily: PlayerTokens.fontFamily,
             fontSize: _fontSize,
             fontWeight: FontWeight.w800,
             height: 1.28,
             letterSpacing: -0.4,
-            color: lyricsDimInk(activeColor).withValues(alpha: lineOpacity),
+            color: lyricsInk.withValues(alpha: lineOpacity),
           );
 
     // Focus eases the lit layer out when the line hands off, so sung words
@@ -638,7 +635,7 @@ class _LyricWordWidgetState extends State<_LyricWordWidget> {
     final Widget base = Text(
       displayText,
       style: textStyle.copyWith(
-        color: lyricsDimInk(activeColor).withValues(
+        color: lyricsInk.withValues(
           alpha:
               lerpDouble(lineOpacity, PlayerTokens.lyricsUnsungOpacity, focus),
         ),
@@ -662,7 +659,7 @@ class _LyricWordWidgetState extends State<_LyricWordWidget> {
     Widget lit = Text(
       displayText,
       style: textStyle.copyWith(
-        color: lyricsLitInk(activeColor).withValues(alpha: focus),
+        color: lyricsInk.withValues(alpha: focus),
         shadows: sung ? const <Shadow>[] : [glow],
       ),
     );
@@ -803,10 +800,10 @@ class _LyricWordWidgetState extends State<_LyricWordWidget> {
             .clamp(0.0, 1.0);
     final envelope = (1 - Curves.easeInOutCubic.transform(releaseT)) * focus;
 
-    final dim = lyricsDimInk(activeColor).withValues(
+    final dim = lyricsInk.withValues(
       alpha: lerpDouble(lineOpacity, PlayerTokens.lyricsUnsungOpacity, focus),
     );
-    final litInk = lyricsLitInk(activeColor).withValues(alpha: focus);
+    final litInk = lyricsInk.withValues(alpha: focus);
     final glowInk = Color.lerp(activeColor, AppTokens.fgPrimary, 0.55)!;
 
     // The motion wave is several letters wide and shaped with smoothstep, so

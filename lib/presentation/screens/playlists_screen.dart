@@ -12,7 +12,6 @@ import '../widgets/collection_cover.dart';
 import '../widgets/duration_display.dart';
 import 'song_list_screen.dart';
 import 'select_songs_screen.dart';
-import '../components/app_surface.dart';
 import '../tokens/app_tokens.dart';
 import '../components/app_sheet.dart';
 import '../components/app_feedback.dart';
@@ -20,6 +19,7 @@ import '../components/app_icon.dart';
 import '../tokens/app_icons.dart';
 import '../components/animated_removal.dart';
 import '../utils/youtube_account_error_message.dart';
+import '../components/app_list_row.dart';
 
 class PlaylistsScreen extends ConsumerStatefulWidget {
   const PlaylistsScreen({super.key});
@@ -46,7 +46,6 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
     final youtubeLinks =
         ref.watch(youtubePlaylistLinksProvider).asData?.value ??
             const <String, YouTubePlaylistLink>{};
-    final colorScheme = Theme.of(context).colorScheme;
 
     return AmbientScaffold(
       appBar: AppBar(
@@ -108,7 +107,7 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
           }
 
           if (playlists.isEmpty && _searchQuery.isEmpty) {
-            return _buildEmptyState(context, colorScheme, songsAsync);
+            return _buildEmptyState(context, songsAsync);
           }
 
           if (playlists.isEmpty && _searchQuery.isNotEmpty) {
@@ -118,7 +117,8 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
           }
 
           return ListView.builder(
-            padding: const EdgeInsets.all(16),
+            padding:
+                const EdgeInsets.symmetric(horizontal: AppListRow.bandMargin),
             itemCount: playlists.length,
             itemBuilder: (context, index) {
               final playlist = playlists[index];
@@ -130,80 +130,40 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
               return RemovableEntry(
                 key: ValueKey<String>('playlist_${playlist.id}'),
                 id: playlist.id,
-                child: AppSurface(
-                  padding: EdgeInsets.zero,
-                  margin: const EdgeInsets.only(bottom: 12),
-                  child: InkWell(
-                    onTap: () {
-                      Navigator.push(
-                        context,
-                        AppPageRoute(
-                          builder: (_) => SongListScreen(
-                            title: playlist.name,
-                            songs: playlistSongs,
-                            playlistId: playlist.id,
-                          ),
-                        ),
-                      );
-                    },
-                    borderRadius: AppTokens.brMd,
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Row(
-                        children: [
-                          ClipRRect(
-                            borderRadius: AppTokens.brSm,
-                            child: SizedBox(
-                              width: 72,
-                              height: 72,
-                              child: CollectionCover(songs: playlistSongs),
-                            ),
-                          ),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  playlist.name,
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 4),
-                                CollectionDurationDisplay(
-                                  songs: playlistSongs,
-                                  showSongCount: true,
-                                  compact: true,
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  context.l10n.playlistsCreatedOn(
-                                    _formatDate(context, playlist.createdAt),
-                                  ),
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: colorScheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          IconButton(
-                            onPressed: () => _showPlaylistOptions(
-                              context,
-                              ref,
-                              playlist.id,
-                              playlist.name,
-                              youtubeLinks[playlist.id],
-                            ),
-                            icon: const AppIcon(AppIcons.moreVert),
-                          ),
-                        ],
+                child: AppListRow(
+                  banded: true,
+                  leading: AppRowArt(
+                    child: CollectionCover(songs: playlistSongs),
+                  ),
+                  title: playlist.name,
+                  titleMaxLines: 1,
+                  subtitleWidget: CollectionDurationDisplay(
+                    songs: playlistSongs,
+                    showSongCount: true,
+                    compact: true,
+                    style: AppTokens.rowSubtitle(context),
+                  ),
+                  onTap: () => Navigator.push(
+                    context,
+                    AppPageRoute(
+                      builder: (_) => SongListScreen(
+                        title: playlist.name,
+                        songs: playlistSongs,
+                        playlistId: playlist.id,
                       ),
+                    ),
+                  ),
+                  trailing: IconButton(
+                    onPressed: () => _showPlaylistOptions(
+                      context,
+                      ref,
+                      playlist.id,
+                      playlist.name,
+                      youtubeLinks[playlist.id],
+                    ),
+                    icon: const AppIcon(
+                      AppIcons.more,
+                      color: AppTokens.fgSecondary,
                     ),
                   ),
                 ),
@@ -221,42 +181,16 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
 
   Widget _buildEmptyState(
     BuildContext context,
-    ColorScheme colorScheme,
     AsyncValue<List<Song>> songsAsync,
-  ) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          AppIcon(
-            AppIcons.queue,
-            size: 100,
-            color: colorScheme.primary.withValues(alpha: 0.3),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            context.l10n.playlistsEmptyTitle,
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            context.l10n.playlistsEmptyMessage,
-            style: TextStyle(
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-          const SizedBox(height: 32),
-          FilledButton.icon(
-            onPressed: () => _createPlaylist(context, ref, songsAsync),
-            icon: const AppIcon(AppIcons.add),
-            label: Text(context.l10n.playlistsCreate),
-          ),
-        ],
-      ),
-    );
-  }
+  ) =>
+      AppEmptyState(
+        icon: AppIcons.queue,
+        title: context.l10n.playlistsEmptyTitle,
+        message: context.l10n.playlistsEmptyMessage,
+        actionIcon: AppIcons.add,
+        actionLabel: context.l10n.playlistsCreate,
+        onAction: () => _createPlaylist(context, ref, songsAsync),
+      );
 
   Future<void> _createPlaylist(
     BuildContext context,
@@ -451,20 +385,5 @@ class _PlaylistsScreenState extends ConsumerState<PlaylistsScreen> {
           .read(userDataProvider.notifier)
           .updatePlaylistName(playlistId, newName);
     }
-  }
-
-  String _formatDate(BuildContext context, double timestamp) {
-    final date =
-        DateTime.fromMillisecondsSinceEpoch((timestamp * 1000).toInt());
-    final now = DateTime.now();
-    final diff = now.difference(date);
-    final l10n = context.l10n;
-
-    if (diff.inDays == 0) return l10n.playlistsCreatedToday;
-    if (diff.inDays == 1) return l10n.playlistsCreatedYesterday;
-    if (diff.inDays < 7) return l10n.playlistsDaysAgo(diff.inDays);
-    if (diff.inDays < 30) return l10n.playlistsWeeksAgo(diff.inDays ~/ 7);
-
-    return '${date.month}/${date.year}';
   }
 }

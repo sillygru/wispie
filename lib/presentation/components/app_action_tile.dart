@@ -51,7 +51,7 @@ class AppActionTile extends StatelessWidget {
             height: height,
             padding: const EdgeInsets.symmetric(horizontal: AppTokens.s1),
             decoration: BoxDecoration(
-              color: active ? palette.ink : AppTokens.surface(2),
+              color: active ? palette.ink : AppTokens.surface(1),
               borderRadius: AppTokens.brMd,
             ),
             child: Column(

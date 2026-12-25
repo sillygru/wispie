@@ -71,7 +71,6 @@ class _WaveformProgressBarState
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.16),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: color.withValues(alpha: 0.35), width: 1),
       ),
       child: Text(
         context.l10n.waveformDeltaSeconds('${delta >= 0 ? '+' : ''}$delta'),

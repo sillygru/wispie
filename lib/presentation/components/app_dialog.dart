@@ -154,7 +154,7 @@ class AppDialogAction extends StatelessWidget {
       style: isDanger
           ? FilledButton.styleFrom(
               backgroundColor: AppTokens.danger,
-              foregroundColor: AppTokens.onAccent(AppTokens.danger),
+              foregroundColor: AppTokens.black,
             )
           : null,
       child: Text(label),

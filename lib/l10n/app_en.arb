@@ -1400,7 +1400,7 @@
   "@settingsPageAppearanceSubtitle": {
     "description": "Subtitle for the Appearance settings page entry"
   },
-  "settingsPageHomeNavigationTitle": "Home & Navigation",
+  "settingsPageHomeNavigationTitle": "Home & navigation",
   "@settingsPageHomeNavigationTitle": {
     "description": "Title of the Home and Navigation settings page"
   },
@@ -1444,7 +1444,7 @@
   "@settingsPageSyncSubtitle": {
     "description": "Subtitle for the Sync settings page entry"
   },
-  "settingsPageBackupRestoreTitle": "Backup & Restore",
+  "settingsPageBackupRestoreTitle": "Backup & restore",
   "@settingsPageBackupRestoreTitle": {
     "description": "Title of the Backup and Restore settings page"
   },
@@ -1492,7 +1492,7 @@
   "@actionHide": {
     "description": "Hide label shared by bulk selection and quick actions"
   },
-  "actionDeletePermanently": "Delete Permanently",
+  "actionDeletePermanently": "Delete permanently",
   "@actionDeletePermanently": {
     "description": "Label for permanent delete confirmation"
   },
@@ -1504,11 +1504,11 @@
   "@actionClose": {
     "description": "Label and tooltip for close button"
   },
-  "playlistNewTitle": "New Playlist",
+  "playlistNewTitle": "New playlist",
   "@playlistNewTitle": {
     "description": "Title of the new playlist creation dialog"
   },
-  "playlistNameHint": "Playlist Name",
+  "playlistNameHint": "Playlist name",
   "@playlistNameHint": {
     "description": "Hint text for playlist name fields across the app"
   },
@@ -1576,14 +1576,6 @@
   "@songDeleteError": {
     "description": "Snackbar shown when deleting a song file fails"
   },
-  "coverSearching": "Searching Last.fm, Deezer and iTunes for cover art...",
-  "@coverSearching": {
-    "description": "Snackbar shown while searching online for cover art"
-  },
-  "coverNoneFound": "No missing cover art found online",
-  "@coverNoneFound": {
-    "description": "Snackbar shown when no cover art is found online"
-  },
   "coverUpdated": "Updated cover art for \"{title}\" ({source})",
   "@coverUpdated": {
     "description": "Snackbar shown after cover art is updated",
@@ -1592,19 +1584,15 @@
       "source": {}
     }
   },
-  "coverDownloadFailed": "Failed to download cover art",
-  "@coverDownloadFailed": {
-    "description": "Snackbar shown when cover art download fails"
-  },
   "coverFetchError": "Error fetching cover: {error}",
   "@coverFetchError": {
     "description": "Snackbar shown when fetching cover art errors"
   },
-  "metaUnknownAlbum": "Unknown Album",
+  "metaUnknownAlbum": "Unknown album",
   "@metaUnknownAlbum": {
     "description": "Fallback album name when the metadata has no album"
   },
-  "metaUnknownArtist": "Unknown Artist",
+  "metaUnknownArtist": "Unknown artist",
   "@metaUnknownArtist": {
     "description": "Fallback artist name when unknown"
   },
@@ -1616,7 +1604,7 @@
   "@songSwipeMenu": {
     "description": "Short label uncovered while swiping a song row to the left, which opens the song options menu"
   },
-  "songSwipeMenuTitle": "Song Menu",
+  "songSwipeMenuTitle": "Song menu",
   "@songSwipeMenuTitle": {
     "description": "Choice in settings for a swipe on a song row that opens the song options menu"
   },
@@ -1966,7 +1954,7 @@
   "@bulkMetadata": {
     "description": "Label for metadata edit button in bulk selection bar"
   },
-  "bulkHideTitle": "Hide Songs",
+  "bulkHideTitle": "Hide songs",
   "@bulkHideTitle": {
     "description": "Title of confirm dialog for hiding songs in bulk"
   },
@@ -1979,7 +1967,7 @@
       }
     }
   },
-  "bulkDeleteChoiceTitle": "Delete Songs",
+  "bulkDeleteChoiceTitle": "Delete songs",
   "@bulkDeleteChoiceTitle": {
     "description": "Title of the dialog offering to remove selected songs from the library or delete their files"
   },
@@ -2056,7 +2044,7 @@
   "@queueActionSongOptions": {
     "description": "Queue row menu: open the full song options sheet"
   },
-  "queueClearDialogTitle": "Clear Queue?",
+  "queueClearDialogTitle": "Clear queue?",
   "@queueClearDialogTitle": {
     "description": "Title of the dialog confirming upcoming queue clear"
   },
@@ -2064,7 +2052,7 @@
   "@queueClearDialogMessage": {
     "description": "Body of the clear queue confirmation dialog"
   },
-  "queueClearAll": "Clear All",
+  "queueClearAll": "Clear all",
   "@queueClearAll": {
     "description": "Destructive confirm button for clearing the queue or history"
   },
@@ -2126,7 +2114,7 @@
   "@queueUndo": {
     "description": "Button that restores a just-removed track"
   },
-  "historyClearDialogTitle": "Clear History?",
+  "historyClearDialogTitle": "Clear history?",
   "@historyClearDialogTitle": {
     "description": "Title of the dialog confirming deletion of all saved queues"
   },
@@ -2243,27 +2231,23 @@
   "@songListPause": {
     "description": "Pause label shared by song lists, the now playing bar, the floating dock, and calibration"
   },
-  "songListResume": "Resume",
-  "@songListResume": {
-    "description": "Play button label when this list is the current queue but paused"
-  },
-  "songListFetchArtistCover": "Fetch Artist Cover Online",
+  "songListFetchArtistCover": "Fetch artist cover online",
   "@songListFetchArtistCover": {
     "description": "Tooltip for the cover fetch button on an artist page"
   },
-  "songListFetchAlbumCover": "Fetch Album Cover Online",
+  "songListFetchAlbumCover": "Fetch album cover online",
   "@songListFetchAlbumCover": {
     "description": "Tooltip for the cover fetch button on an album page"
   },
-  "songListFetchCover": "Fetch Cover Online",
+  "songListFetchCover": "Fetch cover online",
   "@songListFetchCover": {
     "description": "Tooltip for the cover fetch button on a playlist or other list"
   },
-  "songListPlaylistOptions": "Playlist Options",
+  "songListPlaylistOptions": "Playlist options",
   "@songListPlaylistOptions": {
     "description": "Tooltip for the playlist overflow menu button"
   },
-  "songListSelectSongsToMerge": "Select Songs to Merge",
+  "songListSelectSongsToMerge": "Select songs to merge",
   "@songListSelectSongsToMerge": {
     "description": "Pick-songs-to-merge title shared by the library, gradient detail, and merged songs screens"
   },
@@ -2283,7 +2267,7 @@
       "error": {}
     }
   },
-  "songListMergeSongs": "Merge Songs",
+  "songListMergeSongs": "Merge songs",
   "@songListMergeSongs": {
     "description": "Tooltip for the merge songs button"
   },
@@ -2295,11 +2279,11 @@
   "@actionRename": {
     "description": "Generic rename action label"
   },
-  "songListRenamePlaylist": "Rename Playlist",
+  "songListRenamePlaylist": "Rename playlist",
   "@songListRenamePlaylist": {
     "description": "Rename Playlist title shared by the song list and playlists screens"
   },
-  "songListDeletePlaylist": "Delete Playlist",
+  "songListDeletePlaylist": "Delete playlist",
   "@songListDeletePlaylist": {
     "description": "Title of the delete playlist confirmation"
   },
@@ -2317,14 +2301,14 @@
       "name": {}
     }
   },
-  "songListSelectArtwork": "Select Artwork for {name}",
+  "songListSelectArtwork": "Select artwork for {name}",
   "@songListSelectArtwork": {
     "description": "Title of the artwork picker for an artist or album",
     "placeholders": {
       "name": {}
     }
   },
-  "songListUseDefaultArtwork": "Use Default Artwork",
+  "songListUseDefaultArtwork": "Use default artwork",
   "@songListUseDefaultArtwork": {
     "description": "Artwork picker option to use the default collection artwork"
   },
@@ -2332,7 +2316,7 @@
   "@songListRemoveCustomArtwork": {
     "description": "Subtitle of the default artwork option"
   },
-  "songListChooseCustomImage": "Choose Custom Image",
+  "songListChooseCustomImage": "Choose custom image",
   "@songListChooseCustomImage": {
     "description": "Artwork picker option to pick a local image"
   },
@@ -2597,19 +2581,19 @@
   "@syncWhatGetsSynced": {
     "description": "Group header for sync categories section"
   },
-  "syncDeviceStatsAttribution": "Device Stats Attribution",
+  "syncDeviceStatsAttribution": "Device stats attribution",
   "@syncDeviceStatsAttribution": {
     "description": "Group header for device stats attribution section"
   },
-  "syncThisDevice": "This Device",
+  "syncThisDevice": "This device",
   "@syncThisDevice": {
     "description": "Label for this device's play count"
   },
-  "syncOtherDevices": "Other Devices",
+  "syncOtherDevices": "Other devices",
   "@syncOtherDevices": {
     "description": "Label for other devices' play count"
   },
-  "syncTotalLibraryStats": "Total Library Stats",
+  "syncTotalLibraryStats": "Total library stats",
   "@syncTotalLibraryStats": {
     "description": "Label for total library play count"
   },
@@ -2730,7 +2714,7 @@
   "@syncGenerate": {
     "description": "Button label to generate a new sync recovery key"
   },
-  "appearanceGroupNowPlaying": "Now Playing",
+  "appearanceGroupNowPlaying": "Now playing",
   "@appearanceGroupNowPlaying": {
     "description": "Group header label for Now Playing appearance options"
   },
@@ -2802,11 +2786,11 @@
       }
     }
   },
-  "appearanceVisualizerTitle": "Audio Visualizer",
+  "appearanceVisualizerTitle": "Audio visualizer",
   "@appearanceVisualizerTitle": {
     "description": "Title for the audio visualizer style setting"
   },
-  "appearanceVisualizerSubtitle": "Bars over the artwork while playing — synced follows the song, bass on the left",
+  "appearanceVisualizerSubtitle": "Bars over the artwork while playing. Synced follows the song, bass on the left",
   "@appearanceVisualizerSubtitle": {
     "description": "Subtitle describing the audio visualizer options"
   },
@@ -2818,7 +2802,7 @@
   "@appearanceVisualizerSynced": {
     "description": "Option label for the synced visualizer mode"
   },
-  "appearanceProgressBarTitle": "Progress Bar Style",
+  "appearanceProgressBarTitle": "Progress bar style",
   "@appearanceProgressBarTitle": {
     "description": "Title for the progress bar style setting"
   },
@@ -2842,11 +2826,11 @@
   "@appearanceProgressWaveform": {
     "description": "Option label for the waveform progress bar"
   },
-  "appearanceProgressSoundReactive": "Sound Reactive",
+  "appearanceProgressSoundReactive": "Sound reactive",
   "@appearanceProgressSoundReactive": {
     "description": "Option label for the sound-reactive progress bar"
   },
-  "appearanceHapticsTitle": "Waveform Scrubbing Haptics",
+  "appearanceHapticsTitle": "Waveform scrubbing haptics",
   "@appearanceHapticsTitle": {
     "description": "Title for the waveform scrubbing haptics toggle"
   },
@@ -2854,7 +2838,7 @@
   "@appearanceHapticsSubtitle": {
     "description": "Subtitle for the waveform scrubbing haptics toggle"
   },
-  "appearanceCoverSizingTitle": "Player Cover Sizing",
+  "appearanceCoverSizingTitle": "Player cover sizing",
   "@appearanceCoverSizingTitle": {
     "description": "Title for the player cover sizing setting"
   },
@@ -2862,21 +2846,13 @@
   "@appearanceCoverSizingSubtitle": {
     "description": "Subtitle for the player cover sizing setting"
   },
-  "appearanceCoverAutoFit": "Auto Fit",
+  "appearanceCoverAutoFit": "Auto fit",
   "@appearanceCoverAutoFit": {
     "description": "Option label for auto-fit cover sizing"
   },
-  "appearanceCoverSourceSize": "Source Size",
+  "appearanceCoverSourceSize": "Source size",
   "@appearanceCoverSourceSize": {
     "description": "Option label for source-size cover sizing"
-  },
-  "appearanceImmersiveTitle": "Immersive design",
-  "@appearanceImmersiveTitle": {
-    "description": "Title for the immersive full-bleed design toggle"
-  },
-  "appearanceImmersiveSubtitle": "Colour from the cover on the player, album and artist pages",
-  "@appearanceImmersiveSubtitle": {
-    "description": "Subtitle for the immersive full-bleed design toggle"
   },
   "appearancePlayerSwipeTitle": "Swipe changes pane",
   "@appearancePlayerSwipeTitle": {
@@ -2893,10 +2869,6 @@
   "appearanceBeatCoverTitle": "Beat-reactive cover",
   "@appearanceBeatCoverTitle": {
     "description": "Title for the beat-reactive cover toggle"
-  },
-  "appearanceBeatCoverUnavailable": "Unavailable while immersive design is on",
-  "@appearanceBeatCoverUnavailable": {
-    "description": "Subtitle shown when beat-reactive cover is unavailable"
   },
   "appearanceBeatCoverSubtitle": "Album art pulses with the beat",
   "@appearanceBeatCoverSubtitle": {
@@ -2938,22 +2910,9 @@
   "@appearanceBeatOffsetTitle": {
     "description": "Title for the beat sync offset setting"
   },
-  "appearanceBeatOffsetNone": "No offset — raise it if the pulse feels early",
-  "@appearanceBeatOffsetNone": {
-    "description": "Subtitle shown when no beat sync offset is set"
-  },
   "appearanceBeatOffsetValue": "{ms} ms",
   "@appearanceBeatOffsetValue": {
     "description": "Label showing the beat sync offset in milliseconds",
-    "placeholders": {
-      "ms": {
-        "type": "int"
-      }
-    }
-  },
-  "appearanceBeatOffsetBluetooth": "{ms} ms (raise for Bluetooth)",
-  "@appearanceBeatOffsetBluetooth": {
-    "description": "Label showing the beat sync offset in ms with a Bluetooth hint",
     "placeholders": {
       "ms": {
         "type": "int"
@@ -2996,7 +2955,7 @@
   "@appearanceIntensityCustom": {
     "description": "Custom label shared by the intensity options and the bulk rename format preset"
   },
-  "backupExportAppData": "Export App Data",
+  "backupExportAppData": "Export app data",
   "@backupExportAppData": {
     "description": "Title for the export app data action"
   },
@@ -3011,7 +2970,7 @@
       "error": {}
     }
   },
-  "backupImportAppData": "Import App Data",
+  "backupImportAppData": "Import app data",
   "@backupImportAppData": {
     "description": "Title for the import app data action"
   },
@@ -3019,7 +2978,7 @@
   "@backupImportAppDataSubtitle": {
     "description": "Subtitle for the import app data action"
   },
-  "backupManageBackups": "Manage Backups",
+  "backupManageBackups": "Manage backups",
   "@backupManageBackups": {
     "description": "Title for the manage backups action"
   },
@@ -3027,11 +2986,11 @@
   "@backupManageBackupsSubtitle": {
     "description": "Subtitle for the manage backups action"
   },
-  "backupAutomaticBackups": "Automatic Backups",
+  "backupAutomaticBackups": "Automatic backups",
   "@backupAutomaticBackups": {
     "description": "Group header label for automatic backups"
   },
-  "backupAutoBackup": "Auto Backup",
+  "backupAutoBackup": "Auto backup",
   "@backupAutoBackup": {
     "description": "Title for the automatic backup frequency setting"
   },
@@ -3039,7 +2998,7 @@
   "@backupAutoBackupSubtitle": {
     "description": "Subtitle for the automatic backup frequency setting"
   },
-  "backupAutoBackupContent": "Auto Backup Content",
+  "backupAutoBackupContent": "Auto backup content",
   "@backupAutoBackupContent": {
     "description": "Title for the automatic backup content setting"
   },
@@ -3055,7 +3014,7 @@
   "@backupSave": {
     "description": "Save label shared by the backup options dialog, backup settings, and the default app dialog confirm"
   },
-  "backupAutoDeleteOld": "Auto-Delete Old Backups",
+  "backupAutoDeleteOld": "Auto-delete old backups",
   "@backupAutoDeleteOld": {
     "description": "Title for the auto-delete old backups setting"
   },
@@ -3092,7 +3051,7 @@
       }
     }
   },
-  "backupExportOptionsTitle": "Export Options",
+  "backupExportOptionsTitle": "Export options",
   "@backupExportOptionsTitle": {
     "description": "Title of the export options dialog"
   },
@@ -3100,7 +3059,7 @@
   "@backupExportSelectContent": {
     "description": "Instruction label in the export options dialog"
   },
-  "backupContentUserStats": "User Stats",
+  "backupContentUserStats": "User stats",
   "@backupContentUserStats": {
     "description": "Checkbox title for including user stats in a backup"
   },
@@ -3108,7 +3067,7 @@
   "@backupContentUserStatsSubtitle": {
     "description": "Subtitle for including user stats in a backup"
   },
-  "backupContentUserData": "User Data",
+  "backupContentUserData": "User data",
   "@backupContentUserData": {
     "description": "Checkbox title for including user data in a backup"
   },
@@ -3116,7 +3075,7 @@
   "@backupContentUserDataSubtitle": {
     "description": "Subtitle for including user data in a backup"
   },
-  "backupContentUserSettings": "User Settings",
+  "backupContentUserSettings": "User settings",
   "@backupContentUserSettings": {
     "description": "Checkbox title for including user settings in a backup"
   },
@@ -3148,19 +3107,19 @@
   "@backupContentLyricsCacheSubtitle": {
     "description": "Subtitle for including lyrics cache in a backup"
   },
-  "backupCancelUpper": "CANCEL",
+  "backupCancelUpper": "Cancel",
   "@backupCancelUpper": {
     "description": "Uppercase label for the cancel button in dialogs"
   },
-  "backupExportUpper": "EXPORT",
+  "backupExportUpper": "Export",
   "@backupExportUpper": {
     "description": "Uppercase label for the export button in export dialog"
   },
-  "backupContinueUpper": "CONTINUE",
+  "backupContinueUpper": "Continue",
   "@backupContinueUpper": {
     "description": "Uppercase label for the continue button in import confirmation"
   },
-  "backupImportDataTitle": "Import Data",
+  "backupImportDataTitle": "Import data",
   "@backupImportDataTitle": {
     "description": "Title of the import data confirmation dialog"
   },
@@ -3202,7 +3161,7 @@
   "@metadataRemoveCoverBody": {
     "description": "Body of the remove cover art confirmation dialog"
   },
-  "metadataRemoveUpper": "REMOVE",
+  "metadataRemoveUpper": "Remove",
   "@metadataRemoveUpper": {
     "description": "Destructive confirm button for removing cover art"
   },
@@ -3213,7 +3172,7 @@
       "error": {}
     }
   },
-  "metadataFixResultTitle": "Fix Thumbnail Result",
+  "metadataFixResultTitle": "Fix thumbnail result",
   "@metadataFixResultTitle": {
     "description": "Title of the fix thumbnail result dialog"
   },
@@ -3238,7 +3197,7 @@
       }
     }
   },
-  "metadataFixSeeAlternatives": "See Alternatives",
+  "metadataFixSeeAlternatives": "See alternatives",
   "@metadataFixSeeAlternatives": {
     "description": "Button label to reveal alternative fixed thumbnails"
   },
@@ -3355,11 +3314,11 @@
       }
     }
   },
-  "metadataKeepHideUpper": "KEEP, HIDE IT",
+  "metadataKeepHideUpper": "Keep, hide it",
   "@metadataKeepHideUpper": {
     "description": "Button label to keep and hide the original file"
   },
-  "metadataDeleteItUpper": "DELETE IT",
+  "metadataDeleteItUpper": "Delete it",
   "@metadataDeleteItUpper": {
     "description": "Button label to delete the original file"
   },
@@ -3374,7 +3333,7 @@
   "@metadataNoOnlineCover": {
     "description": "Snackbar shown when no online cover art is found"
   },
-  "metadataSelectCoverTitle": "Select Cover Art",
+  "metadataSelectCoverTitle": "Select cover art",
   "@metadataSelectCoverTitle": {
     "description": "Title of the online cover art picker dialog"
   },
@@ -3404,7 +3363,7 @@
   "@metadataNoOnlineMatch": {
     "description": "Snackbar shown when no online metadata match is found"
   },
-  "metadataSelectMatchTitle": "Select Online Match",
+  "metadataSelectMatchTitle": "Select online match",
   "@metadataSelectMatchTitle": {
     "description": "Title of the online metadata match picker dialog"
   },
@@ -3454,10 +3413,6 @@
   "metadataFilenameHelper": "Renaming the file will update it locally.",
   "@metadataFilenameHelper": {
     "description": "Helper text under the filename field"
-  },
-  "metadataSectionSong": "Song Metadata",
-  "@metadataSectionSong": {
-    "description": "Section header for song metadata fields"
   },
   "metadataFetchOnline": "Fetch online",
   "@metadataFetchOnline": {
@@ -3522,10 +3477,6 @@
       "label": {"type": "String"},
       "value": {"type": "String"}
     }
-  },
-  "metadataSectionExtra": "Additional Content",
-  "@metadataSectionExtra": {
-    "description": "Section header for additional content such as lyrics"
   },
   "metadataEditLyrics": "Edit lyrics",
   "@metadataEditLyrics": {
@@ -3614,7 +3565,7 @@
   "@profileSmartSubtitle": {
     "description": "Subtitle for the smart shuffle block"
   },
-  "profileChangeName": "Change Display Name",
+  "profileChangeName": "Change display name",
   "@profileChangeName": {
     "description": "Title of the change display name dialog"
   },
@@ -3651,7 +3602,7 @@
   "@profileDiscover": {
     "description": "Label for the high discovery level"
   },
-  "profileFamiliarToDiscover": "Familiar to Discover",
+  "profileFamiliarToDiscover": "Familiar to discover",
   "@profileFamiliarToDiscover": {
     "description": "Title for the discovery level slider"
   },
@@ -3675,11 +3626,11 @@
   "@playbackShuffleSpacingSubtitle": {
     "description": "Explanation below the artist and album spacing switch in Playback settings"
   },
-  "storageManageTitle": "Manage Storage",
+  "storageManageTitle": "Manage storage",
   "@storageManageTitle": {
     "description": "Title of the Manage Storage screen and its settings entry"
   },
-  "storageRepairCardTitle": "Repair Library Links",
+  "storageRepairCardTitle": "Repair library links",
   "@storageRepairCardTitle": {
     "description": "Title of the repair library links card on the storage management screen"
   },
@@ -3691,7 +3642,7 @@
   "@storageRepair": {
     "description": "Confirm button label for the repair library links dialog"
   },
-  "storageRepairTitle": "Repair Library Links?",
+  "storageRepairTitle": "Repair library links?",
   "@storageRepairTitle": {
     "description": "Title of the repair library links confirmation dialog"
   },
@@ -3714,7 +3665,7 @@
   "@storageDatabaseSubtitle": {
     "description": "Subtitle for the Database row in the storage usage list"
   },
-  "storageCoverCacheTitle": "Cover Cache",
+  "storageCoverCacheTitle": "Cover cache",
   "@storageCoverCacheTitle": {
     "description": "Cover Cache label shared by the storage usage list, backup options, and backup settings"
   },
@@ -3730,11 +3681,11 @@
   "@storageBackupsSubtitle": {
     "description": "Subtitle for the Backups row in the storage usage list"
   },
-  "storageLibraryCacheTitle": "Library Cache",
+  "storageLibraryCacheTitle": "Library cache",
   "@storageLibraryCacheTitle": {
     "description": "Library Cache label shared by the storage usage list, backup options, and backup settings"
   },
-  "storageSearchIndexTitle": "Search Index",
+  "storageSearchIndexTitle": "Search index",
   "@storageSearchIndexTitle": {
     "description": "Search Index label shared by the storage usage list, backup options, and backup settings"
   },
@@ -3742,7 +3693,7 @@
   "@storageSearchIndexSubtitle": {
     "description": "Subtitle for the Search Index row in the storage usage list"
   },
-  "storageWaveformCacheTitle": "Waveform Cache",
+  "storageWaveformCacheTitle": "Waveform cache",
   "@storageWaveformCacheTitle": {
     "description": "Waveform Cache label shared by the storage usage list, backup options, and backup settings"
   },
@@ -3750,7 +3701,7 @@
   "@storageWaveformCacheSubtitle": {
     "description": "Subtitle for the Waveform Cache row in the storage usage list"
   },
-  "storageBeatAnalysisTitle": "Beat Analysis",
+  "storageBeatAnalysisTitle": "Beat analysis",
   "@storageBeatAnalysisTitle": {
     "description": "Title for the Beat Analysis row in the storage usage list"
   },
@@ -3758,7 +3709,7 @@
   "@storageBeatAnalysisSubtitle": {
     "description": "Subtitle for the Beat Analysis row in the storage usage list"
   },
-  "storageColorCacheTitle": "Color Cache",
+  "storageColorCacheTitle": "Color cache",
   "@storageColorCacheTitle": {
     "description": "Color Cache label shared by the storage usage list, backup options, and backup settings"
   },
@@ -3766,7 +3717,7 @@
   "@storageColorCacheSubtitle": {
     "description": "Subtitle for the Color Cache row in the storage usage list"
   },
-  "storageLyricsCacheTitle": "Lyrics Cache",
+  "storageLyricsCacheTitle": "Lyrics cache",
   "@storageLyricsCacheTitle": {
     "description": "Lyrics Cache label shared by the storage usage list, backup options, and backup settings"
   },
@@ -3774,7 +3725,7 @@
   "@storageLyricsCacheSubtitle": {
     "description": "Subtitle for the Lyrics Cache row in the storage usage list"
   },
-  "storageOnlineAudioTitle": "Online Audio Cache",
+  "storageOnlineAudioTitle": "Online audio cache",
   "@storageOnlineAudioTitle": {
     "description": "Title for the downloaded YouTube audio row in the storage usage list"
   },
@@ -3782,7 +3733,7 @@
   "@storageOnlineAudioSubtitle": {
     "description": "Subtitle for the online audio cache row"
   },
-  "storageBlurredCacheTitle": "Blurred Cache",
+  "storageBlurredCacheTitle": "Blurred cache",
   "@storageBlurredCacheTitle": {
     "description": "Title for the Blurred Cache row in the storage usage list"
   },
@@ -3790,7 +3741,7 @@
   "@storageBlurredCacheSubtitle": {
     "description": "Subtitle for the Blurred Cache row in the storage usage list"
   },
-  "storageClearDatabaseTitle": "Clear Database?",
+  "storageClearDatabaseTitle": "Clear database?",
   "@storageClearDatabaseTitle": {
     "description": "Title of the clear database confirmation dialog"
   },
@@ -3798,7 +3749,7 @@
   "@storageClearDatabaseBody": {
     "description": "Body of the clear database confirmation dialog"
   },
-  "storageClearDatabaseAction": "Clear Database",
+  "storageClearDatabaseAction": "Clear database",
   "@storageClearDatabaseAction": {
     "description": "Confirm button label for clearing the database"
   },
@@ -3809,7 +3760,7 @@
       "error": {}
     }
   },
-  "storageClearBackupsTitle": "Clear Backups?",
+  "storageClearBackupsTitle": "Clear backups?",
   "@storageClearBackupsTitle": {
     "description": "Title of the clear backups confirmation dialog"
   },
@@ -3817,7 +3768,7 @@
   "@storageClearBackupsBody": {
     "description": "Body of the clear backups confirmation dialog"
   },
-  "storageClearBackupsAction": "Clear Backups",
+  "storageClearBackupsAction": "Clear backups",
   "@storageClearBackupsAction": {
     "description": "Confirm button label for clearing backups"
   },
@@ -3825,7 +3776,7 @@
   "@storageClearBackupsSuccess": {
     "description": "Snackbar shown when backups are cleared successfully"
   },
-  "storageClearSearchTitle": "Clear Search Index?",
+  "storageClearSearchTitle": "Clear search index?",
   "@storageClearSearchTitle": {
     "description": "Title of the clear search index confirmation dialog"
   },
@@ -3833,7 +3784,7 @@
   "@storageClearSearchBody": {
     "description": "Body of the clear search index confirmation dialog"
   },
-  "storageClearSearchAction": "Clear Index",
+  "storageClearSearchAction": "Clear index",
   "@storageClearSearchAction": {
     "description": "Confirm button label for clearing the search index"
   },
@@ -3841,7 +3792,7 @@
   "@storageClearSearchSuccess": {
     "description": "Snackbar shown when the search index is cleared successfully"
   },
-  "storageClearAllTitle": "Clear All App Data?",
+  "storageClearAllTitle": "Clear all app data?",
   "@storageClearAllTitle": {
     "description": "Title of the clear all app data confirmation dialog"
   },
@@ -3849,7 +3800,7 @@
   "@storageClearAllBody": {
     "description": "Body of the clear all app data confirmation dialog"
   },
-  "storageClearAllAction": "Clear Everything",
+  "storageClearAllAction": "Clear everything",
   "@storageClearAllAction": {
     "description": "Confirm button label for clearing all app data"
   },
@@ -3860,7 +3811,7 @@
       "error": {}
     }
   },
-  "storageClearAllTile": "Clear All User Data",
+  "storageClearAllTile": "Clear all user data",
   "@storageClearAllTile": {
     "description": "Title row for the clear all user data tile"
   },
@@ -3868,7 +3819,7 @@
   "@storageClearAllTileSubtitle": {
     "description": "Subtitle row for the clear all user data tile"
   },
-  "storageFinalConfirmTitle": "Final Confirmation",
+  "storageFinalConfirmTitle": "Final confirmation",
   "@storageFinalConfirmTitle": {
     "description": "Title of the final confirmation dialog for destructive clears"
   },
@@ -3883,7 +3834,7 @@
   "@storageDeleteKeyword": {
     "description": "Keyword the user must type to confirm a destructive clear (DELETE)"
   },
-  "storageConfirmUpper": "CONFIRM",
+  "storageConfirmUpper": "Confirm",
   "@storageConfirmUpper": {
     "description": "Confirm button label in the final confirmation dialog"
   },
@@ -3923,7 +3874,7 @@
   "@settingsSearchIndexerSubtitle": {
     "description": "Subtitle for the Indexer settings entry"
   },
-  "settingsSearchMusicFoldersTitle": "Music Folders",
+  "settingsSearchMusicFoldersTitle": "Music folders",
   "@settingsSearchMusicFoldersTitle": {
     "description": "Title for the Music Folders settings entry and screen"
   },
@@ -3931,7 +3882,7 @@
   "@settingsSearchMusicFoldersSubtitle": {
     "description": "Subtitle for the Music Folders settings entry"
   },
-  "settingsSearchRescanTitle": "Re-scan Library Now",
+  "settingsSearchRescanTitle": "Re-scan library now",
   "@settingsSearchRescanTitle": {
     "description": "Title for the Re-scan Library settings entry"
   },
@@ -3939,7 +3890,7 @@
   "@settingsSearchRescanSubtitle": {
     "description": "Subtitle for the Re-scan Library settings entry"
   },
-  "settingsSearchIncludeVideosTitle": "Include Videos",
+  "settingsSearchIncludeVideosTitle": "Include videos",
   "@settingsSearchIncludeVideosTitle": {
     "description": "Title for the Include Videos settings switch"
   },
@@ -3947,7 +3898,7 @@
   "@settingsSearchIncludeVideosSubtitle": {
     "description": "Subtitle for the Include Videos settings switch"
   },
-  "settingsSearchMinFileSizeTitle": "Minimum File Size",
+  "settingsSearchMinFileSizeTitle": "Minimum file size",
   "@settingsSearchMinFileSizeTitle": {
     "description": "Title for the Minimum File Size settings slider"
   },
@@ -3955,7 +3906,7 @@
   "@settingsSearchMinFileSizeSubtitle": {
     "description": "Subtitle for the Minimum File Size settings slider"
   },
-  "settingsSearchMinDurationTitle": "Minimum Duration",
+  "settingsSearchMinDurationTitle": "Minimum duration",
   "@settingsSearchMinDurationTitle": {
     "description": "Title for the Minimum Duration settings slider"
   },
@@ -3971,7 +3922,7 @@
   "@settingsSearchManageFoldersSubtitle": {
     "description": "Search-result subtitle for the Manage music folders entry"
   },
-  "settingsSearchPullToRefreshTitle": "Pull to Refresh",
+  "settingsSearchPullToRefreshTitle": "Pull to refresh",
   "@settingsSearchPullToRefreshTitle": {
     "description": "Title of the Pull to Refresh switch row in Library settings"
   },
@@ -3979,7 +3930,7 @@
   "@settingsSearchPullToRefreshSubtitle": {
     "description": "Subtitle of the Pull to Refresh switch row in Library settings"
   },
-  "settingsSearchAutoPauseMuteTitle": "Auto-Pause on Mute",
+  "settingsSearchAutoPauseMuteTitle": "Auto-pause on mute",
   "@settingsSearchAutoPauseMuteTitle": {
     "description": "Title of the Auto-Pause on Mute switch row in Playback settings"
   },
@@ -3987,7 +3938,7 @@
   "@settingsSearchAutoPauseMuteSubtitle": {
     "description": "Subtitle of the Auto-Pause on Mute switch row in Playback settings"
   },
-  "settingsSearchAutoResumeUnmuteTitle": "Auto-Resume on Unmute",
+  "settingsSearchAutoResumeUnmuteTitle": "Auto-resume on unmute",
   "@settingsSearchAutoResumeUnmuteTitle": {
     "description": "Title of the Auto-Resume on Unmute switch row in Playback settings"
   },
@@ -3995,7 +3946,7 @@
   "@settingsSearchAutoResumeUnmuteSubtitle": {
     "description": "Subtitle of the Auto-Resume on Unmute switch row in Playback settings"
   },
-  "settingsSearchGapTitle": "Gap / Delay",
+  "settingsSearchGapTitle": "Gap / delay",
   "@settingsSearchGapTitle": {
     "description": "Title of the Gap / Delay slider row in Playback settings"
   },
@@ -4003,7 +3954,7 @@
   "@settingsSearchGapSubtitle": {
     "description": "Search-result subtitle for the Gap / Delay setting"
   },
-  "settingsSearchFadeOutTitle": "Fade Out",
+  "settingsSearchFadeOutTitle": "Fade out",
   "@settingsSearchFadeOutTitle": {
     "description": "Title of the Fade Out slider row in Playback settings"
   },
@@ -4011,7 +3962,7 @@
   "@settingsSearchFadeOutSubtitle": {
     "description": "Search-result subtitle for the Fade Out setting"
   },
-  "settingsSearchFadeInTitle": "Fade In",
+  "settingsSearchFadeInTitle": "Fade in",
   "@settingsSearchFadeInTitle": {
     "description": "Title of the Fade In slider row in Playback settings"
   },
@@ -4019,7 +3970,7 @@
   "@settingsSearchFadeInSubtitle": {
     "description": "Search-result subtitle for the Fade In setting"
   },
-  "settingsSearchFadePlayTitle": "Fade on Play",
+  "settingsSearchFadePlayTitle": "Fade on play",
   "@settingsSearchFadePlayTitle": {
     "description": "Title of the Fade on Play row in Playback settings"
   },
@@ -4027,7 +3978,7 @@
   "@settingsSearchFadePlaySubtitle": {
     "description": "Search-result subtitle for the Fade on Play setting"
   },
-  "settingsSearchFadePauseTitle": "Fade on Pause",
+  "settingsSearchFadePauseTitle": "Fade on pause",
   "@settingsSearchFadePauseTitle": {
     "description": "Title of the Fade on Pause row in Playback settings"
   },
@@ -4055,7 +4006,7 @@
   "@settingsSearchProgressBarSubtitle": {
     "description": "Search-result subtitle for the progress bar style setting"
   },
-  "settingsSearchSongDurationTitle": "Show Song Duration",
+  "settingsSearchSongDurationTitle": "Show song duration",
   "@settingsSearchSongDurationTitle": {
     "description": "Title of the Show Song Duration switch row in Home settings"
   },
@@ -4063,7 +4014,7 @@
   "@settingsSearchSongDurationSubtitle": {
     "description": "Subtitle of the Show Song Duration switch row in Home settings"
   },
-  "settingsSwipeRightTitle": "Swipe Right",
+  "settingsSwipeRightTitle": "Swipe right",
   "@settingsSwipeRightTitle": {
     "description": "Title of the setting that picks what swiping a song row to the right does"
   },
@@ -4071,7 +4022,7 @@
   "@settingsSwipeRightSubtitle": {
     "description": "Subtitle of the Swipe Right setting"
   },
-  "settingsSwipeLeftTitle": "Swipe Left",
+  "settingsSwipeLeftTitle": "Swipe left",
   "@settingsSwipeLeftTitle": {
     "description": "Title of the setting that picks what swiping a song row to the left does"
   },
@@ -4079,7 +4030,7 @@
   "@settingsSwipeLeftSubtitle": {
     "description": "Subtitle of the Swipe Left setting"
   },
-  "settingsSearchAutoHideBarsTitle": "Auto-Hide Bars",
+  "settingsSearchAutoHideBarsTitle": "Auto-hide bars",
   "@settingsSearchAutoHideBarsTitle": {
     "description": "Title of the Auto-Hide Bars switch row in Home settings"
   },
@@ -4135,7 +4086,7 @@
   "@settingsSearchReorderQuickActionsSubtitle": {
     "description": "Search-result subtitle for the Reorder quick actions entry"
   },
-  "settingsSearchBulkRenameTitle": "Bulk Rename Files",
+  "settingsSearchBulkRenameTitle": "Bulk rename files",
   "@settingsSearchBulkRenameTitle": {
     "description": "Title of the Bulk Rename Files row in Library settings"
   },
@@ -4167,7 +4118,7 @@
   "@settingsCrumbLibraryFilters": {
     "description": "Breadcrumb path shown under settings search results for Library filters"
   },
-  "settingsCrumbLibraryFolders": "Settings › Library › Music Folders",
+  "settingsCrumbLibraryFolders": "Settings › Library › Music folders",
   "@settingsCrumbLibraryFolders": {
     "description": "Breadcrumb path shown under settings search results for Music Folders"
   },
@@ -4187,11 +4138,11 @@
   "@settingsCrumbPlaybackTransitions": {
     "description": "Breadcrumb path shown under settings search results for Playback transitions"
   },
-  "settingsCrumbPlaybackPlayPause": "Settings › Playback › Play / Pause",
+  "settingsCrumbPlaybackPlayPause": "Settings › Playback › Play / pause",
   "@settingsCrumbPlaybackPlayPause": {
     "description": "Breadcrumb path shown under settings search results for Playback play and pause"
   },
-  "settingsCrumbLyricsTiming": "Settings › Lyrics › Display & Timing",
+  "settingsCrumbLyricsTiming": "Settings › Lyrics › Display & timing",
   "@settingsCrumbLyricsTiming": {
     "description": "Breadcrumb path shown under settings search results for Lyrics display and timing"
   },
@@ -4203,7 +4154,7 @@
   "@settingsCrumbAppearanceLanguage": {
     "description": "Breadcrumb path shown under settings search results for Appearance language"
   },
-  "settingsCrumbAppearanceNowPlaying": "Settings › Appearance › Now Playing",
+  "settingsCrumbAppearanceNowPlaying": "Settings › Appearance › Now playing",
   "@settingsCrumbAppearanceNowPlaying": {
     "description": "Breadcrumb path shown under settings search results for Appearance now playing"
   },
@@ -4215,31 +4166,31 @@
   "@settingsCrumbAppearanceMotion": {
     "description": "Breadcrumb path shown under settings search results for Appearance player motion"
   },
-  "settingsCrumbAppearanceLists": "Settings › Appearance › Lists & Navigation",
+  "settingsCrumbAppearanceLists": "Settings › Appearance › Lists & navigation",
   "@settingsCrumbAppearanceLists": {
     "description": "Breadcrumb path shown under settings search results for Appearance lists and navigation"
   },
-  "settingsCrumbHomeLists": "Settings › Home & Navigation › Lists & Navigation",
+  "settingsCrumbHomeLists": "Settings › Home & navigation › Lists & navigation",
   "@settingsCrumbHomeLists": {
     "description": "Breadcrumb path shown under settings search results for Home lists and navigation"
   },
-  "settingsCrumbHomeScreen": "Settings › Home & Navigation › Home screen",
+  "settingsCrumbHomeScreen": "Settings › Home & navigation › Home screen",
   "@settingsCrumbHomeScreen": {
     "description": "Breadcrumb path shown under settings search results for the Home screen"
   },
-  "settingsCrumbBackup": "Settings › Backup & Restore",
+  "settingsCrumbBackup": "Settings › Backup & restore",
   "@settingsCrumbBackup": {
     "description": "Breadcrumb path shown under settings search results for Backup and Restore"
   },
-  "settingsCrumbAutoBackups": "Settings › Backup & Restore › Automatic Backups",
+  "settingsCrumbAutoBackups": "Settings › Backup & restore › Automatic backups",
   "@settingsCrumbAutoBackups": {
     "description": "Breadcrumb path shown under settings search results for Automatic Backups"
   },
-  "settingsCrumbManageBackups": "Settings › Data Management › Manage Backups",
+  "settingsCrumbManageBackups": "Settings › Data management › Manage backups",
   "@settingsCrumbManageBackups": {
     "description": "Breadcrumb path shown under settings search results for Manage Backups"
   },
-  "settingsCrumbManageStorage": "Settings › Data Management › Manage Storage",
+  "settingsCrumbManageStorage": "Settings › Data management › Manage storage",
   "@settingsCrumbManageStorage": {
     "description": "Breadcrumb path shown under settings search results for Manage Storage"
   },
@@ -4390,10 +4341,6 @@
   "settingsKwCoverSizing": "artwork,album art,aspect,crop",
   "@settingsKwCoverSizing": {
     "description": "Comma-separated search keywords for the Player Cover Sizing setting"
-  },
-  "settingsKwImmersive": "immersive,full bleed,player,detail,gradient,cover,design",
-  "@settingsKwImmersive": {
-    "description": "Comma-separated search keywords for the Immersive Design setting"
   },
   "settingsKwAppIcon": "icon,logo,launcher,dock,classic,new",
   "@settingsKwAppIcon": {
@@ -4569,10 +4516,6 @@
   "@setupAppearanceSubtitle": {
     "description": "Subtitle of the appearance step in first-run setup"
   },
-  "setupImmersiveSubtitle": "Colour from the cover on the player, album and artist pages.",
-  "@setupImmersiveSubtitle": {
-    "description": "Subtitle for the immersive design toggle in setup appearance step"
-  },
   "setupVisualizerSubtitle": "Bars over the artwork while you listen. Synced follows the song rather than a random pattern.",
   "@setupVisualizerSubtitle": {
     "description": "Subtitle for the audio visualizer toggle in setup appearance step"
@@ -4654,10 +4597,6 @@
   "@setupReadySubtitle": {
     "description": "Subtitle of the ready step in setup"
   },
-  "setupOn": "On",
-  "@setupOn": {
-    "description": "On toggle label used in setup"
-  },
   "setupOff": "Off",
   "@setupOff": {
     "description": "Off label shared by setup toggles, visualizer options, and playback value readouts"
@@ -4690,7 +4629,7 @@
       "error": {}
     }
   },
-  "backupReplaceTitle": "DANGER: Full Data Replace",
+  "backupReplaceTitle": "Replace all data?",
   "@backupReplaceTitle": {
     "description": "Title of the full data replace confirmation dialog"
   },
@@ -4729,7 +4668,7 @@
   "@backupReplaceRekeyNote": {
     "description": "Note about re-linking album art and file paths after restore"
   },
-  "backupReplaceIrreversible": "YOUR CURRENT DATA WILL BE PERMANENTLY LOST!",
+  "backupReplaceIrreversible": "Your current data will be permanently lost.",
   "@backupReplaceIrreversible": {
     "description": "Warning that current data will be permanently lost"
   },
@@ -4737,7 +4676,7 @@
   "@backupReplaceNoUndo": {
     "description": "Warning that the replace action cannot be undone"
   },
-  "backupReplaceConfirmAction": "YES, REPLACE EVERYTHING",
+  "backupReplaceConfirmAction": "Yes, replace everything",
   "@backupReplaceConfirmAction": {
     "description": "Label for the confirm replace everything button"
   },
@@ -4764,7 +4703,7 @@
   "@backupRestoreRefreshingPlaylists": {
     "description": "Progress label while playlists and recommendation mixes are rebuilt after a restore"
   },
-  "backupDeleteTitle": "Delete Backup",
+  "backupDeleteTitle": "Delete backup",
   "@backupDeleteTitle": {
     "description": "Title of the dialog confirming deletion of a backup"
   },
@@ -4775,7 +4714,7 @@
       "name": {}
     }
   },
-  "backupDeleteUpper": "DELETE",
+  "backupDeleteUpper": "Delete",
   "@backupDeleteUpper": {
     "description": "Uppercase label for the delete button in the delete-backup dialog"
   },
@@ -4814,7 +4753,7 @@
       }
     }
   },
-  "backupDiffStatsRows": "Stats Rows",
+  "backupDiffStatsRows": "Stats rows",
   "@backupDiffStatsRows": {
     "description": "Row label for stats rows difference in backup comparison"
   },
@@ -4822,11 +4761,11 @@
   "@backupDiffSize": {
     "description": "Row label for size difference in backup comparison"
   },
-  "backupDiffDataAdded": "Data Added",
+  "backupDiffDataAdded": "Data added",
   "@backupDiffDataAdded": {
     "description": "Title for the data-added row in backup comparison"
   },
-  "backupCloseUpper": "CLOSE",
+  "backupCloseUpper": "Close",
   "@backupCloseUpper": {
     "description": "Uppercase label for the close button in the backup comparison dialog"
   },
@@ -4841,7 +4780,7 @@
   "@backupNoChange": {
     "description": "Text shown when a compared value is unchanged"
   },
-  "backupManagementTitle": "Backup Management",
+  "backupManagementTitle": "Backup management",
   "@backupManagementTitle": {
     "description": "Title of the backup management screen"
   },
@@ -4849,7 +4788,7 @@
   "@backupCreating": {
     "description": "Button label shown while a backup is being created"
   },
-  "backupCreateAction": "Create Backup",
+  "backupCreateAction": "Create backup",
   "@backupCreateAction": {
     "description": "Create Backup label shared by the backup management button and the create-backup dialog title"
   },
@@ -4876,7 +4815,7 @@
   "@backupActionCompare": {
     "description": "Action label to compare a backup with the previous one"
   },
-  "backupRestartTitle": "Restart Required",
+  "backupRestartTitle": "Restart required",
   "@backupRestartTitle": {
     "description": "Restart Required title shared by backup restore and indexer restart dialogs"
   },
@@ -4884,7 +4823,7 @@
   "@backupRestartMessage": {
     "description": "Message explaining a restart is needed after backup restore"
   },
-  "backupRestartNow": "Restart Now",
+  "backupRestartNow": "Restart now",
   "@backupRestartNow": {
     "description": "Restart Now label shared by backup restore and indexer restart dialogs"
   },
@@ -4892,11 +4831,11 @@
   "@backupSelectContentSubtitle": {
     "description": "Subtitle of the create-backup options dialog"
   },
-  "backupContentArtistArtCache": "Artist Art Cache",
+  "backupContentArtistArtCache": "Artist art cache",
   "@backupContentArtistArtCache": {
     "description": "Display name for the artist art cache backup content type"
   },
-  "backupContentAlbumArtCache": "Album Art Cache",
+  "backupContentAlbumArtCache": "Album art cache",
   "@backupContentAlbumArtCache": {
     "description": "Display name for the album art cache backup content type"
   },
@@ -4948,7 +4887,7 @@
   "@backupRestoringDataTitle": {
     "description": "Default title of the restore/import progress dialog"
   },
-  "importSelectTitle": "Select Data to Restore",
+  "importSelectTitle": "Select data to restore",
   "@importSelectTitle": {
     "description": "Title of the select-data-to-restore dialog"
   },
@@ -4956,11 +4895,11 @@
   "@importSectionCache": {
     "description": "Section header for cache categories in the restore dialog"
   },
-  "importOptionsTitle": "Restore Options",
+  "importOptionsTitle": "Restore options",
   "@importOptionsTitle": {
     "description": "Title of the restore options section"
   },
-  "importReplaceDatabases": "Replace Databases",
+  "importReplaceDatabases": "Replace databases",
   "@importReplaceDatabases": {
     "description": "Checkbox label to replace existing databases before restoring"
   },
@@ -5197,11 +5136,11 @@
   "@autoBackupRunningSubtitle": {
     "description": "Subtitle while auto-backup is creating a backup"
   },
-  "autoBackupCompleteTitle": "Auto-Backup Complete",
+  "autoBackupCompleteTitle": "Auto-backup complete",
   "@autoBackupCompleteTitle": {
     "description": "Title of the auto-backup success notification"
   },
-  "autoBackupFailedTitle": "Auto-Backup Failed",
+  "autoBackupFailedTitle": "Auto-backup failed",
   "@autoBackupFailedTitle": {
     "description": "Title of the auto-backup failure notification"
   },
@@ -5237,11 +5176,11 @@
   "@downgradeRiskIt": {
     "description": "Button to proceed despite downgrade risk"
   },
-  "indexerSettingsGroupTitle": "Indexer Settings",
+  "indexerSettingsGroupTitle": "Indexer settings",
   "@indexerSettingsGroupTitle": {
     "description": "Group header for indexer settings"
   },
-  "indexerPreventDuplicatesTitle": "Prevent Duplicate Tracks",
+  "indexerPreventDuplicatesTitle": "Prevent duplicate tracks",
   "@indexerPreventDuplicatesTitle": {
     "description": "Setting title to hide duplicate tracks across folders"
   },
@@ -5249,7 +5188,7 @@
   "@indexerPreventDuplicatesSubtitle": {
     "description": "Subtitle explaining duplicate hiding by filename"
   },
-  "indexerExtractFeaturedTitle": "Extract Featured Artists",
+  "indexerExtractFeaturedTitle": "Extract featured artists",
   "@indexerExtractFeaturedTitle": {
     "description": "Setting title to extract featured artists from titles"
   },
@@ -5257,7 +5196,7 @@
   "@indexerExtractFeaturedSubtitle": {
     "description": "Subtitle explaining moving ft/feat artists to artist field"
   },
-  "indexerDatabaseOpsGroupTitle": "Database Operations",
+  "indexerDatabaseOpsGroupTitle": "Database operations",
   "@indexerDatabaseOpsGroupTitle": {
     "description": "Group header for database operations"
   },
@@ -5265,7 +5204,7 @@
   "@indexerWarnRestart": {
     "description": "Warning that an operation requires an app restart"
   },
-  "indexerCoverSearchGroupTitle": "Cover & Search",
+  "indexerCoverSearchGroupTitle": "Cover & search",
   "@indexerCoverSearchGroupTitle": {
     "description": "Group header for cover and search settings"
   },
@@ -5277,7 +5216,7 @@
   "@indexerWarnSearchRestart": {
     "description": "Warning that search index changes may need a restart"
   },
-  "indexerContentCachesGroupTitle": "Content Caches",
+  "indexerContentCachesGroupTitle": "Content caches",
   "@indexerContentCachesGroupTitle": {
     "description": "Group header for content caches"
   },
@@ -5376,7 +5315,7 @@
       }
     }
   },
-  "indexerViewFailed": "View {failed} Failed",
+  "indexerViewFailed": "View {failed} failed",
   "@indexerViewFailed": {
     "description": "Button to view the count of failed items",
     "placeholders": {
@@ -5385,11 +5324,11 @@
       }
     }
   },
-  "indexerRetryFailed": "Retry Failed",
+  "indexerRetryFailed": "Retry failed",
   "@indexerRetryFailed": {
     "description": "Button to retry failed items"
   },
-  "indexerForceRebuild": "Force Rebuild",
+  "indexerForceRebuild": "Force rebuild",
   "@indexerForceRebuild": {
     "description": "Button to force rebuild a cache"
   },
@@ -5405,7 +5344,7 @@
       }
     }
   },
-  "indexerDoIt": "Do It",
+  "indexerDoIt": "Do it",
   "@indexerDoIt": {
     "description": "Button to confirm an action in a dialog"
   },
@@ -5417,7 +5356,7 @@
   "@indexerRestartRequiredMessage": {
     "description": "Message that operation completed and restart is needed"
   },
-  "indexerFailedItemsTitle": "{count, plural, =1{1 Failed Item} other{{count} Failed Items}}",
+  "indexerFailedItemsTitle": "{count, plural, =1{1 failed item} other{{count} failed items}}",
   "@indexerFailedItemsTitle": {
     "description": "Title for the failed items dialog",
     "placeholders": {
@@ -5430,11 +5369,11 @@
   "@indexerCouldNotProcess": {
     "description": "Message listing items that could not be processed"
   },
-  "indexerJustMissing": "Just Missing",
+  "indexerJustMissing": "Just missing",
   "@indexerJustMissing": {
     "description": "Choice to process only missing items"
   },
-  "indexerForceAll": "Force All",
+  "indexerForceAll": "Force all",
   "@indexerForceAll": {
     "description": "Choice to force process all items"
   },
@@ -5637,11 +5576,11 @@
       }
     }
   },
-  "homeOpenPlayer": "Open Player",
+  "homeOpenPlayer": "Open player",
   "@homeOpenPlayer": {
     "description": "Action label to open the player from the queue apply snackbar"
   },
-  "homePlayNow": "Play Now",
+  "homePlayNow": "Play now",
   "@homePlayNow": {
     "description": "Button label to play selected songs immediately"
   },
@@ -5654,7 +5593,7 @@
       }
     }
   },
-  "homePlayAfterCurrent": "Play After Current Song",
+  "homePlayAfterCurrent": "Play after current song",
   "@homePlayAfterCurrent": {
     "description": "Play After Current Song label shared by the home queue sheet and session detail"
   },
@@ -5674,7 +5613,7 @@
   "@homeRenameRecommendation": {
     "description": "Sheet action to rename a recommendation"
   },
-  "homeRenameRecommendationTitle": "Rename Recommendation",
+  "homeRenameRecommendationTitle": "Rename recommendation",
   "@homeRenameRecommendationTitle": {
     "description": "Dialog title for renaming a recommendation"
   },
@@ -5699,7 +5638,7 @@
   "@homeErrorTitle": {
     "description": "Title for the home error empty state"
   },
-  "homeTryAgain": "Try Again",
+  "homeTryAgain": "Try again",
   "@homeTryAgain": {
     "description": "Action button to retry loading after a home error"
   },
@@ -5711,27 +5650,27 @@
   "@homeNoSongsMessage": {
     "description": "Message prompting to select a music folder when no songs exist"
   },
-  "homeSelectFolder": "Select Music Folder",
+  "homeSelectFolder": "Select music folder",
   "@homeSelectFolder": {
     "description": "Action button to select a music folder"
   },
-  "homeQuickPicks": "Quick Picks",
+  "homeQuickPicks": "Quick picks",
   "@homeQuickPicks": {
     "description": "Quick Picks label shared by the home section header and the settings search entry"
   },
-  "homeRecentQueues": "Recent Queues",
+  "homeRecentQueues": "Recent queues",
   "@homeRecentQueues": {
     "description": "Recent Queues label shared by the home section header and the settings search entry"
   },
-  "homePlaylists": "Your Playlists",
+  "homePlaylists": "Your playlists",
   "@homePlaylists": {
     "description": "Home section header for the user's own playlists, including imported YouTube ones"
   },
-  "homeForYou": "For You",
+  "homeForYou": "For you",
   "@homeForYou": {
     "description": "For You label shared by the home section header and the settings search entry"
   },
-  "mergedTitle": "Merged Songs",
+  "mergedTitle": "Merged songs",
   "@mergedTitle": {
     "description": "Merged Songs label shared by the library collection and the merged songs screen"
   },
@@ -5774,7 +5713,7 @@
   "@mergedEmptyBody": {
     "description": "Empty state body explaining merge groups"
   },
-  "mergedCreateGroupButton": "Create Merge Group",
+  "mergedCreateGroupButton": "Create merge group",
   "@mergedCreateGroupButton": {
     "description": "Button to create a merge group"
   },
@@ -5808,11 +5747,11 @@
       }
     }
   },
-  "mergedMergeAll": "Merge All",
+  "mergedMergeAll": "Merge all",
   "@mergedMergeAll": {
     "description": "Button label to merge all suggested groups"
   },
-  "mergedMergeAllTitle": "Merge All Suggestions",
+  "mergedMergeAllTitle": "Merge all suggestions",
   "@mergedMergeAllTitle": {
     "description": "Dialog title for merging all suggestions"
   },
@@ -5834,7 +5773,7 @@
       }
     }
   },
-  "mergedUnmergeTitle": "Unmerge Song",
+  "mergedUnmergeTitle": "Unmerge song",
   "@mergedUnmergeTitle": {
     "description": "Dialog title for unmerging a song"
   },
@@ -5860,7 +5799,7 @@
       }
     }
   },
-  "mergedDeleteGroupTitle": "Delete Merge Group",
+  "mergedDeleteGroupTitle": "Delete merge group",
   "@mergedDeleteGroupTitle": {
     "description": "Dialog title for deleting a merge group"
   },
@@ -5868,7 +5807,7 @@
   "@mergedDeleteGroupConfirm": {
     "description": "Confirmation message for deleting a merge group"
   },
-  "mergedUnmergeAllAction": "Unmerge All",
+  "mergedUnmergeAllAction": "Unmerge all",
   "@mergedUnmergeAllAction": {
     "description": "Button label to unmerge all songs in a group"
   },
@@ -5876,7 +5815,7 @@
   "@mergedGroupDeleted": {
     "description": "Snackbar shown after deleting a merge group"
   },
-  "mergedGroupLabel": "Merge Group",
+  "mergedGroupLabel": "Merge group",
   "@mergedGroupLabel": {
     "description": "Label for a merge group"
   },
@@ -5925,11 +5864,11 @@
   "@mergedMergeAction": {
     "description": "Button label to merge selected songs"
   },
-  "sleepTimerTitle": "Sleep Timer",
+  "sleepTimerTitle": "Sleep timer",
   "@sleepTimerTitle": {
     "description": "Title of the sleep timer screen and menu entry"
   },
-  "sleepTimerModeLabel": "Timer Mode",
+  "sleepTimerModeLabel": "Timer mode",
   "@sleepTimerModeLabel": {
     "description": "Label for the timer mode selector"
   },
@@ -5937,15 +5876,11 @@
   "@sleepTimerDurationLabel": {
     "description": "Label for the duration selector"
   },
-  "sleepTimerMinSuffix": "min",
-  "@sleepTimerMinSuffix": {
-    "description": "Suffix for minutes"
-  },
   "sleepTimerTracksLabel": "Number of songs",
   "@sleepTimerTracksLabel": {
     "description": "Label for the number of tracks selector"
   },
-  "sleepTimerLoopTitle": "Loop Current Song",
+  "sleepTimerLoopTitle": "Loop current song",
   "@sleepTimerLoopTitle": {
     "description": "Option title to loop the current song for a set time"
   },
@@ -5953,7 +5888,7 @@
   "@sleepTimerLoopSubtitle": {
     "description": "Subtitle explaining the loop current song option"
   },
-  "sleepTimerPlayForTimeTitle": "Play for Time",
+  "sleepTimerPlayForTimeTitle": "Play for time",
   "@sleepTimerPlayForTimeTitle": {
     "description": "Option title to play for a duration then stop"
   },
@@ -5961,7 +5896,7 @@
   "@sleepTimerPlayForTimeSubtitle": {
     "description": "Subtitle explaining the play for time option"
   },
-  "sleepTimerStopAfterCurrentTitle": "Stop After Current",
+  "sleepTimerStopAfterCurrentTitle": "Stop after current",
   "@sleepTimerStopAfterCurrentTitle": {
     "description": "Option title to stop after the current song"
   },
@@ -5981,10 +5916,6 @@
   "@sleepTimerNoSong": {
     "description": "Message when no song is playing for the sleep timer"
   },
-  "sleepTimerCurrentSongLabel": "Current song",
-  "@sleepTimerCurrentSongLabel": {
-    "description": "Label for the current song in the sleep timer"
-  },
   "sleepTimerLetFinishTitle": "Let current song finish",
   "@sleepTimerLetFinishTitle": {
     "description": "Option to let the current song finish before stopping"
@@ -5997,11 +5928,11 @@
   "@sleepTimerStopImmediatelySubtitle": {
     "description": "Subtitle for the stop immediately option"
   },
-  "sleepTimerStart": "Start Timer",
+  "sleepTimerStart": "Start timer",
   "@sleepTimerStart": {
     "description": "Button to start the sleep timer"
   },
-  "sleepTimerCancelActive": "Cancel Active Timer",
+  "sleepTimerCancelActive": "Cancel active timer",
   "@sleepTimerCancelActive": {
     "description": "Button to cancel the active sleep timer"
   },
@@ -6082,7 +6013,7 @@
       }
     }
   },
-  "settingsGroupLookAndFeel": "Look & Feel",
+  "settingsGroupLookAndFeel": "Look & feel",
   "@settingsGroupLookAndFeel": {
     "description": "Group header label for the Look & Feel section of the settings hub"
   },
@@ -6149,7 +6080,7 @@
       }
     }
   },
-  "homeSettingsGroupLists": "Lists & Navigation",
+  "homeSettingsGroupLists": "Lists & navigation",
   "@homeSettingsGroupLists": {
     "description": "Group header label for the Lists & Navigation section of Home settings"
   },
@@ -6217,7 +6148,7 @@
   "@playbackGroupTransitions": {
     "description": "Group header label for the Transitions section of Playback settings"
   },
-  "playbackGroupPlayPause": "Play / Pause",
+  "playbackGroupPlayPause": "Play / pause",
   "@playbackGroupPlayPause": {
     "description": "Group header label for the Play / Pause section of Playback settings"
   },
@@ -6225,15 +6156,15 @@
   "@playbackGroupAudio": {
     "description": "Group header label for the Audio section of Playback settings"
   },
-  "playbackGapOff": "Gap / Delay (off)",
+  "playbackGapOff": "Gap / delay (off)",
   "@playbackGapOff": {
     "description": "Title for the gap slider when fade mode is active and gap is disabled"
   },
-  "playbackFadeOutOff": "Fade Out (off)",
+  "playbackFadeOutOff": "Fade out (off)",
   "@playbackFadeOutOff": {
     "description": "Title for the fade-out slider when gap mode is active and fade is disabled"
   },
-  "playbackFadeInOff": "Fade In (off)",
+  "playbackFadeInOff": "Fade in (off)",
   "@playbackFadeInOff": {
     "description": "Title for the fade-in slider when gap mode is active and fade is disabled"
   },
@@ -6301,7 +6232,7 @@
   "@bulkRenamePhaseStarting": {
     "description": "Phase label while bulk rename is starting"
   },
-  "bulkRenameTitle": "Bulk Rename",
+  "bulkRenameTitle": "Bulk rename",
   "@bulkRenameTitle": {
     "description": "App bar title for the Bulk Rename screen"
   },
@@ -6317,15 +6248,15 @@
   "@bulkRenameCustomSubtitle": {
     "description": "Subtitle for the custom format option"
   },
-  "bulkRenameSectionFormat": "FORMAT",
+  "bulkRenameSectionFormat": "Format",
   "@bulkRenameSectionFormat": {
     "description": "Section header for format presets in bulk rename"
   },
-  "bulkRenameSectionArrange": "ARRANGE",
+  "bulkRenameSectionArrange": "Arrange",
   "@bulkRenameSectionArrange": {
     "description": "Section header for arranging rename tokens"
   },
-  "bulkRenameSectionPreview": "PREVIEW",
+  "bulkRenameSectionPreview": "Preview",
   "@bulkRenameSectionPreview": {
     "description": "Section header for the rename preview list"
   },
@@ -6487,11 +6418,11 @@
   "@shuffleReset": {
     "description": "Reset label shared by shuffle settings and quick actions settings"
   },
-  "lyricsGroupDisplayTiming": "Display & Timing",
+  "lyricsGroupDisplayTiming": "Display & timing",
   "@lyricsGroupDisplayTiming": {
     "description": "Group header label for the Display & Timing section of Lyrics settings"
   },
-  "lyricsSimulateWordSyncTitle": "Simulate Word Sync",
+  "lyricsSimulateWordSyncTitle": "Simulate word sync",
   "@lyricsSimulateWordSyncTitle": {
     "description": "Simulate Word Sync title shared by the lyrics settings toggle and the settings search entry"
   },
@@ -6499,7 +6430,7 @@
   "@lyricsSimulateWordSyncSubtitle": {
     "description": "Simulate Word Sync subtitle shared by the lyrics settings toggle and the settings search entry"
   },
-  "lyricsDesktopSidebarTitle": "Lyrics & Queue Sidebar",
+  "lyricsDesktopSidebarTitle": "Lyrics & queue sidebar",
   "@lyricsDesktopSidebarTitle": {
     "description": "Lyrics and Queue Sidebar title shared by the lyrics settings toggle and the settings search entry"
   },
@@ -6507,7 +6438,7 @@
   "@lyricsDesktopSidebarSubtitle": {
     "description": "Lyrics and Queue Sidebar subtitle shared by the lyrics settings toggle and the settings search entry"
   },
-  "lyricsKeepScreenAwakeTitle": "Keep Screen Awake on Lyrics",
+  "lyricsKeepScreenAwakeTitle": "Keep screen awake on lyrics",
   "@lyricsKeepScreenAwakeTitle": {
     "description": "Keep Screen Awake on Lyrics title shared by the lyrics settings toggle and the settings search entry"
   },
@@ -6519,7 +6450,7 @@
   "@lyricsGroupTranslation": {
     "description": "Group header label for the Translation section of Lyrics settings"
   },
-  "lyricsAutoTranslateTitle": "Auto-Translate Lyrics",
+  "lyricsAutoTranslateTitle": "Auto-translate lyrics",
   "@lyricsAutoTranslateTitle": {
     "description": "Auto-Translate Lyrics title shared by the lyrics settings toggle and the settings search entry"
   },
@@ -6527,11 +6458,11 @@
   "@lyricsAutoTranslateSubtitle": {
     "description": "Auto-Translate Lyrics subtitle shared by the lyrics settings toggle and the settings search entry"
   },
-  "lyricsTargetLanguageTitle": "Target Language",
+  "lyricsTargetLanguageTitle": "Target language",
   "@lyricsTargetLanguageTitle": {
     "description": "Target Language title shared by the lyrics settings row and the settings search entry"
   },
-  "lyricsTranslationDisplayTitle": "Translation Display",
+  "lyricsTranslationDisplayTitle": "Translation display",
   "@lyricsTranslationDisplayTitle": {
     "description": "Translation Display title shared by the lyrics settings row and the settings search entry"
   },
@@ -6620,7 +6551,7 @@
   "@lyricsInstrumentalWarning": {
     "description": "Warning shown when applying an instrumental lyrics result"
   },
-  "lyricsApplyUpper": "APPLY",
+  "lyricsApplyUpper": "Apply",
   "@lyricsApplyUpper": {
     "description": "Label for the apply button in the lyrics search preview dialog"
   },
@@ -6888,7 +6819,7 @@
   "@languageNorwegian": {
     "description": "Display name for Norwegian in the lyrics translation language picker"
   },
-  "selectSongsTitle": "Select Songs",
+  "selectSongsTitle": "Select songs",
   "@selectSongsTitle": {
     "description": "Title of the song selection screen used for merging or selecting"
   },
@@ -6941,10 +6872,6 @@
   "@selectSongsSetPriorityTooltip": {
     "description": "Tooltip to set a song as priority"
   },
-  "selectSongsPriorityBadge": "PRIORITY",
-  "@selectSongsPriorityBadge": {
-    "description": "Badge shown on the priority song in a merge group"
-  },
   "selectSongsMinSelection": "{count, plural, =1{Select at least 1 song} other{Select at least {count} songs}}",
   "@selectSongsMinSelection": {
     "description": "Hint shown when fewer than the minimum songs are selected",
@@ -6954,7 +6881,7 @@
       }
     }
   },
-  "selectSongsMergeAction": "{count, plural, =1{Merge 1 Song} other{Merge {count} Songs}}",
+  "selectSongsMergeAction": "{count, plural, =1{Merge 1 song} other{Merge {count} songs}}",
   "@selectSongsMergeAction": {
     "description": "Button label to merge selected songs",
     "placeholders": {
@@ -6963,7 +6890,7 @@
       }
     }
   },
-  "selectSongsSelectAction": "{count, plural, =1{Select 1 Song} other{Select {count} Songs}}",
+  "selectSongsSelectAction": "{count, plural, =1{Select 1 song} other{Select {count} songs}}",
   "@selectSongsSelectAction": {
     "description": "Button label to confirm song selection",
     "placeholders": {
@@ -6988,7 +6915,7 @@
   "@foldersEmptyMessage": {
     "description": "Empty state message prompting to add a folder"
   },
-  "foldersAddButton": "Add Folder",
+  "foldersAddButton": "Add folder",
   "@foldersAddButton": {
     "description": "Label for the add folder button"
   },
@@ -7036,7 +6963,7 @@
   "@foldersAllFilesAllowButton": {
     "description": "Button that requests all files access on the music folders screen"
   },
-  "foldersShortcutInternalStorage": "Internal Storage",
+  "foldersShortcutInternalStorage": "Internal storage",
   "@foldersShortcutInternalStorage": {
     "description": "Shortcut label for internal storage in the folder picker"
   },
@@ -7048,7 +6975,7 @@
   "@foldersShortcutDownload": {
     "description": "Download label shared by the folder picker shortcut and the update dialog button"
   },
-  "foldersShortcutStorageRoot": "Storage Root",
+  "foldersShortcutStorageRoot": "Storage root",
   "@foldersShortcutStorageRoot": {
     "description": "Shortcut label for the storage root"
   },
@@ -7068,11 +6995,11 @@
   "@foldersPermissionError": {
     "description": "Error shown when reading a folder fails due to permissions"
   },
-  "foldersNewFolderTitle": "New Folder",
+  "foldersNewFolderTitle": "New folder",
   "@foldersNewFolderTitle": {
     "description": "Title of the new folder creation dialog"
   },
-  "foldersFolderNameLabel": "Folder Name",
+  "foldersFolderNameLabel": "Folder name",
   "@foldersFolderNameLabel": {
     "description": "Label for the folder name input field"
   },
@@ -7101,11 +7028,11 @@
   "@foldersNoSubfolders": {
     "description": "Message shown when a folder has no subfolders"
   },
-  "foldersSelectThisFolder": "Select This Folder",
+  "foldersSelectThisFolder": "Select this folder",
   "@foldersSelectThisFolder": {
     "description": "Button label to select the currently browsed folder in the folder picker"
   },
-  "foldersSelectDestination": "Select Destination Folder",
+  "foldersSelectDestination": "Select destination folder",
   "@foldersSelectDestination": {
     "description": "Title of the folder picker dialog for choosing a destination folder"
   },
@@ -7126,7 +7053,7 @@
   "@foldersRoot": {
     "description": "Label for the root (top-level) folder in the folder picker"
   },
-  "foldersMoveFolder": "Move Folder",
+  "foldersMoveFolder": "Move folder",
   "@foldersMoveFolder": {
     "description": "Action label to move a folder to another location"
   },
@@ -7159,48 +7086,13 @@
   "@playlistsSearchHint": {
     "description": "Hint text in the playlists search field"
   },
-  "playlistsCreate": "Create Playlist",
+  "playlistsCreate": "Create playlist",
   "@playlistsCreate": {
     "description": "Action label to create a new playlist"
   },
   "playlistsNoMatches": "No matching playlists found",
   "@playlistsNoMatches": {
     "description": "Message shown when playlist search has no matches"
-  },
-  "playlistsCreatedOn": "Created {date}",
-  "@playlistsCreatedOn": {
-    "description": "Label showing the date a playlist was created",
-    "placeholders": {
-      "date": {
-        "type": "String"
-      }
-    }
-  },
-  "playlistsCreatedToday": "today",
-  "@playlistsCreatedToday": {
-    "description": "Relative creation date label for a playlist created today"
-  },
-  "playlistsCreatedYesterday": "yesterday",
-  "@playlistsCreatedYesterday": {
-    "description": "Relative creation date label for a playlist created yesterday"
-  },
-  "playlistsDaysAgo": "{count, plural, =1{1 day ago} other{{count} days ago}}",
-  "@playlistsDaysAgo": {
-    "description": "Relative creation date label for a playlist created days ago",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "playlistsWeeksAgo": "{count, plural, =1{1 week ago} other{{count} weeks ago}}",
-  "@playlistsWeeksAgo": {
-    "description": "Relative creation date label for a playlist created weeks ago",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
   },
   "playlistsEmptyTitle": "No playlists yet",
   "@playlistsEmptyTitle": {
@@ -7644,7 +7536,7 @@
   "@refreshLoading": {
     "description": "Status shown while pull-to-refresh is running."
   },
-  "sessionDetailTitle": "Session Details",
+  "sessionDetailTitle": "Session details",
   "@sessionDetailTitle": {
     "description": "App bar title on a past listening session"
   },
@@ -7657,19 +7549,11 @@
       }
     }
   },
-  "sessionSongSingular": "Song",
-  "@sessionSongSingular": {
-    "description": "Stat label when a session has one song"
-  },
-  "sessionSongsPlayed": "Songs Played",
-  "@sessionSongsPlayed": {
-    "description": "Header above the songs in a session"
-  },
   "sessionNoSongs": "No songs recorded",
   "@sessionNoSongs": {
     "description": "Empty state inside a session with no events"
   },
-  "sessionRepeatNow": "Repeat Queue Now",
+  "sessionRepeatNow": "Repeat queue now",
   "@sessionRepeatNow": {
     "description": "Button that replays a session's queue immediately"
   },
@@ -7695,7 +7579,7 @@
       }
     }
   },
-  "sessionHistoryTitle": "Session History",
+  "sessionHistoryTitle": "Session history",
   "@sessionHistoryTitle": {
     "description": "App bar title for the session history list"
   },
@@ -7703,7 +7587,7 @@
   "@sessionLoadFailed": {
     "description": "Error state on the session history screen"
   },
-  "sessionEmptyTitle": "No Sessions Yet",
+  "sessionEmptyTitle": "No sessions yet",
   "@sessionEmptyTitle": {
     "description": "Empty state title on session history"
   },
@@ -7711,7 +7595,7 @@
   "@sessionEmptyMessage": {
     "description": "Empty state body on session history"
   },
-  "playHistoryTitle": "Song History",
+  "playHistoryTitle": "Song history",
   "@playHistoryTitle": {
     "description": "App bar title for the play/skip event list"
   },
@@ -8097,7 +7981,7 @@
   "@storageSettingsDiskGroup": {
     "description": "Group header for disk storage settings"
   },
-  "storageSettingsIndexesGroup": "Indexes & Caches",
+  "storageSettingsIndexesGroup": "Indexes & caches",
   "@storageSettingsIndexesGroup": {
     "description": "Group header for indexes and caches settings"
   },
@@ -8153,7 +8037,7 @@
   "@playerShowVideo": {
     "description": "Show video label shared by the full-bleed player and the now playing bar"
   },
-  "drawerQueueHistory": "Queue History",
+  "drawerQueueHistory": "Queue history",
   "@drawerQueueHistory": {
     "description": "Label for the Queue History entry in the app drawer"
   },
@@ -8222,23 +8106,23 @@
   "@sortTitleAZ": {
     "description": "Sort option: title A to Z"
   },
-  "sortDateAdded": "Date Added",
+  "sortDateAdded": "Date added",
   "@sortDateAdded": {
     "description": "Sort option: date added"
   },
-  "sortSongDateOldNew": "Song Date (Old - New)",
+  "sortSongDateOldNew": "Song date (old to new)",
   "@sortSongDateOldNew": {
     "description": "Sort option: song date oldest to newest"
   },
-  "sortSongDateNewOld": "Song Date (New - Old)",
+  "sortSongDateNewOld": "Song date (new to old)",
   "@sortSongDateNewOld": {
     "description": "Sort option: song date newest to oldest"
   },
-  "sortMostPlayed": "Most Played",
+  "sortMostPlayed": "Most played",
   "@sortMostPlayed": {
     "description": "Sort option: most played"
   },
-  "sortRecentlyPlayed": "Recently Played",
+  "sortRecentlyPlayed": "Recently played",
   "@sortRecentlyPlayed": {
     "description": "Sort option: recently played"
   },
@@ -8254,7 +8138,7 @@
   "@playlistDialogAddTo": {
     "description": "Title of the playlist selector dialog for a single song"
   },
-  "playlistDialogBulkAddTo": "Bulk Add to...",
+  "playlistDialogBulkAddTo": "Bulk add to...",
   "@playlistDialogBulkAddTo": {
     "description": "Title of the playlist selector dialog for multiple songs"
   },
@@ -8437,7 +8321,7 @@
   "@quickActionsGoToArtist": {
     "description": "Label for the Go to Artist quick action"
   },
-  "updateAvailableTitle": "Update Available",
+  "updateAvailableTitle": "Update available",
   "@updateAvailableTitle": {
     "description": "Title of the update available dialog"
   },
@@ -8473,7 +8357,7 @@
   "@barSeekLabel": {
     "description": "Semantics label for the seek bar"
   },
-  "indexerOpOptimizeDatabasesTitle": "Optimize Databases",
+  "indexerOpOptimizeDatabasesTitle": "Optimize databases",
   "@indexerOpOptimizeDatabasesTitle": {
     "description": "Indexer operation name"
   },
@@ -8481,7 +8365,7 @@
   "@indexerOpOptimizeDatabasesDesc": {
     "description": "Indexer operation description"
   },
-  "indexerOpRepairLinksTitle": "Repair Library Links",
+  "indexerOpRepairLinksTitle": "Repair library links",
   "@indexerOpRepairLinksTitle": {
     "description": "Indexer operation name"
   },
@@ -8489,7 +8373,7 @@
   "@indexerOpRepairLinksDesc": {
     "description": "Indexer operation description"
   },
-  "indexerOpMatchIdentityTitle": "Match Songs by Audio",
+  "indexerOpMatchIdentityTitle": "Match songs by audio",
   "@indexerOpMatchIdentityTitle": {
     "description": "Indexer operation name"
   },
@@ -8497,7 +8381,7 @@
   "@indexerOpMatchIdentityDesc": {
     "description": "Indexer operation description"
   },
-  "indexerOpCoverCacheTitle": "Rebuild Cover Caches",
+  "indexerOpCoverCacheTitle": "Rebuild cover caches",
   "@indexerOpCoverCacheTitle": {
     "description": "Indexer operation name"
   },
@@ -8505,7 +8389,7 @@
   "@indexerOpCoverCacheDesc": {
     "description": "Indexer operation description"
   },
-  "indexerOpSearchIndexTitle": "Rebuild Search Indexes",
+  "indexerOpSearchIndexTitle": "Rebuild search indexes",
   "@indexerOpSearchIndexTitle": {
     "description": "Indexer operation name"
   },
@@ -8513,7 +8397,7 @@
   "@indexerOpSearchIndexDesc": {
     "description": "Indexer operation description"
   },
-  "indexerOpLyricsCacheTitle": "Rebuild Lyrics Cache",
+  "indexerOpLyricsCacheTitle": "Rebuild lyrics cache",
   "@indexerOpLyricsCacheTitle": {
     "description": "Indexer operation name"
   },
@@ -8521,7 +8405,7 @@
   "@indexerOpLyricsCacheDesc": {
     "description": "Indexer operation description"
   },
-  "indexerOpWaveformCacheTitle": "Rebuild Waveform Cache",
+  "indexerOpWaveformCacheTitle": "Rebuild waveform cache",
   "@indexerOpWaveformCacheTitle": {
     "description": "Indexer operation name"
   },
@@ -8537,7 +8421,7 @@
   "@indexerOpColorCacheDesc": {
     "description": "Indexer operation description"
   },
-  "indexerOpBlurredCacheTitle": "Rebuild Blurred Background Cache",
+  "indexerOpBlurredCacheTitle": "Rebuild blurred background cache",
   "@indexerOpBlurredCacheTitle": {
     "description": "Indexer operation name"
   },
@@ -8545,7 +8429,7 @@
   "@indexerOpBlurredCacheDesc": {
     "description": "Indexer operation description"
   },
-  "indexerOpRecommendationsTitle": "Rebuild Recommendations",
+  "indexerOpRecommendationsTitle": "Rebuild recommendations",
   "@indexerOpRecommendationsTitle": {
     "description": "Indexer operation name"
   },
@@ -8553,7 +8437,7 @@
   "@indexerOpRecommendationsDesc": {
     "description": "Indexer operation description"
   },
-  "indexerOpArtistAlbumArtTitle": "Fetch Artist & Album Covers",
+  "indexerOpArtistAlbumArtTitle": "Fetch artist & album covers",
   "@indexerOpArtistAlbumArtTitle": {
     "description": "Indexer operation name"
   },
@@ -8933,7 +8817,7 @@
   "@playlistSyncFromYoutube": {
     "description": "Playlist option that pulls new tracks from the linked YouTube playlist"
   },
-  "batchReplaceTitle": "Batch Replace",
+  "batchReplaceTitle": "Batch replace",
   "@batchReplaceTitle": {
     "description": "App bar title for the Batch Replace screen"
   },
@@ -9233,7 +9117,7 @@
       "error": {}
     }
   },
-  "settingsSearchBatchReplaceTitle": "Batch Replace Songs",
+  "settingsSearchBatchReplaceTitle": "Batch replace songs",
   "@settingsSearchBatchReplaceTitle": {
     "description": "Title of the Batch Replace Songs row in Library settings"
   },
@@ -9313,7 +9197,7 @@
   "@storageClearWispieCacheSuccess": {
     "description": "Success message shown after the Wispie cache has been cleared."
   },
-  "storageRemoteArtTitle": "Downloaded Artwork",
+  "storageRemoteArtTitle": "Downloaded artwork",
   "@storageRemoteArtTitle": {
     "description": "Storage category for artwork downloaded from online sources."
   },
@@ -9321,7 +9205,7 @@
   "@storageRemoteArtSubtitle": {
     "description": "Explains that this artwork is fetched online for themes."
   },
-  "storageNotificationCacheTitle": "Notification Art",
+  "storageNotificationCacheTitle": "Notification art",
   "@storageNotificationCacheTitle": {
     "description": "Storage category for cover images used in media notifications."
   },
@@ -9329,7 +9213,7 @@
   "@storageNotificationCacheSubtitle": {
     "description": "Explains that the notification cache stores square cover images."
   },
-  "storageYoutubeCacheTitle": "Online Pages",
+  "storageYoutubeCacheTitle": "Online pages",
   "@storageYoutubeCacheTitle": {
     "description": "Storage category for cached online pages and feed data."
   },
@@ -9432,31 +9316,9 @@
   "@homeEarlier": {
     "description": "Home section heading above the albums played in the thirty days before the last seven"
   },
-  "homeShuffleAlbums": "Shuffle these albums",
-  "@homeShuffleAlbums": {
-    "description": "Tooltip for the play button beside a row of albums on Home; it plays all of them shuffled"
-  },
   "libraryAlphabetRail": "Jump to letter",
   "@libraryAlphabetRail": {
     "description": "Accessibility label for the strip of letters beside the alphabetical song list"
-  },
-  "libraryAlbumCount": "{count, plural, =1{1 album} other{{count} albums}}",
-  "@libraryAlbumCount": {
-    "description": "Number of albums in a Home section or in the library's Albums tab",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "libraryArtistCount": "{count, plural, =1{1 artist} other{{count} artists}}",
-  "@libraryArtistCount": {
-    "description": "Number of artists shown above the library's Artists tab",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
   },
   "playerOpenQueue": "Open queue",
   "@playerOpenQueue": {

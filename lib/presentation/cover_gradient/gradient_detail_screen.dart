@@ -252,11 +252,7 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
         (widget.playlistId == null &&
             !effectiveIsArtist &&
             sortedSongs.isNotEmpty &&
-            sortedSongs.any(
-              (s) =>
-                  s.album.toLowerCase().contains(_title.toLowerCase()) ||
-                  _title.toLowerCase().contains(s.album.toLowerCase()),
-            ));
+            _looksLikeOneAlbum(sortedSongs));
 
     final String effectiveArtistName = (widget.artistName ??
             (effectiveIsArtist
@@ -703,6 +699,17 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
     );
   }
 
+  /// A list nobody labelled is an album only when it holds a single one that
+  /// shares its name; a folder called "Rock" is not.
+  bool _looksLikeOneAlbum(List<Song> songs) {
+    final String album = songs.first.album.trim().toLowerCase();
+    final String title = _title.trim().toLowerCase();
+    return album.isNotEmpty &&
+        title.isNotEmpty &&
+        (album.contains(title) || title.contains(album)) &&
+        songs.every((song) => song.album.trim().toLowerCase() == album);
+  }
+
   Widget _songRow(
     Song song,
     List<Song> scope, {
@@ -837,7 +844,9 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
                 ? context.l10n.metadataArtistLabel
                 : isAlbum
                     ? context.l10n.metadataAlbumLabel
-                    : context.l10n.songMenuPlaylistTile,
+                    : widget.playlistId != null
+                        ? context.l10n.songMenuPlaylistTile
+                        : context.l10n.gradientDetailSongs,
             revealAt: DetailMetrics.cover + AppTokens.s6,
             onOptions: () => _showOptions(
               songs: songs,

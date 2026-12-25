@@ -61,9 +61,6 @@ class AppListRow extends StatelessWidget {
   /// panel is wider than its content.
   final bool banded;
 
-  /// Extra room at the end of a [banded] row, for a rail drawn over the list.
-  final double endInset;
-
   const AppListRow({
     super.key,
     this.leading,
@@ -81,7 +78,6 @@ class AppListRow extends StatelessWidget {
     this.dense = false,
     this.tall = false,
     this.banded = false,
-    this.endInset = 0,
     this.titleMaxLines,
     this.subtitleMaxLines,
   });
@@ -112,7 +108,7 @@ class AppListRow extends StatelessWidget {
           ? EdgeInsetsDirectional.fromSTEB(
               bandPadding,
               AppTokens.s1 + 2,
-              AppTokens.s1 + endInset,
+              AppTokens.s1,
               AppTokens.s1 + 2,
             )
           : EdgeInsets.symmetric(

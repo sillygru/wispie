@@ -21,9 +21,6 @@ import 'player_motion.dart';
 ///
 /// The base scale is 1.0. Anything less permanently shrinks the artwork, which
 /// is what the first version of this feature did.
-///
-/// The glow is *not* here: it lives in the player shell as `BeatCoverGlow`, so
-/// it can spill past this pane instead of being clipped at its edge.
 class BeatReactiveCover extends StatelessWidget {
   final PlayerMotionController controller;
   final bool enabled;

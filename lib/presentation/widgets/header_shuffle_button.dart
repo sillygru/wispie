@@ -7,13 +7,13 @@ import '../components/app_feedback.dart';
 import '../components/app_icon.dart';
 import '../tokens/app_icons.dart';
 import '../tokens/app_tokens.dart';
+import '../components/app_sheet.dart';
 
 /// App bar action button that displays a shuffle icon by default, but replaces
 /// it with a circular progress indicator following the app theme whenever library
 /// scanning / analyzing is in progress.
 ///
-/// A long press opens a small menu anchored to the button with deferred
-/// variants of the same shuffle — after the current song, or after the
+/// A long press opens a sheet with deferred variants of the same shuffle — after the current song, or after the
 /// current queue. Tap always shuffles immediately.
 class HeaderShuffleButton extends ConsumerStatefulWidget {
   final VoidCallback? onShufflePressed;
@@ -37,11 +37,34 @@ class HeaderShuffleButton extends ConsumerStatefulWidget {
 }
 
 class _HeaderShuffleButtonState extends ConsumerState<HeaderShuffleButton> {
-  final MenuController _menuController = MenuController();
-
   void _openHoldMenu() {
-    if (_menuController.isOpen) return;
-    _menuController.open();
+    final l10n = context.l10n;
+    showAppSheet<void>(
+      context,
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.onShuffleAfterSong case final afterSong?)
+            AppSheetAction(
+              icon: AppIcons.skipNext,
+              label: l10n.shuffleButtonAfterSong,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                afterSong();
+              },
+            ),
+          if (widget.onShuffleAfterQueue case final afterQueue?)
+            AppSheetAction(
+              icon: AppIcons.queue,
+              label: l10n.shuffleButtonAfterQueue,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                afterQueue();
+              },
+            ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -55,48 +78,13 @@ class _HeaderShuffleButtonState extends ConsumerState<HeaderShuffleButton> {
     final hasHoldActions =
         widget.onShuffleAfterSong != null || widget.onShuffleAfterQueue != null;
 
-    Widget button = IconButton(
+    final Widget button = IconButton(
       key: const ValueKey('header_shuffle_button'),
       tooltip: widget.tooltip ?? l10n.actionShuffleAll,
       icon: AppIcon(AppIcons.shuffle, color: effectiveColor),
       onPressed: widget.onShufflePressed,
       onLongPress: hasHoldActions ? _openHoldMenu : null,
     );
-
-    if (hasHoldActions) {
-      button = MenuAnchor(
-        controller: _menuController,
-        alignmentOffset: const Offset(0, AppTokens.s2),
-        style: MenuStyle(
-          backgroundColor: WidgetStatePropertyAll(AppTokens.surface(2)),
-          shape: WidgetStatePropertyAll(
-            RoundedRectangleBorder(borderRadius: AppTokens.brMd),
-          ),
-        ),
-        menuChildren: [
-          if (widget.onShuffleAfterSong != null)
-            MenuItemButton(
-              leadingIcon: const AppIcon(AppIcons.skipNext),
-              onPressed: widget.onShuffleAfterSong,
-              child: Text(
-                l10n.shuffleButtonAfterSong,
-                style: AppTokens.rowTitle(context),
-              ),
-            ),
-          if (widget.onShuffleAfterQueue != null)
-            MenuItemButton(
-              leadingIcon: const AppIcon(AppIcons.queue),
-              onPressed: widget.onShuffleAfterQueue,
-              child: Text(
-                l10n.shuffleButtonAfterQueue,
-                style: AppTokens.rowTitle(context),
-              ),
-            ),
-        ],
-        builder: (context, controller, child) => child!,
-        child: button,
-      );
-    }
 
     return AnimatedSwitcher(
       duration: AppTokens.dBase,

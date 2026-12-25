@@ -14,7 +14,6 @@ import '../../models/song.dart';
 import '../../providers/providers.dart';
 import '../../providers/settings_provider.dart';
 import '../components/app_icon.dart';
-import '../components/app_round_button.dart';
 import '../components/press_highlight.dart';
 import '../components/selection_marks.dart';
 import '../components/song_actions.dart';
@@ -28,6 +27,7 @@ import 'album_art_image.dart';
 import 'audio_visualizer.dart';
 import 'duration_display.dart';
 import '../components/favorite_heart_button.dart';
+import '../components/pressable.dart';
 
 /// Opens the song options popup. When [context] sits inside a
 /// [SongCoverScope], the row's cover flies into the popup header and back.
@@ -79,7 +79,7 @@ class _SongMenuRoute extends PopupRoute<void> {
 
   @override
   Color get barrierColor =>
-      Colors.black.withValues(alpha: AppTokens.sheetScrimAlpha);
+      AppTokens.black.withValues(alpha: AppTokens.sheetScrimAlpha);
 
   @override
   bool get barrierDismissible => true;
@@ -883,19 +883,30 @@ class _CircleAction extends StatelessWidget {
   final bool solid;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: label,
-        excludeSemantics: true,
+  Widget build(BuildContext context) {
+    final palette = context.palette;
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Pressable(
+        onTap: onTap,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppRoundButton(
-              icon: icon,
-              tooltip: label,
-              size: _circleSize,
-              solid: solid,
-              onTap: onTap,
+            Container(
+              width: _circleSize,
+              height: _circleSize,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: solid ? palette.ink : AppTokens.surface(2),
+              ),
+              child: AppIcon(
+                icon,
+                size: _circleSize * 0.42,
+                color: solid ? palette.onInk : palette.ink,
+              ),
             ),
             const SizedBox(height: AppTokens.s2),
             Text(
@@ -912,7 +923,9 @@ class _CircleAction extends StatelessWidget {
             ),
           ],
         ),
-      );
+      ),
+    );
+  }
 }
 
 /// One of the two ways to remove a song, with what it means for the file.

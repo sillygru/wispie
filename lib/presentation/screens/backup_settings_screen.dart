@@ -194,30 +194,14 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
     required Map<int, String> options,
     required ValueChanged<int> onChanged,
   }) {
-    final accent = AppTokens.accentOf(context, ref);
-
-    return AppSettingsAnchor(
-      id: searchId,
-      child: AppListRow(
-        dense: true,
-        leading: AppRowIcon(icon: icon, color: accent, size: 40),
-        title: title,
-        subtitle: subtitle,
-        trailing: DropdownButton<int>(
-          value: value,
-          underline: const SizedBox.shrink(),
-          borderRadius: AppTokens.brMd,
-          style: AppTokens.rowSubtitle(context)
-              .copyWith(color: AppTokens.fgPrimary),
-          items: options.entries
-              .map((entry) =>
-                  DropdownMenuItem(value: entry.key, child: Text(entry.value)))
-              .toList(),
-          onChanged: (val) {
-            if (val != null) onChanged(val);
-          },
-        ),
-      ),
+    return AppSettingsPicker<int>(
+      icon: icon,
+      searchId: searchId,
+      title: title,
+      subtitle: subtitle,
+      value: value,
+      onChanged: onChanged,
+      options: [for (final entry in options.entries) (entry.key, entry.value)],
     );
   }
 

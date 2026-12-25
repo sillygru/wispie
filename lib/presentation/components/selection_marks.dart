@@ -72,7 +72,7 @@ class SelectionCheck extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        shape: BoxShape.circle,
+        borderRadius: BorderRadius.circular(size * 0.32),
         color: selected || partial ? palette.ink : AppTokens.surface(2),
       ),
       alignment: Alignment.center,

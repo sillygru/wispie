@@ -8,6 +8,7 @@ import 'app_section_header.dart';
 import 'app_surface.dart';
 import 'app_icon.dart';
 import '../tokens/app_icons.dart';
+import 'app_sheet.dart';
 
 /// The settings vocabulary, in one place.
 ///
@@ -184,7 +185,7 @@ class AppSettingsTile extends StatelessWidget {
         trailing: trailing ??
             (onTap == null
                 ? null
-                : AppIcon(
+                : const AppIcon(
                     AppIcons.chevronRight,
                     size: AppTokens.iconSm,
                     color: AppTokens.fgTertiary,
@@ -228,6 +229,94 @@ class AppSettingsSwitch extends StatelessWidget {
         subtitle: subtitle,
         onTap: onChanged == null ? null : () => onChanged!(!value),
         trailing: Switch(value: value, onChanged: onChanged),
+      ),
+    );
+  }
+}
+
+/// One of a few values. The row names the current one and opens them all.
+class AppSettingsPicker<T> extends StatelessWidget {
+  final AppIconData icon;
+  final String title;
+  final String? subtitle;
+  final T value;
+  final List<(T, String)> options;
+  final ValueChanged<T>? onChanged;
+
+  /// Registry id, so settings search can jump to this row.
+  final String? searchId;
+
+  const AppSettingsPicker({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    required this.value,
+    required this.options,
+    required this.onChanged,
+    this.searchId,
+  });
+
+  /// Longest value shown beside the title before it is cut short.
+  static const double _maxValueWidth = 150;
+
+  Future<void> _open(BuildContext context) async {
+    final picked = await showAppSheet<(T, String)>(
+      context,
+      title: title,
+      builder: (sheetContext) => SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final option in options)
+              AppSheetAction(
+                label: option.$2,
+                trailing: option.$1 == value
+                    ? const AppIcon(AppIcons.tick, color: AppTokens.fgPrimary)
+                    : null,
+                onTap: () => Navigator.pop(sheetContext, option),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (picked != null && picked.$1 != value) onChanged?.call(picked.$1);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final String current = options
+        .firstWhere((option) => option.$1 == value, orElse: () => options.first)
+        .$2;
+    return _anchored(
+      searchId,
+      AppListRow(
+        dense: true,
+        leading: AppRowIcon(icon: icon),
+        title: title,
+        subtitle: subtitle,
+        isDimmed: onChanged == null,
+        onTap: onChanged == null ? null : () => _open(context),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: _maxValueWidth),
+              child: Text(
+                current,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: AppTokens.rowSubtitle(context),
+              ),
+            ),
+            const SizedBox(width: AppTokens.s1),
+            const AppIcon(
+              AppIcons.chevronRight,
+              size: AppTokens.iconSm,
+              color: AppTokens.fgTertiary,
+            ),
+          ],
+        ),
       ),
     );
   }

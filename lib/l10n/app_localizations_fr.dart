@@ -1295,19 +1295,9 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get coverSearching =>
-      'Recherche de pochettes sur Last.fm, Deezer et iTunes…';
-
-  @override
-  String get coverNoneFound => 'Aucune pochette manquante trouvée en ligne';
-
-  @override
   String coverUpdated(Object title, Object source) {
     return 'Pochette de « $title » mise à jour ($source)';
   }
-
-  @override
-  String get coverDownloadFailed => 'Échec du téléchargement de la pochette';
 
   @override
   String coverFetchError(Object error) {
@@ -1327,7 +1317,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get songSwipeMenu => 'Menu';
 
   @override
-  String get songSwipeMenuTitle => 'Song Menu';
+  String get songSwipeMenuTitle => 'Song menu';
 
   @override
   String get songSwipePlaylist => 'Playlist';
@@ -1588,7 +1578,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get bulkDeleteChoiceTitle => 'Delete Songs';
+  String get bulkDeleteChoiceTitle => 'Delete songs';
 
   @override
   String bulkDeleteChoiceMessage(int count) {
@@ -1787,9 +1777,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get songListPause => 'Mettre en pause';
-
-  @override
-  String get songListResume => 'Reprendre';
 
   @override
   String get songListFetchArtistCover =>
@@ -2284,13 +2271,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get appearanceCoverSourceSize => 'Taille d’origine';
 
   @override
-  String get appearanceImmersiveTitle => 'Mode immersif';
-
-  @override
-  String get appearanceImmersiveSubtitle =>
-      'Pochette en plein écran et écrans de détails avec dégradé';
-
-  @override
   String get appearancePlayerSwipeTitle => 'Le balayage change de panneau';
 
   @override
@@ -2302,10 +2282,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get appearanceBeatCoverTitle => 'Pochette réactive au rythme';
-
-  @override
-  String get appearanceBeatCoverUnavailable =>
-      'Indisponible lorsque le mode immersif est activé';
 
   @override
   String get appearanceBeatCoverSubtitle =>
@@ -2345,17 +2321,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Décalage de synchronisation du rythme';
 
   @override
-  String get appearanceBeatOffsetNone =>
-      'Aucun décalage — augmentez-le si l’impulsion semble en avance';
-
-  @override
   String appearanceBeatOffsetValue(int ms) {
     return '$ms ms';
-  }
-
-  @override
-  String appearanceBeatOffsetBluetooth(int ms) {
-    return '$ms ms (à augmenter avec le Bluetooth)';
   }
 
   @override
@@ -2743,9 +2710,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Le renommage du fichier sera appliqué localement.';
 
   @override
-  String get metadataSectionSong => 'Métadonnées du morceau';
-
-  @override
   String get metadataFetchOnline => 'Récupérer en ligne';
 
   @override
@@ -2794,9 +2758,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String metadataMatchTag(String label, String value) {
     return '$label: $value';
   }
-
-  @override
-  String get metadataSectionExtra => 'Contenu supplémentaire';
 
   @override
   String get metadataEditLyrics => 'Modifier les paroles';
@@ -3241,13 +3202,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Afficher la durée dans les listes de morceaux';
 
   @override
-  String get settingsSwipeRightTitle => 'Swipe Right';
+  String get settingsSwipeRightTitle => 'Swipe right';
 
   @override
   String get settingsSwipeRightSubtitle => 'Pull a song to the right';
 
   @override
-  String get settingsSwipeLeftTitle => 'Swipe Left';
+  String get settingsSwipeLeftTitle => 'Swipe left';
 
   @override
   String get settingsSwipeLeftSubtitle => 'Pull a song to the left';
@@ -3540,10 +3501,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'pochette,illustration,proportions,recadrage';
 
   @override
-  String get settingsKwImmersive =>
-      'immersif,plein écran,lecteur,détails,dégradé,pochette,design';
-
-  @override
   String get settingsKwAppIcon => 'icône,logo,lanceur,dock,classique,nouveau';
 
   @override
@@ -3685,10 +3642,6 @@ class AppLocalizationsFr extends AppLocalizations {
       'Tous les réglages de cette page se trouvent aussi dans Paramètres. Vous pourrez les modifier à tout moment.';
 
   @override
-  String get setupImmersiveSubtitle =>
-      'Un lecteur avec pochette en plein écran et des écrans de détails avec dégradé.';
-
-  @override
   String get setupVisualizerSubtitle =>
       'Des barres sur la pochette pendant l’écoute. Le mode synchronisé suit le morceau au lieu d’afficher un motif aléatoire.';
 
@@ -3754,9 +3707,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get setupReadySubtitle =>
       'Voici ce qui a été configuré. Vous pourrez tout modifier plus tard dans Paramètres.';
-
-  @override
-  String get setupOn => 'Activé';
 
   @override
   String get setupOff => 'Désactivé';
@@ -4746,9 +4696,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sleepTimerDurationLabel => 'Durée';
 
   @override
-  String get sleepTimerMinSuffix => 'min';
-
-  @override
   String get sleepTimerTracksLabel => 'Nombre de pistes';
 
   @override
@@ -4781,9 +4728,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get sleepTimerNoSong => 'Aucun morceau n’est en cours de lecture';
-
-  @override
-  String get sleepTimerCurrentSongLabel => 'Morceau en cours';
 
   @override
   String get sleepTimerLetFinishTitle => 'Laisser le morceau se terminer';
@@ -5512,9 +5456,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get selectSongsSetPriorityTooltip => 'Définir comme prioritaire';
 
   @override
-  String get selectSongsPriorityBadge => 'PRIORITAIRE';
-
-  @override
   String selectSongsMinSelection(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5695,39 +5636,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get playlistsNoMatches => 'Aucune playlist correspondante trouvée';
-
-  @override
-  String playlistsCreatedOn(String date) {
-    return 'Créée le $date';
-  }
-
-  @override
-  String get playlistsCreatedToday => 'aujourd’hui';
-
-  @override
-  String get playlistsCreatedYesterday => 'hier';
-
-  @override
-  String playlistsDaysAgo(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Il y a $count jours',
-      one: 'Il y a 1 jour',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String playlistsWeeksAgo(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: 'Il y a $count semaines',
-      one: 'Il y a 1 semaine',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get playlistsEmptyTitle => 'Aucune playlist pour le moment';
@@ -6057,12 +5965,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String sessionStartedAt(String time) {
     return 'Commencée à $time';
   }
-
-  @override
-  String get sessionSongSingular => 'Morceau';
-
-  @override
-  String get sessionSongsPlayed => 'Morceaux écoutés';
 
   @override
   String get sessionNoSongs => 'Aucun morceau enregistré';
@@ -7396,32 +7298,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get homeEarlier => 'Earlier';
 
   @override
-  String get homeShuffleAlbums => 'Shuffle these albums';
-
-  @override
   String get libraryAlphabetRail => 'Jump to letter';
-
-  @override
-  String libraryAlbumCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count albums',
-      one: '1 album',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String libraryArtistCount(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count artists',
-      one: '1 artist',
-    );
-    return '$_temp0';
-  }
 
   @override
   String get playerOpenQueue => 'Open queue';

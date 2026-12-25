@@ -8,10 +8,12 @@ import '../../domain/models/play_session.dart';
 import '../../providers/session_history_provider.dart';
 import 'session_detail_screen.dart';
 import '../components/app_pull_to_refresh.dart';
-import '../components/app_surface.dart';
 import '../tokens/app_tokens.dart';
 import '../components/app_icon.dart';
 import '../tokens/app_icons.dart';
+import '../components/app_list_row.dart';
+import '../components/app_section_header.dart';
+import '../components/app_screen_header.dart';
 
 class SessionHistoryScreen extends ConsumerWidget {
   const SessionHistoryScreen({super.key});
@@ -22,8 +24,8 @@ class SessionHistoryScreen extends ConsumerWidget {
     final colorScheme = Theme.of(context).colorScheme;
 
     return AmbientScaffold(
-      appBar: AppBar(
-        title: Text(context.l10n.sessionHistoryTitle),
+      appBar: AppTopBar(
+        title: context.l10n.sessionHistoryTitle,
         actions: [
           IconButton(
             onPressed: () => ref.invalidate(sessionHistoryProvider),
@@ -36,9 +38,9 @@ class SessionHistoryScreen extends ConsumerWidget {
         skipLoadingOnReload: true,
         data: (sessions) {
           if (sessions.isEmpty) {
-            return _buildEmptyState(context, colorScheme);
+            return _buildEmptyState(context);
           }
-          return _buildSessionList(context, sessions, colorScheme,
+          return _buildSessionList(context, sessions,
               onRefresh: () => ref.refresh(sessionHistoryProvider.future));
         },
         loading: () => const AppLoading(),
@@ -64,48 +66,13 @@ class SessionHistoryScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildEmptyState(BuildContext context, ColorScheme colorScheme) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 120,
-            height: 120,
-            decoration: BoxDecoration(
-              color: colorScheme.primaryContainer.withValues(alpha: 0.5),
-              shape: BoxShape.circle,
-            ),
-            child: AppIcon(
-              AppIcons.clock,
-              size: 64,
-              color: colorScheme.primary.withValues(alpha: 0.7),
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text(
-            context.l10n.sessionEmptyTitle,
-            style: TextStyle(
-              fontSize: 24,
-              fontWeight: FontWeight.bold,
-              color: colorScheme.onSurface,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            context.l10n.sessionEmptyMessage,
-            style: TextStyle(
-              fontSize: 16,
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildEmptyState(BuildContext context) => AppEmptyState(
+        icon: AppIcons.clock,
+        title: context.l10n.sessionEmptyTitle,
+        message: context.l10n.sessionEmptyMessage,
+      );
 
-  Widget _buildSessionList(
-      BuildContext context, List<PlaySession> sessions, ColorScheme colorScheme,
+  Widget _buildSessionList(BuildContext context, List<PlaySession> sessions,
       {required RefreshCallback onRefresh}) {
     final grouped = sessions.groupByDate();
 
@@ -117,161 +84,46 @@ class SessionHistoryScreen extends ConsumerWidget {
         itemCount: grouped.length,
         itemBuilder: (context, groupIndex) {
           final group = grouped[groupIndex];
-          return _buildDateGroup(context, group, colorScheme);
+          return _buildDateGroup(context, group);
         },
       ),
     );
   }
 
-  Widget _buildDateGroup(
-      BuildContext context, SessionGroup group, ColorScheme colorScheme) {
+  Widget _buildDateGroup(BuildContext context, SessionGroup group) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        // Date Header
-        Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
-          child: Row(
-            children: [
-              Container(
-                width: 4,
-                height: 24,
-                decoration: BoxDecoration(
-                  color: colorScheme.primary,
-                  borderRadius: AppTokens.brPill,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                group.label,
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: colorScheme.primary,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: colorScheme.primaryContainer,
-                  borderRadius: AppTokens.brSm,
-                ),
-                child: Text(
-                  '${group.sessions.length}',
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.onPrimaryContainer,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        // Session Cards
-        ...group.sessions
-            .map((session) => _buildSessionCard(context, session, colorScheme)),
+        AppSectionHeader(label: group.label, large: true),
+        for (final session in group.sessions)
+          _buildSessionRow(context, session),
       ],
     );
   }
 
-  Widget _buildSessionCard(
-      BuildContext context, PlaySession session, ColorScheme colorScheme) {
+  Widget _buildSessionRow(BuildContext context, PlaySession session) {
     final startTime = session.startDateTime;
     final timeStr =
         '${startTime.hour.toString().padLeft(2, '0')}:${startTime.minute.toString().padLeft(2, '0')}';
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-      child: AppSurface(
-        padding: EdgeInsets.zero,
-        child: InkWell(
-          onTap: () {
-            Navigator.push(
-              context,
-              AppPageRoute(
-                builder: (_) => SessionDetailScreen(session: session),
-              ),
-            );
-          },
-          borderRadius: AppTokens.brMd,
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                // Time indicator
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: colorScheme.primaryContainer,
-                    borderRadius: AppTokens.brSm,
-                  ),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        timeStr,
-                        style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onPrimaryContainer,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      AppIcon(
-                        AppIcons.clock,
-                        size: 14,
-                        color: colorScheme.onPrimaryContainer
-                            .withValues(alpha: 0.7),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 16),
-                // Session info
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        context.l10n.queueSongCount(session.songCount),
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.bold,
-                          color: colorScheme.onSurface,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          AppIcon(
-                            AppIcons.timer,
-                            size: 14,
-                            color: colorScheme.onSurfaceVariant,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            session.formattedDuration,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: colorScheme.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                // Arrow
-                AppIcon(
-                  AppIcons.chevronRight,
-                  color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-                ),
-              ],
-            ),
+      padding: const EdgeInsets.symmetric(horizontal: AppListRow.bandMargin),
+      child: AppListRow(
+        banded: true,
+        leading: const AppRowIcon(icon: AppIcons.clock),
+        title: context.l10n.sessionStartedAt(timeStr),
+        subtitle: '${context.l10n.queueSongCount(session.songCount)}, '
+            '${session.formattedDuration}',
+        onTap: () => Navigator.push(
+          context,
+          AppPageRoute(builder: (_) => SessionDetailScreen(session: session)),
+        ),
+        trailing: const Padding(
+          padding: EdgeInsets.only(right: AppTokens.s2),
+          child: AppIcon(
+            AppIcons.chevronRight,
+            size: AppTokens.iconSm,
+            color: AppTokens.fgTertiary,
           ),
         ),
       ),

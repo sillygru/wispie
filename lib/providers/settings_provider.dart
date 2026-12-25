@@ -76,7 +76,6 @@ class SettingsState {
   final double lyricsTimingOffsetSeconds;
   final bool autoSyncEnabled;
   final bool syncSettingsEnabled;
-  final bool fullBleedDesignEnabled;
   final bool curvedScrollbarEnabled;
   final ScrollbarCornerRadius scrollbarCornerRadius;
   final BottomNavCornerStyle bottomNavCornerStyle;
@@ -132,7 +131,6 @@ class SettingsState {
     this.lyricsTimingOffsetSeconds = 0,
     this.autoSyncEnabled = true,
     this.syncSettingsEnabled = true,
-    this.fullBleedDesignEnabled = true,
     this.curvedScrollbarEnabled = true,
     this.scrollbarCornerRadius = ScrollbarCornerRadius.automatic,
     this.bottomNavCornerStyle = BottomNavCornerStyle.standard,
@@ -195,7 +193,6 @@ class SettingsState {
     double? lyricsTimingOffsetSeconds,
     bool? autoSyncEnabled,
     bool? syncSettingsEnabled,
-    bool? fullBleedDesignEnabled,
     bool? curvedScrollbarEnabled,
     ScrollbarCornerRadius? scrollbarCornerRadius,
     BottomNavCornerStyle? bottomNavCornerStyle,
@@ -278,8 +275,6 @@ class SettingsState {
           lyricsTimingOffsetSeconds ?? this.lyricsTimingOffsetSeconds,
       autoSyncEnabled: autoSyncEnabled ?? this.autoSyncEnabled,
       syncSettingsEnabled: syncSettingsEnabled ?? this.syncSettingsEnabled,
-      fullBleedDesignEnabled:
-          fullBleedDesignEnabled ?? this.fullBleedDesignEnabled,
       curvedScrollbarEnabled:
           curvedScrollbarEnabled ?? this.curvedScrollbarEnabled,
       scrollbarCornerRadius:
@@ -351,7 +346,6 @@ class SettingsNotifier extends Notifier<SettingsState> {
   static const String _keyScrollbarCornerRadius = 'scrollbar_corner_radius';
   static const String _keyBottomNavCornerStyle = 'bottom_nav_corner_style';
   static const String _keyBottomNavCornerRadius = 'bottom_nav_corner_radius';
-  static const String _keyFullBleedDesignEnabled = 'full_bleed_design_enabled';
   static const String _keySpinArtworkWhilePlaying =
       'spin_artwork_while_playing';
   static const double maxDelayDuration = 12.0;
@@ -479,7 +473,6 @@ class SettingsNotifier extends Notifier<SettingsState> {
               .clamp(-60.0, 60.0),
       autoSyncEnabled: prefs.getBool(_keyAutoSyncEnabled) ?? true,
       syncSettingsEnabled: prefs.getBool(_keySyncSettingsEnabled) ?? true,
-      fullBleedDesignEnabled: prefs.getBool(_keyFullBleedDesignEnabled) ?? true,
       curvedScrollbarEnabled: prefs.getBool(_keyCurvedScrollbarEnabled) ?? true,
       scrollbarCornerRadius: ScrollbarCornerRadius.values.firstWhere(
         (radius) => radius.name == prefs.get(_keyScrollbarCornerRadius),
@@ -843,12 +836,6 @@ class SettingsNotifier extends Notifier<SettingsState> {
     state = state.copyWith(bottomNavCornerRadius: clamped);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_keyBottomNavCornerRadius, clamped);
-  }
-
-  Future<void> setFullBleedDesignEnabled(bool enabled) async {
-    state = state.copyWith(fullBleedDesignEnabled: enabled);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_keyFullBleedDesignEnabled, enabled);
   }
 
   Future<void> setAudioShareMode(AudioShareMode mode) async {

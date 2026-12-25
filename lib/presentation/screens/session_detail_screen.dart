@@ -5,12 +5,14 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/models/play_session.dart';
 import '../../providers/providers.dart';
 import '../player_panel/player_panel.dart';
-import '../components/app_surface.dart';
 import '../tokens/app_tokens.dart';
 import '../components/app_feedback.dart';
 import '../components/app_icon.dart';
 import '../tokens/app_icons.dart';
 import '../../domain/models/play_source.dart';
+import '../components/app_list_row.dart';
+import '../components/app_screen_header.dart';
+import '../widgets/album_art_image.dart';
 
 class SessionDetailScreen extends ConsumerWidget {
   final PlaySession session;
@@ -22,348 +24,127 @@ class SessionDetailScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colorScheme = Theme.of(context).colorScheme;
     final events = session.events ?? [];
 
     return AmbientScaffold(
-      appBar: AppBar(
-        title: Text(context.l10n.sessionDetailTitle),
-      ),
+      appBar: AppTopBar(title: context.l10n.sessionDetailTitle),
       body: Column(
         children: [
-          _buildSessionHeader(context, colorScheme),
-          if (events.isNotEmpty)
-            _buildSongsHeader(context, events.length, colorScheme),
+          _buildSessionHeader(context),
           Expanded(
             child: events.isEmpty
-                ? _buildNoSongsState(context, colorScheme)
-                : _buildSongsList(ref, events, colorScheme),
+                ? AppEmptyState(
+                    icon: AppIcons.musicOff,
+                    title: context.l10n.sessionNoSongs,
+                  )
+                : _buildSongsList(ref, events),
           ),
-          if (events.isNotEmpty)
-            _buildRepeatQueueButton(context, ref, events, colorScheme),
+          if (events.isNotEmpty) _buildRepeatQueueButton(context, ref, events),
         ],
       ),
     );
   }
 
-  Widget _buildSessionHeader(BuildContext context, ColorScheme colorScheme) {
-    final startTime = session.startDateTime;
-    final timeStr =
-        '${startTime.hour.toString().padLeft(2, '0')}:${startTime.minute.toString().padLeft(2, '0')}';
+  static String _clock(DateTime time) =>
+      '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
 
-    return Container(
-      margin: const EdgeInsets.all(16),
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            colorScheme.primaryContainer,
-            colorScheme.primaryContainer.withValues(alpha: 0.7),
-          ],
-        ),
-        borderRadius: AppTokens.brMd,
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: colorScheme.primary,
-                  borderRadius: AppTokens.brMd,
-                ),
-                child: AppIcon(
-                  AppIcons.clock,
-                  size: 32,
-                  color: colorScheme.onPrimary,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      session.displayDate,
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: colorScheme.onPrimaryContainer,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      context.l10n.sessionStartedAt(timeStr),
-                      style: TextStyle(
-                        fontSize: 15,
-                        color: colorScheme.onPrimaryContainer
-                            .withValues(alpha: 0.8),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: [
-              _buildStatItem(
-                context,
-                icon: AppIcons.musicNote,
-                value: '${session.songCount}',
-                label: session.songCount == 1
-                    ? context.l10n.sessionSongSingular
-                    : context.l10n.gradientDetailSongs,
-                colorScheme: colorScheme,
-              ),
-              Container(
-                width: 1,
-                height: 40,
-                color: colorScheme.onPrimaryContainer.withValues(alpha: 0.2),
-              ),
-              _buildStatItem(
-                context,
-                icon: AppIcons.timer,
-                value: session.formattedDuration,
-                label: context.l10n.sleepTimerDurationLabel,
-                colorScheme: colorScheme,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildStatItem(
-    BuildContext context, {
-    required AppIconData icon,
-    required String value,
-    required String label,
-    required ColorScheme colorScheme,
-  }) {
-    return Column(
-      children: [
-        AppIcon(
-          icon,
-          size: 24,
-          color: colorScheme.onPrimaryContainer.withValues(alpha: 0.8),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          value,
-          style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: colorScheme.onPrimaryContainer,
-          ),
-        ),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: colorScheme.onPrimaryContainer.withValues(alpha: 0.7),
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSongsHeader(
-      BuildContext context, int count, ColorScheme colorScheme) {
+  Widget _buildSessionHeader(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+      padding: const EdgeInsets.fromLTRB(
+        AppTokens.gutter,
+        AppTokens.s3,
+        AppTokens.gutter,
+        AppTokens.s4,
+      ),
       child: Row(
         children: [
-          Container(
-            width: 4,
-            height: 20,
-            decoration: BoxDecoration(
-              color: colorScheme.primary,
-              borderRadius: AppTokens.brPill,
-            ),
-          ),
-          const SizedBox(width: 12),
-          Text(
-            context.l10n.sessionSongsPlayed,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: colorScheme.primary,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: colorScheme.primaryContainer,
-              borderRadius: AppTokens.brSm,
-            ),
-            child: Text(
-              '$count',
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onPrimaryContainer,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildNoSongsState(BuildContext context, ColorScheme colorScheme) {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          AppIcon(
-            AppIcons.musicOff,
-            size: 64,
-            color: colorScheme.onSurfaceVariant.withValues(alpha: 0.5),
-          ),
-          const SizedBox(height: 16),
-          Text(
-            context.l10n.sessionNoSongs,
-            style: TextStyle(
-              fontSize: 18,
-              color: colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSongsList(
-      WidgetRef ref, List<SessionEvent> events, ColorScheme colorScheme) {
-    return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      itemCount: events.length,
-      itemBuilder: (context, index) {
-        final event = events[index];
-        return _buildSongItem(ref, events, context, event, index, colorScheme);
-      },
-    );
-  }
-
-  Widget _buildSongItem(
-      WidgetRef ref,
-      List<SessionEvent> events,
-      BuildContext context,
-      SessionEvent event,
-      int index,
-      ColorScheme colorScheme) {
-    final song = event.song;
-    final timeStr =
-        '${event.dateTime.hour.toString().padLeft(2, '0')}:${event.dateTime.minute.toString().padLeft(2, '0')}';
-
-    AppIconData statusIcon;
-    Color statusColor;
-    if (event.isCompleted) {
-      statusIcon = AppIcons.checkCircle;
-      statusColor = AppTokens.success;
-    } else if (event.isSkipped) {
-      statusIcon = AppIcons.skipNext;
-      statusColor = AppTokens.warning;
-    } else {
-      statusIcon = AppIcons.playCircle;
-      statusColor = colorScheme.primary;
-    }
-
-    return AppSurface(
-      padding: EdgeInsets.zero,
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        onTap: () {
-          if (song != null) {
-            final allSongs = events
-                .where((e) => e.song != null)
-                .map((e) => e.song!)
-                .toList();
-            ref.read(audioPlayerManagerProvider).playSong(
-                  song,
-                  contextQueue: allSongs,
-                  playlistId: session.id,
-                  forceLinear: true,
-                  origin: PlayOrigin.history,
-                );
-            PlayerPanel.open(from: context);
-          }
-        },
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        leading: Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: colorScheme.primaryContainer,
-            borderRadius: AppTokens.brSm,
-          ),
-          child: Center(
-            child: Text(
-              '${index + 1}',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: colorScheme.onPrimaryContainer,
-              ),
-            ),
-          ),
-        ),
-        title: Text(
-          song?.title ?? _getFileNameWithoutExt(event.songFilename),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: 15,
-          ),
-        ),
-        subtitle: Text(
-          song?.artist ?? context.l10n.metaUnknownArtist,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 13,
-            color: colorScheme.onSurfaceVariant,
-          ),
-        ),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.end,
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text(session.displayDate,
+                    style: AppTokens.screenTitle(context)),
+                const SizedBox(height: AppTokens.s1),
                 Text(
-                  timeStr,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.bold,
-                    color: colorScheme.primary,
-                  ),
-                ),
-                Text(
-                  _formatDuration(context, event.durationPlayed),
-                  style: TextStyle(
-                    fontSize: 11,
-                    color: colorScheme.onSurfaceVariant,
-                  ),
+                  '${context.l10n.sessionStartedAt(_clock(session.startDateTime))}, '
+                  '${context.l10n.queueSongCount(session.songCount)}, '
+                  '${session.formattedDuration}',
+                  style: AppTokens.rowSubtitle(context),
                 ),
               ],
             ),
-            const SizedBox(width: 12),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSongsList(WidgetRef ref, List<SessionEvent> events) =>
+      ListView.builder(
+        padding: const EdgeInsets.symmetric(horizontal: AppListRow.bandMargin),
+        itemCount: events.length,
+        itemBuilder: (context, index) =>
+            _buildSongItem(ref, events, context, events[index]),
+      );
+
+  Widget _buildSongItem(
+    WidgetRef ref,
+    List<SessionEvent> events,
+    BuildContext context,
+    SessionEvent event,
+  ) {
+    final song = event.song;
+    final AppIconData statusIcon = event.isCompleted
+        ? AppIcons.checkCircle
+        : event.isSkipped
+            ? AppIcons.skipNext
+            : AppIcons.playCircle;
+
+    return AppListRow(
+      banded: true,
+      onTap: song == null
+          ? null
+          : () {
+              ref.read(audioPlayerManagerProvider).playSong(
+                    song,
+                    contextQueue: [
+                      for (final e in events)
+                        if (e.song case final played?) played,
+                    ],
+                    playlistId: session.id,
+                    forceLinear: true,
+                    origin: PlayOrigin.history,
+                  );
+              PlayerPanel.open(from: context);
+            },
+      leading: AppRowArt(
+        child: AlbumArtImage(
+          url: song?.coverUrl ?? '',
+          filename: song?.filename,
+          width: AppTokens.artSize,
+          height: AppTokens.artSize,
+          fit: BoxFit.cover,
+        ),
+      ),
+      title: song?.title ?? _getFileNameWithoutExt(event.songFilename),
+      titleMaxLines: 1,
+      subtitle: song?.artist ?? context.l10n.metaUnknownArtist,
+      subtitleMaxLines: 1,
+      trailing: Padding(
+        padding: const EdgeInsets.only(right: AppTokens.s2),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${_clock(event.dateTime)}, '
+              '${_formatDuration(context, event.durationPlayed)}',
+              style: AppTokens.meta(context),
+            ),
+            const SizedBox(width: AppTokens.s2),
             AppIcon(
               statusIcon,
-              color: statusColor,
-              size: 22,
+              size: AppTokens.iconSm,
+              color: AppTokens.fgSecondary,
             ),
           ],
         ),
@@ -375,11 +156,9 @@ class SessionDetailScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     List<SessionEvent> events,
-    ColorScheme colorScheme,
   ) {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-      color: colorScheme.surface,
       child: SafeArea(
         child: Column(
           children: [
@@ -396,9 +175,6 @@ class SessionDetailScreen extends ConsumerWidget {
               ),
               style: FilledButton.styleFrom(
                 minimumSize: const Size(double.infinity, 56),
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppTokens.brMd,
-                ),
               ),
             ),
             const SizedBox(height: 8),
@@ -414,9 +190,6 @@ class SessionDetailScreen extends ConsumerWidget {
                 backgroundColor: AppTokens.surface(2),
                 foregroundColor: AppTokens.fgPrimary,
                 minimumSize: const Size(double.infinity, 48),
-                shape: RoundedRectangleBorder(
-                  borderRadius: AppTokens.brMd,
-                ),
               ),
             ),
             const SizedBox(height: 8),

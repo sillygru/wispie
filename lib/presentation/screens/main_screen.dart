@@ -25,7 +25,6 @@ import '../../services/sleep_timer_service.dart';
 import '../../services/telemetry_service.dart';
 import '../widgets/bulk_selection_bar.dart';
 import '../widgets/ambient_background.dart';
-import '../widgets/blurred_background.dart';
 import '../components/app_icon.dart';
 import '../components/app_dialog.dart';
 import '../components/app_feedback.dart';
@@ -46,10 +45,10 @@ import '../../services/audio_player_manager.dart';
 import 'player/lyrics_pane.dart';
 
 import '../../models/song.dart';
-import '../../providers/browse_palette_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../l10n/l10n.dart';
 import 'library_screen.dart';
+import '../tokens/app_palette.dart';
 
 /// One shell destination: its screen, nav entry and scroll controller.
 class _ShellTab {
@@ -494,14 +493,6 @@ class _MainScreenState extends ConsumerState<MainScreen>
     // Wide windows (tablet/desktop landscape) earn the desktop arrangement.
     // Phones stay portrait-locked at the OS level, so this keys off size.
     final isWide = WideLayout.isWide(context);
-    final libraryActive = _selectedIndex == 1;
-    if (ref.read(browseTabActiveProvider) != libraryActive) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          ref.read(browseTabActiveProvider.notifier).set(libraryActive);
-        }
-      });
-    }
     final accent = AppTokens.accentOf(context, ref);
     // The geometry holds the one rest width the panel and the scrim both read.
     _drawerGeometry.updateWidth(
@@ -1277,26 +1268,10 @@ class _WideSidePanelState extends ConsumerState<_WideSidePanel> {
       data: AppTheme.theme,
       child: Container(
         width: width,
-        color: Colors.black,
+        color: context.palette.panel,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            ValueListenableBuilder<Song?>(
-              valueListenable: audioManager.currentSongNotifier,
-              builder: (context, song, _) => song == null
-                  ? const SizedBox.shrink()
-                  : BlurredBackground(
-                      url: song.coverUrl ?? '',
-                      filename: song.filename,
-                      gradientColors: [
-                        Color.alphaBlend(
-                          accent.withValues(alpha: 0.18),
-                          Colors.black.withValues(alpha: 0.68),
-                        ),
-                        Colors.black.withValues(alpha: 0.94),
-                      ],
-                    ),
-            ),
             ValueListenableBuilder<double>(
               valueListenable: widget.contentSpring ?? _still,
               child: RepaintBoundary(

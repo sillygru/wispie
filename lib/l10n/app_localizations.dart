@@ -2136,7 +2136,7 @@ abstract class AppLocalizations {
   /// Title of the Home and Navigation settings page
   ///
   /// In en, this message translates to:
-  /// **'Home & Navigation'**
+  /// **'Home & navigation'**
   String get settingsPageHomeNavigationTitle;
 
   /// Subtitle for the Home and Navigation settings page entry
@@ -2202,7 +2202,7 @@ abstract class AppLocalizations {
   /// Title of the Backup and Restore settings page
   ///
   /// In en, this message translates to:
-  /// **'Backup & Restore'**
+  /// **'Backup & restore'**
   String get settingsPageBackupRestoreTitle;
 
   /// Subtitle for the Backup and Restore settings page entry
@@ -2274,7 +2274,7 @@ abstract class AppLocalizations {
   /// Label for permanent delete confirmation
   ///
   /// In en, this message translates to:
-  /// **'Delete Permanently'**
+  /// **'Delete permanently'**
   String get actionDeletePermanently;
 
   /// Tooltip and label for back navigation
@@ -2292,13 +2292,13 @@ abstract class AppLocalizations {
   /// Title of the new playlist creation dialog
   ///
   /// In en, this message translates to:
-  /// **'New Playlist'**
+  /// **'New playlist'**
   String get playlistNewTitle;
 
   /// Hint text for playlist name fields across the app
   ///
   /// In en, this message translates to:
-  /// **'Playlist Name'**
+  /// **'Playlist name'**
   String get playlistNameHint;
 
   /// Snackbar shown after a playlist is created
@@ -2385,29 +2385,11 @@ abstract class AppLocalizations {
   /// **'Error deleting file: {error}'**
   String songDeleteError(Object error);
 
-  /// Snackbar shown while searching online for cover art
-  ///
-  /// In en, this message translates to:
-  /// **'Searching Last.fm, Deezer and iTunes for cover art...'**
-  String get coverSearching;
-
-  /// Snackbar shown when no cover art is found online
-  ///
-  /// In en, this message translates to:
-  /// **'No missing cover art found online'**
-  String get coverNoneFound;
-
   /// Snackbar shown after cover art is updated
   ///
   /// In en, this message translates to:
   /// **'Updated cover art for \"{title}\" ({source})'**
   String coverUpdated(Object title, Object source);
-
-  /// Snackbar shown when cover art download fails
-  ///
-  /// In en, this message translates to:
-  /// **'Failed to download cover art'**
-  String get coverDownloadFailed;
 
   /// Snackbar shown when fetching cover art errors
   ///
@@ -2418,13 +2400,13 @@ abstract class AppLocalizations {
   /// Fallback album name when the metadata has no album
   ///
   /// In en, this message translates to:
-  /// **'Unknown Album'**
+  /// **'Unknown album'**
   String get metaUnknownAlbum;
 
   /// Fallback artist name when unknown
   ///
   /// In en, this message translates to:
-  /// **'Unknown Artist'**
+  /// **'Unknown artist'**
   String get metaUnknownArtist;
 
   /// Title and barrier label of the song options menu sheet
@@ -2442,7 +2424,7 @@ abstract class AppLocalizations {
   /// Choice in settings for a swipe on a song row that opens the song options menu
   ///
   /// In en, this message translates to:
-  /// **'Song Menu'**
+  /// **'Song menu'**
   String get songSwipeMenuTitle;
 
   /// Short label uncovered while swiping a song row, which opens the add to playlist picker
@@ -2868,7 +2850,7 @@ abstract class AppLocalizations {
   /// Title of confirm dialog for hiding songs in bulk
   ///
   /// In en, this message translates to:
-  /// **'Hide Songs'**
+  /// **'Hide songs'**
   String get bulkHideTitle;
 
   /// Body of confirm dialog for hiding songs in bulk
@@ -2880,7 +2862,7 @@ abstract class AppLocalizations {
   /// Title of the dialog offering to remove selected songs from the library or delete their files
   ///
   /// In en, this message translates to:
-  /// **'Delete Songs'**
+  /// **'Delete songs'**
   String get bulkDeleteChoiceTitle;
 
   /// Body of the dialog offering to remove selected songs from the library or delete their files
@@ -2958,7 +2940,7 @@ abstract class AppLocalizations {
   /// Title of the dialog confirming upcoming queue clear
   ///
   /// In en, this message translates to:
-  /// **'Clear Queue?'**
+  /// **'Clear queue?'**
   String get queueClearDialogTitle;
 
   /// Body of the clear queue confirmation dialog
@@ -2970,7 +2952,7 @@ abstract class AppLocalizations {
   /// Destructive confirm button for clearing the queue or history
   ///
   /// In en, this message translates to:
-  /// **'Clear All'**
+  /// **'Clear all'**
   String get queueClearAll;
 
   /// Section header for tracks already played in the queue
@@ -3048,7 +3030,7 @@ abstract class AppLocalizations {
   /// Title of the dialog confirming deletion of all saved queues
   ///
   /// In en, this message translates to:
-  /// **'Clear History?'**
+  /// **'Clear history?'**
   String get historyClearDialogTitle;
 
   /// Body of the clear history confirmation dialog
@@ -3183,40 +3165,34 @@ abstract class AppLocalizations {
   /// **'Pause'**
   String get songListPause;
 
-  /// Play button label when this list is the current queue but paused
-  ///
-  /// In en, this message translates to:
-  /// **'Resume'**
-  String get songListResume;
-
   /// Tooltip for the cover fetch button on an artist page
   ///
   /// In en, this message translates to:
-  /// **'Fetch Artist Cover Online'**
+  /// **'Fetch artist cover online'**
   String get songListFetchArtistCover;
 
   /// Tooltip for the cover fetch button on an album page
   ///
   /// In en, this message translates to:
-  /// **'Fetch Album Cover Online'**
+  /// **'Fetch album cover online'**
   String get songListFetchAlbumCover;
 
   /// Tooltip for the cover fetch button on a playlist or other list
   ///
   /// In en, this message translates to:
-  /// **'Fetch Cover Online'**
+  /// **'Fetch cover online'**
   String get songListFetchCover;
 
   /// Tooltip for the playlist overflow menu button
   ///
   /// In en, this message translates to:
-  /// **'Playlist Options'**
+  /// **'Playlist options'**
   String get songListPlaylistOptions;
 
   /// Pick-songs-to-merge title shared by the library, gradient detail, and merged songs screens
   ///
   /// In en, this message translates to:
-  /// **'Select Songs to Merge'**
+  /// **'Select songs to merge'**
   String get songListSelectSongsToMerge;
 
   /// Snackbar shared after songs are merged from the song list, gradient detail, or library
@@ -3234,7 +3210,7 @@ abstract class AppLocalizations {
   /// Tooltip for the merge songs button
   ///
   /// In en, this message translates to:
-  /// **'Merge Songs'**
+  /// **'Merge songs'**
   String get songListMergeSongs;
 
   /// Empty state when a list has no songs
@@ -3252,13 +3228,13 @@ abstract class AppLocalizations {
   /// Rename Playlist title shared by the song list and playlists screens
   ///
   /// In en, this message translates to:
-  /// **'Rename Playlist'**
+  /// **'Rename playlist'**
   String get songListRenamePlaylist;
 
   /// Title of the delete playlist confirmation
   ///
   /// In en, this message translates to:
-  /// **'Delete Playlist'**
+  /// **'Delete playlist'**
   String get songListDeletePlaylist;
 
   /// Body of the delete playlist confirmation
@@ -3276,13 +3252,13 @@ abstract class AppLocalizations {
   /// Title of the artwork picker for an artist or album
   ///
   /// In en, this message translates to:
-  /// **'Select Artwork for {name}'**
+  /// **'Select artwork for {name}'**
   String songListSelectArtwork(Object name);
 
   /// Artwork picker option to use the default collection artwork
   ///
   /// In en, this message translates to:
-  /// **'Use Default Artwork'**
+  /// **'Use default artwork'**
   String get songListUseDefaultArtwork;
 
   /// Subtitle of the default artwork option
@@ -3294,7 +3270,7 @@ abstract class AppLocalizations {
   /// Artwork picker option to pick a local image
   ///
   /// In en, this message translates to:
-  /// **'Choose Custom Image'**
+  /// **'Choose custom image'**
   String get songListChooseCustomImage;
 
   /// Subtitle of the choose custom image option
@@ -3642,25 +3618,25 @@ abstract class AppLocalizations {
   /// Group header for device stats attribution section
   ///
   /// In en, this message translates to:
-  /// **'Device Stats Attribution'**
+  /// **'Device stats attribution'**
   String get syncDeviceStatsAttribution;
 
   /// Label for this device's play count
   ///
   /// In en, this message translates to:
-  /// **'This Device'**
+  /// **'This device'**
   String get syncThisDevice;
 
   /// Label for other devices' play count
   ///
   /// In en, this message translates to:
-  /// **'Other Devices'**
+  /// **'Other devices'**
   String get syncOtherDevices;
 
   /// Label for total library play count
   ///
   /// In en, this message translates to:
-  /// **'Total Library Stats'**
+  /// **'Total library stats'**
   String get syncTotalLibraryStats;
 
   /// Label showing play count with number
@@ -3834,7 +3810,7 @@ abstract class AppLocalizations {
   /// Group header label for Now Playing appearance options
   ///
   /// In en, this message translates to:
-  /// **'Now Playing'**
+  /// **'Now playing'**
   String get appearanceGroupNowPlaying;
 
   /// Heading for navigation appearance settings.
@@ -3924,13 +3900,13 @@ abstract class AppLocalizations {
   /// Title for the audio visualizer style setting
   ///
   /// In en, this message translates to:
-  /// **'Audio Visualizer'**
+  /// **'Audio visualizer'**
   String get appearanceVisualizerTitle;
 
   /// Subtitle describing the audio visualizer options
   ///
   /// In en, this message translates to:
-  /// **'Bars over the artwork while playing — synced follows the song, bass on the left'**
+  /// **'Bars over the artwork while playing. Synced follows the song, bass on the left'**
   String get appearanceVisualizerSubtitle;
 
   /// Option label for the classic visualizer mode
@@ -3948,7 +3924,7 @@ abstract class AppLocalizations {
   /// Title for the progress bar style setting
   ///
   /// In en, this message translates to:
-  /// **'Progress Bar Style'**
+  /// **'Progress bar style'**
   String get appearanceProgressBarTitle;
 
   /// Subtitle shown when the basic progress bar is selected
@@ -3984,13 +3960,13 @@ abstract class AppLocalizations {
   /// Option label for the sound-reactive progress bar
   ///
   /// In en, this message translates to:
-  /// **'Sound Reactive'**
+  /// **'Sound reactive'**
   String get appearanceProgressSoundReactive;
 
   /// Title for the waveform scrubbing haptics toggle
   ///
   /// In en, this message translates to:
-  /// **'Waveform Scrubbing Haptics'**
+  /// **'Waveform scrubbing haptics'**
   String get appearanceHapticsTitle;
 
   /// Subtitle for the waveform scrubbing haptics toggle
@@ -4002,7 +3978,7 @@ abstract class AppLocalizations {
   /// Title for the player cover sizing setting
   ///
   /// In en, this message translates to:
-  /// **'Player Cover Sizing'**
+  /// **'Player cover sizing'**
   String get appearanceCoverSizingTitle;
 
   /// Subtitle for the player cover sizing setting
@@ -4014,26 +3990,14 @@ abstract class AppLocalizations {
   /// Option label for auto-fit cover sizing
   ///
   /// In en, this message translates to:
-  /// **'Auto Fit'**
+  /// **'Auto fit'**
   String get appearanceCoverAutoFit;
 
   /// Option label for source-size cover sizing
   ///
   /// In en, this message translates to:
-  /// **'Source Size'**
+  /// **'Source size'**
   String get appearanceCoverSourceSize;
-
-  /// Title for the immersive full-bleed design toggle
-  ///
-  /// In en, this message translates to:
-  /// **'Immersive design'**
-  String get appearanceImmersiveTitle;
-
-  /// Subtitle for the immersive full-bleed design toggle
-  ///
-  /// In en, this message translates to:
-  /// **'Colour from the cover on the player, album and artist pages'**
-  String get appearanceImmersiveSubtitle;
 
   /// Title for the toggle that chooses what a horizontal swipe in the player does
   ///
@@ -4058,12 +4022,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Beat-reactive cover'**
   String get appearanceBeatCoverTitle;
-
-  /// Subtitle shown when beat-reactive cover is unavailable
-  ///
-  /// In en, this message translates to:
-  /// **'Unavailable while immersive design is on'**
-  String get appearanceBeatCoverUnavailable;
 
   /// Subtitle for the beat-reactive cover toggle
   ///
@@ -4125,23 +4083,11 @@ abstract class AppLocalizations {
   /// **'Beat sync offset'**
   String get appearanceBeatOffsetTitle;
 
-  /// Subtitle shown when no beat sync offset is set
-  ///
-  /// In en, this message translates to:
-  /// **'No offset — raise it if the pulse feels early'**
-  String get appearanceBeatOffsetNone;
-
   /// Label showing the beat sync offset in milliseconds
   ///
   /// In en, this message translates to:
   /// **'{ms} ms'**
   String appearanceBeatOffsetValue(int ms);
-
-  /// Label showing the beat sync offset in ms with a Bluetooth hint
-  ///
-  /// In en, this message translates to:
-  /// **'{ms} ms (raise for Bluetooth)'**
-  String appearanceBeatOffsetBluetooth(int ms);
 
   /// Title for the beat sync calibration entry
   ///
@@ -4200,7 +4146,7 @@ abstract class AppLocalizations {
   /// Title for the export app data action
   ///
   /// In en, this message translates to:
-  /// **'Export App Data'**
+  /// **'Export app data'**
   String get backupExportAppData;
 
   /// Subtitle for the export app data action
@@ -4218,7 +4164,7 @@ abstract class AppLocalizations {
   /// Title for the import app data action
   ///
   /// In en, this message translates to:
-  /// **'Import App Data'**
+  /// **'Import app data'**
   String get backupImportAppData;
 
   /// Subtitle for the import app data action
@@ -4230,7 +4176,7 @@ abstract class AppLocalizations {
   /// Title for the manage backups action
   ///
   /// In en, this message translates to:
-  /// **'Manage Backups'**
+  /// **'Manage backups'**
   String get backupManageBackups;
 
   /// Subtitle for the manage backups action
@@ -4242,13 +4188,13 @@ abstract class AppLocalizations {
   /// Group header label for automatic backups
   ///
   /// In en, this message translates to:
-  /// **'Automatic Backups'**
+  /// **'Automatic backups'**
   String get backupAutomaticBackups;
 
   /// Title for the automatic backup frequency setting
   ///
   /// In en, this message translates to:
-  /// **'Auto Backup'**
+  /// **'Auto backup'**
   String get backupAutoBackup;
 
   /// Subtitle for the automatic backup frequency setting
@@ -4260,7 +4206,7 @@ abstract class AppLocalizations {
   /// Title for the automatic backup content setting
   ///
   /// In en, this message translates to:
-  /// **'Auto Backup Content'**
+  /// **'Auto backup content'**
   String get backupAutoBackupContent;
 
   /// Subtitle for the automatic backup content setting
@@ -4284,7 +4230,7 @@ abstract class AppLocalizations {
   /// Title for the auto-delete old backups setting
   ///
   /// In en, this message translates to:
-  /// **'Auto-Delete Old Backups'**
+  /// **'Auto-delete old backups'**
   String get backupAutoDeleteOld;
 
   /// Subtitle for the auto-delete old backups setting
@@ -4332,7 +4278,7 @@ abstract class AppLocalizations {
   /// Title of the export options dialog
   ///
   /// In en, this message translates to:
-  /// **'Export Options'**
+  /// **'Export options'**
   String get backupExportOptionsTitle;
 
   /// Instruction label in the export options dialog
@@ -4344,7 +4290,7 @@ abstract class AppLocalizations {
   /// Checkbox title for including user stats in a backup
   ///
   /// In en, this message translates to:
-  /// **'User Stats'**
+  /// **'User stats'**
   String get backupContentUserStats;
 
   /// Subtitle for including user stats in a backup
@@ -4356,7 +4302,7 @@ abstract class AppLocalizations {
   /// Checkbox title for including user data in a backup
   ///
   /// In en, this message translates to:
-  /// **'User Data'**
+  /// **'User data'**
   String get backupContentUserData;
 
   /// Subtitle for including user data in a backup
@@ -4368,7 +4314,7 @@ abstract class AppLocalizations {
   /// Checkbox title for including user settings in a backup
   ///
   /// In en, this message translates to:
-  /// **'User Settings'**
+  /// **'User settings'**
   String get backupContentUserSettings;
 
   /// Subtitle for including user settings in a backup
@@ -4416,25 +4362,25 @@ abstract class AppLocalizations {
   /// Uppercase label for the cancel button in dialogs
   ///
   /// In en, this message translates to:
-  /// **'CANCEL'**
+  /// **'Cancel'**
   String get backupCancelUpper;
 
   /// Uppercase label for the export button in export dialog
   ///
   /// In en, this message translates to:
-  /// **'EXPORT'**
+  /// **'Export'**
   String get backupExportUpper;
 
   /// Uppercase label for the continue button in import confirmation
   ///
   /// In en, this message translates to:
-  /// **'CONTINUE'**
+  /// **'Continue'**
   String get backupContinueUpper;
 
   /// Title of the import data confirmation dialog
   ///
   /// In en, this message translates to:
-  /// **'Import Data'**
+  /// **'Import data'**
   String get backupImportDataTitle;
 
   /// Warning text shown before importing data
@@ -4488,7 +4434,7 @@ abstract class AppLocalizations {
   /// Destructive confirm button for removing cover art
   ///
   /// In en, this message translates to:
-  /// **'REMOVE'**
+  /// **'Remove'**
   String get metadataRemoveUpper;
 
   /// Snackbar shown when removing cover art fails
@@ -4500,7 +4446,7 @@ abstract class AppLocalizations {
   /// Title of the fix thumbnail result dialog
   ///
   /// In en, this message translates to:
-  /// **'Fix Thumbnail Result'**
+  /// **'Fix thumbnail result'**
   String get metadataFixResultTitle;
 
   /// Body text above the original and new thumbnail comparison
@@ -4530,7 +4476,7 @@ abstract class AppLocalizations {
   /// Button label to reveal alternative fixed thumbnails
   ///
   /// In en, this message translates to:
-  /// **'See Alternatives'**
+  /// **'See alternatives'**
   String get metadataFixSeeAlternatives;
 
   /// Button label to apply the selected change (thumbnail or personality)
@@ -4662,13 +4608,13 @@ abstract class AppLocalizations {
   /// Button label to keep and hide the original file
   ///
   /// In en, this message translates to:
-  /// **'KEEP, HIDE IT'**
+  /// **'Keep, hide it'**
   String get metadataKeepHideUpper;
 
   /// Button label to delete the original file
   ///
   /// In en, this message translates to:
-  /// **'DELETE IT'**
+  /// **'Delete it'**
   String get metadataDeleteItUpper;
 
   /// Snackbar shown when saving metadata fails
@@ -4686,7 +4632,7 @@ abstract class AppLocalizations {
   /// Title of the online cover art picker dialog
   ///
   /// In en, this message translates to:
-  /// **'Select Cover Art'**
+  /// **'Select cover art'**
   String get metadataSelectCoverTitle;
 
   /// Title line showing title and artist for an online cover result
@@ -4716,7 +4662,7 @@ abstract class AppLocalizations {
   /// Title of the online metadata match picker dialog
   ///
   /// In en, this message translates to:
-  /// **'Select Online Match'**
+  /// **'Select online match'**
   String get metadataSelectMatchTitle;
 
   /// Subtitle showing artist, album and source for an online match
@@ -4772,12 +4718,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Renaming the file will update it locally.'**
   String get metadataFilenameHelper;
-
-  /// Section header for song metadata fields
-  ///
-  /// In en, this message translates to:
-  /// **'Song Metadata'**
-  String get metadataSectionSong;
 
   /// Button label to fetch metadata online
   ///
@@ -4868,12 +4808,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{label}: {value}'**
   String metadataMatchTag(String label, String value);
-
-  /// Section header for additional content such as lyrics
-  ///
-  /// In en, this message translates to:
-  /// **'Additional Content'**
-  String get metadataSectionExtra;
 
   /// Title and action to edit a song's lyrics
   ///
@@ -4992,7 +4926,7 @@ abstract class AppLocalizations {
   /// Title of the change display name dialog
   ///
   /// In en, this message translates to:
-  /// **'Change Display Name'**
+  /// **'Change display name'**
   String get profileChangeName;
 
   /// Hint text for the new name field
@@ -5040,7 +4974,7 @@ abstract class AppLocalizations {
   /// Title for the discovery level slider
   ///
   /// In en, this message translates to:
-  /// **'Familiar to Discover'**
+  /// **'Familiar to discover'**
   String get profileFamiliarToDiscover;
 
   /// Description of the discovery slider in Playback settings search
@@ -5076,13 +5010,13 @@ abstract class AppLocalizations {
   /// Title of the Manage Storage screen and its settings entry
   ///
   /// In en, this message translates to:
-  /// **'Manage Storage'**
+  /// **'Manage storage'**
   String get storageManageTitle;
 
   /// Title of the repair library links card on the storage management screen
   ///
   /// In en, this message translates to:
-  /// **'Repair Library Links'**
+  /// **'Repair library links'**
   String get storageRepairCardTitle;
 
   /// Body of the repair library links card on the storage management screen
@@ -5100,7 +5034,7 @@ abstract class AppLocalizations {
   /// Title of the repair library links confirmation dialog
   ///
   /// In en, this message translates to:
-  /// **'Repair Library Links?'**
+  /// **'Repair library links?'**
   String get storageRepairTitle;
 
   /// Body of the repair library links confirmation dialog
@@ -5130,7 +5064,7 @@ abstract class AppLocalizations {
   /// Cover Cache label shared by the storage usage list, backup options, and backup settings
   ///
   /// In en, this message translates to:
-  /// **'Cover Cache'**
+  /// **'Cover cache'**
   String get storageCoverCacheTitle;
 
   /// Subtitle for the Cover Cache row in the storage usage list
@@ -5154,13 +5088,13 @@ abstract class AppLocalizations {
   /// Library Cache label shared by the storage usage list, backup options, and backup settings
   ///
   /// In en, this message translates to:
-  /// **'Library Cache'**
+  /// **'Library cache'**
   String get storageLibraryCacheTitle;
 
   /// Search Index label shared by the storage usage list, backup options, and backup settings
   ///
   /// In en, this message translates to:
-  /// **'Search Index'**
+  /// **'Search index'**
   String get storageSearchIndexTitle;
 
   /// Subtitle for the Search Index row in the storage usage list
@@ -5172,7 +5106,7 @@ abstract class AppLocalizations {
   /// Waveform Cache label shared by the storage usage list, backup options, and backup settings
   ///
   /// In en, this message translates to:
-  /// **'Waveform Cache'**
+  /// **'Waveform cache'**
   String get storageWaveformCacheTitle;
 
   /// Subtitle for the Waveform Cache row in the storage usage list
@@ -5184,7 +5118,7 @@ abstract class AppLocalizations {
   /// Title for the Beat Analysis row in the storage usage list
   ///
   /// In en, this message translates to:
-  /// **'Beat Analysis'**
+  /// **'Beat analysis'**
   String get storageBeatAnalysisTitle;
 
   /// Subtitle for the Beat Analysis row in the storage usage list
@@ -5196,7 +5130,7 @@ abstract class AppLocalizations {
   /// Color Cache label shared by the storage usage list, backup options, and backup settings
   ///
   /// In en, this message translates to:
-  /// **'Color Cache'**
+  /// **'Color cache'**
   String get storageColorCacheTitle;
 
   /// Subtitle for the Color Cache row in the storage usage list
@@ -5208,7 +5142,7 @@ abstract class AppLocalizations {
   /// Lyrics Cache label shared by the storage usage list, backup options, and backup settings
   ///
   /// In en, this message translates to:
-  /// **'Lyrics Cache'**
+  /// **'Lyrics cache'**
   String get storageLyricsCacheTitle;
 
   /// Subtitle for the Lyrics Cache row in the storage usage list
@@ -5220,7 +5154,7 @@ abstract class AppLocalizations {
   /// Title for the downloaded YouTube audio row in the storage usage list
   ///
   /// In en, this message translates to:
-  /// **'Online Audio Cache'**
+  /// **'Online audio cache'**
   String get storageOnlineAudioTitle;
 
   /// Subtitle for the online audio cache row
@@ -5232,7 +5166,7 @@ abstract class AppLocalizations {
   /// Title for the Blurred Cache row in the storage usage list
   ///
   /// In en, this message translates to:
-  /// **'Blurred Cache'**
+  /// **'Blurred cache'**
   String get storageBlurredCacheTitle;
 
   /// Subtitle for the Blurred Cache row in the storage usage list
@@ -5244,7 +5178,7 @@ abstract class AppLocalizations {
   /// Title of the clear database confirmation dialog
   ///
   /// In en, this message translates to:
-  /// **'Clear Database?'**
+  /// **'Clear database?'**
   String get storageClearDatabaseTitle;
 
   /// Body of the clear database confirmation dialog
@@ -5256,7 +5190,7 @@ abstract class AppLocalizations {
   /// Confirm button label for clearing the database
   ///
   /// In en, this message translates to:
-  /// **'Clear Database'**
+  /// **'Clear database'**
   String get storageClearDatabaseAction;
 
   /// Snackbar shown when clearing the database fails
@@ -5268,7 +5202,7 @@ abstract class AppLocalizations {
   /// Title of the clear backups confirmation dialog
   ///
   /// In en, this message translates to:
-  /// **'Clear Backups?'**
+  /// **'Clear backups?'**
   String get storageClearBackupsTitle;
 
   /// Body of the clear backups confirmation dialog
@@ -5280,7 +5214,7 @@ abstract class AppLocalizations {
   /// Confirm button label for clearing backups
   ///
   /// In en, this message translates to:
-  /// **'Clear Backups'**
+  /// **'Clear backups'**
   String get storageClearBackupsAction;
 
   /// Snackbar shown when backups are cleared successfully
@@ -5292,7 +5226,7 @@ abstract class AppLocalizations {
   /// Title of the clear search index confirmation dialog
   ///
   /// In en, this message translates to:
-  /// **'Clear Search Index?'**
+  /// **'Clear search index?'**
   String get storageClearSearchTitle;
 
   /// Body of the clear search index confirmation dialog
@@ -5304,7 +5238,7 @@ abstract class AppLocalizations {
   /// Confirm button label for clearing the search index
   ///
   /// In en, this message translates to:
-  /// **'Clear Index'**
+  /// **'Clear index'**
   String get storageClearSearchAction;
 
   /// Snackbar shown when the search index is cleared successfully
@@ -5316,7 +5250,7 @@ abstract class AppLocalizations {
   /// Title of the clear all app data confirmation dialog
   ///
   /// In en, this message translates to:
-  /// **'Clear All App Data?'**
+  /// **'Clear all app data?'**
   String get storageClearAllTitle;
 
   /// Body of the clear all app data confirmation dialog
@@ -5328,7 +5262,7 @@ abstract class AppLocalizations {
   /// Confirm button label for clearing all app data
   ///
   /// In en, this message translates to:
-  /// **'Clear Everything'**
+  /// **'Clear everything'**
   String get storageClearAllAction;
 
   /// Snackbar shown when clearing all app data fails
@@ -5340,7 +5274,7 @@ abstract class AppLocalizations {
   /// Title row for the clear all user data tile
   ///
   /// In en, this message translates to:
-  /// **'Clear All User Data'**
+  /// **'Clear all user data'**
   String get storageClearAllTile;
 
   /// Subtitle row for the clear all user data tile
@@ -5352,7 +5286,7 @@ abstract class AppLocalizations {
   /// Title of the final confirmation dialog for destructive clears
   ///
   /// In en, this message translates to:
-  /// **'Final Confirmation'**
+  /// **'Final confirmation'**
   String get storageFinalConfirmTitle;
 
   /// Prompt instructing the user to type the confirmation keyword
@@ -5370,7 +5304,7 @@ abstract class AppLocalizations {
   /// Confirm button label in the final confirmation dialog
   ///
   /// In en, this message translates to:
-  /// **'CONFIRM'**
+  /// **'Confirm'**
   String get storageConfirmUpper;
 
   /// Error message when the typed confirmation text does not match
@@ -5412,7 +5346,7 @@ abstract class AppLocalizations {
   /// Title for the Music Folders settings entry and screen
   ///
   /// In en, this message translates to:
-  /// **'Music Folders'**
+  /// **'Music folders'**
   String get settingsSearchMusicFoldersTitle;
 
   /// Subtitle for the Music Folders settings entry
@@ -5424,7 +5358,7 @@ abstract class AppLocalizations {
   /// Title for the Re-scan Library settings entry
   ///
   /// In en, this message translates to:
-  /// **'Re-scan Library Now'**
+  /// **'Re-scan library now'**
   String get settingsSearchRescanTitle;
 
   /// Subtitle for the Re-scan Library settings entry
@@ -5436,7 +5370,7 @@ abstract class AppLocalizations {
   /// Title for the Include Videos settings switch
   ///
   /// In en, this message translates to:
-  /// **'Include Videos'**
+  /// **'Include videos'**
   String get settingsSearchIncludeVideosTitle;
 
   /// Subtitle for the Include Videos settings switch
@@ -5448,7 +5382,7 @@ abstract class AppLocalizations {
   /// Title for the Minimum File Size settings slider
   ///
   /// In en, this message translates to:
-  /// **'Minimum File Size'**
+  /// **'Minimum file size'**
   String get settingsSearchMinFileSizeTitle;
 
   /// Subtitle for the Minimum File Size settings slider
@@ -5460,7 +5394,7 @@ abstract class AppLocalizations {
   /// Title for the Minimum Duration settings slider
   ///
   /// In en, this message translates to:
-  /// **'Minimum Duration'**
+  /// **'Minimum duration'**
   String get settingsSearchMinDurationTitle;
 
   /// Subtitle for the Minimum Duration settings slider
@@ -5484,7 +5418,7 @@ abstract class AppLocalizations {
   /// Title of the Pull to Refresh switch row in Library settings
   ///
   /// In en, this message translates to:
-  /// **'Pull to Refresh'**
+  /// **'Pull to refresh'**
   String get settingsSearchPullToRefreshTitle;
 
   /// Subtitle of the Pull to Refresh switch row in Library settings
@@ -5496,7 +5430,7 @@ abstract class AppLocalizations {
   /// Title of the Auto-Pause on Mute switch row in Playback settings
   ///
   /// In en, this message translates to:
-  /// **'Auto-Pause on Mute'**
+  /// **'Auto-pause on mute'**
   String get settingsSearchAutoPauseMuteTitle;
 
   /// Subtitle of the Auto-Pause on Mute switch row in Playback settings
@@ -5508,7 +5442,7 @@ abstract class AppLocalizations {
   /// Title of the Auto-Resume on Unmute switch row in Playback settings
   ///
   /// In en, this message translates to:
-  /// **'Auto-Resume on Unmute'**
+  /// **'Auto-resume on unmute'**
   String get settingsSearchAutoResumeUnmuteTitle;
 
   /// Subtitle of the Auto-Resume on Unmute switch row in Playback settings
@@ -5520,7 +5454,7 @@ abstract class AppLocalizations {
   /// Title of the Gap / Delay slider row in Playback settings
   ///
   /// In en, this message translates to:
-  /// **'Gap / Delay'**
+  /// **'Gap / delay'**
   String get settingsSearchGapTitle;
 
   /// Search-result subtitle for the Gap / Delay setting
@@ -5532,7 +5466,7 @@ abstract class AppLocalizations {
   /// Title of the Fade Out slider row in Playback settings
   ///
   /// In en, this message translates to:
-  /// **'Fade Out'**
+  /// **'Fade out'**
   String get settingsSearchFadeOutTitle;
 
   /// Search-result subtitle for the Fade Out setting
@@ -5544,7 +5478,7 @@ abstract class AppLocalizations {
   /// Title of the Fade In slider row in Playback settings
   ///
   /// In en, this message translates to:
-  /// **'Fade In'**
+  /// **'Fade in'**
   String get settingsSearchFadeInTitle;
 
   /// Search-result subtitle for the Fade In setting
@@ -5556,7 +5490,7 @@ abstract class AppLocalizations {
   /// Title of the Fade on Play row in Playback settings
   ///
   /// In en, this message translates to:
-  /// **'Fade on Play'**
+  /// **'Fade on play'**
   String get settingsSearchFadePlayTitle;
 
   /// Search-result subtitle for the Fade on Play setting
@@ -5568,7 +5502,7 @@ abstract class AppLocalizations {
   /// Title of the Fade on Pause row in Playback settings
   ///
   /// In en, this message translates to:
-  /// **'Fade on Pause'**
+  /// **'Fade on pause'**
   String get settingsSearchFadePauseTitle;
 
   /// Search-result subtitle for the Fade on Pause setting
@@ -5610,7 +5544,7 @@ abstract class AppLocalizations {
   /// Title of the Show Song Duration switch row in Home settings
   ///
   /// In en, this message translates to:
-  /// **'Show Song Duration'**
+  /// **'Show song duration'**
   String get settingsSearchSongDurationTitle;
 
   /// Subtitle of the Show Song Duration switch row in Home settings
@@ -5622,7 +5556,7 @@ abstract class AppLocalizations {
   /// Title of the setting that picks what swiping a song row to the right does
   ///
   /// In en, this message translates to:
-  /// **'Swipe Right'**
+  /// **'Swipe right'**
   String get settingsSwipeRightTitle;
 
   /// Subtitle of the Swipe Right setting
@@ -5634,7 +5568,7 @@ abstract class AppLocalizations {
   /// Title of the setting that picks what swiping a song row to the left does
   ///
   /// In en, this message translates to:
-  /// **'Swipe Left'**
+  /// **'Swipe left'**
   String get settingsSwipeLeftTitle;
 
   /// Subtitle of the Swipe Left setting
@@ -5646,7 +5580,7 @@ abstract class AppLocalizations {
   /// Title of the Auto-Hide Bars switch row in Home settings
   ///
   /// In en, this message translates to:
-  /// **'Auto-Hide Bars'**
+  /// **'Auto-hide bars'**
   String get settingsSearchAutoHideBarsTitle;
 
   /// Search-result subtitle for the Auto-Hide Bars setting
@@ -5730,7 +5664,7 @@ abstract class AppLocalizations {
   /// Title of the Bulk Rename Files row in Library settings
   ///
   /// In en, this message translates to:
-  /// **'Bulk Rename Files'**
+  /// **'Bulk rename files'**
   String get settingsSearchBulkRenameTitle;
 
   /// Subtitle of the Bulk Rename Files row in Library settings
@@ -5778,7 +5712,7 @@ abstract class AppLocalizations {
   /// Breadcrumb path shown under settings search results for Music Folders
   ///
   /// In en, this message translates to:
-  /// **'Settings › Library › Music Folders'**
+  /// **'Settings › Library › Music folders'**
   String get settingsCrumbLibraryFolders;
 
   /// Breadcrumb path shown under settings search results for Library maintenance
@@ -5808,13 +5742,13 @@ abstract class AppLocalizations {
   /// Breadcrumb path shown under settings search results for Playback play and pause
   ///
   /// In en, this message translates to:
-  /// **'Settings › Playback › Play / Pause'**
+  /// **'Settings › Playback › Play / pause'**
   String get settingsCrumbPlaybackPlayPause;
 
   /// Breadcrumb path shown under settings search results for Lyrics display and timing
   ///
   /// In en, this message translates to:
-  /// **'Settings › Lyrics › Display & Timing'**
+  /// **'Settings › Lyrics › Display & timing'**
   String get settingsCrumbLyricsTiming;
 
   /// Breadcrumb path shown under settings search results for Lyrics translation
@@ -5832,7 +5766,7 @@ abstract class AppLocalizations {
   /// Breadcrumb path shown under settings search results for Appearance now playing
   ///
   /// In en, this message translates to:
-  /// **'Settings › Appearance › Now Playing'**
+  /// **'Settings › Appearance › Now playing'**
   String get settingsCrumbAppearanceNowPlaying;
 
   /// Breadcrumb path shown under settings search results for Appearance app icon
@@ -5850,43 +5784,43 @@ abstract class AppLocalizations {
   /// Breadcrumb path shown under settings search results for Appearance lists and navigation
   ///
   /// In en, this message translates to:
-  /// **'Settings › Appearance › Lists & Navigation'**
+  /// **'Settings › Appearance › Lists & navigation'**
   String get settingsCrumbAppearanceLists;
 
   /// Breadcrumb path shown under settings search results for Home lists and navigation
   ///
   /// In en, this message translates to:
-  /// **'Settings › Home & Navigation › Lists & Navigation'**
+  /// **'Settings › Home & navigation › Lists & navigation'**
   String get settingsCrumbHomeLists;
 
   /// Breadcrumb path shown under settings search results for the Home screen
   ///
   /// In en, this message translates to:
-  /// **'Settings › Home & Navigation › Home screen'**
+  /// **'Settings › Home & navigation › Home screen'**
   String get settingsCrumbHomeScreen;
 
   /// Breadcrumb path shown under settings search results for Backup and Restore
   ///
   /// In en, this message translates to:
-  /// **'Settings › Backup & Restore'**
+  /// **'Settings › Backup & restore'**
   String get settingsCrumbBackup;
 
   /// Breadcrumb path shown under settings search results for Automatic Backups
   ///
   /// In en, this message translates to:
-  /// **'Settings › Backup & Restore › Automatic Backups'**
+  /// **'Settings › Backup & restore › Automatic backups'**
   String get settingsCrumbAutoBackups;
 
   /// Breadcrumb path shown under settings search results for Manage Backups
   ///
   /// In en, this message translates to:
-  /// **'Settings › Data Management › Manage Backups'**
+  /// **'Settings › Data management › Manage backups'**
   String get settingsCrumbManageBackups;
 
   /// Breadcrumb path shown under settings search results for Manage Storage
   ///
   /// In en, this message translates to:
-  /// **'Settings › Data Management › Manage Storage'**
+  /// **'Settings › Data management › Manage storage'**
   String get settingsCrumbManageStorage;
 
   /// Comma-separated extra search keywords for the Library settings page
@@ -6110,12 +6044,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'artwork,album art,aspect,crop'**
   String get settingsKwCoverSizing;
-
-  /// Comma-separated search keywords for the Immersive Design setting
-  ///
-  /// In en, this message translates to:
-  /// **'immersive,full bleed,player,detail,gradient,cover,design'**
-  String get settingsKwImmersive;
 
   /// Comma-separated search keywords for the App Icon setting
   ///
@@ -6363,12 +6291,6 @@ abstract class AppLocalizations {
   /// **'Everything on this page also lives in Settings, so you can change it whenever you want.'**
   String get setupAppearanceSubtitle;
 
-  /// Subtitle for the immersive design toggle in setup appearance step
-  ///
-  /// In en, this message translates to:
-  /// **'Colour from the cover on the player, album and artist pages.'**
-  String get setupImmersiveSubtitle;
-
   /// Subtitle for the audio visualizer toggle in setup appearance step
   ///
   /// In en, this message translates to:
@@ -6483,12 +6405,6 @@ abstract class AppLocalizations {
   /// **'Here is what we set up. You can change any of it later from Settings.'**
   String get setupReadySubtitle;
 
-  /// On toggle label used in setup
-  ///
-  /// In en, this message translates to:
-  /// **'On'**
-  String get setupOn;
-
   /// Off label shared by setup toggles, visualizer options, and playback value readouts
   ///
   /// In en, this message translates to:
@@ -6522,7 +6438,7 @@ abstract class AppLocalizations {
   /// Title of the full data replace confirmation dialog
   ///
   /// In en, this message translates to:
-  /// **'DANGER: Full Data Replace'**
+  /// **'Replace all data?'**
   String get backupReplaceTitle;
 
   /// Confirmation prompt naming the backup being restored
@@ -6576,7 +6492,7 @@ abstract class AppLocalizations {
   /// Warning that current data will be permanently lost
   ///
   /// In en, this message translates to:
-  /// **'YOUR CURRENT DATA WILL BE PERMANENTLY LOST!'**
+  /// **'Your current data will be permanently lost.'**
   String get backupReplaceIrreversible;
 
   /// Warning that the replace action cannot be undone
@@ -6588,7 +6504,7 @@ abstract class AppLocalizations {
   /// Label for the confirm replace everything button
   ///
   /// In en, this message translates to:
-  /// **'YES, REPLACE EVERYTHING'**
+  /// **'Yes, replace everything'**
   String get backupReplaceConfirmAction;
 
   /// Label shown while restoring a backup
@@ -6624,7 +6540,7 @@ abstract class AppLocalizations {
   /// Title of the dialog confirming deletion of a backup
   ///
   /// In en, this message translates to:
-  /// **'Delete Backup'**
+  /// **'Delete backup'**
   String get backupDeleteTitle;
 
   /// Confirmation message asking whether to delete a named backup
@@ -6636,7 +6552,7 @@ abstract class AppLocalizations {
   /// Uppercase label for the delete button in the delete-backup dialog
   ///
   /// In en, this message translates to:
-  /// **'DELETE'**
+  /// **'Delete'**
   String get backupDeleteUpper;
 
   /// Snackbar message shown after a backup is deleted
@@ -6678,7 +6594,7 @@ abstract class AppLocalizations {
   /// Row label for stats rows difference in backup comparison
   ///
   /// In en, this message translates to:
-  /// **'Stats Rows'**
+  /// **'Stats rows'**
   String get backupDiffStatsRows;
 
   /// Row label for size difference in backup comparison
@@ -6690,13 +6606,13 @@ abstract class AppLocalizations {
   /// Title for the data-added row in backup comparison
   ///
   /// In en, this message translates to:
-  /// **'Data Added'**
+  /// **'Data added'**
   String get backupDiffDataAdded;
 
   /// Uppercase label for the close button in the backup comparison dialog
   ///
   /// In en, this message translates to:
-  /// **'CLOSE'**
+  /// **'Close'**
   String get backupCloseUpper;
 
   /// Snackbar shown when comparing backups fails
@@ -6714,7 +6630,7 @@ abstract class AppLocalizations {
   /// Title of the backup management screen
   ///
   /// In en, this message translates to:
-  /// **'Backup Management'**
+  /// **'Backup management'**
   String get backupManagementTitle;
 
   /// Button label shown while a backup is being created
@@ -6726,7 +6642,7 @@ abstract class AppLocalizations {
   /// Create Backup label shared by the backup management button and the create-backup dialog title
   ///
   /// In en, this message translates to:
-  /// **'Create Backup'**
+  /// **'Create backup'**
   String get backupCreateAction;
 
   /// Title shown when no backups exist yet
@@ -6762,7 +6678,7 @@ abstract class AppLocalizations {
   /// Restart Required title shared by backup restore and indexer restart dialogs
   ///
   /// In en, this message translates to:
-  /// **'Restart Required'**
+  /// **'Restart required'**
   String get backupRestartTitle;
 
   /// Message explaining a restart is needed after backup restore
@@ -6774,7 +6690,7 @@ abstract class AppLocalizations {
   /// Restart Now label shared by backup restore and indexer restart dialogs
   ///
   /// In en, this message translates to:
-  /// **'Restart Now'**
+  /// **'Restart now'**
   String get backupRestartNow;
 
   /// Subtitle of the create-backup options dialog
@@ -6786,13 +6702,13 @@ abstract class AppLocalizations {
   /// Display name for the artist art cache backup content type
   ///
   /// In en, this message translates to:
-  /// **'Artist Art Cache'**
+  /// **'Artist art cache'**
   String get backupContentArtistArtCache;
 
   /// Display name for the album art cache backup content type
   ///
   /// In en, this message translates to:
-  /// **'Album Art Cache'**
+  /// **'Album art cache'**
   String get backupContentAlbumArtCache;
 
   /// Description for the user stats backup content type
@@ -6870,7 +6786,7 @@ abstract class AppLocalizations {
   /// Title of the select-data-to-restore dialog
   ///
   /// In en, this message translates to:
-  /// **'Select Data to Restore'**
+  /// **'Select data to restore'**
   String get importSelectTitle;
 
   /// Section header for cache categories in the restore dialog
@@ -6882,13 +6798,13 @@ abstract class AppLocalizations {
   /// Title of the restore options section
   ///
   /// In en, this message translates to:
-  /// **'Restore Options'**
+  /// **'Restore options'**
   String get importOptionsTitle;
 
   /// Checkbox label to replace existing databases before restoring
   ///
   /// In en, this message translates to:
-  /// **'Replace Databases'**
+  /// **'Replace databases'**
   String get importReplaceDatabases;
 
   /// Subtitle explaining the replace-databases restore option
@@ -7212,13 +7128,13 @@ abstract class AppLocalizations {
   /// Title of the auto-backup success notification
   ///
   /// In en, this message translates to:
-  /// **'Auto-Backup Complete'**
+  /// **'Auto-backup complete'**
   String get autoBackupCompleteTitle;
 
   /// Title of the auto-backup failure notification
   ///
   /// In en, this message translates to:
-  /// **'Auto-Backup Failed'**
+  /// **'Auto-backup failed'**
   String get autoBackupFailedTitle;
 
   /// Subtitle of the auto-backup storage permission prompt
@@ -7260,13 +7176,13 @@ abstract class AppLocalizations {
   /// Group header for indexer settings
   ///
   /// In en, this message translates to:
-  /// **'Indexer Settings'**
+  /// **'Indexer settings'**
   String get indexerSettingsGroupTitle;
 
   /// Setting title to hide duplicate tracks across folders
   ///
   /// In en, this message translates to:
-  /// **'Prevent Duplicate Tracks'**
+  /// **'Prevent duplicate tracks'**
   String get indexerPreventDuplicatesTitle;
 
   /// Subtitle explaining duplicate hiding by filename
@@ -7278,7 +7194,7 @@ abstract class AppLocalizations {
   /// Setting title to extract featured artists from titles
   ///
   /// In en, this message translates to:
-  /// **'Extract Featured Artists'**
+  /// **'Extract featured artists'**
   String get indexerExtractFeaturedTitle;
 
   /// Subtitle explaining moving ft/feat artists to artist field
@@ -7290,7 +7206,7 @@ abstract class AppLocalizations {
   /// Group header for database operations
   ///
   /// In en, this message translates to:
-  /// **'Database Operations'**
+  /// **'Database operations'**
   String get indexerDatabaseOpsGroupTitle;
 
   /// Warning that an operation requires an app restart
@@ -7302,7 +7218,7 @@ abstract class AppLocalizations {
   /// Group header for cover and search settings
   ///
   /// In en, this message translates to:
-  /// **'Cover & Search'**
+  /// **'Cover & search'**
   String get indexerCoverSearchGroupTitle;
 
   /// Warning that missing files are removed but user data retained
@@ -7320,7 +7236,7 @@ abstract class AppLocalizations {
   /// Group header for content caches
   ///
   /// In en, this message translates to:
-  /// **'Content Caches'**
+  /// **'Content caches'**
   String get indexerContentCachesGroupTitle;
 
   /// Group header for recommendations
@@ -7398,19 +7314,19 @@ abstract class AppLocalizations {
   /// Button to view the count of failed items
   ///
   /// In en, this message translates to:
-  /// **'View {failed} Failed'**
+  /// **'View {failed} failed'**
   String indexerViewFailed(int failed);
 
   /// Button to retry failed items
   ///
   /// In en, this message translates to:
-  /// **'Retry Failed'**
+  /// **'Retry failed'**
   String get indexerRetryFailed;
 
   /// Button to force rebuild a cache
   ///
   /// In en, this message translates to:
-  /// **'Force Rebuild'**
+  /// **'Force rebuild'**
   String get indexerForceRebuild;
 
   /// Confirmation when a cache is already complete
@@ -7422,7 +7338,7 @@ abstract class AppLocalizations {
   /// Button to confirm an action in a dialog
   ///
   /// In en, this message translates to:
-  /// **'Do It'**
+  /// **'Do it'**
   String get indexerDoIt;
 
   /// Warning not to close the app during operation
@@ -7440,7 +7356,7 @@ abstract class AppLocalizations {
   /// Title for the failed items dialog
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{1 Failed Item} other{{count} Failed Items}}'**
+  /// **'{count, plural, =1{1 failed item} other{{count} failed items}}'**
   String indexerFailedItemsTitle(int count);
 
   /// Message listing items that could not be processed
@@ -7452,13 +7368,13 @@ abstract class AppLocalizations {
   /// Choice to process only missing items
   ///
   /// In en, this message translates to:
-  /// **'Just Missing'**
+  /// **'Just missing'**
   String get indexerJustMissing;
 
   /// Choice to force process all items
   ///
   /// In en, this message translates to:
-  /// **'Force All'**
+  /// **'Force all'**
   String get indexerForceAll;
 
   /// App bar title for the beat sync calibration screen
@@ -7698,13 +7614,13 @@ abstract class AppLocalizations {
   /// Action label to open the player from the queue apply snackbar
   ///
   /// In en, this message translates to:
-  /// **'Open Player'**
+  /// **'Open player'**
   String get homeOpenPlayer;
 
   /// Button label to play selected songs immediately
   ///
   /// In en, this message translates to:
-  /// **'Play Now'**
+  /// **'Play now'**
   String get homePlayNow;
 
   /// Snackbar message when a queue replacement is pending
@@ -7716,7 +7632,7 @@ abstract class AppLocalizations {
   /// Play After Current Song label shared by the home queue sheet and session detail
   ///
   /// In en, this message translates to:
-  /// **'Play After Current Song'**
+  /// **'Play after current song'**
   String get homePlayAfterCurrent;
 
   /// Sheet action to save a recommendation as a new playlist
@@ -7746,7 +7662,7 @@ abstract class AppLocalizations {
   /// Dialog title for renaming a recommendation
   ///
   /// In en, this message translates to:
-  /// **'Rename Recommendation'**
+  /// **'Rename recommendation'**
   String get homeRenameRecommendationTitle;
 
   /// Sheet action to remove a recommendation
@@ -7776,7 +7692,7 @@ abstract class AppLocalizations {
   /// Action button to retry loading after a home error
   ///
   /// In en, this message translates to:
-  /// **'Try Again'**
+  /// **'Try again'**
   String get homeTryAgain;
 
   /// Title for the empty library state on home
@@ -7794,37 +7710,37 @@ abstract class AppLocalizations {
   /// Action button to select a music folder
   ///
   /// In en, this message translates to:
-  /// **'Select Music Folder'**
+  /// **'Select music folder'**
   String get homeSelectFolder;
 
   /// Quick Picks label shared by the home section header and the settings search entry
   ///
   /// In en, this message translates to:
-  /// **'Quick Picks'**
+  /// **'Quick picks'**
   String get homeQuickPicks;
 
   /// Recent Queues label shared by the home section header and the settings search entry
   ///
   /// In en, this message translates to:
-  /// **'Recent Queues'**
+  /// **'Recent queues'**
   String get homeRecentQueues;
 
   /// Home section header for the user's own playlists, including imported YouTube ones
   ///
   /// In en, this message translates to:
-  /// **'Your Playlists'**
+  /// **'Your playlists'**
   String get homePlaylists;
 
   /// For You label shared by the home section header and the settings search entry
   ///
   /// In en, this message translates to:
-  /// **'For You'**
+  /// **'For you'**
   String get homeForYou;
 
   /// Merged Songs label shared by the library collection and the merged songs screen
   ///
   /// In en, this message translates to:
-  /// **'Merged Songs'**
+  /// **'Merged songs'**
   String get mergedTitle;
 
   /// Tooltip for the create merge group button
@@ -7866,7 +7782,7 @@ abstract class AppLocalizations {
   /// Button to create a merge group
   ///
   /// In en, this message translates to:
-  /// **'Create Merge Group'**
+  /// **'Create merge group'**
   String get mergedCreateGroupButton;
 
   /// Snackbar when a song is set as priority in a group
@@ -7902,13 +7818,13 @@ abstract class AppLocalizations {
   /// Button label to merge all suggested groups
   ///
   /// In en, this message translates to:
-  /// **'Merge All'**
+  /// **'Merge all'**
   String get mergedMergeAll;
 
   /// Dialog title for merging all suggestions
   ///
   /// In en, this message translates to:
-  /// **'Merge All Suggestions'**
+  /// **'Merge all suggestions'**
   String get mergedMergeAllTitle;
 
   /// Confirmation message for merging all suggested groups
@@ -7926,7 +7842,7 @@ abstract class AppLocalizations {
   /// Dialog title for unmerging a song
   ///
   /// In en, this message translates to:
-  /// **'Unmerge Song'**
+  /// **'Unmerge song'**
   String get mergedUnmergeTitle;
 
   /// Confirmation message for unmerging a song
@@ -7950,7 +7866,7 @@ abstract class AppLocalizations {
   /// Dialog title for deleting a merge group
   ///
   /// In en, this message translates to:
-  /// **'Delete Merge Group'**
+  /// **'Delete merge group'**
   String get mergedDeleteGroupTitle;
 
   /// Confirmation message for deleting a merge group
@@ -7962,7 +7878,7 @@ abstract class AppLocalizations {
   /// Button label to unmerge all songs in a group
   ///
   /// In en, this message translates to:
-  /// **'Unmerge All'**
+  /// **'Unmerge all'**
   String get mergedUnmergeAllAction;
 
   /// Snackbar shown after deleting a merge group
@@ -7974,7 +7890,7 @@ abstract class AppLocalizations {
   /// Label for a merge group
   ///
   /// In en, this message translates to:
-  /// **'Merge Group'**
+  /// **'Merge group'**
   String get mergedGroupLabel;
 
   /// Count label of versions in a merge group
@@ -8028,13 +7944,13 @@ abstract class AppLocalizations {
   /// Title of the sleep timer screen and menu entry
   ///
   /// In en, this message translates to:
-  /// **'Sleep Timer'**
+  /// **'Sleep timer'**
   String get sleepTimerTitle;
 
   /// Label for the timer mode selector
   ///
   /// In en, this message translates to:
-  /// **'Timer Mode'**
+  /// **'Timer mode'**
   String get sleepTimerModeLabel;
 
   /// Label for the duration selector
@@ -8042,12 +7958,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Duration'**
   String get sleepTimerDurationLabel;
-
-  /// Suffix for minutes
-  ///
-  /// In en, this message translates to:
-  /// **'min'**
-  String get sleepTimerMinSuffix;
 
   /// Label for the number of tracks selector
   ///
@@ -8058,7 +7968,7 @@ abstract class AppLocalizations {
   /// Option title to loop the current song for a set time
   ///
   /// In en, this message translates to:
-  /// **'Loop Current Song'**
+  /// **'Loop current song'**
   String get sleepTimerLoopTitle;
 
   /// Subtitle explaining the loop current song option
@@ -8070,7 +7980,7 @@ abstract class AppLocalizations {
   /// Option title to play for a duration then stop
   ///
   /// In en, this message translates to:
-  /// **'Play for Time'**
+  /// **'Play for time'**
   String get sleepTimerPlayForTimeTitle;
 
   /// Subtitle explaining the play for time option
@@ -8082,7 +7992,7 @@ abstract class AppLocalizations {
   /// Option title to stop after the current song
   ///
   /// In en, this message translates to:
-  /// **'Stop After Current'**
+  /// **'Stop after current'**
   String get sleepTimerStopAfterCurrentTitle;
 
   /// Subtitle explaining the stop after current option
@@ -8109,12 +8019,6 @@ abstract class AppLocalizations {
   /// **'No song is currently playing'**
   String get sleepTimerNoSong;
 
-  /// Label for the current song in the sleep timer
-  ///
-  /// In en, this message translates to:
-  /// **'Current song'**
-  String get sleepTimerCurrentSongLabel;
-
   /// Option to let the current song finish before stopping
   ///
   /// In en, this message translates to:
@@ -8136,13 +8040,13 @@ abstract class AppLocalizations {
   /// Button to start the sleep timer
   ///
   /// In en, this message translates to:
-  /// **'Start Timer'**
+  /// **'Start timer'**
   String get sleepTimerStart;
 
   /// Button to cancel the active sleep timer
   ///
   /// In en, this message translates to:
-  /// **'Cancel Active Timer'**
+  /// **'Cancel active timer'**
   String get sleepTimerCancelActive;
 
   /// Snackbar when the sleep timer is cancelled
@@ -8214,7 +8118,7 @@ abstract class AppLocalizations {
   /// Group header label for the Look & Feel section of the settings hub
   ///
   /// In en, this message translates to:
-  /// **'Look & Feel'**
+  /// **'Look & feel'**
   String get settingsGroupLookAndFeel;
 
   /// Group header label for the Data section of the settings hub
@@ -8292,7 +8196,7 @@ abstract class AppLocalizations {
   /// Group header label for the Lists & Navigation section of Home settings
   ///
   /// In en, this message translates to:
-  /// **'Lists & Navigation'**
+  /// **'Lists & navigation'**
   String get homeSettingsGroupLists;
 
   /// Subtitle for the auto-hide header and bottom dock toggle on scroll
@@ -8394,7 +8298,7 @@ abstract class AppLocalizations {
   /// Group header label for the Play / Pause section of Playback settings
   ///
   /// In en, this message translates to:
-  /// **'Play / Pause'**
+  /// **'Play / pause'**
   String get playbackGroupPlayPause;
 
   /// Group header label for the Audio section of Playback settings
@@ -8406,19 +8310,19 @@ abstract class AppLocalizations {
   /// Title for the gap slider when fade mode is active and gap is disabled
   ///
   /// In en, this message translates to:
-  /// **'Gap / Delay (off)'**
+  /// **'Gap / delay (off)'**
   String get playbackGapOff;
 
   /// Title for the fade-out slider when gap mode is active and fade is disabled
   ///
   /// In en, this message translates to:
-  /// **'Fade Out (off)'**
+  /// **'Fade out (off)'**
   String get playbackFadeOutOff;
 
   /// Title for the fade-in slider when gap mode is active and fade is disabled
   ///
   /// In en, this message translates to:
-  /// **'Fade In (off)'**
+  /// **'Fade in (off)'**
   String get playbackFadeInOff;
 
   /// Value label in seconds for playback gap and fade sliders
@@ -8490,7 +8394,7 @@ abstract class AppLocalizations {
   /// App bar title for the Bulk Rename screen
   ///
   /// In en, this message translates to:
-  /// **'Bulk Rename'**
+  /// **'Bulk rename'**
   String get bulkRenameTitle;
 
   /// Format preset option using artist and title
@@ -8514,19 +8418,19 @@ abstract class AppLocalizations {
   /// Section header for format presets in bulk rename
   ///
   /// In en, this message translates to:
-  /// **'FORMAT'**
+  /// **'Format'**
   String get bulkRenameSectionFormat;
 
   /// Section header for arranging rename tokens
   ///
   /// In en, this message translates to:
-  /// **'ARRANGE'**
+  /// **'Arrange'**
   String get bulkRenameSectionArrange;
 
   /// Section header for the rename preview list
   ///
   /// In en, this message translates to:
-  /// **'PREVIEW'**
+  /// **'Preview'**
   String get bulkRenameSectionPreview;
 
   /// Placeholder shown when no tokens are added in the arrange section
@@ -8676,13 +8580,13 @@ abstract class AppLocalizations {
   /// Group header label for the Display & Timing section of Lyrics settings
   ///
   /// In en, this message translates to:
-  /// **'Display & Timing'**
+  /// **'Display & timing'**
   String get lyricsGroupDisplayTiming;
 
   /// Simulate Word Sync title shared by the lyrics settings toggle and the settings search entry
   ///
   /// In en, this message translates to:
-  /// **'Simulate Word Sync'**
+  /// **'Simulate word sync'**
   String get lyricsSimulateWordSyncTitle;
 
   /// Simulate Word Sync subtitle shared by the lyrics settings toggle and the settings search entry
@@ -8694,7 +8598,7 @@ abstract class AppLocalizations {
   /// Lyrics and Queue Sidebar title shared by the lyrics settings toggle and the settings search entry
   ///
   /// In en, this message translates to:
-  /// **'Lyrics & Queue Sidebar'**
+  /// **'Lyrics & queue sidebar'**
   String get lyricsDesktopSidebarTitle;
 
   /// Lyrics and Queue Sidebar subtitle shared by the lyrics settings toggle and the settings search entry
@@ -8706,7 +8610,7 @@ abstract class AppLocalizations {
   /// Keep Screen Awake on Lyrics title shared by the lyrics settings toggle and the settings search entry
   ///
   /// In en, this message translates to:
-  /// **'Keep Screen Awake on Lyrics'**
+  /// **'Keep screen awake on lyrics'**
   String get lyricsKeepScreenAwakeTitle;
 
   /// Keep Screen Awake on Lyrics subtitle shared by the lyrics settings toggle and the settings search entry
@@ -8724,7 +8628,7 @@ abstract class AppLocalizations {
   /// Auto-Translate Lyrics title shared by the lyrics settings toggle and the settings search entry
   ///
   /// In en, this message translates to:
-  /// **'Auto-Translate Lyrics'**
+  /// **'Auto-translate lyrics'**
   String get lyricsAutoTranslateTitle;
 
   /// Auto-Translate Lyrics subtitle shared by the lyrics settings toggle and the settings search entry
@@ -8736,13 +8640,13 @@ abstract class AppLocalizations {
   /// Target Language title shared by the lyrics settings row and the settings search entry
   ///
   /// In en, this message translates to:
-  /// **'Target Language'**
+  /// **'Target language'**
   String get lyricsTargetLanguageTitle;
 
   /// Translation Display title shared by the lyrics settings row and the settings search entry
   ///
   /// In en, this message translates to:
-  /// **'Translation Display'**
+  /// **'Translation display'**
   String get lyricsTranslationDisplayTitle;
 
   /// Subtitle option to replace base lyrics with translation
@@ -8868,7 +8772,7 @@ abstract class AppLocalizations {
   /// Label for the apply button in the lyrics search preview dialog
   ///
   /// In en, this message translates to:
-  /// **'APPLY'**
+  /// **'Apply'**
   String get lyricsApplyUpper;
 
   /// Section title above the lyrics found online
@@ -9210,7 +9114,7 @@ abstract class AppLocalizations {
   /// Title of the song selection screen used for merging or selecting
   ///
   /// In en, this message translates to:
-  /// **'Select Songs'**
+  /// **'Select songs'**
   String get selectSongsTitle;
 
   /// Heading of the merge explanation card
@@ -9279,12 +9183,6 @@ abstract class AppLocalizations {
   /// **'Set as priority'**
   String get selectSongsSetPriorityTooltip;
 
-  /// Badge shown on the priority song in a merge group
-  ///
-  /// In en, this message translates to:
-  /// **'PRIORITY'**
-  String get selectSongsPriorityBadge;
-
   /// Hint shown when fewer than the minimum songs are selected
   ///
   /// In en, this message translates to:
@@ -9294,13 +9192,13 @@ abstract class AppLocalizations {
   /// Button label to merge selected songs
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Merge 1 Song} other{Merge {count} Songs}}'**
+  /// **'{count, plural, =1{Merge 1 song} other{Merge {count} songs}}'**
   String selectSongsMergeAction(int count);
 
   /// Button label to confirm song selection
   ///
   /// In en, this message translates to:
-  /// **'{count, plural, =1{Select 1 Song} other{Select {count} Songs}}'**
+  /// **'{count, plural, =1{Select 1 song} other{Select {count} songs}}'**
   String selectSongsSelectAction(int count);
 
   /// Music folder added snackbar shared by folder management and setup
@@ -9330,7 +9228,7 @@ abstract class AppLocalizations {
   /// Label for the add folder button
   ///
   /// In en, this message translates to:
-  /// **'Add Folder'**
+  /// **'Add folder'**
   String get foldersAddButton;
 
   /// Section title for the optional lyrics folders list
@@ -9402,7 +9300,7 @@ abstract class AppLocalizations {
   /// Shortcut label for internal storage in the folder picker
   ///
   /// In en, this message translates to:
-  /// **'Internal Storage'**
+  /// **'Internal storage'**
   String get foldersShortcutInternalStorage;
 
   /// Shortcut label for the Music folder
@@ -9420,7 +9318,7 @@ abstract class AppLocalizations {
   /// Shortcut label for the storage root
   ///
   /// In en, this message translates to:
-  /// **'Storage Root'**
+  /// **'Storage root'**
   String get foldersShortcutStorageRoot;
 
   /// Shortcut label for the Downloads folder
@@ -9450,13 +9348,13 @@ abstract class AppLocalizations {
   /// Title of the new folder creation dialog
   ///
   /// In en, this message translates to:
-  /// **'New Folder'**
+  /// **'New folder'**
   String get foldersNewFolderTitle;
 
   /// Label for the folder name input field
   ///
   /// In en, this message translates to:
-  /// **'Folder Name'**
+  /// **'Folder name'**
   String get foldersFolderNameLabel;
 
   /// Placeholder hint for the folder name input
@@ -9492,13 +9390,13 @@ abstract class AppLocalizations {
   /// Button label to select the currently browsed folder in the folder picker
   ///
   /// In en, this message translates to:
-  /// **'Select This Folder'**
+  /// **'Select this folder'**
   String get foldersSelectThisFolder;
 
   /// Title of the folder picker dialog for choosing a destination folder
   ///
   /// In en, this message translates to:
-  /// **'Select Destination Folder'**
+  /// **'Select destination folder'**
   String get foldersSelectDestination;
 
   /// Message shown when the browsed folder has no subfolders
@@ -9522,7 +9420,7 @@ abstract class AppLocalizations {
   /// Action label to move a folder to another location
   ///
   /// In en, this message translates to:
-  /// **'Move Folder'**
+  /// **'Move folder'**
   String get foldersMoveFolder;
 
   /// Snackbar shown after a folder is moved successfully
@@ -9552,7 +9450,7 @@ abstract class AppLocalizations {
   /// Action label to create a new playlist
   ///
   /// In en, this message translates to:
-  /// **'Create Playlist'**
+  /// **'Create playlist'**
   String get playlistsCreate;
 
   /// Message shown when playlist search has no matches
@@ -9560,36 +9458,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No matching playlists found'**
   String get playlistsNoMatches;
-
-  /// Label showing the date a playlist was created
-  ///
-  /// In en, this message translates to:
-  /// **'Created {date}'**
-  String playlistsCreatedOn(String date);
-
-  /// Relative creation date label for a playlist created today
-  ///
-  /// In en, this message translates to:
-  /// **'today'**
-  String get playlistsCreatedToday;
-
-  /// Relative creation date label for a playlist created yesterday
-  ///
-  /// In en, this message translates to:
-  /// **'yesterday'**
-  String get playlistsCreatedYesterday;
-
-  /// Relative creation date label for a playlist created days ago
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 day ago} other{{count} days ago}}'**
-  String playlistsDaysAgo(int count);
-
-  /// Relative creation date label for a playlist created weeks ago
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 week ago} other{{count} weeks ago}}'**
-  String playlistsWeeksAgo(int count);
 
   /// Empty-state title when the user has no playlists
   ///
@@ -10044,7 +9912,7 @@ abstract class AppLocalizations {
   /// App bar title on a past listening session
   ///
   /// In en, this message translates to:
-  /// **'Session Details'**
+  /// **'Session details'**
   String get sessionDetailTitle;
 
   /// Label showing the start time of a listening session
@@ -10052,18 +9920,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Started at {time}'**
   String sessionStartedAt(String time);
-
-  /// Stat label when a session has one song
-  ///
-  /// In en, this message translates to:
-  /// **'Song'**
-  String get sessionSongSingular;
-
-  /// Header above the songs in a session
-  ///
-  /// In en, this message translates to:
-  /// **'Songs Played'**
-  String get sessionSongsPlayed;
 
   /// Empty state inside a session with no events
   ///
@@ -10074,7 +9930,7 @@ abstract class AppLocalizations {
   /// Button that replays a session's queue immediately
   ///
   /// In en, this message translates to:
-  /// **'Repeat Queue Now'**
+  /// **'Repeat queue now'**
   String get sessionRepeatNow;
 
   /// Snackbar when a session cannot be replayed
@@ -10098,7 +9954,7 @@ abstract class AppLocalizations {
   /// App bar title for the session history list
   ///
   /// In en, this message translates to:
-  /// **'Session History'**
+  /// **'Session history'**
   String get sessionHistoryTitle;
 
   /// Error state on the session history screen
@@ -10110,7 +9966,7 @@ abstract class AppLocalizations {
   /// Empty state title on session history
   ///
   /// In en, this message translates to:
-  /// **'No Sessions Yet'**
+  /// **'No sessions yet'**
   String get sessionEmptyTitle;
 
   /// Empty state body on session history
@@ -10122,7 +9978,7 @@ abstract class AppLocalizations {
   /// App bar title for the play/skip event list
   ///
   /// In en, this message translates to:
-  /// **'Song History'**
+  /// **'Song history'**
   String get playHistoryTitle;
 
   /// Empty state title for play history
@@ -10578,7 +10434,7 @@ abstract class AppLocalizations {
   /// Group header for indexes and caches settings
   ///
   /// In en, this message translates to:
-  /// **'Indexes & Caches'**
+  /// **'Indexes & caches'**
   String get storageSettingsIndexesGroup;
 
   /// Home label shared by the bottom navigation tab and the folder picker shortcut
@@ -10662,7 +10518,7 @@ abstract class AppLocalizations {
   /// Label for the Queue History entry in the app drawer
   ///
   /// In en, this message translates to:
-  /// **'Queue History'**
+  /// **'Queue history'**
   String get drawerQueueHistory;
 
   /// Tooltip for the shuffle button in the now playing bar
@@ -10728,31 +10584,31 @@ abstract class AppLocalizations {
   /// Sort option: date added
   ///
   /// In en, this message translates to:
-  /// **'Date Added'**
+  /// **'Date added'**
   String get sortDateAdded;
 
   /// Sort option: song date oldest to newest
   ///
   /// In en, this message translates to:
-  /// **'Song Date (Old - New)'**
+  /// **'Song date (old to new)'**
   String get sortSongDateOldNew;
 
   /// Sort option: song date newest to oldest
   ///
   /// In en, this message translates to:
-  /// **'Song Date (New - Old)'**
+  /// **'Song date (new to old)'**
   String get sortSongDateNewOld;
 
   /// Sort option: most played
   ///
   /// In en, this message translates to:
-  /// **'Most Played'**
+  /// **'Most played'**
   String get sortMostPlayed;
 
   /// Sort option: recently played
   ///
   /// In en, this message translates to:
-  /// **'Recently Played'**
+  /// **'Recently played'**
   String get sortRecentlyPlayed;
 
   /// Sort option: recommended
@@ -10776,7 +10632,7 @@ abstract class AppLocalizations {
   /// Title of the playlist selector dialog for multiple songs
   ///
   /// In en, this message translates to:
-  /// **'Bulk Add to...'**
+  /// **'Bulk add to...'**
   String get playlistDialogBulkAddTo;
 
   /// Snackbar shown after updating playlist selections
@@ -10962,7 +10818,7 @@ abstract class AppLocalizations {
   /// Title of the update available dialog
   ///
   /// In en, this message translates to:
-  /// **'Update Available'**
+  /// **'Update available'**
   String get updateAvailableTitle;
 
   /// Label for the current version in the update dialog
@@ -11016,7 +10872,7 @@ abstract class AppLocalizations {
   /// Indexer operation name
   ///
   /// In en, this message translates to:
-  /// **'Optimize Databases'**
+  /// **'Optimize databases'**
   String get indexerOpOptimizeDatabasesTitle;
 
   /// Indexer operation description
@@ -11028,7 +10884,7 @@ abstract class AppLocalizations {
   /// Indexer operation name
   ///
   /// In en, this message translates to:
-  /// **'Repair Library Links'**
+  /// **'Repair library links'**
   String get indexerOpRepairLinksTitle;
 
   /// Indexer operation description
@@ -11040,7 +10896,7 @@ abstract class AppLocalizations {
   /// Indexer operation name
   ///
   /// In en, this message translates to:
-  /// **'Match Songs by Audio'**
+  /// **'Match songs by audio'**
   String get indexerOpMatchIdentityTitle;
 
   /// Indexer operation description
@@ -11052,7 +10908,7 @@ abstract class AppLocalizations {
   /// Indexer operation name
   ///
   /// In en, this message translates to:
-  /// **'Rebuild Cover Caches'**
+  /// **'Rebuild cover caches'**
   String get indexerOpCoverCacheTitle;
 
   /// Indexer operation description
@@ -11064,7 +10920,7 @@ abstract class AppLocalizations {
   /// Indexer operation name
   ///
   /// In en, this message translates to:
-  /// **'Rebuild Search Indexes'**
+  /// **'Rebuild search indexes'**
   String get indexerOpSearchIndexTitle;
 
   /// Indexer operation description
@@ -11076,7 +10932,7 @@ abstract class AppLocalizations {
   /// Indexer operation name
   ///
   /// In en, this message translates to:
-  /// **'Rebuild Lyrics Cache'**
+  /// **'Rebuild lyrics cache'**
   String get indexerOpLyricsCacheTitle;
 
   /// Indexer operation description
@@ -11088,7 +10944,7 @@ abstract class AppLocalizations {
   /// Indexer operation name
   ///
   /// In en, this message translates to:
-  /// **'Rebuild Waveform Cache'**
+  /// **'Rebuild waveform cache'**
   String get indexerOpWaveformCacheTitle;
 
   /// Indexer operation description
@@ -11112,7 +10968,7 @@ abstract class AppLocalizations {
   /// Indexer operation name
   ///
   /// In en, this message translates to:
-  /// **'Rebuild Blurred Background Cache'**
+  /// **'Rebuild blurred background cache'**
   String get indexerOpBlurredCacheTitle;
 
   /// Indexer operation description
@@ -11124,7 +10980,7 @@ abstract class AppLocalizations {
   /// Indexer operation name
   ///
   /// In en, this message translates to:
-  /// **'Rebuild Recommendations'**
+  /// **'Rebuild recommendations'**
   String get indexerOpRecommendationsTitle;
 
   /// Indexer operation description
@@ -11136,7 +10992,7 @@ abstract class AppLocalizations {
   /// Indexer operation name
   ///
   /// In en, this message translates to:
-  /// **'Fetch Artist & Album Covers'**
+  /// **'Fetch artist & album covers'**
   String get indexerOpArtistAlbumArtTitle;
 
   /// Indexer operation description
@@ -11604,7 +11460,7 @@ abstract class AppLocalizations {
   /// App bar title for the Batch Replace screen
   ///
   /// In en, this message translates to:
-  /// **'Batch Replace'**
+  /// **'Batch replace'**
   String get batchReplaceTitle;
 
   /// Explanation at the top of the Batch Replace screen
@@ -11934,7 +11790,7 @@ abstract class AppLocalizations {
   /// Title of the Batch Replace Songs row in Library settings
   ///
   /// In en, this message translates to:
-  /// **'Batch Replace Songs'**
+  /// **'Batch replace songs'**
   String get settingsSearchBatchReplaceTitle;
 
   /// Subtitle of the Batch Replace Songs row in Library settings
@@ -12036,7 +11892,7 @@ abstract class AppLocalizations {
   /// Storage category for artwork downloaded from online sources.
   ///
   /// In en, this message translates to:
-  /// **'Downloaded Artwork'**
+  /// **'Downloaded artwork'**
   String get storageRemoteArtTitle;
 
   /// Explains that this artwork is fetched online for themes.
@@ -12048,7 +11904,7 @@ abstract class AppLocalizations {
   /// Storage category for cover images used in media notifications.
   ///
   /// In en, this message translates to:
-  /// **'Notification Art'**
+  /// **'Notification art'**
   String get storageNotificationCacheTitle;
 
   /// Explains that the notification cache stores square cover images.
@@ -12060,7 +11916,7 @@ abstract class AppLocalizations {
   /// Storage category for cached online pages and feed data.
   ///
   /// In en, this message translates to:
-  /// **'Online Pages'**
+  /// **'Online pages'**
   String get storageYoutubeCacheTitle;
 
   /// Explains that cached YouTube pages and the home feed are stored here.
@@ -12207,29 +12063,11 @@ abstract class AppLocalizations {
   /// **'Earlier'**
   String get homeEarlier;
 
-  /// Tooltip for the play button beside a row of albums on Home; it plays all of them shuffled
-  ///
-  /// In en, this message translates to:
-  /// **'Shuffle these albums'**
-  String get homeShuffleAlbums;
-
   /// Accessibility label for the strip of letters beside the alphabetical song list
   ///
   /// In en, this message translates to:
   /// **'Jump to letter'**
   String get libraryAlphabetRail;
-
-  /// Number of albums in a Home section or in the library's Albums tab
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 album} other{{count} albums}}'**
-  String libraryAlbumCount(int count);
-
-  /// Number of artists shown above the library's Artists tab
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, =1{1 artist} other{{count} artists}}'**
-  String libraryArtistCount(int count);
 
   /// Tooltip for the button and the next song at the bottom of the player, both of which open the queue
   ///

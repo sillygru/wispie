@@ -5,14 +5,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/song_swipe_action.dart';
 import '../../providers/settings_provider.dart';
 import '../components/app_screen_header.dart';
-import '../components/app_list_row.dart';
 import '../components/app_settings.dart';
 import '../components/song_swipe.dart';
 import '../routes/app_page_route.dart';
 import 'home_sections_screen.dart';
 import 'quick_actions_settings_screen.dart';
 import '../tokens/app_icons.dart';
-import '../tokens/app_tokens.dart';
 
 class HomeSettingsScreen extends ConsumerStatefulWidget {
   /// Row to reveal when opened from settings search.
@@ -117,32 +115,16 @@ class _SwipeActionRow extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => AppSettingsAnchor(
-        id: id,
-        child: AppListRow(
-          dense: true,
-          leading: AppRowIcon(
-            icon: icon,
-            color: Theme.of(context).colorScheme.primary,
-            size: 40,
-          ),
-          title: title,
-          subtitle: subtitle,
-          trailing: DropdownButton<SongSwipeAction>(
-            value: value,
-            underline: const SizedBox.shrink(),
-            borderRadius: AppTokens.brMd,
-            onChanged: (action) {
-              if (action != null) onChanged(action);
-            },
-            items: [
-              for (final action in SongSwipeAction.values)
-                DropdownMenuItem(
-                  value: action,
-                  child: Text(action.title(context.l10n)),
-                ),
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) => AppSettingsPicker<SongSwipeAction>(
+        icon: icon,
+        searchId: id,
+        title: title,
+        subtitle: subtitle,
+        value: value,
+        onChanged: onChanged,
+        options: [
+          for (final action in SongSwipeAction.values)
+            (action, action.title(context.l10n)),
+        ],
       );
 }

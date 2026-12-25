@@ -21,6 +21,8 @@ import '../utils/wide_layout.dart';
 import '../components/app_feedback.dart';
 import '../components/app_icon.dart';
 import '../tokens/app_icons.dart';
+import '../components/app_list_row.dart';
+import '../components/app_sheet.dart';
 
 class BackupManagementScreen extends ConsumerStatefulWidget {
   const BackupManagementScreen({super.key});
@@ -560,83 +562,59 @@ class _BackupManagementScreenState
     );
   }
 
+  void _showBackupActions(BackupInfo backup) {
+    showAppSheet<void>(
+      context,
+      title: backup.displayName,
+      builder: (sheetContext) {
+        void run(void Function(BackupInfo) action) {
+          Navigator.pop(sheetContext);
+          action(backup);
+        }
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AppSheetAction(
+              icon: AppIcons.restore,
+              label: context.l10n.backupActionRestore,
+              onTap: () => run(_restoreBackup),
+            ),
+            AppSheetAction(
+              icon: AppIcons.upload,
+              label: context.l10n.metadataExport,
+              onTap: () => run(_exportBackup),
+            ),
+            AppSheetAction(
+              icon: AppIcons.swapHoriz,
+              label: context.l10n.backupActionCompare,
+              onTap: () => run(_compareBackup),
+            ),
+            AppSheetAction(
+              icon: AppIcons.delete,
+              label: context.l10n.actionDelete,
+              isDanger: true,
+              onTap: () => run(_deleteBackup),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   Widget _buildBackupCard(BackupInfo backup) {
     return AppSurface(
       padding: EdgeInsets.zero,
       margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        leading: CircleAvatar(
-          backgroundColor: Theme.of(context).colorScheme.primary,
-          child: Text(
-            '#${backup.number}',
-            style: TextStyle(
-              color: Theme.of(context).colorScheme.onPrimary,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        title: Text(backup.displayName),
-        subtitle: Text(context.l10n.backupSizeLabel(backup.formattedSize)),
-        trailing: PopupMenuButton<String>(
-          onSelected: (value) {
-            switch (value) {
-              case 'restore':
-                _restoreBackup(backup);
-                break;
-              case 'export':
-                _exportBackup(backup);
-                break;
-              case 'compare':
-                _compareBackup(backup);
-                break;
-              case 'delete':
-                _deleteBackup(backup);
-                break;
-            }
-          },
-          itemBuilder: (context) => [
-            PopupMenuItem(
-              value: 'restore',
-              child: Row(
-                children: [
-                  const AppIcon(AppIcons.restore),
-                  const SizedBox(width: 8),
-                  Text(context.l10n.backupActionRestore),
-                ],
-              ),
-            ),
-            PopupMenuItem(
-              value: 'export',
-              child: Row(
-                children: [
-                  const AppIcon(AppIcons.upload),
-                  const SizedBox(width: 8),
-                  Text(context.l10n.metadataExport),
-                ],
-              ),
-            ),
-            PopupMenuItem(
-              value: 'compare',
-              child: Row(
-                children: [
-                  const AppIcon(AppIcons.swapHoriz),
-                  const SizedBox(width: 8),
-                  Text(context.l10n.backupActionCompare),
-                ],
-              ),
-            ),
-            PopupMenuItem(
-              value: 'delete',
-              child: Row(
-                children: [
-                  const AppIcon(AppIcons.delete, color: AppTokens.danger),
-                  const SizedBox(width: 8),
-                  Text(context.l10n.actionDelete,
-                      style: const TextStyle(color: AppTokens.danger)),
-                ],
-              ),
-            ),
-          ],
+      child: AppListRow(
+        leading: const AppRowIcon(icon: AppIcons.cloudUpload),
+        title: backup.displayName,
+        subtitle: '#${backup.number}, '
+            '${context.l10n.backupSizeLabel(backup.formattedSize)}',
+        onTap: () => _showBackupActions(backup),
+        trailing: const Padding(
+          padding: EdgeInsets.only(right: AppTokens.s2),
+          child: AppIcon(AppIcons.more, color: AppTokens.fgSecondary),
         ),
       ),
     );

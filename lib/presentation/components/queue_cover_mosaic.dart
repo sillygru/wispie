@@ -53,20 +53,8 @@ class QueueCoverMosaic extends StatelessWidget {
   }
 
   Widget _buildPlaceholder() {
-    final hue = (seed.hashCode.abs() % 360).toDouble();
-    final base = HSLColor.fromAHSL(1, hue, 0.34, 0.42).toColor();
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color.lerp(base, accent, 0.25)!.withValues(alpha: 0.85),
-            base.withValues(alpha: 0.35),
-          ],
-        ),
-      ),
+    return ColoredBox(
+      color: AppTokens.surface(1),
       child: Center(
         child: AppIcon(
           AppIcons.upNext,

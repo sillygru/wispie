@@ -116,7 +116,20 @@ class _SelectionBarSlotState extends ConsumerState<SelectionBarSlot>
               position: _barSlide,
               child: FadeTransition(
                 opacity: _curve,
-                child: const BulkSelectionBar(),
+                child: Stack(
+                  children: [
+                    // Hides the list below and beside the panel's foot.
+                    Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 0,
+                      height:
+                          AppTokens.s6 + MediaQuery.paddingOf(context).bottom,
+                      child: ColoredBox(color: context.palette.page),
+                    ),
+                    const BulkSelectionBar(),
+                  ],
+                ),
               ),
             ),
           ),
@@ -266,9 +279,9 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(
-          AppTokens.s3,
+          AppTokens.s2 + 2,
           0,
-          AppTokens.s3,
+          AppTokens.s2 + 2,
           AppTokens.s3,
         ),
         child: Center(
@@ -279,7 +292,7 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: context.palette.panel,
-                borderRadius: BorderRadius.circular(AppTokens.rLg),
+                borderRadius: BorderRadius.circular(AppTokens.rPanel),
               ),
               child: Padding(
                 padding: const EdgeInsets.all(AppTokens.s3),
@@ -304,7 +317,7 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
                           ),
                         ),
                         const SizedBox(width: AppTokens.s1),
-                        Flexible(
+                        Expanded(
                           child: Text(
                             l10n.bulkSelected,
                             maxLines: 1,
@@ -312,7 +325,6 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
                             style: titleStyle,
                           ),
                         ),
-                        const Spacer(),
                         if (scopeFilenames != null && scopeFilenames.isNotEmpty)
                           _SelectAllPill(
                             label: allSelected

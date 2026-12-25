@@ -190,11 +190,14 @@ abstract final class AppTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         alignment: Alignment.bottomCenter,
+        barrierColor:
+            AppTokens.black.withValues(alpha: AppTokens.sheetScrimAlpha),
+        constraints: const BoxConstraints(minWidth: 420, maxWidth: 420),
         insetPadding: const EdgeInsets.fromLTRB(
-          AppTokens.s3,
+          AppTokens.s2 + 2,
           AppTokens.s5,
+          AppTokens.s2 + 2,
           AppTokens.s3,
-          AppTokens.s4,
         ),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppTokens.rSheet),

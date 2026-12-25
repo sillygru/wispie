@@ -20,7 +20,6 @@ import '../components/ambient_scaffold.dart';
 import '../components/app_feedback.dart';
 import '../components/app_icon.dart';
 import '../components/app_list_row.dart';
-import '../utils/wide_layout.dart';
 import '../tokens/app_icons.dart';
 import '../tokens/app_tokens.dart';
 import '../widgets/beat_particle_field.dart';
@@ -32,10 +31,6 @@ const _stepCount = 4;
 /// Height of every live preview on the appearance step. One value so the five
 /// demos read as a set rather than as five separate decisions.
 const _demoHeight = 72.0;
-
-/// The immersive preview draws a phone-shaped screen, so it needs a strip wide
-/// and tall enough to hold one at a readable scale.
-const _layoutDemoHeight = 104.0;
 
 class SetupScreen extends ConsumerStatefulWidget {
   const SetupScreen({super.key});
@@ -675,9 +670,6 @@ class _SetupScreenState extends ConsumerState<SetupScreen>
           live: live,
         );
 
-    final coverBleeds =
-        settings.fullBleedDesignEnabled && WideLayout.isWide(context);
-
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
       children: [
@@ -687,26 +679,6 @@ class _SetupScreenState extends ConsumerState<SetupScreen>
           subtitle: l10n.setupAppearanceSubtitle,
         ),
         const SizedBox(height: AppTokens.s5),
-        _Rise(
-          t: t,
-          start: 0.12,
-          child: _SettingBlock(
-            solids: solids,
-            title: l10n.appearanceImmersiveTitle,
-            subtitle: l10n.setupImmersiveSubtitle,
-            preview: demo(
-              _DemoKind.immersive,
-              settings.fullBleedDesignEnabled,
-              height: _layoutDemoHeight,
-            ),
-            trailing: _Toggle(
-              accent: accent,
-              value: settings.fullBleedDesignEnabled,
-              onChanged: notifier.setFullBleedDesignEnabled,
-            ),
-          ),
-        ),
-        const SizedBox(height: 10),
         _Rise(
           t: t,
           start: 0.2,
@@ -736,22 +708,19 @@ class _SetupScreenState extends ConsumerState<SetupScreen>
           child: _SettingBlock(
             solids: solids,
             title: l10n.appearanceBeatCoverTitle,
-            subtitle: coverBleeds
-                ? l10n.appearanceBeatCoverUnavailable
-                : l10n.setupBeatCoverSubtitle,
+            subtitle: l10n.setupBeatCoverSubtitle,
             preview: demo(
               _DemoKind.cover,
-              settings.beatReactiveCoverEnabled && !coverBleeds,
+              settings.beatReactiveCoverEnabled,
               intensity: settings.coverMotionIntensity,
               customIntensity: settings.coverMotionCustomIntensity,
             ),
             trailing: _Toggle(
               accent: accent,
-              value: settings.beatReactiveCoverEnabled && !coverBleeds,
-              onChanged:
-                  coverBleeds ? null : notifier.setBeatReactiveCoverEnabled,
+              value: settings.beatReactiveCoverEnabled,
+              onChanged: notifier.setBeatReactiveCoverEnabled,
             ),
-            child: settings.beatReactiveCoverEnabled && !coverBleeds
+            child: settings.beatReactiveCoverEnabled
                 ? _Choice<PlayerMotionIntensity>(
                     accent: accent,
                     solids: solids,
@@ -1004,10 +973,6 @@ class _SetupScreenState extends ConsumerState<SetupScreen>
     final summary = <(String, String)>[
       (l10n.setupSummaryMusicFolders, '${_musicFolders.length}'),
       (
-        l10n.appearanceImmersiveTitle,
-        _yesNo(l10n, settings.fullBleedDesignEnabled)
-      ),
-      (
         l10n.appearanceVisualizerTitle,
         _visualizerLabel(l10n, settings.visualizerMode)
       ),
@@ -1048,9 +1013,6 @@ class _SetupScreenState extends ConsumerState<SetupScreen>
     );
   }
 }
-
-String _yesNo(AppLocalizations l10n, bool value) =>
-    value ? l10n.setupOn : l10n.setupOff;
 
 String _visualizerLabel(AppLocalizations l10n, VisualizerMode mode) =>
     switch (mode) {
@@ -1690,7 +1652,7 @@ class _DemoClock {
 }
 
 /// Which effect a [_DemoPreview] stands in for.
-enum _DemoKind { immersive, spectrum, particles, cover, waveform }
+enum _DemoKind { spectrum, particles, cover, waveform }
 
 /// A silent, looping stand-in for one effect, so a toggle can show its
 /// consequence while the user is still on the setup screen.
@@ -1959,8 +1921,6 @@ class _DemoPainter extends CustomPainter {
         _paintParticles(canvas, size, paint);
       case _DemoKind.cover:
         _paintCover(canvas, size, paint);
-      case _DemoKind.immersive:
-        _paintImmersive(canvas, size, paint);
     }
   }
 
@@ -2128,84 +2088,6 @@ class _DemoPainter extends CustomPainter {
       ),
       paint,
     );
-  }
-
-  /// A phone-shaped screen rather than a flat swatch: the whole point of the
-  /// setting is *where* the artwork sits relative to the edges, and a plain
-  /// block cannot show that.
-  void _paintImmersive(Canvas canvas, Size size, Paint paint) {
-    final w = size.width;
-    final h = size.height;
-    Rect box(double x, double y, double bw, double bh) =>
-        Rect.fromLTWH(x * w, y * h, bw * w, bh * h);
-
-    // The strip is wide and short, so both layouts are drawn across its full
-    // width. The only difference is whether the artwork touches the edges.
-    if (!on) {
-      final side = h * 0.56;
-      paint.color = _strong;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH((w - side) / 2, h * 0.1, side, side),
-          const Radius.circular(10),
-        ),
-        paint,
-      );
-      paint.color = _weak;
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(w * 0.38, h * 0.74, w * 0.24, h * 0.035),
-          const Radius.circular(3),
-        ),
-        paint,
-      );
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(
-          Rect.fromLTWH(w * 0.2, h * 0.84, w * 0.6, h * 0.12),
-          Radius.circular(h * 0.06),
-        ),
-        paint,
-      );
-      paint.color = _strong;
-      canvas.drawCircle(Offset(w / 2, h * 0.9), h * 0.05, paint);
-      return;
-    }
-
-    paint.color = _weak;
-    canvas.drawRect(Offset.zero & size, paint);
-
-    // Artwork fills the full width and dissolves into the backdrop through
-    // solid bands, matching the player's fade rather than a gradient.
-    paint.color = _strong;
-    canvas.drawRect(box(0, 0, 1, 0.58), paint);
-    for (var i = 1; i <= 3; i++) {
-      paint.color = Color.lerp(_strong, _weak, i / 4)!;
-      canvas.drawRect(box(0, 0.58 + (i - 1) * 0.035, 1, 0.035), paint);
-    }
-
-    paint.color = _strong;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        box(0.3, 0.71, 0.4, 0.04),
-        const Radius.circular(3),
-      ),
-      paint,
-    );
-    paint.color = _strong.withValues(alpha: 0.5);
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(
-        box(0.36, 0.79, 0.28, 0.03),
-        const Radius.circular(3),
-      ),
-      paint,
-    );
-
-    // Controls sit straight on the backdrop, with no card behind them.
-    paint.color = _strong.withValues(alpha: 0.5);
-    canvas.drawCircle(Offset(w * 0.34, h * 0.9), h * 0.05, paint);
-    canvas.drawCircle(Offset(w * 0.66, h * 0.9), h * 0.05, paint);
-    paint.color = _strong;
-    canvas.drawCircle(Offset(w / 2, h * 0.9), h * 0.09, paint);
   }
 
   @override

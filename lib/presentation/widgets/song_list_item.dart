@@ -118,7 +118,6 @@ class SongListItem extends ConsumerWidget {
 
         final row = AppListRow(
           banded: true,
-          endInset: endInset,
           isActive: effectiveIsPlaying,
           isSelected: isSelected,
           isDimmed: isSuggestLess,
@@ -191,8 +190,9 @@ class SongListItem extends ConsumerWidget {
             openMenu: openMenu,
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppListRow.bandMargin,
+            padding: EdgeInsetsDirectional.only(
+              start: AppListRow.bandMargin,
+              end: AppListRow.bandMargin + endInset,
             ),
             child: row,
           ),

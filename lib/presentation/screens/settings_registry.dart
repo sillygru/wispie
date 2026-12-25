@@ -490,17 +490,6 @@ List<SettingsDestination> buildSettingsRegistry(AppLocalizations l) {
           highlightId: 'appearance.cover_sizing'),
     ),
     SettingsDestination(
-      anchorId: 'appearance.full_bleed_design',
-      icon: AppIcons.autoAwesome,
-      title: l.appearanceImmersiveTitle,
-      subtitle: l.appearanceImmersiveSubtitle,
-      breadcrumb: l.settingsCrumbAppearanceNowPlaying,
-      keywords: _kw(l.settingsKwImmersive),
-      open: () => const AppearanceSettingsScreen(
-        highlightId: 'appearance.full_bleed_design',
-      ),
-    ),
-    SettingsDestination(
       anchorId: 'appearance.player_swipe',
       icon: AppIcons.swapHoriz,
       title: l.appearancePlayerSwipeTitle,

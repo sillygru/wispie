@@ -6,11 +6,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/song.dart';
 import '../../providers/settings_provider.dart';
 import '../../services/app_icon_service.dart';
-import '../components/app_list_row.dart';
 import '../components/app_screen_header.dart';
 import '../components/app_settings.dart';
 import '../routes/app_page_route.dart';
-import '../tokens/app_tokens.dart';
 import '../utils/wide_layout.dart';
 import 'app_icon_settings_screen.dart';
 import 'beat_sync_calibration_screen.dart';
@@ -37,10 +35,7 @@ class _AppearanceSettingsScreenState
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider);
     final notifier = ref.read(settingsProvider.notifier);
-    final accent = AppTokens.accentOf(context, ref);
     final l10n = AppLocalizations.of(context);
-    final coverBleeds =
-        settings.fullBleedDesignEnabled && WideLayout.isWide(context);
 
     final content = AppSettingsList(
       highlightId: widget.highlightId,
@@ -48,83 +43,40 @@ class _AppearanceSettingsScreenState
         AppSettingsGroup(
           label: l10n.appearanceGroupNowPlaying,
           children: [
-            AppSettingsAnchor(
-              id: 'appearance.visualizer',
-              child: AppListRow(
-                dense: true,
-                leading: AppRowIcon(
-                  icon: AppIcons.waves,
-                  color: accent,
-                  size: 40,
-                ),
-                title: l10n.appearanceVisualizerTitle,
-                subtitle: l10n.appearanceVisualizerSubtitle,
-                trailing: DropdownButton<VisualizerMode>(
-                  value: settings.visualizerMode,
-                  underline: const SizedBox.shrink(),
-                  borderRadius: AppTokens.brMd,
-                  onChanged: (value) {
-                    if (value == null) return;
-                    notifier.setVisualizerMode(value);
-                  },
-                  items: [
-                    DropdownMenuItem(
-                      value: VisualizerMode.off,
-                      child: Text(l10n.setupOff),
-                    ),
-                    DropdownMenuItem(
-                      value: VisualizerMode.classic,
-                      child: Text(l10n.appearanceVisualizerClassic),
-                    ),
-                    DropdownMenuItem(
-                      value: VisualizerMode.synced,
-                      child: Text(l10n.appearanceVisualizerSynced),
-                    ),
-                  ],
-                ),
-              ),
+            AppSettingsPicker<VisualizerMode>(
+              icon: AppIcons.waves,
+              searchId: 'appearance.visualizer',
+              title: l10n.appearanceVisualizerTitle,
+              subtitle: l10n.appearanceVisualizerSubtitle,
+              value: settings.visualizerMode,
+              onChanged: notifier.setVisualizerMode,
+              options: [
+                (VisualizerMode.off, l10n.setupOff),
+                (VisualizerMode.classic, l10n.appearanceVisualizerClassic),
+                (VisualizerMode.synced, l10n.appearanceVisualizerSynced),
+              ],
             ),
-            AppSettingsAnchor(
-              id: 'appearance.waveform',
-              child: AppListRow(
-                dense: true,
-                leading: AppRowIcon(
-                  icon: AppIcons.graphicEq,
-                  color: accent,
-                  size: 40,
+            AppSettingsPicker<ProgressBarType>(
+              icon: AppIcons.graphicEq,
+              searchId: 'appearance.waveform',
+              title: l10n.appearanceProgressBarTitle,
+              subtitle: switch (settings.progressBarType) {
+                ProgressBarType.basic => l10n.appearanceProgressBasicSubtitle,
+                ProgressBarType.waveform =>
+                  l10n.appearanceProgressWaveformSubtitle,
+                ProgressBarType.reactive =>
+                  l10n.appearanceProgressReactiveSubtitle,
+              },
+              value: settings.progressBarType,
+              onChanged: notifier.setProgressBarType,
+              options: [
+                (ProgressBarType.basic, l10n.appearanceProgressStandard),
+                (ProgressBarType.waveform, l10n.appearanceProgressWaveform),
+                (
+                  ProgressBarType.reactive,
+                  l10n.appearanceProgressSoundReactive
                 ),
-                title: l10n.appearanceProgressBarTitle,
-                subtitle: switch (settings.progressBarType) {
-                  ProgressBarType.basic => l10n.appearanceProgressBasicSubtitle,
-                  ProgressBarType.waveform =>
-                    l10n.appearanceProgressWaveformSubtitle,
-                  ProgressBarType.reactive =>
-                    l10n.appearanceProgressReactiveSubtitle,
-                },
-                trailing: DropdownButton<ProgressBarType>(
-                  value: settings.progressBarType,
-                  underline: const SizedBox.shrink(),
-                  borderRadius: AppTokens.brMd,
-                  onChanged: (value) {
-                    if (value == null) return;
-                    notifier.setProgressBarType(value);
-                  },
-                  items: [
-                    DropdownMenuItem(
-                      value: ProgressBarType.basic,
-                      child: Text(l10n.appearanceProgressStandard),
-                    ),
-                    DropdownMenuItem(
-                      value: ProgressBarType.waveform,
-                      child: Text(l10n.appearanceProgressWaveform),
-                    ),
-                    DropdownMenuItem(
-                      value: ProgressBarType.reactive,
-                      child: Text(l10n.appearanceProgressSoundReactive),
-                    ),
-                  ],
-                ),
-              ),
+              ],
             ),
             // Haptics have no effect on desktop hardware.
             if (!WideLayout.isWide(context) && settings.showWaveform)
@@ -136,45 +88,20 @@ class _AppearanceSettingsScreenState
                 value: settings.waveformHapticsEnabled,
                 onChanged: notifier.setWaveformHapticsEnabled,
               ),
-            AppSettingsAnchor(
-              id: 'appearance.cover_sizing',
-              child: AppListRow(
-                dense: true,
-                leading: AppRowIcon(
-                  icon: AppIcons.photoSize,
-                  color: accent,
-                  size: 40,
+            AppSettingsPicker<PlayerCoverSizingMode>(
+              icon: AppIcons.photoSize,
+              searchId: 'appearance.cover_sizing',
+              title: l10n.appearanceCoverSizingTitle,
+              subtitle: l10n.appearanceCoverSizingSubtitle,
+              value: settings.coverSizingMode,
+              onChanged: notifier.setCoverSizingMode,
+              options: [
+                (PlayerCoverSizingMode.autoFit, l10n.appearanceCoverAutoFit),
+                (
+                  PlayerCoverSizingMode.sourceAspect,
+                  l10n.appearanceCoverSourceSize
                 ),
-                title: l10n.appearanceCoverSizingTitle,
-                subtitle: l10n.appearanceCoverSizingSubtitle,
-                trailing: DropdownButton<PlayerCoverSizingMode>(
-                  value: settings.coverSizingMode,
-                  underline: const SizedBox.shrink(),
-                  borderRadius: AppTokens.brMd,
-                  onChanged: (value) {
-                    if (value == null) return;
-                    notifier.setCoverSizingMode(value);
-                  },
-                  items: [
-                    DropdownMenuItem(
-                      value: PlayerCoverSizingMode.autoFit,
-                      child: Text(l10n.appearanceCoverAutoFit),
-                    ),
-                    DropdownMenuItem(
-                      value: PlayerCoverSizingMode.sourceAspect,
-                      child: Text(l10n.appearanceCoverSourceSize),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            AppSettingsSwitch(
-              icon: AppIcons.autoAwesome,
-              searchId: 'appearance.full_bleed_design',
-              title: l10n.appearanceImmersiveTitle,
-              subtitle: l10n.appearanceImmersiveSubtitle,
-              value: settings.fullBleedDesignEnabled,
-              onChanged: notifier.setFullBleedDesignEnabled,
+              ],
             ),
             AppSettingsSwitch(
               icon: AppIcons.swapHoriz,
@@ -189,25 +116,18 @@ class _AppearanceSettingsScreenState
         AppSettingsGroup(
           label: l10n.appearanceGroupPlayerMotion,
           children: [
-            // The wide immersive player bleeds the artwork off three sides, so
-            // a pulse has nowhere to go. Phones show the whole cover in both
-            // designs.
             AppSettingsSwitch(
               icon: AppIcons.album,
               searchId: 'appearance.beat_cover',
               title: l10n.appearanceBeatCoverTitle,
-              subtitle: coverBleeds
-                  ? l10n.appearanceBeatCoverUnavailable
-                  : l10n.appearanceBeatCoverSubtitle,
+              subtitle: l10n.appearanceBeatCoverSubtitle,
               value: settings.beatReactiveCoverEnabled,
-              onChanged:
-                  coverBleeds ? null : notifier.setBeatReactiveCoverEnabled,
+              onChanged: notifier.setBeatReactiveCoverEnabled,
             ),
             // Cover intensity — only visible when the cover toggle is on.
-            if (settings.beatReactiveCoverEnabled && !coverBleeds)
+            if (settings.beatReactiveCoverEnabled)
               _MotionIntensityRow(
                 id: 'appearance.cover_intensity',
-                accent: accent,
                 title: l10n.appearanceCoverIntensityTitle,
                 subtitle: l10n.appearanceCoverIntensitySubtitle,
                 intensity: settings.coverMotionIntensity,
@@ -235,7 +155,6 @@ class _AppearanceSettingsScreenState
             if (settings.beatReactiveParticlesEnabled)
               _MotionIntensityRow(
                 id: 'appearance.particle_intensity',
-                accent: accent,
                 title: l10n.appearanceParticleDensityTitle,
                 subtitle: l10n.appearanceParticleDensitySubtitle,
                 intensity: settings.particleMotionIntensity,
@@ -246,36 +165,21 @@ class _AppearanceSettingsScreenState
             // Output latency is a property of the listener's hardware, not the
             // app: Bluetooth typically runs 150-250ms behind wired. Without
             // this the pulse is permanently early on BT with no recourse.
-            AppSettingsAnchor(
-              id: 'appearance.beat_offset',
-              child: AppListRow(
-                dense: true,
-                leading: AppRowIcon(
-                  icon: AppIcons.syncAlt,
-                  color: accent,
-                  size: 40,
-                ),
-                title: l10n.appearanceBeatOffsetTitle,
-                subtitle: settings.playerMotionLatencyMs == 0
-                    ? l10n.appearanceBeatOffsetNone
-                    : l10n.appearanceBeatOffsetBluetooth(
-                        settings.playerMotionLatencyMs),
-                trailing: SizedBox(
-                  width: 160,
-                  child: Slider(
-                    value: settings.playerMotionLatencyMs.toDouble(),
-                    min: SettingsNotifier.minMotionLatencyMs.toDouble(),
-                    max: SettingsNotifier.maxMotionLatencyMs.toDouble(),
-                    divisions: (SettingsNotifier.maxMotionLatencyMs -
-                            SettingsNotifier.minMotionLatencyMs) ~/
-                        10,
-                    label: l10n.appearanceBeatOffsetValue(
-                        settings.playerMotionLatencyMs),
-                    onChanged: (value) =>
-                        notifier.setPlayerMotionLatencyMs(value.round()),
-                  ),
-                ),
-              ),
+            AppSettingsSlider(
+              searchId: 'appearance.beat_offset',
+              title: l10n.appearanceBeatOffsetTitle,
+              valueLabel: settings.playerMotionLatencyMs == 0
+                  ? l10n.setupOff
+                  : l10n.appearanceBeatOffsetValue(
+                      settings.playerMotionLatencyMs),
+              value: settings.playerMotionLatencyMs.toDouble(),
+              min: SettingsNotifier.minMotionLatencyMs.toDouble(),
+              max: SettingsNotifier.maxMotionLatencyMs.toDouble(),
+              divisions: (SettingsNotifier.maxMotionLatencyMs -
+                      SettingsNotifier.minMotionLatencyMs) ~/
+                  10,
+              onChanged: (value) =>
+                  notifier.setPlayerMotionLatencyMs(value.round()),
             ),
             AppSettingsTile(
               icon: AppIcons.syncAlt,
@@ -289,34 +193,26 @@ class _AppearanceSettingsScreenState
         AppSettingsGroup(
           label: l10n.appearanceGroupNavigation,
           children: [
-            AppSettingsAnchor(
-              id: 'appearance.bottom_nav_shape',
-              child: AppListRow(
-                dense: true,
-                title: l10n.appearanceBottomNavShapeTitle,
-                trailing: DropdownButton<BottomNavCornerStyle>(
-                  value: settings.bottomNavCornerStyle,
-                  underline: const SizedBox.shrink(),
-                  borderRadius: AppTokens.brMd,
-                  onChanged: (style) {
-                    if (style != null) notifier.setBottomNavCornerStyle(style);
-                  },
-                  items: [
-                    for (final style in BottomNavCornerStyle.values)
-                      DropdownMenuItem(
-                        value: style,
-                        child: Text(switch (style) {
-                          BottomNavCornerStyle.standard =>
-                            l10n.appearanceBottomNavShapeDefault,
-                          BottomNavCornerStyle.screen =>
-                            l10n.appearanceBottomNavShapeScreen,
-                          BottomNavCornerStyle.custom =>
-                            l10n.appearanceBottomNavShapeCustom,
-                        }),
-                      ),
-                  ],
-                ),
-              ),
+            AppSettingsPicker<BottomNavCornerStyle>(
+              icon: AppIcons.home,
+              searchId: 'appearance.bottom_nav_shape',
+              title: l10n.appearanceBottomNavShapeTitle,
+              value: settings.bottomNavCornerStyle,
+              onChanged: notifier.setBottomNavCornerStyle,
+              options: [
+                for (final style in BottomNavCornerStyle.values)
+                  (
+                    style,
+                    switch (style) {
+                      BottomNavCornerStyle.standard =>
+                        l10n.appearanceBottomNavShapeDefault,
+                      BottomNavCornerStyle.screen =>
+                        l10n.appearanceBottomNavShapeScreen,
+                      BottomNavCornerStyle.custom =>
+                        l10n.appearanceBottomNavShapeCustom,
+                    }
+                  ),
+              ],
             ),
             if (settings.bottomNavCornerStyle == BottomNavCornerStyle.custom)
               AppSettingsSlider(
@@ -344,72 +240,43 @@ class _AppearanceSettingsScreenState
               value: settings.curvedScrollbarEnabled,
               onChanged: notifier.setCurvedScrollbarEnabled,
             ),
-            AppSettingsAnchor(
-              id: 'appearance.scrollbar_radius',
-              child: AppListRow(
-                dense: true,
-                title: l10n.appearanceScrollbarRadiusTitle,
-                trailing: DropdownButton<ScrollbarCornerRadius>(
-                  value: settings.scrollbarCornerRadius,
-                  underline: const SizedBox.shrink(),
-                  borderRadius: AppTokens.brMd,
-                  onChanged: settings.curvedScrollbarEnabled
-                      ? (value) {
-                          if (value != null) {
-                            notifier.setScrollbarCornerRadius(value);
-                          }
-                        }
-                      : null,
-                  items: [
-                    for (final radius in ScrollbarCornerRadius.values)
-                      DropdownMenuItem(
-                        value: radius,
-                        child: Text(switch (radius.logicalPixels) {
-                          null => l10n.appearanceScrollbarRadiusAutomatic,
-                          0 => l10n.appearanceScrollbarRadiusSquare,
-                          final pixels =>
-                            l10n.appearanceScrollbarRadiusValue(pixels),
-                        }),
-                      ),
-                  ],
-                ),
-              ),
+            AppSettingsPicker<ScrollbarCornerRadius>(
+              icon: AppIcons.swapVert,
+              searchId: 'appearance.scrollbar_radius',
+              title: l10n.appearanceScrollbarRadiusTitle,
+              value: settings.scrollbarCornerRadius,
+              onChanged: settings.curvedScrollbarEnabled
+                  ? notifier.setScrollbarCornerRadius
+                  : null,
+              options: [
+                for (final radius in ScrollbarCornerRadius.values)
+                  (
+                    radius,
+                    switch (radius.logicalPixels) {
+                      null => l10n.appearanceScrollbarRadiusAutomatic,
+                      0 => l10n.appearanceScrollbarRadiusSquare,
+                      final pixels =>
+                        l10n.appearanceScrollbarRadiusValue(pixels),
+                    }
+                  ),
+              ],
             ),
           ],
         ),
         AppSettingsGroup(
           label: l10n.settingsLanguageTitle,
           children: [
-            AppSettingsAnchor(
-              id: 'appearance.language',
-              child: AppListRow(
-                dense: true,
-                leading: AppRowIcon(
-                  icon: AppIcons.translate,
-                  color: accent,
-                  size: 40,
-                ),
-                title: l10n.settingsLanguageTitle,
-                trailing: DropdownButton<Locale?>(
-                  value: ref.watch(localeProvider),
-                  underline: const SizedBox.shrink(),
-                  borderRadius: AppTokens.brMd,
-                  onChanged: (value) {
-                    ref.read(localeProvider.notifier).setLocale(value);
-                  },
-                  items: [
-                    DropdownMenuItem<Locale?>(
-                      value: null,
-                      child: Text(l10n.settingsLanguageSystem),
-                    ),
-                    for (final locale in selectableLocales)
-                      DropdownMenuItem<Locale?>(
-                        value: locale,
-                        child: Text(languageDisplayName(locale)),
-                      ),
-                  ],
-                ),
-              ),
+            AppSettingsPicker<Locale?>(
+              icon: AppIcons.translate,
+              searchId: 'appearance.language',
+              title: l10n.settingsLanguageTitle,
+              value: ref.watch(localeProvider),
+              onChanged: ref.read(localeProvider.notifier).setLocale,
+              options: [
+                (null, l10n.settingsLanguageSystem),
+                for (final locale in selectableLocales)
+                  (locale, languageDisplayName(locale)),
+              ],
             ),
           ],
         ),
@@ -444,20 +311,9 @@ String _customIntensityLabel(AppLocalizations l10n, double value) {
   return l10n.appearanceIntensityMax;
 }
 
-Widget _sliderLabel(BuildContext context, String text) {
-  return Text(
-    text,
-    style: TextStyle(
-      fontSize: 11,
-      color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.5),
-    ),
-  );
-}
-
 /// A single motion-intensity row: dropdown + optional custom slider.
 class _MotionIntensityRow extends StatelessWidget {
   final String id;
-  final Color accent;
   final String title;
   final String subtitle;
   final PlayerMotionIntensity intensity;
@@ -467,7 +323,6 @@ class _MotionIntensityRow extends StatelessWidget {
 
   const _MotionIntensityRow({
     required this.id,
-    required this.accent,
     required this.title,
     required this.subtitle,
     required this.intensity,
@@ -481,90 +336,29 @@ class _MotionIntensityRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return Column(
       children: [
-        AppSettingsAnchor(
-          id: id,
-          child: AppListRow(
-            dense: true,
-            leading: AppRowIcon(
-              icon: AppIcons.tune,
-              color: accent,
-              size: 40,
-            ),
-            title: title,
-            subtitle: subtitle,
-            trailing: DropdownButton<PlayerMotionIntensity>(
-              value: intensity,
-              underline: const SizedBox.shrink(),
-              borderRadius: AppTokens.brMd,
-              onChanged: (value) {
-                if (value == null) return;
-                onIntensityChanged(value);
-              },
-              items: [
-                DropdownMenuItem(
-                  value: PlayerMotionIntensity.subtle,
-                  child: Text(l10n.appearanceIntensitySubtle),
-                ),
-                DropdownMenuItem(
-                  value: PlayerMotionIntensity.balanced,
-                  child: Text(l10n.appearanceIntensityBalanced),
-                ),
-                DropdownMenuItem(
-                  value: PlayerMotionIntensity.bold,
-                  child: Text(l10n.appearanceIntensityBold),
-                ),
-                DropdownMenuItem(
-                  value: PlayerMotionIntensity.custom,
-                  child: Text(l10n.appearanceIntensityCustom),
-                ),
-              ],
-            ),
-          ),
+        AppSettingsPicker<PlayerMotionIntensity>(
+          icon: AppIcons.tune,
+          searchId: id,
+          title: title,
+          subtitle: subtitle,
+          value: intensity,
+          onChanged: onIntensityChanged,
+          options: [
+            (PlayerMotionIntensity.subtle, l10n.appearanceIntensitySubtle),
+            (PlayerMotionIntensity.balanced, l10n.appearanceIntensityBalanced),
+            (PlayerMotionIntensity.bold, l10n.appearanceIntensityBold),
+            (PlayerMotionIntensity.custom, l10n.appearanceIntensityCustom),
+          ],
         ),
         if (intensity == PlayerMotionIntensity.custom)
-          Padding(
-            padding: const EdgeInsets.only(
-              left: AppTokens.s3 + 40 + AppTokens.s3,
-              right: AppTokens.s3,
-              bottom: AppTokens.s2,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SliderTheme(
-                  data: SliderTheme.of(context).copyWith(
-                    activeTrackColor: accent,
-                    thumbColor: accent,
-                    inactiveTrackColor: accent.withValues(alpha: 0.2),
-                    overlayColor: accent.withValues(alpha: 0.12),
-                  ),
-                  child: Slider(
-                    value: customIntensity,
-                    min: 0.0,
-                    max: 1.0,
-                    divisions: 4,
-                    label: _customIntensityLabel(l10n, customIntensity),
-                    onChanged: onCustomChanged,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: Row(
-                    children: [
-                      _sliderLabel(context, l10n.appearanceIntensityMin),
-                      const Spacer(),
-                      _sliderLabel(context, l10n.appearanceIntensitySubtle),
-                      const Spacer(),
-                      _sliderLabel(context, l10n.appearanceIntensityBalanced),
-                      const Spacer(),
-                      _sliderLabel(context, l10n.appearanceIntensityBold),
-                      const Spacer(),
-                      _sliderLabel(context, l10n.appearanceIntensityMax),
-                    ],
-                  ),
-                ),
-              ],
-            ),
+          AppSettingsSlider(
+            title: l10n.appearanceIntensityCustom,
+            valueLabel: _customIntensityLabel(l10n, customIntensity),
+            value: customIntensity,
+            min: 0,
+            max: 1,
+            divisions: 4,
+            onChanged: onCustomChanged,
           ),
       ],
     );

@@ -552,7 +552,6 @@ class _StageActions extends StatelessWidget {
           pane: PlayerPane.lyrics,
           icon: AppIcons.lyrics,
           size: 26,
-          accent: accent,
           openLabel: l10n.playerOpenLyrics,
           onPressed: onLyrics,
         ),
@@ -609,7 +608,6 @@ class _StageActions extends StatelessWidget {
           pane: PlayerPane.queue,
           icon: AppIcons.upNext,
           size: 27,
-          accent: accent,
           openLabel: l10n.playerOpenQueue,
           onPressed: onQueue,
         ),
@@ -624,7 +622,6 @@ class _PaneButton extends StatelessWidget {
   final PlayerPane pane;
   final AppIconData icon;
   final double size;
-  final Color accent;
   final String openLabel;
   final VoidCallback onPressed;
 
@@ -633,7 +630,6 @@ class _PaneButton extends StatelessWidget {
     required this.pane,
     required this.icon,
     required this.size,
-    required this.accent,
     required this.openLabel,
     required this.onPressed,
   });
@@ -648,7 +644,9 @@ class _PaneButton extends StatelessWidget {
             child: IconButton(
               tooltip: on ? context.l10n.playerBackToPlayer : openLabel,
               icon: TweenAnimationBuilder<Color?>(
-                tween: ColorTween(end: on ? accent : AppTokens.fgPrimary),
+                tween: ColorTween(
+                  end: on ? AppTokens.fgPrimary : AppTokens.fgTertiary,
+                ),
                 duration: PlayerTokens.dBase,
                 builder: (context, color, _) =>
                     AppIcon(icon, size: size, color: color),

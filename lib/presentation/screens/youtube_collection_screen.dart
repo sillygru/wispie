@@ -14,6 +14,7 @@ import '../components/ambient_scaffold.dart';
 import '../cover_gradient/gradient_detail_screen.dart';
 import '../tokens/app_tokens.dart';
 import '../utils/youtube_error_message.dart';
+import '../components/app_screen_header.dart';
 
 /// Fetches one album or playlist, then hands it to the shared detail screen.
 ///
@@ -106,13 +107,8 @@ class _YouTubeCollectionScreenState
   }) {
     final error = _error;
     return AmbientScaffold(
-      appBar: AppBar(
-        title: Text(
-          widget.title.isEmpty ? context.l10n.onlineTab : widget.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      ),
+      appBar: AppTopBar(
+          title: widget.title.isEmpty ? context.l10n.onlineTab : widget.title),
       body: Center(
         child: error == null && message == null
             ? Semantics(

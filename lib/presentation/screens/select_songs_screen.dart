@@ -11,6 +11,9 @@ import '../tokens/app_tokens.dart';
 import '../components/app_icon.dart';
 import '../tokens/app_icons.dart';
 import '../../l10n/l10n.dart';
+import '../components/app_list_row.dart';
+import '../components/app_screen_header.dart';
+import '../components/selection_marks.dart';
 
 class SelectSongsScreen extends ConsumerStatefulWidget {
   final List<Song> songs;
@@ -72,8 +75,8 @@ class _SelectSongsScreenState extends ConsumerState<SelectSongsScreen> {
             .toList();
 
     return AmbientScaffold(
-      appBar: AppBar(
-        title: Text(widget.title ?? context.l10n.selectSongsTitle),
+      appBar: AppTopBar(
+        title: widget.title ?? context.l10n.selectSongsTitle,
         actions: [
           if (_selectedFilenames.isNotEmpty)
             TextButton(
@@ -94,11 +97,8 @@ class _SelectSongsScreenState extends ConsumerState<SelectSongsScreen> {
               margin: const EdgeInsets.all(16.0),
               padding: const EdgeInsets.all(16.0),
               decoration: BoxDecoration(
-                color: Theme.of(context)
-                    .colorScheme
-                    .primary
-                    .withValues(alpha: AppTokens.accentWashAlpha),
-                borderRadius: AppTokens.brSm,
+                color: AppTokens.surface(1),
+                borderRadius: AppTokens.brMd,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -143,7 +143,10 @@ class _SelectSongsScreenState extends ConsumerState<SelectSongsScreen> {
             child: TextField(
               decoration: InputDecoration(
                 hintText: context.l10n.selectSongsSearchHint,
-                prefixIcon: const AppIcon(AppIcons.search),
+                prefixIcon: const Padding(
+                  padding: EdgeInsets.all(AppTokens.s3),
+                  child: AppIcon(AppIcons.search, size: 20),
+                ),
                 suffixIcon: _searchQuery.isNotEmpty
                     ? IconButton(
                         icon: const AppIcon(AppIcons.close),
@@ -164,32 +167,24 @@ class _SelectSongsScreenState extends ConsumerState<SelectSongsScreen> {
           ),
           const SizedBox(height: 8),
           // Selection info
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-            color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppTokens.gutter,
+              vertical: AppTokens.s2,
+            ),
             child: Row(
               children: [
-                AppIcon(
-                  AppIcons.checkCircle,
-                  size: 20,
-                  color: Theme.of(context).colorScheme.primary,
+                Expanded(
+                  child: Text(
+                    context.l10n
+                        .selectSongsSelectedCount(_selectedFilenames.length),
+                    style: AppTokens.rowSubtitle(context),
+                  ),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  context.l10n
-                      .selectSongsSelectedCount(_selectedFilenames.length),
-                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                ),
-                const Spacer(),
                 if (widget.isMerging && _selectedFilenames.length >= 2)
                   Text(
                     context.l10n.selectSongsReadyToMerge,
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                          color: Theme.of(context).colorScheme.primary,
-                        ),
+                    style: AppTokens.rowSubtitle(context),
                   ),
               ],
             ),
@@ -217,100 +212,54 @@ class _SelectSongsScreenState extends ConsumerState<SelectSongsScreen> {
                           _selectedFilenames.contains(song.filename);
                       final isPriority = _priorityFilename == song.filename;
 
-                      return CheckboxListTile(
-                        value: isSelected,
-                        onChanged: (checked) {
-                          setState(() {
-                            if (checked == true) {
-                              _selectedFilenames.add(song.filename);
-                              // Auto-set first selected as priority if none set
-                              if (widget.isMerging) {
-                                _priorityFilename ??= song.filename;
-                              }
-                            } else {
-                              _selectedFilenames.remove(song.filename);
-                              // Clear priority if priority song is deselected
-                              if (_priorityFilename == song.filename) {
-                                _priorityFilename = null;
-                              }
-                            }
-                          });
-                        },
-                        secondary: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            // Priority star button (only show if selected AND merging)
-                            if (isSelected && widget.isMerging)
-                              IconButton(
-                                icon: AppIcon(
-                                  isPriority ? AppIcons.star : AppIcons.star,
-                                  color: isPriority
-                                      ? AppTokens.warning
-                                      : Theme.of(context)
-                                          .colorScheme
-                                          .onSurface
-                                          .withValues(alpha: 0.4),
-                                ),
-                                tooltip: isPriority
-                                    ? context
-                                        .l10n.selectSongsPrioritySongTooltip
-                                    : context
-                                        .l10n.selectSongsSetPriorityTooltip,
-                                onPressed: () {
-                                  setState(() {
+                      return Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppListRow.bandMargin,
+                        ),
+                        child: AppListRow(
+                          banded: true,
+                          isSelected: isSelected,
+                          onTap: () => _toggle(song),
+                          leading: AppRowArt(
+                            child: AlbumArtImage(
+                              url: song.coverUrl ?? '',
+                              filename: song.filename,
+                              width: AppTokens.artSize,
+                              height: AppTokens.artSize,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          title: song.title,
+                          titleMaxLines: 1,
+                          subtitle: isPriority && widget.isMerging
+                              ? context.l10n.selectSongsPrioritySongTooltip
+                              : song.artist,
+                          subtitleMaxLines: 1,
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (isSelected && widget.isMerging)
+                                IconButton(
+                                  icon: AppIcon(
+                                    AppIcons.star,
+                                    color: isPriority
+                                        ? AppTokens.fgPrimary
+                                        : AppTokens.fgTertiary,
+                                  ),
+                                  tooltip: isPriority
+                                      ? context
+                                          .l10n.selectSongsPrioritySongTooltip
+                                      : context
+                                          .l10n.selectSongsSetPriorityTooltip,
+                                  onPressed: () => setState(() {
                                     _priorityFilename =
                                         isPriority ? null : song.filename;
-                                  });
-                                },
-                              ),
-                            ClipRRect(
-                              borderRadius: AppTokens.brPill,
-                              child: AlbumArtImage(
-                                url: song.coverUrl ?? '',
-                                filename: song.filename,
-                                width: 48,
-                                height: 48,
-                                fit: BoxFit.cover,
-                              ),
-                            ),
-                          ],
-                        ),
-                        title: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                song.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            if (isPriority && widget.isMerging)
-                              Padding(
-                                padding: const EdgeInsets.only(left: 8.0),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 8, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    color: AppTokens.warning
-                                        .withValues(alpha: 0.2),
-                                    borderRadius: AppTokens.brSm,
-                                  ),
-                                  child: Text(
-                                    context.l10n.selectSongsPriorityBadge,
-                                    style: const TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                      color: AppTokens.warning,
-                                    ),
-                                  ),
+                                  }),
                                 ),
-                              ),
-                          ],
-                        ),
-                        subtitle: Text(
-                          song.artist,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                              SelectionCheck(selected: isSelected),
+                              const SizedBox(width: AppTokens.s2),
+                            ],
+                          ),
                         ),
                       );
                     },
@@ -362,6 +311,15 @@ class _SelectSongsScreenState extends ConsumerState<SelectSongsScreen> {
       ),
     );
   }
+
+  void _toggle(Song song) => setState(() {
+        if (_selectedFilenames.remove(song.filename)) {
+          if (_priorityFilename == song.filename) _priorityFilename = null;
+          return;
+        }
+        _selectedFilenames.add(song.filename);
+        if (widget.isMerging) _priorityFilename ??= song.filename;
+      });
 
   Widget _buildInfoBullet(BuildContext context, String text) {
     return Padding(

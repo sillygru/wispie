@@ -545,12 +545,12 @@ class _UpNextListState extends ConsumerState<_UpNextList>
               AppIcon(
                 AppIcons.delete,
                 size: 20,
-                color: Colors.redAccent,
+                color: AppTokens.danger,
               ),
               SizedBox(width: PlayerTokens.s2),
               Text(
                 l10n.queueActionRemove,
-                style: TextStyle(color: Colors.redAccent),
+                style: TextStyle(color: AppTokens.danger),
               ),
             ],
           ),
@@ -1706,7 +1706,7 @@ class _SnapshotRow extends ConsumerWidget {
                 icon: const AppIcon(AppIcons.delete, size: 16),
                 label: Text(AppLocalizations.of(context).actionDelete),
                 style: TextButton.styleFrom(
-                  foregroundColor: Colors.redAccent.withValues(alpha: 0.9),
+                  foregroundColor: AppTokens.danger.withValues(alpha: 0.9),
                   textStyle: PlayerTokens.meta(context)
                       .copyWith(fontWeight: FontWeight.w700),
                   padding: const EdgeInsets.symmetric(

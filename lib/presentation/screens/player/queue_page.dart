@@ -18,6 +18,7 @@ import '../../widgets/duration_display.dart' show DurationFormatter;
 import 'queue_actions.dart';
 import 'queue_pane.dart';
 import '../../tokens/app_tokens.dart';
+import '../../components/app_sheet.dart';
 
 /// What the queue holds after the playing song: the next one, and how many.
 class QueueAhead extends ConsumerWidget {
@@ -53,6 +54,44 @@ class QueuePageBar extends ConsumerWidget {
 
   const QueuePageBar({super.key, required this.onBack});
 
+  void _showOptions(BuildContext context, WidgetRef ref) {
+    final l10n = context.l10n;
+    showAppSheet<void>(
+      context,
+      builder: (sheetContext) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppSheetAction(
+            icon: AppIcons.playlistAdd,
+            label: l10n.queueSaveAsPlaylist,
+            onTap: () {
+              Navigator.pop(sheetContext);
+              saveQueueAsPlaylist(context, ref);
+            },
+          ),
+          AppSheetAction(
+            icon: AppIcons.shuffle,
+            label: l10n.queueShuffleUpcomingTooltip,
+            onTap: () {
+              Navigator.pop(sheetContext);
+              MotionHaptics.selection();
+              ref.read(audioPlayerManagerProvider).shuffleUpcoming();
+            },
+          ),
+          AppSheetAction(
+            icon: AppIcons.delete,
+            label: l10n.queueClearUpcomingTooltip,
+            isDanger: true,
+            onTap: () {
+              Navigator.pop(sheetContext);
+              confirmClearUpcoming(context, ref);
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = context.l10n;
@@ -73,31 +112,11 @@ class QueuePageBar extends ConsumerWidget {
               style: PlayerTokens.trackTitle(context),
             ),
           ),
-          PopupMenuButton<VoidCallback>(
+          IconButton(
             tooltip: l10n.playerQueueOptions,
-            icon: const AppIcon(
-              AppIcons.more,
-              size: 26,
-              color: AppTokens.fgPrimary,
-            ),
-            onSelected: (action) => action(),
-            itemBuilder: (_) => [
-              PopupMenuItem(
-                value: () => saveQueueAsPlaylist(context, ref),
-                child: Text(l10n.queueSaveAsPlaylist),
-              ),
-              PopupMenuItem(
-                value: () {
-                  MotionHaptics.selection();
-                  ref.read(audioPlayerManagerProvider).shuffleUpcoming();
-                },
-                child: Text(l10n.queueShuffleUpcomingTooltip),
-              ),
-              PopupMenuItem(
-                value: () => confirmClearUpcoming(context, ref),
-                child: Text(l10n.queueClearUpcomingTooltip),
-              ),
-            ],
+            icon: const AppIcon(AppIcons.more, size: 26),
+            color: AppTokens.fgPrimary,
+            onPressed: () => _showOptions(context, ref),
           ),
         ],
       ),
@@ -190,7 +209,7 @@ class QueueTimeLeft extends ConsumerWidget {
     final player = manager.player;
     final mode = ref.watch(settingsProvider.select((s) => s.visualizerMode));
     final TextStyle style = PlayerTokens.trackSubtitle(context).copyWith(
-      color: accent,
+      color: AppTokens.fgPrimary,
       fontWeight: FontWeight.w600,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
