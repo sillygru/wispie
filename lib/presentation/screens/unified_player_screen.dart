@@ -6,7 +6,7 @@ import '../../providers/settings_provider.dart';
 import '../../services/sleep_timer_service.dart';
 import '../../l10n/l10n.dart';
 import '../components/app_icon.dart';
-import '../components/player_segmented_pill.dart';
+import '../components/player_route_entrance.dart';
 import '../player_panel/player_panel.dart';
 import '../routes/app_page_route.dart';
 import '../tokens/app_icons.dart';
@@ -24,6 +24,7 @@ import 'player/queue_pane.dart';
 import 'sleep_timer_screen.dart';
 import '../tokens/app_tokens.dart';
 import '../widgets/ambient_background.dart';
+import '../components/heading_tabs.dart';
 
 export 'player/player_shell_state.dart' show PlayerPane;
 
@@ -149,17 +150,14 @@ class _UnifiedPlayerScreenState extends PlayerShellState<UnifiedPlayerScreen> {
                           ),
                           child: Align(
                             alignment: Alignment.centerLeft,
-                            child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 280),
-                              child: PlayerSegmentedPill(
-                                labels: [
-                                  context.l10n.settingsPageLyricsTitle,
-                                  context.l10n.playerPaneQueue,
-                                ],
-                                position: landscapePosition,
-                                onSelected: selectLandscapeTab,
-                                accent: accent,
-                              ),
+                            child: HeadingTabs(
+                              labels: [
+                                context.l10n.settingsPageLyricsTitle,
+                                context.l10n.playerPaneQueue,
+                              ],
+                              selected: landscapeTab,
+                              position: landscapePosition,
+                              onSelected: selectLandscapeTab,
                             ),
                           ),
                         ),

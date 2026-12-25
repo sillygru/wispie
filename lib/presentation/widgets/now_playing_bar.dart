@@ -192,6 +192,7 @@ class _NowPlayingContent extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         AppIcon(AppIcons.volumeDown, size: 18, color: AppTokens.fgTertiary),
+        const SizedBox(width: AppTokens.s2),
         SizedBox(
           width: 100,
           child: ValueListenableBuilder<double>(
@@ -205,6 +206,7 @@ class _NowPlayingContent extends ConsumerWidget {
             },
           ),
         ),
+        const SizedBox(width: AppTokens.s2),
         AppIcon(AppIcons.volumeUp, size: 18, color: AppTokens.fgTertiary),
       ],
     );

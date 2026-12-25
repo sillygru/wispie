@@ -9150,7 +9150,7 @@ abstract class AppLocalizations {
   /// Bullet: priority song is preferred during shuffle
   ///
   /// In en, this message translates to:
-  /// **'Select a priority song (⭐) to prioritize it during shuffle'**
+  /// **'Tap the star on a song to prioritize it during shuffle'**
   String get selectSongsBulletPriority;
 
   /// Placeholder hint for the song search field

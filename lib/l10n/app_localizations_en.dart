@@ -5303,7 +5303,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get selectSongsBulletPriority =>
-      'Select a priority song (⭐) to prioritize it during shuffle';
+      'Tap the star on a song to prioritize it during shuffle';
 
   @override
   String get selectSongsSearchHint => 'Search songs...';

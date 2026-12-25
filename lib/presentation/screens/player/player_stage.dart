@@ -10,7 +10,7 @@ import '../../../providers/providers.dart';
 import '../../../providers/settings_provider.dart';
 import '../../../services/display_refresh_service.dart';
 import '../../components/favorite_heart_button.dart';
-import '../../components/player_segmented_pill.dart';
+import '../../components/player_route_entrance.dart';
 import '../../components/player_page_header.dart';
 import '../../components/pressable.dart';
 import '../../components/song_actions.dart';

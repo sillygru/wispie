@@ -6843,7 +6843,7 @@
   "@selectSongsBulletStats": {
     "description": "Bullet: play counts and stats remain unchanged"
   },
-  "selectSongsBulletPriority": "Select a priority song (⭐) to prioritize it during shuffle",
+  "selectSongsBulletPriority": "Tap the star on a song to prioritize it during shuffle",
   "@selectSongsBulletPriority": {
     "description": "Bullet: priority song is preferred during shuffle"
   },

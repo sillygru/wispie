@@ -287,6 +287,9 @@ class _SelectSongsScreenState extends ConsumerState<SelectSongsScreen> {
                   ),
                 ),
               FilledButton(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size.fromHeight(52),
+                ),
                 onPressed: _selectedFilenames.length >= widget.minSelection
                     ? () {
                         Navigator.pop(
