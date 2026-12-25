@@ -31,6 +31,7 @@ import '../components/app_feedback.dart';
 import '../components/pressable.dart';
 import '../components/animated_removal.dart';
 import '../components/app_nav_bar.dart';
+import '../components/nav_poses.dart';
 import '../components/floating_dock.dart';
 import '../components/tab_switch_transition.dart';
 import '../motion/motion.dart';
@@ -95,8 +96,9 @@ class _MainScreenState extends ConsumerState<MainScreen>
         controller: _scrollControllers[0],
         nav: AppNavItem(
           icon: AppIcons.navHome,
-          selectedIcon: AppIcons.navHomeSelected,
           label: l10n.shellNavHome,
+          arrive: NavPoses.home,
+          leave: NavPoses.homeLeave,
         ),
         screen: _homeScreen,
       ),
@@ -105,8 +107,8 @@ class _MainScreenState extends ConsumerState<MainScreen>
         controller: _scrollControllers[1],
         nav: AppNavItem(
           icon: AppIcons.navLibrary,
-          selectedIcon: AppIcons.navLibrary,
           label: l10n.libraryTitle,
+          arrive: NavPoses.library,
         ),
         screen: _libraryScreen,
       ),
@@ -116,7 +118,6 @@ class _MainScreenState extends ConsumerState<MainScreen>
           controller: _scrollControllers[2],
           nav: AppNavItem(
             icon: AppIcons.youtube,
-            selectedIcon: AppIcons.youtube,
             label: l10n.onlineTab,
           ),
           screen: _onlineScreen,
@@ -127,8 +128,8 @@ class _MainScreenState extends ConsumerState<MainScreen>
           controller: _scrollControllers[4],
           nav: AppNavItem(
             icon: AppIcons.navSearch,
-            selectedIcon: AppIcons.navSearch,
             label: l10n.actionSearch,
+            arrive: NavPoses.search,
           ),
           screen: _searchScreen,
         ),
@@ -137,8 +138,8 @@ class _MainScreenState extends ConsumerState<MainScreen>
         controller: _scrollControllers[3],
         nav: AppNavItem(
           icon: AppIcons.navYou,
-          selectedIcon: AppIcons.navYou,
           label: l10n.shellNavYou,
+          arrive: NavPoses.you,
         ),
         screen: _profileScreen,
       ),

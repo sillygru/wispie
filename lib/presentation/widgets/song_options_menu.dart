@@ -610,7 +610,7 @@ class _SongMenuState extends ConsumerState<_SongMenu> {
       ref,
       song,
       (isCurrent, playing) => _CircleAction(
-        icon: isCurrent && playing ? AppIcons.pause : AppIcons.playSolid,
+        icon: isCurrent && playing ? AppIcons.pauseSolid : AppIcons.playSolid,
         label: isCurrent && playing ? l10n.songListPause : l10n.songListPlay,
         solid: true,
         onTap: () => isCurrent

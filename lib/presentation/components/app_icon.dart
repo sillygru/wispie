@@ -4,6 +4,10 @@ import 'package:path_parsing/path_parsing.dart';
 import '../tokens/app_icons.dart';
 import '../tokens/app_tokens.dart';
 
+/// Where part [part] of a glyph is at [t], in the glyph's 24-unit box. Null
+/// leaves it where it is drawn. A pose is held at 1 once its motion ends.
+typedef GlyphPose = Matrix4? Function(int part, double t);
+
 /// Renders an [AppIconData] with the ergonomics of Flutter's [Icon]: size and
 /// colour fall back to the ambient [IconTheme].
 ///
@@ -16,6 +20,10 @@ class AppIcon extends StatelessWidget {
   final double? strokeWidth;
   final String? semanticLabel;
 
+  /// Moves the glyph's parts while [motion] runs. Set both or neither.
+  final GlyphPose? pose;
+  final Animation<double>? motion;
+
   const AppIcon(
     this.icon, {
     super.key,
@@ -23,7 +31,9 @@ class AppIcon extends StatelessWidget {
     this.color,
     this.strokeWidth,
     this.semanticLabel,
-  });
+    this.pose,
+    this.motion,
+  }) : assert((pose == null) == (motion == null));
 
   @override
   Widget build(BuildContext context) {
@@ -42,6 +52,8 @@ class AppIcon extends StatelessWidget {
         strokes: _strokesOf(icon),
         color: resolvedColor,
         strokeWidth: strokeWidth ?? AppTokens.iconStroke,
+        pose: pose,
+        motion: motion,
       ),
     );
     final String? label = semanticLabel;
@@ -160,12 +172,16 @@ class _GlyphPainter extends CustomPainter {
   final List<_Stroke> strokes;
   final Color color;
   final double strokeWidth;
+  final GlyphPose? pose;
+  final Animation<double>? motion;
 
-  const _GlyphPainter({
+  _GlyphPainter({
     required this.strokes,
     required this.color,
     required this.strokeWidth,
-  });
+    this.pose,
+    this.motion,
+  }) : super(repaint: motion);
 
   static const double _box = 24;
 
@@ -176,7 +192,8 @@ class _GlyphPainter extends CustomPainter {
         color.a < 1 || strokes.any((part) => part.role == _Role.cut);
     if (layered) {
       canvas.saveLayer(
-        (Offset.zero & size).inflate(2),
+        // A posed part may leave the box.
+        (Offset.zero & size).inflate(pose == null ? 2 : size.width / 2),
         Paint()..color = Color.from(alpha: color.a, red: 0, green: 0, blue: 0),
       );
     } else {
@@ -184,7 +201,13 @@ class _GlyphPainter extends CustomPainter {
     }
     canvas.scale(size.width / _box, size.height / _box);
     final Color solid = color.withValues(alpha: 1);
-    for (final part in strokes) {
+    for (final (index, part) in strokes.indexed) {
+      final Matrix4? moved = pose?.call(index, motion!.value);
+      if (moved != null) {
+        canvas
+          ..save()
+          ..transform(moved.storage);
+      }
       final Paint paint = Paint()
         ..strokeCap = part.cap
         ..strokeJoin = part.join
@@ -208,6 +231,7 @@ class _GlyphPainter extends CustomPainter {
             canvas.drawPath(part.path, paint);
           }
       }
+      if (moved != null) canvas.restore();
     }
     canvas.restore();
   }
@@ -216,5 +240,7 @@ class _GlyphPainter extends CustomPainter {
   bool shouldRepaint(_GlyphPainter oldDelegate) =>
       oldDelegate.strokes != strokes ||
       oldDelegate.color != color ||
-      oldDelegate.strokeWidth != strokeWidth;
+      oldDelegate.strokeWidth != strokeWidth ||
+      oldDelegate.pose != pose ||
+      oldDelegate.motion != motion;
 }

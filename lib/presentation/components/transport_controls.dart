@@ -80,7 +80,9 @@ class _PlayPauseMorphIconState extends State<PlayPauseMorphIcon>
   }
 }
 
-/// Two halves of a play triangle that slide apart into the bars of a pause.
+/// The play triangle splits down the middle and its halves slide apart into the
+/// bars of a pause. Both ends match [AppIcons.playSolid] and
+/// [AppIcons.pauseSolid]; the wide stroke is what rounds the corners.
 class _PlayPausePainter extends CustomPainter {
   final Animation<double> progress;
   final Color color;
@@ -89,28 +91,28 @@ class _PlayPausePainter extends CustomPainter {
       : super(repaint: progress);
 
   static const List<Offset> _playLeft = [
-    Offset(7, 4.8),
-    Offset(13.2, 8.4),
-    Offset(13.2, 15.6),
-    Offset(7, 19.2),
+    Offset(8.2, 6.6),
+    Offset(12.5, 9.07),
+    Offset(12.5, 14.93),
+    Offset(8.2, 17.4),
   ];
   static const List<Offset> _playRight = [
-    Offset(13, 8.3),
-    Offset(19.4, 12),
-    Offset(19.4, 12),
-    Offset(13, 15.7),
+    Offset(12.5, 9.07),
+    Offset(17.6, 12),
+    Offset(17.6, 12),
+    Offset(12.5, 14.93),
   ];
   static const List<Offset> _pauseLeft = [
-    Offset(5.9, 4),
-    Offset(8.5, 4),
-    Offset(8.5, 20),
-    Offset(5.9, 20),
+    Offset(7.4, 6.4),
+    Offset(7.6, 6.4),
+    Offset(7.6, 17.6),
+    Offset(7.4, 17.6),
   ];
   static const List<Offset> _pauseRight = [
-    Offset(15.5, 4),
-    Offset(18.1, 4),
-    Offset(18.1, 20),
-    Offset(15.5, 20),
+    Offset(16.4, 6.4),
+    Offset(16.6, 6.4),
+    Offset(16.6, 17.6),
+    Offset(16.4, 17.6),
   ];
 
   @override
@@ -118,7 +120,7 @@ class _PlayPausePainter extends CustomPainter {
     final double t = progress.value;
     final Paint paint = Paint()
       ..color = color
-      ..strokeWidth = 2.2
+      ..strokeWidth = 5.4 - 0.4 * t
       ..strokeJoin = StrokeJoin.round;
     canvas
       ..save()

@@ -23,6 +23,9 @@ abstract final class MotionTokens {
   /// Track switches and other two-stage moves.
   static const Duration long = Duration(milliseconds: 460);
 
+  /// A tab's glyph acting out its little move.
+  static const Duration greeting = Duration(milliseconds: 560);
+
   /// Ambient loops, tooltips that linger, deliberate reveals.
   static const Duration linger = Duration(milliseconds: 800);
 

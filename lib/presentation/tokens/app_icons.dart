@@ -586,33 +586,34 @@ abstract final class AppIcons {
     ],
   ];
 
-  // Filled glyphs: transport, hearts and the tabs.
+  // Filled glyphs: transport, hearts and the tabs. Transport is straight-sided
+  // with the same round ends as the books in [navLibrary].
   static const AppIconData playSolid = [
     [
       'path',
-      {'d': 'M7.2 4.8L19.2 12L7.2 19.2z', 'role': 'solid', 'strokeWidth': '2.2'}
+      {'d': 'M8.2 6.6L17.6 12L8.2 17.4z', 'role': 'solid', 'strokeWidth': '5.4'}
     ],
   ];
   static const AppIconData pauseSolid = [
     [
       'rect',
       {
-        'x': '4.8',
-        'y': '3',
-        'width': '4.8',
-        'height': '18',
-        'rx': '1.3',
+        'x': '4.9',
+        'y': '3.9',
+        'width': '5.2',
+        'height': '16.2',
+        'rx': '2.6',
         'role': 'solid'
       }
     ],
     [
       'rect',
       {
-        'x': '14.4',
-        'y': '3',
-        'width': '4.8',
-        'height': '18',
-        'rx': '1.3',
+        'x': '13.9',
+        'y': '3.9',
+        'width': '5.2',
+        'height': '16.2',
+        'rx': '2.6',
         'role': 'solid'
       }
     ],
@@ -620,16 +621,16 @@ abstract final class AppIcons {
   static const AppIconData skipNextSolid = [
     [
       'path',
-      {'d': 'M4.6 5.4L14.6 12L4.6 18.6z', 'role': 'solid', 'strokeWidth': '2'}
+      {'d': 'M5.1 7.1L12.9 12L5.1 16.9z', 'role': 'solid', 'strokeWidth': '4.4'}
     ],
     [
       'rect',
       {
-        'x': '17.6',
-        'y': '4.2',
-        'width': '2.9',
-        'height': '15.6',
-        'rx': '1.3',
+        'x': '17.3',
+        'y': '4.9',
+        'width': '3.7',
+        'height': '14.2',
+        'rx': '1.85',
         'role': 'solid'
       }
     ],
@@ -637,16 +638,20 @@ abstract final class AppIcons {
   static const AppIconData skipPreviousSolid = [
     [
       'path',
-      {'d': 'M19.4 5.4L9.4 12L19.4 18.6z', 'role': 'solid', 'strokeWidth': '2'}
+      {
+        'd': 'M18.9 7.1L11.1 12L18.9 16.9z',
+        'role': 'solid',
+        'strokeWidth': '4.4'
+      }
     ],
     [
       'rect',
       {
-        'x': '3.5',
-        'y': '4.2',
-        'width': '2.9',
-        'height': '15.6',
-        'rx': '1.3',
+        'x': '3',
+        'y': '4.9',
+        'width': '3.7',
+        'height': '14.2',
+        'rx': '1.85',
         'role': 'solid'
       }
     ],
@@ -654,11 +659,11 @@ abstract final class AppIcons {
   static const AppIconData fastForwardSolid = [
     [
       'path',
-      {'d': 'M3.2 6L11.4 12L3.2 18z', 'role': 'solid', 'strokeWidth': '1.8'}
+      {'d': 'M4.8 8L9.6 12L4.8 16z', 'role': 'solid', 'strokeWidth': '3.6'}
     ],
     [
       'path',
-      {'d': 'M12.6 6L20.8 12L12.6 18z', 'role': 'solid', 'strokeWidth': '1.8'}
+      {'d': 'M14.4 8L19.2 12L14.4 16z', 'role': 'solid', 'strokeWidth': '3.6'}
     ],
   ];
   static const AppIconData favoriteSolid = [
@@ -673,24 +678,6 @@ abstract final class AppIcons {
     ],
   ];
   static const AppIconData navHome = [
-    [
-      'path',
-      {
-        'd': 'M3.6 21V12.2C3.6 6 7 2.6 12 2.6S20.4 6 20.4 12.2V21z',
-        'role': 'solid',
-        'strokeWidth': '1'
-      }
-    ],
-    [
-      'ellipse',
-      {'cx': '9.2', 'cy': '11.3', 'rx': '1.35', 'ry': '1.9', 'role': 'cut'}
-    ],
-    [
-      'ellipse',
-      {'cx': '14.8', 'cy': '11.3', 'rx': '1.35', 'ry': '1.9', 'role': 'cut'}
-    ],
-  ];
-  static const AppIconData navHomeSelected = [
     [
       'path',
       {

@@ -409,7 +409,7 @@ class _NavRow extends StatelessWidget {
       );
 }
 
-class _NavTile extends StatelessWidget {
+class _NavTile extends StatefulWidget {
   final AppNavItem item;
   final bool selected;
   final VoidCallback onTap;
@@ -423,8 +423,48 @@ class _NavTile extends StatelessWidget {
   static const double _glyph = 26;
 
   @override
+  State<_NavTile> createState() => _NavTileState();
+}
+
+class _NavTileState extends State<_NavTile>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _motion = AnimationController(
+    vsync: this,
+    duration: MotionTokens.greeting,
+    value: 1,
+  );
+
+  @override
+  void didUpdateWidget(_NavTile oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selected == widget.selected) return;
+    _play();
+  }
+
+  void _play() {
+    if (MotionPolicy.read(context).animates) {
+      _motion.forward(from: 0);
+    } else {
+      _motion.value = 1;
+    }
+  }
+
+  void _handleTap() {
+    // Tapping the open tab scrolls it to the top; the glyph answers too.
+    if (widget.selected) _play();
+    widget.onTap();
+  }
+
+  @override
+  void dispose() {
+    _motion.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final Color color = selected ? AppTokens.fgPrimary : AppTokens.fgTertiary;
+    final AppNavItem item = widget.item;
+    final bool selected = widget.selected;
     return Semantics(
       button: true,
       selected: selected,
@@ -432,34 +472,43 @@ class _NavTile extends StatelessWidget {
       excludeSemantics: true,
       child: Pressable(
         haptic: PressHaptic.selection,
-        onTap: onTap,
+        onTap: _handleTap,
         child: ColoredBox(
           color: Colors.transparent,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              AppIcon(
-                selected ? item.selectedIcon : item.icon,
-                size: _glyph,
-                color: color,
-              ),
-              const SizedBox(height: AppTokens.s1),
-              MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.15,
-                child: Text(
-                  item.label,
-                  maxLines: 1,
-                  softWrap: false,
-                  overflow: TextOverflow.fade,
-                  style: AppTokens.meta(context).copyWith(
-                    fontSize: 11.5,
-                    height: 1.1,
-                    fontWeight: FontWeight.w600,
-                    color: color,
+          child: TweenAnimationBuilder<Color?>(
+            tween: ColorTween(
+              end: selected ? AppTokens.fgPrimary : AppTokens.fgTertiary,
+            ),
+            duration: MotionPolicy.of(context).duration(MotionTokens.base),
+            curve: MotionTokens.standardCurve,
+            builder: (context, color, _) => Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AppIcon(
+                  item.icon,
+                  size: _NavTile._glyph,
+                  color: color,
+                  pose: selected ? item.arrive : item.leave,
+                  motion: _motion,
+                ),
+                const SizedBox(height: AppTokens.s1),
+                MediaQuery.withClampedTextScaling(
+                  maxScaleFactor: 1.15,
+                  child: Text(
+                    item.label,
+                    maxLines: 1,
+                    softWrap: false,
+                    overflow: TextOverflow.fade,
+                    style: AppTokens.meta(context).copyWith(
+                      fontSize: 11.5,
+                      height: 1.1,
+                      fontWeight: FontWeight.w600,
+                      color: color,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
