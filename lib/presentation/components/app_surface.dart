@@ -5,12 +5,8 @@ import 'press_highlight.dart';
 
 /// The one raised surface in the app.
 ///
-/// Depth comes from a lighter fill *and a soft shadow* — never a border, never
-/// Material elevation. A [raised] surface lifts off the canvas; a [well] one
-/// sinks into it (darker, no shadow). Nothing outside this file may build its
-/// own card fill, and a surface never goes inside another surface: a row inside
-/// a group gets a fill *change*, not a card of its own — which is also what
-/// keeps shadows from ever stacking.
+/// A [raised] surface is one flat step lighter than the page, a [well] one is
+/// darker. No borders and no shadows, and never a surface inside a surface.
 class AppSurface extends StatelessWidget {
   final Widget child;
 
@@ -57,7 +53,7 @@ class AppSurface extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = borderRadius ?? AppTokens.brMd;
+    final radius = borderRadius ?? BorderRadius.circular(AppTokens.rPanel);
     final canvas = Theme.of(context).scaffoldBackgroundColor;
 
     // Baked against the canvas rather than left translucent, so each block is
@@ -67,7 +63,7 @@ class AppSurface extends StatelessWidget {
         : depth == AppDepth.well
             ? Color.alphaBlend(AppTokens.wellFill, canvas)
             : Color.alphaBlend(
-                Colors.white.withValues(
+                AppTokens.fgPrimary.withValues(
                   alpha: level >= 2
                       ? AppTokens.surface2Alpha
                       : AppTokens.surface1Alpha,
@@ -113,30 +109,23 @@ class AppSurface extends StatelessWidget {
   }
 }
 
-/// A vertical stack of rows that reads as one block.
-///
-/// The group owns the fill; the rows inside it are transparent. That is the
-/// rule that stops settings screens from stacking a card around every tile.
+/// A vertical stack of rows straight on the page, without a box around it.
 class AppSurfaceGroup extends StatelessWidget {
   final List<Widget> children;
   final EdgeInsetsGeometry? margin;
-  final int level;
 
   const AppSurfaceGroup({
     super.key,
     required this.children,
     this.margin,
-    this.level = 1,
   });
 
   @override
   Widget build(BuildContext context) {
     if (children.isEmpty) return const SizedBox.shrink();
 
-    return AppSurface(
-      level: level,
-      margin: margin,
-      padding: const EdgeInsets.symmetric(vertical: AppTokens.s1),
+    return Padding(
+      padding: margin ?? EdgeInsets.zero,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,

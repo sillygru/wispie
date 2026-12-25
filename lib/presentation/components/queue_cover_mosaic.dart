@@ -4,6 +4,9 @@ import '../../domain/services/cover_path.dart';
 import '../../models/song.dart';
 import '../tokens/player_tokens.dart';
 import '../widgets/album_art_image.dart' show StaticAlbumArtImage;
+import '../tokens/app_tokens.dart';
+import 'app_icon.dart';
+import '../tokens/app_icons.dart';
 
 /// A square identity thumbnail for a queue: the first song's cover, so a saved
 /// queue is recognisable at a glance. With no cover it falls back to a
@@ -65,10 +68,10 @@ class QueueCoverMosaic extends StatelessWidget {
         ),
       ),
       child: Center(
-        child: Icon(
-          Icons.queue_music_rounded,
+        child: AppIcon(
+          AppIcons.upNext,
           size: size * 0.4,
-          color: Colors.white.withValues(alpha: PlayerTokens.aSecondary),
+          color: AppTokens.fgPrimary.withValues(alpha: PlayerTokens.aSecondary),
         ),
       ),
     );

@@ -1083,7 +1083,7 @@ class _Solids {
 
   /// A block lifted off the page.
   Color raised([double alpha = 0.05]) =>
-      Color.alphaBlend(Colors.white.withValues(alpha: alpha), canvas);
+      Color.alphaBlend(AppTokens.fgPrimary.withValues(alpha: alpha), canvas);
 
   /// A block sunk into it.
   Color well([double alpha = 0.16]) =>

@@ -17,6 +17,7 @@ import '../../widgets/audio_visualizer.dart';
 import '../../widgets/duration_display.dart' show DurationFormatter;
 import 'queue_actions.dart';
 import 'queue_pane.dart';
+import '../../tokens/app_tokens.dart';
 
 /// What the queue holds after the playing song: the next one, and how many.
 class QueueAhead extends ConsumerWidget {
@@ -62,7 +63,7 @@ class QueuePageBar extends ConsumerWidget {
           IconButton(
             tooltip: l10n.playerBackToPlayer,
             icon: const AppIcon(AppIcons.arrowBack, size: 26),
-            color: Colors.white,
+            color: AppTokens.fgPrimary,
             onPressed: onBack,
           ),
           Expanded(
@@ -74,10 +75,10 @@ class QueuePageBar extends ConsumerWidget {
           ),
           PopupMenuButton<VoidCallback>(
             tooltip: l10n.playerQueueOptions,
-            icon: const Icon(
-              Icons.more_horiz_rounded,
+            icon: const AppIcon(
+              AppIcons.more,
               size: 26,
-              color: Colors.white,
+              color: AppTokens.fgPrimary,
             ),
             onSelected: (action) => action(),
             itemBuilder: (_) => [
@@ -150,7 +151,6 @@ class _QueuePageListState extends State<QueuePageList> {
                     selected: tab,
                     position: _position,
                     onSelected: (index) => widget.tab.value = index,
-                    style: PlayerTokens.trackTitle(context),
                   ),
                 ),
                 if (tab == 0)

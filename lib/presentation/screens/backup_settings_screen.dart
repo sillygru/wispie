@@ -62,7 +62,6 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
       children: [
         AppSettingsGroup(
           label: l10n.settingsPageBackupRestoreTitle,
-          icon: AppIcons.cloudUpload,
           children: [
             AppSettingsTile(
               searchId: 'data.export',
@@ -100,7 +99,6 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
         ),
         AppSettingsGroup(
           label: l10n.backupAutomaticBackups,
-          icon: AppIcons.cloudUpload,
           children: [
             _dropdownRow(
               searchId: 'data.auto_backup',
@@ -209,7 +207,8 @@ class _BackupSettingsScreenState extends ConsumerState<BackupSettingsScreen> {
           value: value,
           underline: const SizedBox.shrink(),
           borderRadius: AppTokens.brMd,
-          style: AppTokens.rowSubtitle(context).copyWith(color: Colors.white),
+          style: AppTokens.rowSubtitle(context)
+              .copyWith(color: AppTokens.fgPrimary),
           items: options.entries
               .map((entry) =>
                   DropdownMenuItem(value: entry.key, child: Text(entry.value)))

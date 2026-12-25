@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
@@ -33,10 +32,6 @@ class SwipeBandAction {
 class SwipeBand extends StatefulWidget {
   final Widget child;
 
-  /// Behind the row. Without [showsFill] it only appears while pulled.
-  final Color fill;
-  final bool showsFill;
-
   /// Uncovered by pulling the row to the right. Without one the row stays put
   /// that way.
   final SwipeBandAction? startAction;
@@ -48,8 +43,6 @@ class SwipeBand extends StatefulWidget {
   const SwipeBand({
     super.key,
     required this.child,
-    required this.fill,
-    this.showsFill = true,
     this.startAction,
     this.endAction,
     this.enabled = true,
@@ -61,10 +54,13 @@ class SwipeBand extends StatefulWidget {
 
 class _SwipeBandState extends State<SwipeBand>
     with SingleTickerProviderStateMixin {
-  static const double _commit = 84;
+  static const double _commit = 104;
 
   /// How much further the row gives once it is past the commit point.
-  static const double _give = 44;
+  static const double _give = 52;
+
+  static const double _margin = AppTokens.s2;
+  static const double _inset = 3;
 
   static const double _flingVelocity = 900;
   static const double _flingDistance = 32;
@@ -172,38 +168,58 @@ class _SwipeBandState extends State<SwipeBand>
     );
   }
 
+  /// The slab left behind by the row, as wide as the row was pulled.
   Widget _action(SwipeBandAction action, {required bool atStart}) {
     final double shown = _shift.value.abs();
-    // Rides in with the row until there is room for all of it.
-    final double inset = math.min(0, shown - _commit);
+    final double width = shown - _margin * 2;
+    if (width <= 0) return const SizedBox.shrink();
+    final bool ready = shown >= _commit;
     return Positioned(
-      top: 0,
-      bottom: 0,
-      left: atStart ? inset : null,
-      right: atStart ? null : inset,
-      width: math.max(shown, _commit),
-      child: Opacity(
-        opacity:
-            ((shown - AppTokens.s5) / (_commit - AppTokens.s5)).clamp(0.0, 1.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AppIcon(
-              action.icon,
-              size: AppTokens.iconMd,
-              color: action.foreground,
+      top: _inset,
+      bottom: _inset,
+      left: atStart ? _margin : null,
+      right: atStart ? null : _margin,
+      width: width,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: action.color.withValues(
+            alpha: ready ? 1 : 0.35 + 0.4 * shown / _commit,
+          ),
+          borderRadius: AppTokens.brMd,
+        ),
+        child: ClipRRect(
+          borderRadius: AppTokens.brMd,
+          child: OverflowBox(
+            maxWidth: _commit + _give,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                AppIcon(
+                  action.icon,
+                  size: AppTokens.iconMd,
+                  color: action.foreground,
+                ),
+                AnimatedSize(
+                  duration: AppTokens.dFast,
+                  curve: AppTokens.cStandard,
+                  child: width < _commit - _margin * 2
+                      ? const SizedBox.shrink()
+                      : Padding(
+                          padding: const EdgeInsets.only(left: AppTokens.s2),
+                          child: Text(
+                            action.label,
+                            maxLines: 1,
+                            softWrap: false,
+                            style: AppTokens.rowSubtitle(context).copyWith(
+                              color: action.foreground,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                ),
+              ],
             ),
-            const SizedBox(height: AppTokens.s1),
-            Text(
-              action.label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTokens.meta(context).copyWith(
-                color: action.foreground,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -220,103 +236,20 @@ class _SwipeBandState extends State<SwipeBand>
       onHorizontalDragUpdate: enabled ? _onUpdate : null,
       onHorizontalDragEnd: enabled ? _onEnd : null,
       onHorizontalDragCancel: enabled ? () => _release(commit: false) : null,
-      child: CustomPaint(
-        painter: _BandPainter(
-          shift: _shift,
-          commit: _commit,
-          fill: widget.fill,
-          showsFill: widget.showsFill,
-          start: start?.color ?? widget.fill,
-          end: end?.color ?? widget.fill,
-        ),
-        child: ValueListenableBuilder<double>(
-          valueListenable: _shift,
-          child: widget.child,
-          builder: (context, shift, child) => ClipRect(
-            clipBehavior: shift == 0 ? Clip.none : Clip.hardEdge,
-            child: Stack(
-              children: [
-                Transform.translate(offset: Offset(shift, 0), child: child),
-                if (shift > 0 && start != null) _action(start, atStart: true),
-                if (shift < 0 && end != null) _action(end, atStart: false),
-              ],
-            ),
+      child: ValueListenableBuilder<double>(
+        valueListenable: _shift,
+        child: widget.child,
+        builder: (context, shift, child) => ClipRect(
+          clipBehavior: shift == 0 ? Clip.none : Clip.hardEdge,
+          child: Stack(
+            children: [
+              Transform.translate(offset: Offset(shift, 0), child: child),
+              if (shift > 0 && start != null) _action(start, atStart: true),
+              if (shift < 0 && end != null) _action(end, atStart: false),
+            ],
           ),
         ),
       ),
     );
   }
-}
-
-/// Square at rest; the trailing corners round off as the row is pulled away.
-class _BandPainter extends CustomPainter {
-  final ValueNotifier<double> shift;
-  final double commit;
-  final Color fill;
-  final bool showsFill;
-  final Color start;
-  final Color end;
-
-  _BandPainter({
-    required this.shift,
-    required this.commit,
-    required this.fill,
-    required this.showsFill,
-    required this.start,
-    required this.end,
-  }) : super(repaint: shift);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final double dx = shift.value;
-    if (dx == 0) {
-      if (showsFill) canvas.drawRect(Offset.zero & size, Paint()..color = fill);
-      return;
-    }
-    canvas.save();
-    canvas.clipRect(Offset.zero & size);
-    final double pulled = dx.abs();
-    final double r = math.min(pulled, AppTokens.rMd);
-    final Radius radius = Radius.circular(r);
-    final double w = size.width;
-    final double h = size.height;
-
-    // Drawn for a pull to the right, mirrored for the other side.
-    if (dx < 0) {
-      canvas.translate(w, 0);
-      canvas.scale(-1, 1);
-    }
-    final double along = (pulled / commit).clamp(0.0, 1.0);
-    final Color action = dx > 0 ? start : end;
-    canvas.drawPath(
-      Path()
-        ..lineTo(pulled + r, 0)
-        ..arcToPoint(Offset(pulled, r), radius: radius, clockwise: false)
-        ..lineTo(pulled, h - r)
-        ..arcToPoint(Offset(pulled + r, h), radius: radius, clockwise: false)
-        ..lineTo(0, h)
-        ..close(),
-      Paint()
-        ..color = action.withValues(alpha: along == 1 ? 1 : 0.3 + 0.4 * along),
-    );
-    canvas.drawRRect(
-      RRect.fromRectAndCorners(
-        Rect.fromLTRB(pulled, 0, w + pulled, h),
-        topLeft: radius,
-        bottomLeft: radius,
-      ),
-      Paint()
-        ..color = showsFill
-            ? fill
-            : fill.withValues(alpha: fill.a * r / AppTokens.rMd),
-    );
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_BandPainter old) =>
-      old.fill != fill ||
-      old.showsFill != showsFill ||
-      old.start != start ||
-      old.end != end;
 }

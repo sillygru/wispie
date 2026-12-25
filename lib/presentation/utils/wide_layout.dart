@@ -24,7 +24,7 @@ class WideLayout {
   static const double compactBreakpoint = 480;
 
   /// Ratio of window width the slide-in drawer occupies before clamping.
-  static const double drawerRatio = 0.48;
+  static const double drawerRatio = 0.71;
 
   /// Narrowest readable drawer. The raw ratio lands at 172px on a 360px
   /// window, which is too tight for the drawer's own text scale.
@@ -39,8 +39,8 @@ class WideLayout {
   /// Fixed width of the player's left (cover) column on wide windows.
   static const double playerSideWidth = 440;
 
-  /// Maximum drawer width on wide windows, so a 0.48 ratio never covers half
-  /// a desktop window.
+  /// Maximum drawer width on wide windows, so the ratio never covers half a
+  /// desktop window.
   static const double maxDrawerWidth = 360;
 
   static const double drawerOvershoot = 0.2;

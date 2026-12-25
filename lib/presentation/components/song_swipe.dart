@@ -28,7 +28,6 @@ extension SongSwipeActionLabels on SongSwipeAction {
     BuildContext context,
     WidgetRef ref,
     Song song, {
-    required Color accent,
     required VoidCallback openMenu,
   }) {
     final l10n = context.l10n;
@@ -37,13 +36,13 @@ extension SongSwipeActionLabels on SongSwipeAction {
         SwipeBandAction(
           icon: icon,
           label: label,
-          color: accent,
+          color: palette.ink,
           foreground: palette.onInk,
           onCommit: run,
         );
     return switch (this) {
       SongSwipeAction.playNext => act(
-          AppIcons.queuePlayNext,
+          AppIcons.skipNextSolid,
           l10n.songMenuPlayNext,
           () => unawaited(songActionPlayNext(context, ref, song)),
         ),
@@ -68,12 +67,10 @@ extension SongSwipeActionLabels on SongSwipeAction {
           l10n.songSwipePlaylist,
           () => showPlaylistSelector(context, ref, song.filename),
         ),
-      SongSwipeAction.menu => SwipeBandAction(
-          icon: AppIcons.more,
-          label: l10n.songSwipeMenu,
-          color: palette.panel,
-          foreground: palette.ink,
-          onCommit: openMenu,
+      SongSwipeAction.menu => act(
+          AppIcons.more,
+          l10n.songSwipeMenu,
+          openMenu,
         ),
       SongSwipeAction.none => null,
     };

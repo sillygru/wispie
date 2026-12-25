@@ -10,10 +10,11 @@ import '../../l10n/l10n.dart';
 import '../motion/motion.dart';
 import '../player_panel/player_morph.dart';
 import '../tokens/app_palette.dart';
-import '../tokens/app_tokens.dart';
 import '../tokens/player_tokens.dart';
 import 'pressable.dart';
 import 'track_swipe_switcher.dart';
+import 'app_icon.dart';
+import '../tokens/app_icons.dart';
 
 /// Play glyph that morphs into pause (and back) instead of swapping, with a
 /// small squash at the midpoint so the change reads as a press response.
@@ -71,14 +72,76 @@ class _PlayPauseMorphIconState extends State<PlayPauseMorphIcon>
             1 - 0.14 * math.sin(math.pi * _controller.value.clamp(0.0, 1.0));
         return Transform.scale(scale: squash, child: child);
       },
-      child: AnimatedIcon(
-        icon: AnimatedIcons.play_pause,
-        progress: _progress,
-        size: widget.size,
-        color: widget.color,
+      child: CustomPaint(
+        size: Size.square(widget.size),
+        painter: _PlayPausePainter(progress: _progress, color: widget.color),
       ),
     );
   }
+}
+
+/// Two halves of a play triangle that slide apart into the bars of a pause.
+class _PlayPausePainter extends CustomPainter {
+  final Animation<double> progress;
+  final Color color;
+
+  _PlayPausePainter({required this.progress, required this.color})
+      : super(repaint: progress);
+
+  static const List<Offset> _playLeft = [
+    Offset(7, 4.8),
+    Offset(13.2, 8.4),
+    Offset(13.2, 15.6),
+    Offset(7, 19.2),
+  ];
+  static const List<Offset> _playRight = [
+    Offset(13, 8.3),
+    Offset(19.4, 12),
+    Offset(19.4, 12),
+    Offset(13, 15.7),
+  ];
+  static const List<Offset> _pauseLeft = [
+    Offset(5.9, 4),
+    Offset(8.5, 4),
+    Offset(8.5, 20),
+    Offset(5.9, 20),
+  ];
+  static const List<Offset> _pauseRight = [
+    Offset(15.5, 4),
+    Offset(18.1, 4),
+    Offset(18.1, 20),
+    Offset(15.5, 20),
+  ];
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double t = progress.value;
+    final Paint paint = Paint()
+      ..color = color
+      ..strokeWidth = 2.2
+      ..strokeJoin = StrokeJoin.round;
+    canvas
+      ..save()
+      ..scale(size.width / 24, size.height / 24);
+    for (final (from, to) in [
+      (_playLeft, _pauseLeft),
+      (_playRight, _pauseRight),
+    ]) {
+      final Path half = Path()
+        ..addPolygon(
+          [for (var i = 0; i < 4; i++) Offset.lerp(from[i], to[i], t)!],
+          true,
+        );
+      canvas
+        ..drawPath(half, paint..style = PaintingStyle.fill)
+        ..drawPath(half, paint..style = PaintingStyle.stroke);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_PlayPausePainter old) =>
+      old.color != color || old.progress != progress;
 }
 
 /// Repeat steps off, all, one, and back to off.
@@ -117,7 +180,6 @@ class PlayPauseDisc extends StatelessWidget {
       decoration: BoxDecoration(
         color: palette.ink,
         shape: BoxShape.circle,
-        boxShadow: AppTokens.shadowRaised,
       ),
       child: StreamBuilder<PlayerState>(
         stream: audioManager.player.playerStateStream,
@@ -133,7 +195,7 @@ class PlayPauseDisc extends StatelessWidget {
                 children: [
                   PlayPauseMorphIcon(
                     playing: playing,
-                    size: size * 0.54,
+                    size: size * 0.46,
                     color: palette.onInk,
                   ),
                   // Ring orbits the glyph instead of replacing it, so a
@@ -176,7 +238,7 @@ class PlayPauseDisc extends StatelessWidget {
 /// Skip glyph that slides out in the skip direction while a copy slides in
 /// behind it, like a track changing hands.
 class SkipButton extends StatefulWidget {
-  final IconData icon;
+  final AppIconData icon;
   final double size;
   final Color color;
 
@@ -243,7 +305,7 @@ class _SkipButtonState extends State<SkipButton>
                 final double t =
                     MotionTokens.inOutCurve.transform(_controller.value);
                 final Widget glyph =
-                    Icon(widget.icon, size: s, color: widget.color);
+                    AppIcon(widget.icon, size: s, color: widget.color);
                 if (t == 0 || t == 1) {
                   return AnimatedSwitcher(
                     duration: PlayerTokens.dBase,
@@ -254,7 +316,7 @@ class _SkipButtonState extends State<SkipButton>
                       child: FadeTransition(opacity: anim, child: child),
                     ),
                     child: KeyedSubtree(
-                      key: ValueKey<IconData>(widget.icon),
+                      key: ValueKey<AppIconData>(widget.icon),
                       child: glyph,
                     ),
                   );
@@ -354,8 +416,7 @@ class _NextFastForwardButtonState extends State<NextFastForwardButton>
                 slot: PlayerMorphSlot.skipNext,
                 surface: PlayerMorphSurface.panel,
                 child: SkipButton(
-                  icon:
-                      ff ? Icons.fast_forward_rounded : Icons.skip_next_rounded,
+                  icon: ff ? AppIcons.fastForwardSolid : AppIcons.skipNextSolid,
                   size: widget.size,
                   color: glyphColor,
                   direction: 1,
@@ -471,10 +532,10 @@ class _RepeatToggleButtonState extends State<RepeatToggleButton> {
                     tween:
                         ColorTween(end: on ? widget.accent : widget.idleColor),
                     duration: PlayerTokens.dBase,
-                    builder: (context, color, _) => Icon(
+                    builder: (context, color, _) => AppIcon(
                       mode == LoopMode.one
-                          ? Icons.repeat_one_rounded
-                          : Icons.repeat_rounded,
+                          ? AppIcons.repeatOne
+                          : AppIcons.repeat,
                       color: color,
                     ),
                   ),
@@ -553,7 +614,7 @@ class CollectionPlaybackBuilder extends StatelessWidget {
 
 /// Plain icon action with a quick upward hop on tap.
 class HopIconButton extends StatefulWidget {
-  final IconData icon;
+  final AppIconData icon;
   final Color color;
   final String tooltip;
   final VoidCallback onPressed;
@@ -605,7 +666,7 @@ class _HopIconButtonState extends State<HopIconButton>
               ),
               child: child,
             ),
-            child: Icon(widget.icon, color: widget.color),
+            child: AppIcon(widget.icon, color: widget.color),
           ),
         ),
       ),

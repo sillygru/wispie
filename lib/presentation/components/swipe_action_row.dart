@@ -3,9 +3,12 @@ import 'package:flutter/material.dart';
 import '../tokens/player_tokens.dart';
 import '../motion/motion.dart';
 import 'swipe_pages.dart';
+import '../tokens/app_tokens.dart';
+import 'app_icon.dart';
+import '../tokens/app_icons.dart';
 
 class SwipeAction {
-  final IconData icon;
+  final AppIconData icon;
   final String label;
   final Color color;
 
@@ -118,10 +121,10 @@ class _SwipeActionRowState extends State<SwipeActionRow> {
                                 scale: reached ? 1.15 : 0.7 + 0.3 * approach,
                                 duration: PlayerTokens.dBase,
                                 curve: PlayerTokens.cSpring,
-                                child: Icon(
+                                child: AppIcon(
                                   action.icon,
                                   size: 22,
-                                  color: Colors.white,
+                                  color: AppTokens.fgPrimary,
                                 ),
                               ),
                               AnimatedSize(
@@ -139,7 +142,7 @@ class _SwipeActionRowState extends State<SwipeActionRow> {
                                           style: const TextStyle(
                                             fontSize: 13,
                                             fontWeight: FontWeight.w700,
-                                            color: Colors.white,
+                                            color: AppTokens.fgPrimary,
                                           ),
                                         ),
                                       )
@@ -192,7 +195,7 @@ class _SwipeActionRowState extends State<SwipeActionRow> {
                 return DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: PlayerTokens.brMd,
-                    color: Colors.white.withValues(
+                    color: AppTokens.fgPrimary.withValues(
                       alpha: PlayerTokens.glassFillAlpha * 0.5 * lift,
                     ),
                   ),

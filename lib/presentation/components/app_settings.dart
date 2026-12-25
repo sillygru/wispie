@@ -11,19 +11,14 @@ import '../tokens/app_icons.dart';
 
 /// The settings vocabulary, in one place.
 ///
-/// `_buildSettingsGroup`, `_buildListTile` and `_buildCompactSlider` had been
-/// copy-pasted into nearly every settings screen, each copy drifting a little.
-/// These are the shared versions; the screens now only describe *what* the
-/// settings are.
+/// The screens only describe what the settings are.
 class AppSettingsGroup extends StatelessWidget {
   final String label;
-  final AppIconData? icon;
   final List<Widget> children;
 
   const AppSettingsGroup({
     super.key,
     required this.label,
-    this.icon,
     required this.children,
   });
 
@@ -34,7 +29,6 @@ class AppSettingsGroup extends StatelessWidget {
       children: [
         AppSectionHeader(
           label: label,
-          icon: icon,
           padding: const EdgeInsets.fromLTRB(
             AppTokens.s3,
             AppTokens.s5,
@@ -180,13 +174,9 @@ class AppSettingsTile extends StatelessWidget {
       searchId,
       AppListRow(
         dense: true,
-        // A destructive row overrides the accent with danger — there the colour
-        // is the warning, not the theme. With no plate behind the glyph, colour
-        // is the only thing marking it out.
         leading: AppRowIcon(
           icon: icon,
           color: isDanger ? AppTokens.danger : null,
-          size: 40,
         ),
         title: title,
         subtitle: subtitle,
@@ -233,7 +223,7 @@ class AppSettingsSwitch extends StatelessWidget {
         dense: true,
         // The switch itself carries the on/off state, so the glyph is not
         // marked active — it would double up on it.
-        leading: AppRowIcon(icon: icon, size: 40),
+        leading: AppRowIcon(icon: icon),
         title: title,
         subtitle: subtitle,
         onTap: onChanged == null ? null : () => onChanged!(!value),
@@ -274,8 +264,6 @@ class AppSettingsSlider extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-
     return _anchored(
       searchId,
       Padding(
@@ -290,16 +278,14 @@ class AppSettingsSlider extends StatelessWidget {
           children: [
             Row(
               children: [
-                AppIcon(icon, size: 18, color: AppTokens.fgSecondary),
-                const SizedBox(width: AppTokens.s3),
                 Expanded(
                   child: Text(title, style: AppTokens.rowTitle(context)),
                 ),
                 Text(
                   valueLabel,
                   style: AppTokens.meta(context).copyWith(
-                    color: accent,
-                    fontWeight: FontWeight.w700,
+                    fontSize: 15,
+                    color: AppTokens.fgSecondary,
                   ),
                 ),
               ],
@@ -344,10 +330,11 @@ class AppSettingsList extends StatefulWidget {
 }
 
 class _AppSettingsListState extends State<AppSettingsList> {
+  // Rows bring the rest of the page margin themselves.
   static const EdgeInsets _padding = EdgeInsets.fromLTRB(
-    AppTokens.s4,
+    AppTokens.gutter - AppTokens.s3,
     0,
-    AppTokens.s4,
+    AppTokens.gutter - AppTokens.s3,
     AppTokens.scrollBottomInset,
   );
 

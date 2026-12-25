@@ -6,6 +6,7 @@ import '../../models/song.dart';
 import '../widgets/heart_context_menu.dart';
 import 'pop_icon.dart';
 import 'song_actions.dart';
+import '../tokens/app_icons.dart';
 
 /// Heart toggle for a track. The pop and the accent ring come from [PopIcon],
 /// so every favourite control in the app animates the same way.
@@ -42,7 +43,7 @@ class FavoriteHeartButton extends ConsumerWidget {
       isActive: isFavorite,
       size: iconSize,
       hitSize: boxSize,
-      activeSolidIcon: solid ? Icons.favorite_rounded : null,
+      activeSolidIcon: solid ? AppIcons.favoriteSolid : null,
       activeColor: accent,
       inactiveColor: inactiveColor,
       onTap: () => songActionToggleFavorite(

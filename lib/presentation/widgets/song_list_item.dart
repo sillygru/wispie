@@ -9,13 +9,10 @@ import '../../providers/settings_provider.dart';
 import '../../providers/selection_provider.dart';
 import '../../services/audio_player_manager.dart';
 import '../components/app_list_row.dart';
-import '../components/favorite_heart_button.dart';
-import '../components/pop_icon.dart';
 import '../components/selection_marks.dart';
 import '../components/song_cover_anchor.dart';
 import '../components/song_swipe.dart';
 import '../components/swipe_band.dart';
-import '../tokens/app_palette.dart';
 import '../tokens/app_tokens.dart';
 import 'album_art_image.dart';
 import 'song_options_menu.dart';
@@ -24,11 +21,8 @@ import 'duration_display.dart';
 import '../components/app_icon.dart';
 import '../tokens/app_icons.dart';
 
-/// A song in any of the app's lists.
-///
-/// Each song is a band of its own across the page, with an action from settings
-/// on either side. Numbered rows are the songs of one album, so they stay a
-/// plain list and only take the swipes.
+/// A song in any of the app's lists, with an action from settings on a swipe to
+/// either side.
 class SongListItem extends ConsumerWidget {
   final Song song;
   final bool? isPlaying;
@@ -39,9 +33,6 @@ class SongListItem extends ConsumerWidget {
 
   /// The list this row sits in, for select all and range selection.
   final List<Song>? selectionScope;
-
-  /// For pages coloured by their own cover. Defaults to the app's accent.
-  final Color? accent;
 
   /// Replaces the artist line, for lists where the artist is a given.
   final String? subtitle;
@@ -62,7 +53,6 @@ class SongListItem extends ConsumerWidget {
     this.heroTagPrefix,
     this.playlistId,
     this.selectionScope,
-    this.accent,
     this.subtitle,
     this.trackNumber,
     this.endInset = 0,
@@ -88,7 +78,6 @@ class SongListItem extends ConsumerWidget {
         ref.watch(selectionProvider.select((s) => s.isSelectionMode));
     final isSelected = ref
         .watch(selectionProvider.select((s) => s.contains(this.song.filename)));
-    final accent = this.accent ?? AppTokens.accentOf(context, ref);
 
     final isSuggestLess = ref.watch(
       userDataProvider.select((data) => data.isSuggestLess(song.filename)),
@@ -99,8 +88,7 @@ class SongListItem extends ConsumerWidget {
         ? '${heroTagPrefix}_${song.filename}'
         : 'list_art_${song.filename}_${key.toString()}';
 
-    final bool banded = trackNumber == null;
-    final AppPalette palette = context.palette;
+    final bool numbered = trackNumber != null;
 
     return SongCoverScope(
         child: _IsCurrentSongBuilder(
@@ -119,10 +107,8 @@ class SongListItem extends ConsumerWidget {
             );
 
         final row = AppListRow(
-          banded: banded,
+          banded: true,
           endInset: endInset,
-          // The band already carries the accent, so the title stays bright.
-          accent: banded ? palette.ink : accent,
           isActive: effectiveIsPlaying,
           isSelected: isSelected,
           isDimmed: isSuggestLess,
@@ -141,7 +127,6 @@ class SongListItem extends ConsumerWidget {
           leading: trackNumber != null
               ? _TrackNumber(
                   number: trackNumber!,
-                  accent: accent,
                   isCurrent: effectiveIsPlaying,
                   audioManager: audioManager,
                   visualizerMode: settings.visualizerMode,
@@ -155,68 +140,43 @@ class SongListItem extends ConsumerWidget {
                   visualizerMode: settings.visualizerMode,
                   coverFit: coverFitFor(settings.coverSizingMode),
                 ),
-          tall: banded,
-          dense: !banded,
-          subtitleWidget: !banded && subtitle == null
+          subtitleWidget: numbered && subtitle == null
               ? null
-              : _SongMeta(
-                  song: song,
-                  lead: subtitle ?? song.artist,
-                  showFacts: banded,
-                  showDuration: settings.showSongDuration,
-                ),
+              : _SongMeta(song: song, lead: subtitle ?? song.artist),
           trailing: !showMenu && !isSelectionMode
               ? null
               : SelectionTrailing(
                   selecting: isSelectionMode,
                   selected: isSelected,
-                  child: !showMenu
-                      ? null
-                      : banded
-                          ? _Actions(
-                              song: song,
-                              heartColor:
-                                  effectiveIsPlaying ? palette.ink : accent,
-                              onMenu: openMenu,
-                            )
-                          : _NumberedActions(song: song, accent: accent),
+                  child: showMenu
+                      ? _Actions(
+                          song: song,
+                          showDuration: settings.showSongDuration,
+                          onMenu: openMenu,
+                        )
+                      : null,
                 ),
         );
 
-        return Padding(
-          padding: banded
-              ? const EdgeInsets.only(bottom: AppTokens.s1)
-              : EdgeInsets.zero,
-          child: SwipeBand(
-            enabled: !isSelectionMode && showMenu,
-            showsFill: banded,
-            fill: accent.withValues(
-              alpha: banded && (effectiveIsPlaying || isSelected)
-                  ? AppTokens.bandActiveAlpha
-                  : AppTokens.bandAlpha,
+        return SwipeBand(
+          enabled: !isSelectionMode && showMenu,
+          startAction: settings.swipeRight.bandAction(
+            context,
+            ref,
+            song,
+            openMenu: openMenu,
+          ),
+          endAction: settings.swipeLeft.bandAction(
+            context,
+            ref,
+            song,
+            openMenu: openMenu,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppListRow.bandMargin,
             ),
-            startAction: settings.swipeRight.bandAction(
-              context,
-              ref,
-              song,
-              accent: accent,
-              openMenu: openMenu,
-            ),
-            endAction: settings.swipeLeft.bandAction(
-              context,
-              ref,
-              song,
-              accent: accent,
-              openMenu: openMenu,
-            ),
-            child: banded
-                ? row
-                : Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppTokens.gutter - AppTokens.s3,
-                    ),
-                    child: row,
-                  ),
+            child: row,
           ),
         );
       },
@@ -224,117 +184,55 @@ class SongListItem extends ConsumerWidget {
   }
 }
 
-/// Who it is by and, under that, how often it was played, its year and length.
 class _SongMeta extends StatelessWidget {
   final Song song;
   final String lead;
-  final bool showFacts;
-  final bool showDuration;
 
-  const _SongMeta({
-    required this.song,
-    required this.lead,
-    required this.showFacts,
-    required this.showDuration,
-  });
-
-  static const double _glyph = 12;
+  const _SongMeta({required this.song, required this.lead});
 
   @override
-  Widget build(BuildContext context) {
-    final Widget who = Text.rich(
-      TextSpan(
-        text: lead,
-        children: [
-          if (song.isRemote && !song.isAvailable)
-            TextSpan(
-              text: '  \u00b7  ${context.l10n.onlineUnavailable}',
-              style: const TextStyle(color: AppTokens.danger),
-            ),
-        ],
-      ),
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-    );
-    if (!showFacts) return who;
-
-    final double? epoch = song.songDateEpochSec;
-    final int? year = epoch == null || epoch <= 0
-        ? null
-        : DateTime.fromMillisecondsSinceEpoch((epoch * 1000).round()).year;
-    final bool hasLength = (song.duration?.inSeconds ?? 0) > 0;
-    final String rest = [
-      if (year != null) '$year',
-      if (showDuration && hasLength) DurationFormatter.format(song.duration),
-    ].map((fact) => '  \u00b7  $fact').join();
-
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        who,
-        const SizedBox(height: AppTokens.s1),
-        Row(
+  Widget build(BuildContext context) => Text.rich(
+        TextSpan(
+          text: lead,
           children: [
-            AppIcon(
-              AppIcons.play,
-              size: _glyph,
-              color: AppTokens.fgSecondary,
-            ),
-            const SizedBox(width: AppTokens.s1),
-            Flexible(
-              child: Text.rich(
-                TextSpan(
-                  text: '${song.playCount}',
-                  children: [
-                    TextSpan(
-                      text: rest,
-                      style: const TextStyle(color: AppTokens.fgTertiary),
-                    ),
-                  ],
-                ),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: AppTokens.meta(context).copyWith(
-                  color: AppTokens.fgSecondary,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+            if (song.isRemote && !song.isAvailable)
+              TextSpan(
+                text: ', ${context.l10n.onlineUnavailable}',
+                style: const TextStyle(color: AppTokens.danger),
               ),
-            ),
           ],
         ),
-      ],
-    );
-  }
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+      );
 }
 
 class _TrackNumber extends StatelessWidget {
   final int number;
-  final Color accent;
   final bool isCurrent;
   final AudioPlayerManager audioManager;
   final VisualizerMode visualizerMode;
 
   const _TrackNumber({
     required this.number,
-    required this.accent,
     required this.isCurrent,
     required this.audioManager,
     required this.visualizerMode,
   });
 
-  static const double _width = 26;
+  static const double _width = 28;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       width: _width,
-      child: Center(
+      child: Align(
+        alignment: AlignmentDirectional.centerStart,
         child: isCurrent && visualizerMode != VisualizerMode.off
             ? ValueListenableBuilder<bool>(
                 valueListenable: audioManager.playingNotifier,
                 builder: (context, playing, _) => AudioVisualizer(
-                  color: accent,
+                  color: AppTokens.blush,
                   width: AppTokens.iconSm,
                   height: AppTokens.iconSm,
                   isPlaying: playing,
@@ -346,7 +244,6 @@ class _TrackNumber extends StatelessWidget {
                 maxLines: 1,
                 style: AppTokens.rowSubtitle(context).copyWith(
                   fontSize: 15,
-                  color: isCurrent ? accent : null,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -414,53 +311,18 @@ class _Artwork extends StatelessWidget {
   }
 }
 
-class _Actions extends StatelessWidget {
+/// The heart shows only on a liked song; liking is done from the menu, a swipe
+/// or the player.
+class _Actions extends ConsumerWidget {
   final Song song;
-  final Color heartColor;
+  final bool showDuration;
   final VoidCallback onMenu;
 
   const _Actions({
     required this.song,
-    required this.heartColor,
+    required this.showDuration,
     required this.onMenu,
   });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        FavoriteHeartButton(
-          filename: song.filename,
-          title: song.title,
-          song: song,
-          accent: heartColor,
-          inactiveColor: AppTokens.fgTertiary,
-          iconSize: 24,
-          boxSize: 44,
-          solid: true,
-        ),
-        IconButton(
-          iconSize: 20,
-          visualDensity: VisualDensity.compact,
-          tooltip: context.l10n.songMenuTitle,
-          icon: const AppIcon(
-            AppIcons.moreVert,
-            color: AppTokens.fgSecondary,
-          ),
-          onPressed: onMenu,
-        ),
-      ],
-    );
-  }
-}
-
-/// Numbered rows keep the menu on a swipe or a hold.
-class _NumberedActions extends ConsumerWidget {
-  final Song song;
-  final Color accent;
-
-  const _NumberedActions({required this.song, required this.accent});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -471,19 +333,15 @@ class _NumberedActions extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (isFavorite)
-          PopIcon(
-            isActive: true,
-            activeColor: accent,
-            inactiveColor: AppTokens.fgTertiary,
-            size: 18,
-            onTap: () => ref.read(userDataProvider.notifier).toggleFavorite(
-                  song.filename,
-                  remoteSong: song,
-                ),
+          AppIcon(
+            AppIcons.favoriteSolid,
+            size: 17,
+            color: AppTokens.blush,
+            semanticLabel: context.l10n.bulkFavorite,
           ),
-        if ((song.duration?.inSeconds ?? 0) > 0)
+        if (showDuration && (song.duration?.inSeconds ?? 0) > 0)
           Padding(
-            padding: const EdgeInsets.only(left: AppTokens.s1),
+            padding: const EdgeInsets.only(left: AppTokens.s3),
             child: Text(
               DurationFormatter.format(song.duration),
               style: AppTokens.rowSubtitle(context).copyWith(
@@ -491,6 +349,13 @@ class _NumberedActions extends ConsumerWidget {
               ),
             ),
           ),
+        IconButton(
+          iconSize: 20,
+          visualDensity: VisualDensity.compact,
+          tooltip: context.l10n.songMenuTitle,
+          icon: const AppIcon(AppIcons.more, color: AppTokens.fgSecondary),
+          onPressed: onMenu,
+        ),
       ],
     );
   }

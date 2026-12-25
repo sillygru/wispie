@@ -407,11 +407,6 @@ class _SongMenuState extends ConsumerState<_SongMenu> {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: shape,
-              boxShadow: BoxShadow.lerpList(
-                null,
-                AppTokens.shadowFloating,
-                lift,
-              ),
             ),
             child: ClipRRect(
               borderRadius: shape,
@@ -451,7 +446,6 @@ class _SongMenuState extends ConsumerState<_SongMenu> {
         decoration: BoxDecoration(
           color: context.palette.sheet,
           borderRadius: AppTokens.brLg,
-          boxShadow: AppTokens.shadowFloating,
         ),
         clipBehavior: Clip.antiAlias,
         padding: const EdgeInsets.all(AppTokens.s3),

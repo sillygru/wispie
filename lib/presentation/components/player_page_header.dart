@@ -9,6 +9,9 @@ import '../tokens/player_tokens.dart';
 import '../widgets/song_options_menu.dart';
 import 'pressable.dart';
 import 'song_actions.dart';
+import '../tokens/app_tokens.dart';
+import 'app_icon.dart';
+import '../tokens/app_icons.dart';
 
 void _showSongMenu(BuildContext context, WidgetRef ref, Song song) =>
     showSongOptionsMenu(context, ref, song.filename, song.title, song: song);
@@ -27,8 +30,8 @@ class PlayerCoverTopBar extends ConsumerWidget {
         children: [
           IconButton(
             tooltip: context.l10n.actionClose,
-            icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
-            color: Colors.white,
+            icon: const AppIcon(AppIcons.arrowDown, size: 30),
+            color: AppTokens.fgPrimary,
             onPressed: PlayerPanel.close,
           ),
           Expanded(
@@ -47,8 +50,8 @@ class PlayerCoverTopBar extends ConsumerWidget {
           ),
           IconButton(
             tooltip: context.l10n.playerSongOptions,
-            icon: const Icon(Icons.more_horiz_rounded, size: 26),
-            color: Colors.white,
+            icon: const AppIcon(AppIcons.more, size: 26),
+            color: AppTokens.fgPrimary,
             onPressed: () => _showSongMenu(context, ref, song),
           ),
         ],
@@ -73,13 +76,13 @@ class PlayerTopBar extends ConsumerWidget {
     return Row(
       children: [
         GlassCircleButton(
-          icon: const Icon(Icons.keyboard_arrow_down_rounded),
+          icon: const AppIcon(AppIcons.arrowDown),
           tooltip: closeTooltip,
           onPressed: PlayerPanel.close,
         ),
         const Spacer(),
         GlassCircleButton(
-          icon: const Icon(Icons.more_vert_rounded),
+          icon: const AppIcon(AppIcons.more),
           tooltip: context.l10n.playerSongOptions,
           onPressed: () => _showSongMenu(context, ref, song),
         ),

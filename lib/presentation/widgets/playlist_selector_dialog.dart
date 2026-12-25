@@ -116,7 +116,7 @@ class _PlaylistSelectorState extends ConsumerState<_PlaylistSelector> {
             padding: const EdgeInsets.symmetric(horizontal: AppTokens.s2),
             children: [
               AppListRow(
-                leading: const AppRowTile(
+                leading: const AppRowIcon(
                   icon: AppIcons.add,
                   size: AppTokens.artSize,
                 ),
@@ -309,7 +309,7 @@ class _PickRow extends StatelessWidget {
       checked: value ?? false,
       mixed: value == null,
       child: AppListRow(
-        leading: AppRowTile(icon: icon, size: AppTokens.artSize),
+        leading: AppRowIcon(icon: icon, size: AppTokens.artSize),
         title: title,
         titleMaxLines: 1,
         subtitle: subtitle,

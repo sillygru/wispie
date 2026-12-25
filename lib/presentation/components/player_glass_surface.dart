@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../tokens/player_tokens.dart';
+import '../tokens/app_tokens.dart';
 
 /// The raised translucent container used by the unified player.
 ///
@@ -45,7 +46,7 @@ class PlayerGlassSurface extends StatelessWidget {
           decoration: BoxDecoration(
             color: Color.alphaBlend(
               Colors.black.withValues(alpha: fillAlpha),
-              Colors.white.withValues(alpha: fillAlpha * 0.12),
+              AppTokens.fgPrimary.withValues(alpha: fillAlpha * 0.12),
             ),
             borderRadius: radius,
           ),

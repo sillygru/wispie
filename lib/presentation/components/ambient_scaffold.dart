@@ -2,18 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../widgets/ambient_background.dart';
 
-/// A [Scaffold] that sits over the app-wide [AmbientLayer].
-///
-/// This is what carries the immersive, cover-tinted backdrop into every pushed
-/// sub-screen (settings, detail views, pickers) — where a bare
-/// `Scaffold(appBar: AppBar(...))` would otherwise drop back onto a flat,
-/// generic surface. The ambient fills the whole screen; a fully transparent
-/// [Scaffold] lays its app bar and body over it, so there is no card, no glass
-/// and no outline between chrome and backdrop.
-///
-/// It is a drop-in for [Scaffold]: the app bar and body lay out exactly as they
-/// would normally (no content hides behind the bar), only the background
-/// changes.
+/// A drop-in [Scaffold] on the app's flat page colour, for pushed screens.
 class AmbientScaffold extends StatelessWidget {
   final Widget body;
   final PreferredSizeWidget? appBar;
@@ -21,9 +10,6 @@ class AmbientScaffold extends StatelessWidget {
   final FloatingActionButtonLocation? floatingActionButtonLocation;
   final Widget? bottomNavigationBar;
   final Widget? bottomSheet;
-
-  /// Force a specific ambient tint instead of the live cover colour.
-  final Color? colorOverride;
 
   final bool resizeToAvoidBottomInset;
 
@@ -35,7 +21,6 @@ class AmbientScaffold extends StatelessWidget {
     this.floatingActionButtonLocation,
     this.bottomNavigationBar,
     this.bottomSheet,
-    this.colorOverride,
     this.resizeToAvoidBottomInset = true,
   });
 
@@ -43,7 +28,7 @@ class AmbientScaffold extends StatelessWidget {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        Positioned.fill(child: AmbientLayer(colorOverride: colorOverride)),
+        const Positioned.fill(child: AmbientLayer()),
         Scaffold(
           backgroundColor: Colors.transparent,
           resizeToAvoidBottomInset: resizeToAvoidBottomInset,

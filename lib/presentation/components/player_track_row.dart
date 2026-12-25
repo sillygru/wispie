@@ -85,7 +85,7 @@ class PlayerTrackRow extends ConsumerWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: dimmed(PlayerTokens.trackTitle(context).copyWith(
-                    color: isCurrent ? accent : Colors.white,
+                    color: isCurrent ? accent : AppTokens.fgPrimary,
                   )),
                 ),
                 const SizedBox(height: 2),
@@ -158,7 +158,7 @@ class PlayerTrackRow extends ConsumerWidget {
                             child: AudioVisualizer(
                               width: 18,
                               height: 18,
-                              color: Colors.white,
+                              color: AppTokens.fgPrimary,
                               isPlaying: showAnimatedWave,
                               mode: visualizerMode,
                             ),
@@ -170,7 +170,7 @@ class PlayerTrackRow extends ConsumerWidget {
                             child: const AppIcon(
                               AppIcons.graphicEq,
                               size: 18,
-                              color: Colors.white,
+                              color: AppTokens.fgPrimary,
                             ),
                           ),
                         ],
@@ -207,7 +207,7 @@ class PlayerTrackRow extends ConsumerWidget {
                 style: const TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: AppTokens.fgPrimary,
                 ),
               ),
             ),

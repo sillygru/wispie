@@ -151,6 +151,16 @@ class _SectionRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final (AppIconData icon, String title, String subtitle) = switch (section) {
+      HomeSection.keepListening => (
+          AppIcons.play,
+          l10n.homeKeepListening,
+          l10n.homeSectionKeepListeningSubtitle,
+        ),
+      HomeSection.playedLast => (
+          AppIcons.history,
+          l10n.homePlayedLast,
+          l10n.homeSectionPlayedLastSubtitle,
+        ),
       HomeSection.week => (
           AppIcons.album,
           l10n.homeThisWeek,

@@ -34,6 +34,9 @@ import 'lyrics_timing_control.dart';
 import 'lyrics_timing_sheet.dart';
 import '../../../services/ui_position_source.dart';
 import '../../motion/paced_ticker.dart';
+import '../../tokens/app_tokens.dart';
+import '../../components/app_icon.dart';
+import '../../tokens/app_icons.dart';
 
 /// Left pane. Content only — the shell owns the backdrop, header, pill and
 /// transport dock. Do not add a Scaffold, AppBar or background here.
@@ -1576,14 +1579,14 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
                             height: 18,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : Icon(
+                        : AppIcon(
                             _hasCachedTranslation
-                                ? Icons.g_translate_rounded
-                                : Icons.translate_rounded,
+                                ? AppIcons.translate
+                                : AppIcons.translate,
                           ),
                     color: _hasCachedTranslation
                         ? widget.accent
-                        : Colors.white
+                        : AppTokens.fgPrimary
                             .withValues(alpha: PlayerTokens.aSecondary),
                     tooltip: context.l10n.lyricsTranslateTitle,
                     onPressed: _translating ? null : _openTranslationSheet,
@@ -1597,13 +1600,13 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
                     AnimatedBuilder(
                       animation: _timing,
                       builder: (context, _) => IconButton(
-                        icon: Icon(
+                        icon: AppIcon(
                           _timingControlVisible
-                              ? Icons.close_rounded
-                              : Icons.tune_rounded,
+                              ? AppIcons.close
+                              : AppIcons.settings,
                         ),
                         color: _timing.seconds == 0
-                            ? Colors.white
+                            ? AppTokens.fgPrimary
                                 .withValues(alpha: PlayerTokens.aSecondary)
                             : widget.accent,
                         tooltip: _timingControlVisible
@@ -1627,9 +1630,9 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
                 ),
                 if (!stripCollapsed)
                   IconButton(
-                    icon: const Icon(Icons.travel_explore_rounded),
-                    color:
-                        Colors.white.withValues(alpha: PlayerTokens.aSecondary),
+                    icon: const AppIcon(AppIcons.travelExplore),
+                    color: AppTokens.fgPrimary
+                        .withValues(alpha: PlayerTokens.aSecondary),
                     tooltip: context.l10n.lyricsFindOnline,
                     onPressed: _findLyricsOnline,
                   ),
@@ -1821,10 +1824,11 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.lyrics_outlined,
+            AppIcon(
+              AppIcons.lyrics,
               size: 44,
-              color: Colors.white.withValues(alpha: PlayerTokens.aTertiary),
+              color:
+                  AppTokens.fgPrimary.withValues(alpha: PlayerTokens.aTertiary),
             ),
             const SizedBox(height: PlayerTokens.s3),
             Text(
@@ -1840,7 +1844,7 @@ class _LyricsPaneState extends ConsumerState<LyricsPane>
             const SizedBox(height: PlayerTokens.s5),
             FilledButton.icon(
               onPressed: _findLyricsOnline,
-              icon: const Icon(Icons.travel_explore_rounded, size: 18),
+              icon: const AppIcon(AppIcons.travelExplore, size: 18),
               label: Text(context.l10n.lyricsFindOnline),
             ),
           ],

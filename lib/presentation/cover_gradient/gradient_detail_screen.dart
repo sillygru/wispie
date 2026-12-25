@@ -10,14 +10,10 @@ import '../../providers/artist_album_art_provider.dart';
 import '../../providers/providers.dart';
 import '../../providers/selection_provider.dart';
 import '../../providers/settings_provider.dart';
-import '../../providers/theme_provider.dart';
-import '../../services/color_extraction_service.dart';
 import '../../services/library_logic.dart';
 import '../../services/passive_art_fetcher_service.dart';
 import '../../services/track_positions.dart';
 import '../../l10n/l10n.dart';
-import '../../theme/app_theme.dart';
-import '../motion/motion.dart';
 import '../components/app_chip.dart';
 import '../components/app_dialog.dart';
 import '../components/app_feedback.dart';
@@ -31,7 +27,6 @@ import '../routes/app_page_route.dart';
 import '../routes/shell_tab_navigator.dart';
 import '../screens/select_songs_screen.dart';
 import '../tokens/app_icons.dart';
-import '../tokens/app_palette.dart';
 import '../tokens/app_tokens.dart';
 import '../tokens/player_tokens.dart';
 import '../widgets/ambient_background.dart';
@@ -45,12 +40,12 @@ import '../widgets/duration_display.dart';
 import '../widgets/sort_menu.dart';
 import '../components/play_shuffle_row.dart';
 import 'collection_artwork_picker.dart';
-import '../../providers/browse_palette_provider.dart';
 import 'floating_mini_player.dart';
 import 'glass_chrome.dart';
 import 'phone_detail.dart';
 import '../components/animated_removal.dart';
 import '../../domain/models/play_source.dart';
+import '../widgets/collection_cover.dart';
 
 /// Shared artist/album/playlist layout over a continuous cover gradient.
 ///
@@ -97,8 +92,7 @@ enum _ArtistTab { albums, mostPlayed, allSongs }
 
 typedef _ArtistAlbum = ({String name, List<Song> songs, int? year});
 
-class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
-    with SingleTickerProviderStateMixin {
+class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen> {
   // The header art path is checked once per path rather than on every build:
   // existsSync blocks the UI thread, and this screen rebuilds often.
   String? _artCheckedPath;
@@ -139,7 +133,7 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
   Object? _siblingsKey;
 
   /// Artist page: the open tab and the albums whose songs are showing.
-  _ArtistTab _tab = _ArtistTab.albums;
+  _ArtistTab _tab = _ArtistTab.mostPlayed;
   final Set<String> _openAlbums = {};
 
   /// Cover picks go through the native core, so each list is asked about once.
@@ -156,31 +150,12 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
   // that rebuilt the screen (and re-sorted the song list) on every tick.
   final ValueNotifier<double> _scrollOffset = ValueNotifier<double>(0);
   final ValueNotifier<double> _swipeOffCentre = ValueNotifier<double>(0);
-
-  /// The artist header, large at 0 and compact at 1.
-  late final AnimationController _compact;
-  late final CurvedAnimation _compactCurve;
-  bool _isCompact = false;
-  Color? _detailAccent;
-  bool _detailNeutral = false;
-  String _paletteKey = '';
   final CollectionViewCache _view = CollectionViewCache();
-  late final BrowsePaletteNotifier _browsePalette;
 
   @override
   void initState() {
     super.initState();
-    _compact = AnimationController(
-      vsync: this,
-      duration: MotionTokens.standard,
-    );
-    _compactCurve = CurvedAnimation(
-      parent: _compact,
-      curve: MotionTokens.standardCurve,
-      reverseCurve: MotionTokens.standardCurve.flipped,
-    );
     _scroll.addListener(_onScroll);
-    _browsePalette = ref.read(browsePaletteProvider.notifier);
     _refreshArtistHeuristic();
   }
 
@@ -191,14 +166,10 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
 
   @override
   void dispose() {
-    // Deferred: providers can't be modified while the tree is finalizing.
-    Future.microtask(() => _browsePalette.release(this));
     _scroll.removeListener(_onScroll);
     _scroll.dispose();
     _scrollOffset.dispose();
     _swipeOffCentre.dispose();
-    _compactCurve.dispose();
-    _compact.dispose();
     _barTitle.dispose();
     super.dispose();
   }
@@ -206,37 +177,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
   void _onScroll() {
     if (!mounted || !_scroll.hasClients) return;
     _scrollOffset.value = _scroll.offset;
-  }
-
-  /// Like the dock, the header changes over by itself once the page has moved
-  /// a certain way, never by following the finger.
-  void _onArtistMetrics(ScrollMetrics metrics) {
-    if (metrics.axis != Axis.vertical) return;
-    final double at = metrics.pixels;
-    final bool compact = _isCompact
-        ? at > ArtistMorphHeader.expandAt
-        // The page must stay scrollable once the header is shorter.
-        : at > ArtistMorphHeader.collapseAt &&
-            metrics.maxScrollExtent >
-                ArtistMorphHeader.saved + ArtistMorphHeader.collapseAt * 2;
-    if (compact == _isCompact) return;
-    _isCompact = compact;
-    if (MotionPolicy.read(context).reduceMotion) {
-      _compact.value = compact ? 1 : 0;
-    } else {
-      compact ? _compact.forward() : _compact.reverse();
-    }
-  }
-
-  /// Keeps the way down from the dock until the header has finished with it, so
-  /// the top and the bottom of the page never fold away together.
-  bool _onArtistScroll(ScrollUpdateNotification notification) {
-    final ScrollMetrics metrics = notification.metrics;
-    _onArtistMetrics(metrics);
-    return _isCompact &&
-        metrics.axis == Axis.vertical &&
-        (notification.scrollDelta ?? 0) > 0 &&
-        (_compact.isAnimating || metrics.pixels < ArtistMorphHeader.gone);
   }
 
   @override
@@ -254,32 +194,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
         oldWidget.playlistId != widget.playlistId) {
       _selectedAlbum = null;
       _localSort = null;
-    }
-  }
-
-  Future<void> _ensurePalette(String? artworkPath, List<Song> songs) async {
-    final DetailArt cover = _coverOf(songs);
-    final String key = artworkPath ?? cover.filename ?? '';
-    if (key.isEmpty || key == _paletteKey) return;
-    _paletteKey = key;
-    // Prefer the header artwork; fall back to the collection's most-listened
-    // cover.
-    final String path =
-        (artworkPath == null || artworkPath.isEmpty) ? cover.url : artworkPath;
-    if (path.isEmpty) return;
-    try {
-      // Handles a local file and a streamed track's http cover alike.
-      final palette = await ColorExtractionService.extractPaletteForCover(path);
-      if (!mounted) return;
-      if (palette == null) return;
-      // Phones keep the dock in the colours of what is playing.
-      if (WideLayout.isWide(context)) _browsePalette.claim(this, palette);
-      setState(() {
-        _detailAccent = palette.color;
-        _detailNeutral = palette.isNeutral;
-      });
-    } catch (_) {
-      // Keep the theme accent fallback; background stays dark regardless.
     }
   }
 
@@ -405,23 +319,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
           sortedSongs.where((s) => allowed.contains(s.filename)).toList();
     }
 
-    final themeAccent = ref.watch(themeProvider).extractedColor ??
-        Theme.of(context).colorScheme.primary;
-    final bool themeNeutral =
-        ref.watch(themeProvider.select((t) => t.isNeutralCover));
-    final Color baseAccent = _detailAccent ?? themeAccent;
-    final bool baseNeutral =
-        _detailAccent != null ? _detailNeutral : themeNeutral;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _ensurePalette(hasCustomArtwork ? artworkPath : null, sortedSongs);
-      }
-    });
-
-    final ThemeData appTheme = Theme.of(context);
-    final ThemeData pageTheme =
-        AppTheme.forAccent(baseAccent, isNeutral: baseNeutral);
-
     final bool canFetchCover =
         widget.playlistId == null && !widget.fromCatalogue;
     void handleFetchCover() {
@@ -443,8 +340,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
           ? (url: customArt!, filename: null)
           : _coverOf(sortedSongs);
       return _pageFrame(
-        appTheme: appTheme,
-        pageTheme: pageTheme,
         isSelectionMode: isSelectionMode,
         body: _phoneBody(
           isArtist: effectiveIsArtist,
@@ -456,7 +351,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
           songs: sortedSongs,
           albumGroups: albumGroups,
           playCounts: playCounts,
-          accent: baseAccent,
           sortOrder: effectiveSortOrder,
           usesLocalSort: usesLocalSort,
           onFetchCover: canFetchCover ? handleFetchCover : null,
@@ -480,7 +374,7 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
         // exactly that box and squashes non-square art.
         cacheWidth: (wideSide * dpr).round(),
         errorBuilder: (_, __, ___) =>
-            const ColoredBox(color: Color(0xFF1E1E1E)),
+            const ColoredBox(color: PlayerTokens.panel),
       );
     } else if (coverUrl.isNotEmpty) {
       coverArt = AlbumArtImage(
@@ -493,9 +387,10 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
       );
     } else {
       coverArt = const ColoredBox(
-        color: Color(0xFF1E1E1E),
+        color: PlayerTokens.panel,
         child: Center(
-          child: AppIcon(AppIcons.musicNote, color: Colors.white24, size: 48),
+          child: AppIcon(AppIcons.musicNote,
+              color: AppTokens.fgTertiary, size: 48),
         ),
       );
     }
@@ -564,7 +459,7 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
             child: Center(
               child: Text(
                 AppLocalizations.of(context).songListEmpty,
-                style: TextStyle(color: Colors.white70),
+                style: TextStyle(color: AppTokens.fgSecondary),
               ),
             ),
           )
@@ -574,7 +469,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
                 final Song song = visibleSongs[index];
                 return SongListItem(
                   song: song,
-                  accent: baseAccent,
                   playlistId: widget.playlistId,
                   heroTagPrefix: 'gradient_$_title',
                   selectionScope: visibleSongs,
@@ -602,7 +496,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
       playlistId: widget.playlistId,
       origin: _playOrigin,
       albumCount: showAlbumGroups ? albumGroups.length : 0,
-      accent: baseAccent,
     );
 
     // Desktop: cover, title, actions and albums pinned in a sidebar; the song
@@ -622,19 +515,9 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
                   child: GestureDetector(
                     onTap: onArtworkTap,
-                    child: Container(
+                    child: SizedBox(
                       width: wideSide,
                       height: wideSide,
-                      decoration: BoxDecoration(
-                        borderRadius: AppTokens.brLg,
-                        boxShadow: <BoxShadow>[
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.5),
-                            blurRadius: 40,
-                            offset: const Offset(0, 18),
-                          ),
-                        ],
-                      ),
                       child: ClipRRect(
                         borderRadius: AppTokens.brLg,
                         child: coverArt,
@@ -675,8 +558,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
     );
 
     return _pageFrame(
-      appTheme: appTheme,
-      pageTheme: pageTheme,
       isSelectionMode: isSelectionMode,
       body: Stack(
         children: [
@@ -707,8 +588,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
   /// Everything around the page itself: its colours, back while selecting, and
   /// the mini player where the shell's dock is not there to carry it.
   Widget _pageFrame({
-    required ThemeData appTheme,
-    required ThemeData pageTheme,
     required bool isSelectionMode,
     required Widget body,
   }) {
@@ -720,40 +599,23 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
           ref.read(selectionProvider.notifier).exitSelectionMode();
         }
       },
-      child: Theme(
-        data: pageTheme,
-        child: Scaffold(
-          backgroundColor: Colors.transparent,
-          body: Stack(
-            children: [
-              // The phone page brings its own glow, which ends on this colour.
-              Positioned.fill(
-                child: WideLayout.isWide(context)
-                    ? const AmbientLayer()
-                    : Builder(
-                        builder: (context) =>
-                            ColoredBox(color: context.palette.page),
-                      ),
-              ),
-              Positioned.fill(child: body),
-              if (!ShellTabScope.isEmbedded(context))
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: SafeArea(
-                    top: false,
-                    // The mini player keeps the colours of what is playing.
-                    child: Theme(
-                      data: appTheme,
-                      child: const SelectionBarSlot(
-                        idle: FloatingGlassMiniPlayer(),
-                      ),
-                    ),
-                  ),
+      child: Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Stack(
+          children: [
+            const Positioned.fill(child: AmbientLayer()),
+            Positioned.fill(child: body),
+            if (!ShellTabScope.isEmbedded(context))
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: const SafeArea(
+                  top: false,
+                  child: SelectionBarSlot(idle: FloatingGlassMiniPlayer()),
                 ),
-            ],
-          ),
+              ),
+          ],
         ),
       ),
     );
@@ -844,14 +706,12 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
   Widget _songRow(
     Song song,
     List<Song> scope, {
-    required Color accent,
     int? number,
     String? subtitle,
     PlayOrigin? origin,
   }) =>
       SongListItem(
         song: song,
-        accent: accent,
         playlistId: widget.playlistId,
         heroTagPrefix: 'gradient_$_title',
         selectionScope: scope,
@@ -891,7 +751,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
     required List<Song> songs,
     required Map<String, List<Song>> albumGroups,
     required Map<String, int> playCounts,
-    required Color accent,
     required SongSortOrder sortOrder,
     required bool usesLocalSort,
     required VoidCallback? onFetchCover,
@@ -918,7 +777,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
         songs: songs,
         albumGroups: albumGroups,
         playCounts: playCounts,
-        accent: accent,
       );
     } else if (isAlbum) {
       slivers = _albumSlivers(
@@ -927,7 +785,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
         index: index,
         covers: covers,
         songs: songs,
-        accent: accent,
       );
     } else {
       slivers = [
@@ -935,9 +792,15 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
           child: Column(
             children: [
               SizedBox(height: DetailMetrics.barBottom(context)),
-              DetailCover(art: art, size: DetailMetrics.cover),
+              CollectionCover(
+                songs: songs,
+                size: DetailMetrics.cover,
+                radius: AppTokens.rLg,
+                mosaic: true,
+              ),
               DetailTitle(
                 title: _title,
+                actions: _actions(songs),
                 line: CollectionDurationDisplay(
                   songs: songs,
                   showSongCount: true,
@@ -945,44 +808,23 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
                   style: AppTokens.rowSubtitle(context).copyWith(fontSize: 15),
                 ),
               ),
-              _actions(songs),
             ],
           ),
         ),
-        _songSliver(songs, (song, _) => _songRow(song, songs, accent: accent)),
+        _songSliver(songs, (song, _) => _songRow(song, songs)),
       ];
     }
 
     return Stack(
       children: [
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: DetailGlow(
-            urls: [for (final cover in covers) cover.url],
-            index: index,
-            offCentre: _swipeOffCentre,
-            scroll: _scrollOffset,
-          ),
-        ),
-        NotificationListener<ScrollMetricsNotification>(
-          onNotification: (n) {
-            if (isArtist) _onArtistMetrics(n.metrics);
-            return false;
-          },
-          child: NotificationListener<ScrollUpdateNotification>(
-            onNotification: (n) => isArtist && _onArtistScroll(n),
-            child: CustomScrollView(
-              controller: _scroll,
-              slivers: [
-                ...slivers,
-                const SliverPadding(
-                  padding: EdgeInsets.only(bottom: _dockClearance),
-                ),
-              ],
+        CustomScrollView(
+          controller: _scroll,
+          slivers: [
+            ...slivers,
+            const SliverPadding(
+              padding: EdgeInsets.only(bottom: _dockClearance),
             ),
-          ),
+          ],
         ),
         Positioned(
           top: 0,
@@ -991,10 +833,12 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
           child: DetailBar(
             title: _barTitle,
             scroll: _scrollOffset,
-            revealAt: isArtist
-                ? ArtistMorphHeader.nameGone
-                : DetailMetrics.cover + AppTokens.s6,
-            gate: isArtist ? _compactCurve : null,
+            kind: isArtist
+                ? context.l10n.metadataArtistLabel
+                : isAlbum
+                    ? context.l10n.metadataAlbumLabel
+                    : context.l10n.songMenuPlaylistTile,
+            revealAt: DetailMetrics.cover + AppTokens.s6,
             onOptions: () => _showOptions(
               songs: songs,
               sortOrder: sortOrder,
@@ -1016,12 +860,10 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
     );
   }
 
-  Widget _actions(List<Song> songs) => DetailActions(
-        child: PlayShuffleRow(
-          songs: songs,
-          playlistId: widget.playlistId,
-          origin: _playOrigin,
-        ),
+  Widget _actions(List<Song> songs) => PlayShuffleRow(
+        songs: songs,
+        playlistId: widget.playlistId,
+        origin: _playOrigin,
       );
 
   Widget _songSliver(
@@ -1049,7 +891,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
     required int index,
     required List<DetailArt> covers,
     required List<Song> songs,
-    required Color accent,
   }) {
     final List<int> numbers = _trackNumbers(songs);
 
@@ -1084,6 +925,7 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
                       ?.year;
                   return DetailTitle(
                     title: context.l10n.albumLabel(title),
+                    actions: _actions(songs),
                     artist: artistName,
                     onArtistTap: (name) => songActionGoToArtistByName(
                       context,
@@ -1096,7 +938,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
                 },
               ),
             ),
-            _actions(songs),
           ],
         ),
       ),
@@ -1107,7 +948,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
           (song, i) => _songRow(
             song,
             songs,
-            accent: accent,
             number: numbers[i],
             subtitle: _guestLine(song, artistName),
           ),
@@ -1123,7 +963,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
     required List<Song> songs,
     required Map<String, List<Song>> albumGroups,
     required Map<String, int> playCounts,
-    required Color accent,
   }) {
     final l10n = context.l10n;
     final List<Song> byPlays = _mostPlayedFirst(playCounts);
@@ -1142,40 +981,44 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
     final online = widget.onlineAlbums;
     final int albumCount = online.isEmpty ? albums.length : online.length;
     final List<_ArtistTab> tabs = [
-      if (albumCount > 0) _ArtistTab.albums,
       if (mostPlayed.isNotEmpty) _ArtistTab.mostPlayed,
+      if (albumCount > 0) _ArtistTab.albums,
       _ArtistTab.allSongs,
     ];
-    final _ArtistTab tab = tabs.contains(_tab) ? _tab : tabs.last;
+    final _ArtistTab tab = tabs.contains(_tab) ? _tab : tabs.first;
     final String songCount = l10n.queueSongCount(_songs.length);
 
     return [
       SliverToBoxAdapter(
-        child: ArtistMorphHeader(
-          name: l10n.artistLabel(_title),
-          facts: albumCount == 0
-              ? songCount
-              : l10n.detailFactPair(
-                  l10n.gradientDetailAlbumCount(albumCount),
-                  songCount,
-                ),
-          scroll: _scrollOffset,
-          compact: _compactCurve,
-          photo: hasPhoto
-              ? DetailCover(art: art, size: DetailMetrics.cover)
-              : CoverFan(
-                  covers: [
-                    art,
-                    for (final album in albums)
-                      if (_albumArt(album.name, artistName, album.songs)
-                          case final cover
-                          when cover.url.isNotEmpty && cover.url != art.url)
-                        cover,
-                  ],
-                ),
+        child: Column(
+          children: [
+            SizedBox(height: DetailMetrics.barBottom(context)),
+            if (hasPhoto)
+              DetailCover(art: art, size: DetailMetrics.cover)
+            else
+              CoverFan(
+                covers: [
+                  art,
+                  for (final album in albums)
+                    if (_albumArt(album.name, artistName, album.songs)
+                        case final cover
+                        when cover.url.isNotEmpty && cover.url != art.url)
+                      cover,
+                ],
+              ),
+            DetailTitle(
+              title: l10n.artistLabel(_title),
+              fact: albumCount == 0
+                  ? songCount
+                  : l10n.detailFactPair(
+                      l10n.gradientDetailAlbumCount(albumCount),
+                      songCount,
+                    ),
+              actions: _actions(byPlays),
+            ),
+          ],
         ),
       ),
-      SliverToBoxAdapter(child: _actions(byPlays)),
       if (tabs.length > 1)
         SliverToBoxAdapter(
           child: SingleChildScrollView(
@@ -1187,7 +1030,7 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
               AppTokens.s2,
             ),
             child: Row(
-              spacing: AppTokens.s2,
+              spacing: AppTokens.s1,
               children: [
                 for (final choice in tabs)
                   AppChip(
@@ -1220,7 +1063,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
               return _localAlbum(
                 albums[index - online.length],
                 artistName: artistName,
-                accent: accent,
               );
             },
           ),
@@ -1229,7 +1071,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
             (song, _) => _songRow(
               song,
               mostPlayed,
-              accent: accent,
               subtitle: _albumLine(song),
             ),
           ),
@@ -1238,7 +1079,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
             (song, _) => _songRow(
               song,
               songs,
-              accent: accent,
               subtitle: _albumLine(song),
             ),
           ),
@@ -1256,7 +1096,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
   Widget _localAlbum(
     _ArtistAlbum album, {
     required String artistName,
-    required Color accent,
   }) {
     final l10n = context.l10n;
     final bool open = _openAlbums.contains(album.name);
@@ -1286,7 +1125,6 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
       songBuilder: (song, i) => _songRow(
         song,
         songs,
-        accent: accent,
         number: numbers[i],
         subtitle: _guestLine(song, artistName),
         origin: PlayOrigin.album,
@@ -1351,35 +1189,19 @@ class _GradientDetailScreenState extends ConsumerState<GradientDetailScreen>
   }
 
   void _showSortSheet(SongSortOrder current, bool usesLocalSort) {
-    showAppSheet(
+    SortMenu.showSheet(
       context,
-      title: context.l10n.sortBy,
-      builder: (sheetContext) => SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final order in SortMenu.orders)
-              AppSheetAction(
-                icon: AppIcons.sort,
-                label: SortMenu.labelOf(context, order),
-                trailing: order == current
-                    ? AppIcon(AppIcons.tick, color: context.palette.ink)
-                    : null,
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  if (!usesLocalSort) {
-                    ref.read(settingsProvider.notifier).setSortOrder(order);
-                  }
-                  // The order is only visible in the full list.
-                  setState(() {
-                    _tab = _ArtistTab.allSongs;
-                    if (usesLocalSort) _localSort = order;
-                  });
-                },
-              ),
-          ],
-        ),
-      ),
+      current: current,
+      onSelected: (order) {
+        if (!usesLocalSort) {
+          ref.read(settingsProvider.notifier).setSortOrder(order);
+        }
+        // The order is only visible in the full list.
+        setState(() {
+          _tab = _ArtistTab.allSongs;
+          if (usesLocalSort) _localSort = order;
+        });
+      },
     );
   }
 
@@ -1491,7 +1313,6 @@ class _DetailInfo extends ConsumerWidget {
   final String? playlistId;
   final PlayOrigin origin;
   final int albumCount;
-  final Color accent;
 
   const _DetailInfo({
     required this.title,
@@ -1500,7 +1321,6 @@ class _DetailInfo extends ConsumerWidget {
     required this.playlistId,
     required this.origin,
     required this.albumCount,
-    required this.accent,
   });
 
   static const double _playSize = 60;
@@ -1537,7 +1357,8 @@ class _DetailInfo extends ConsumerWidget {
                   const SizedBox(height: AppTokens.s1),
                   ClickableArtistText(
                     artist: artist,
-                    style: AppTokens.rowTitle(context).copyWith(color: accent),
+                    style: AppTokens.rowTitle(context)
+                        .copyWith(color: AppTokens.fgSecondary),
                     onArtistTap: (name) =>
                         songActionGoToArtistByName(context, ref, name),
                   ),
@@ -1619,7 +1440,8 @@ class _FloatingTopBar extends StatelessWidget {
           child: Row(
             children: [
               GlassCircleButton(
-                icon: const AppIcon(AppIcons.arrowBack, color: Colors.white),
+                icon: const AppIcon(AppIcons.arrowBack,
+                    color: AppTokens.fgPrimary),
                 tooltip: AppLocalizations.of(context).actionBack,
                 onPressed: () => Navigator.of(context).maybePop(),
               ),
@@ -1635,7 +1457,7 @@ class _FloatingTopBar extends StatelessWidget {
               if (canFetchCover)
                 GlassCircleButton(
                   icon: const AppIcon(AppIcons.imageSearch,
-                      color: Colors.white, size: 20),
+                      color: AppTokens.fgPrimary, size: 20),
                   tooltip: effectiveIsArtist
                       ? AppLocalizations.of(context).songListFetchArtistCover
                       : (effectiveIsAlbum
@@ -1646,7 +1468,7 @@ class _FloatingTopBar extends StatelessWidget {
               if (playlistId != null)
                 GlassCircleButton(
                   icon: const AppIcon(AppIcons.moreVert,
-                      color: Colors.white, size: 20),
+                      color: AppTokens.fgPrimary, size: 20),
                   tooltip: AppLocalizations.of(context).songListPlaylistOptions,
                   onPressed: onPlaylistOptions,
                 ),
@@ -1656,7 +1478,7 @@ class _FloatingTopBar extends StatelessWidget {
                   sortedSongs.length >= 2)
                 GlassCircleButton(
                   icon: const AppIcon(AppIcons.merge,
-                      color: Colors.white, size: 20),
+                      color: AppTokens.fgPrimary, size: 20),
                   tooltip: AppLocalizations.of(context).songListMergeSongs,
                   onPressed: onMerge,
                 ),

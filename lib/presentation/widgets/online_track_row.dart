@@ -78,12 +78,10 @@ class OnlineTrackRow extends ConsumerWidget {
     final isFavorite = ref.watch(
       userDataProvider.select((state) => state.isFavorite(song.filename)),
     );
-    final accent = AppTokens.accentOf(context, ref);
     return SongCoverScope(
         child: Builder(
             builder: (context) => AppListRow(
                   tall: true,
-                  accent: accent,
                   isActive: isSelected,
                   title: track.title,
                   titleMaxLines: 1,
@@ -132,7 +130,7 @@ class OnlineTrackRow extends ConsumerWidget {
                           icon: AppIcon(
                             AppIcons.favorite,
                             size: AppTokens.iconMd,
-                            color: isFavorite ? AppTokens.danger : null,
+                            color: isFavorite ? AppTokens.blush : null,
                           ),
                         ),
                         IconButton(

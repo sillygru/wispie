@@ -78,7 +78,9 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
 
   /// The library is a list of its own at the end of the page.
   static Widget? _section(HomeSection section) => switch (section) {
+        HomeSection.keepListening => const HomeKeepListeningSection(),
         HomeSection.week => const HomeWeekSection(),
+        HomeSection.playedLast => const HomePlayedLastSection(),
         HomeSection.earlier => const HomeEarlierSection(),
         HomeSection.playlists => const HomePlaylistsSection(),
         HomeSection.queues => const HomeQueuesSection(),
@@ -154,28 +156,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                     controller: widget.scrollController,
                     physics: physics,
                     slivers: [
-                      // On a phone the dock carries search and the page opens
-                      // straight on the covers.
-                      if (!wide)
-                        SliverPadding(
-                          padding: EdgeInsets.only(
-                            top: MediaQuery.paddingOf(context).top,
-                          ),
-                        )
-                      else
-                        AppSliverHeader(
-                          title: 'wispie',
-                          isScrolled: isScrolled,
-                          actions: [
-                            shuffleButton,
+                      AppSliverHeader(
+                        title: context.l10n.shellNavHome,
+                        isScrolled: isScrolled,
+                        actions: [
+                          shuffleButton,
+                          if (wide)
                             IconButton(
                               tooltip: context.l10n.actionSearch,
                               icon: const AppIcon(AppIcons.search),
                               onPressed: () =>
                                   context.pushApp(const SearchScreen()),
                             ),
-                          ],
-                        ),
+                        ],
+                      ),
 
                       for (final section in sections)
                         if (_section(section) case final widget?)
@@ -199,7 +193,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
                                 onSelected: (order) =>
                                     setState(() => _homeSort = order),
                               ),
-                              if (!wide) shuffleButton,
                               const SizedBox(width: AppTokens.s2),
                             ],
                           ),

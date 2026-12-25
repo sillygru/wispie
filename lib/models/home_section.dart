@@ -1,7 +1,9 @@
 /// The blocks Home can show. Saved by name, so renaming one drops it from
 /// every arrangement people have made.
 enum HomeSection {
+  keepListening,
   week,
+  playedLast,
   earlier,
   playlists,
   queues,
@@ -14,7 +16,14 @@ enum HomeSection {
 
   static const String prefsKey = 'home_sections';
 
-  static const List<HomeSection> defaults = [week, earlier, playlists, library];
+  static const List<HomeSection> defaults = [
+    keepListening,
+    week,
+    playedLast,
+    earlier,
+    playlists,
+    library,
+  ];
 
   static List<HomeSection> decode(List<String>? names) {
     if (names == null) return defaults;

@@ -136,7 +136,6 @@ class _SleepTimerScreenState extends ConsumerState<SleepTimerScreen> {
           AppListRow(
             title: title,
             subtitle: subtitle,
-            accent: accent,
             isActive: _mode == modeValue,
             leading: AppRowIcon(icon: icon, active: _mode == modeValue),
             onTap: () => setState(() => _mode = modeValue),
@@ -216,7 +215,7 @@ class _SleepTimerScreenState extends ConsumerState<SleepTimerScreen> {
                           fontSize: 18,
                           color: isSelected
                               ? AppTokens.onAccent(accent)
-                              : Colors.white,
+                              : AppTokens.fgPrimary,
                         ),
                       ),
                       if (suffix != null)

@@ -4,7 +4,7 @@ import '../motion/motion.dart';
 import '../tokens/app_tokens.dart';
 import 'app_chip.dart';
 
-/// Tabs as a scrolling row of chips.
+/// Tabs as a scrolling row of pills.
 ///
 /// Driven by a [TabController], so it drops into any `DefaultTabController`
 /// layout, follows a swipe between pages and keeps the open tab in view.
@@ -96,7 +96,7 @@ class _AppSegmentedTabsState extends State<AppSegmentedTabs> {
         child: Row(
           children: [
             for (var i = 0; i < widget.labels.length; i++) ...[
-              if (i > 0) const SizedBox(width: AppTokens.s2),
+              if (i > 0) const SizedBox(width: AppTokens.s1),
               AppChip(
                 key: _keys[i],
                 label: widget.labels[i],

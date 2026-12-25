@@ -26,7 +26,7 @@ Future<T?> showAppSheet<T>(
     useRootNavigator: true,
     isScrollControlled: isScrollControlled,
     backgroundColor: Colors.transparent,
-    barrierColor: Colors.black.withValues(alpha: 0.55),
+    barrierColor: AppTokens.black.withValues(alpha: 0.7),
     sheetAnimationStyle: const AnimationStyle(
       duration: MotionTokens.medium,
       reverseDuration: MotionTokens.exit,
@@ -38,9 +38,25 @@ Future<T?> showAppSheet<T>(
         toBottomEdge: toBottomEdge,
         child: Builder(builder: builder),
       );
+      // A panel that floats clear of the screen's edges, like the bottom bar.
+      final EdgeInsets media = MediaQuery.viewPaddingOf(sheetContext);
+      if (!WideLayout.isWide(sheetContext)) {
+        return Padding(
+          padding: EdgeInsets.fromLTRB(
+            AppTokens.s2 + 2,
+            0,
+            AppTokens.s2 + 2,
+            media.bottom > 0 ? media.bottom : AppTokens.s3,
+          ),
+          child: MediaQuery.removePadding(
+            context: sheetContext,
+            removeBottom: true,
+            child: sheet,
+          ),
+        );
+      }
       // Capped on wide windows so sheets read as centered dialogs rather
       // than full-width phone sheets stretched across a desktop window.
-      if (!WideLayout.isWide(sheetContext)) return sheet;
       return SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(AppTokens.s5),
@@ -50,7 +66,7 @@ Future<T?> showAppSheet<T>(
                 maxWidth: WideLayout.maxSheetWidth,
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(AppTokens.rLg),
+                borderRadius: BorderRadius.circular(AppTokens.rSheet),
                 child: sheet,
               ),
             ),
@@ -61,7 +77,7 @@ Future<T?> showAppSheet<T>(
   );
 }
 
-/// The sheet shell: grab handle, optional title, flat fill, large top corners.
+/// The sheet shell: grab handle, optional title, flat fill, round corners.
 class AppSheet extends StatelessWidget {
   final Widget child;
   final String? title;
@@ -85,15 +101,12 @@ class AppSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const sheetRadius = BorderRadius.vertical(
-      top: Radius.circular(AppTokens.rLg),
-    );
+    final sheetRadius = BorderRadius.circular(AppTokens.rSheet);
 
     return Container(
       decoration: BoxDecoration(
         color: context.palette.sheet,
         borderRadius: sheetRadius,
-        boxShadow: AppTokens.shadowFloating,
       ),
       // Ink canvas for ListTile descendants: without an intervening Material
       // their splashes paint on this DecoratedBox and trip the
@@ -120,7 +133,7 @@ class AppSheet extends StatelessWidget {
                       width: 38,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: AppTokens.fg(0.28),
+                        color: AppTokens.fg(0.2),
                         borderRadius: AppTokens.brPill,
                       ),
                     ),
@@ -161,7 +174,7 @@ class AppSheet extends StatelessWidget {
 /// A single tappable action inside a sheet. Replaces the `ListTile`s that
 /// option sheets currently hand-build, each with its own icon tint.
 class AppSheetAction extends StatelessWidget {
-  final AppIconData icon;
+  final AppIconData? icon;
   final String label;
   final String? description;
   final VoidCallback? onTap;
@@ -174,7 +187,7 @@ class AppSheetAction extends StatelessWidget {
 
   const AppSheetAction({
     super.key,
-    required this.icon,
+    this.icon,
     required this.label,
     this.description,
     this.onTap,
@@ -184,7 +197,7 @@ class AppSheetAction extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = isDanger ? AppTokens.danger : Colors.white;
+    final color = isDanger ? AppTokens.danger : AppTokens.fgPrimary;
 
     return PressHighlight(
       onTap: onTap,
@@ -196,8 +209,10 @@ class AppSheetAction extends StatelessWidget {
         ),
         child: Row(
           children: [
-            AppIcon(icon, size: 22, color: color),
-            const SizedBox(width: AppTokens.s4),
+            if (icon case final icon?) ...[
+              AppIcon(icon, size: 22, color: color),
+              const SizedBox(width: AppTokens.s4),
+            ],
             Expanded(
               child: Column(
                 mainAxisSize: MainAxisSize.min,

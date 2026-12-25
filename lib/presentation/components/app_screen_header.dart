@@ -74,6 +74,7 @@ class AppSliverHeader extends ConsumerWidget {
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
       elevation: 0,
+      centerTitle: false,
       titleSpacing: AppTokens.gutter,
       flexibleSpace: scrim,
       title: heading ??
@@ -98,21 +99,18 @@ class _FadeTail extends StatelessWidget implements PreferredSizeWidget {
   const _FadeTail();
 
   @override
-  Size get preferredSize => const Size.fromHeight(AppTokens.s5);
+  Size get preferredSize => const Size.fromHeight(AppTokens.s2);
 
   @override
-  Widget build(BuildContext context) => const SizedBox(height: AppTokens.s5);
+  Widget build(BuildContext context) => const SizedBox(height: AppTokens.s2);
 }
 
-/// The header for pushed sub-screens — settings pages, detail views, pickers.
-/// Replaces every bare `AppBar(title: Text(...))`, so they all share one back
-/// affordance, one title weight and one action spacing.
+/// The one bar on every pushed page: back, a small centred title, actions.
 class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   final String title;
   final List<Widget> actions;
   final PreferredSizeWidget? bottom;
   final Widget? leading;
-  final bool centerTitle;
 
   const AppTopBar({
     super.key,
@@ -120,7 +118,6 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.actions = const [],
     this.bottom,
     this.leading,
-    this.centerTitle = false,
   });
 
   @override
@@ -131,13 +128,12 @@ class AppTopBar extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) {
     return AppBar(
       leading: leading,
-      centerTitle: centerTitle,
-      titleSpacing: leading == null && !centerTitle ? 0 : null,
+      centerTitle: true,
       backgroundColor: Colors.transparent,
       surfaceTintColor: Colors.transparent,
       scrolledUnderElevation: 0,
       elevation: 0,
-      title: Text(title, style: AppTokens.paneTitle(context)),
+      title: Text(title, style: AppTokens.rowTitle(context)),
       actions: [
         ...actions,
         const SizedBox(width: AppTokens.s2),

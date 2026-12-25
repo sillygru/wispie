@@ -36,7 +36,7 @@ class GlassCircleButton extends StatelessWidget {
         onPressed: onPressed,
         icon: icon,
         padding: EdgeInsets.zero,
-        color: Colors.white,
+        color: AppTokens.fgPrimary,
       ),
     );
     if (tooltip == null || tooltip!.isEmpty) return button;

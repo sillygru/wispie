@@ -46,7 +46,7 @@ class _PressHighlightState extends State<PressHighlight> {
         position: DecorationPosition.foreground,
         decoration: _pressed
             ? BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.05),
+                color: AppTokens.fgPrimary.withValues(alpha: 0.05),
                 borderRadius: widget.borderRadius,
               )
             : const BoxDecoration(),

@@ -1,12 +1,9 @@
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../l10n/l10n.dart';
 import '../../models/song.dart';
 import '../components/app_icon.dart';
-import '../components/play_shuffle_row.dart';
 import '../components/pressable.dart';
 import '../motion/motion.dart';
 import '../tokens/app_icons.dart';
@@ -14,7 +11,6 @@ import '../tokens/app_palette.dart';
 import '../tokens/app_tokens.dart';
 import '../tokens/player_tokens.dart';
 import '../widgets/album_art_image.dart';
-import '../widgets/blurred_cover_raster.dart';
 import '../widgets/clickable_artist_text.dart';
 
 /// The art standing for an album, artist or playlist.
@@ -25,117 +21,27 @@ abstract final class DetailMetrics {
   static const double cover = 248;
   static const double sideCover = 200;
   static const double coverGap = 16;
-  static const double coverSmall = 150;
   static const double barHeight = 52;
 
   static double barBottom(BuildContext context) =>
       MediaQuery.paddingOf(context).top + barHeight;
 }
 
-/// The page's own cover, blurred behind the top of the page and scrolling away
-/// with it. While [offCentre] moves between albums, the next cover's light
-/// comes in with the finger.
-class DetailGlow extends StatelessWidget {
-  final List<String> urls;
-  final int index;
-  final ValueListenable<double> offCentre;
-  final ValueListenable<double> scroll;
-
-  const DetailGlow({
-    super.key,
-    required this.urls,
-    required this.index,
-    required this.offCentre,
-    required this.scroll,
-  });
-
-  static const double _height = 460;
-
-  static double _strength(int i, double page) {
-    final int under = page.floor();
-    if (i == under) return 1;
-    return i == under + 1 ? page - under : 0;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (urls.every((url) => url.isEmpty)) return const SizedBox.shrink();
-    final Color page = context.palette.page;
-    final double width = math.max(MediaQuery.sizeOf(context).width, _height);
-    return ValueListenableBuilder<double>(
-      valueListenable: scroll,
-      builder: (context, offset, child) => offset > _height
-          ? const SizedBox.shrink()
-          : Transform.translate(
-              offset: Offset(0, -math.max(0.0, offset)),
-              child: child,
-            ),
-      child: IgnorePointer(
-        child: RepaintBoundary(
-          child: SizedBox(
-            height: _height,
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                // The neighbours are blurred ahead of the swipe that needs them.
-                for (var i = math.max(0, index - 1);
-                    i <= math.min(urls.length - 1, index + 1);
-                    i++)
-                  ValueListenableBuilder<double>(
-                    key: ValueKey(i),
-                    valueListenable: offCentre,
-                    builder: (context, away, child) => Opacity(
-                      opacity: _strength(i, index + away),
-                      child: child,
-                    ),
-                    child: ClipRect(
-                      child: BlurredCoverRaster(
-                        url: urls[i],
-                        sigma: 56,
-                        width: width,
-                      ),
-                    ),
-                  ),
-                DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        page.withValues(alpha: 0.42),
-                        page.withValues(alpha: 0.62),
-                        page,
-                      ],
-                      stops: const [0, 0.5, 1],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Back and options, with the page's name between them once the large one has
-/// scrolled past [revealAt].
+/// Back and options, with the kind of page between them, or its name once the
+/// large one has scrolled past [revealAt].
 class DetailBar extends StatelessWidget {
+  final String kind;
   final ValueListenable<String> title;
   final ValueListenable<double> scroll;
   final double revealAt;
-
-  /// Holds the name back while this is at zero.
-  final Animation<double>? gate;
   final VoidCallback onOptions;
 
   const DetailBar({
     super.key,
+    required this.kind,
     required this.title,
     required this.scroll,
     required this.revealAt,
-    this.gate,
     required this.onOptions,
   });
 
@@ -147,9 +53,19 @@ class DetailBar extends StatelessWidget {
       child: Stack(
         children: [
           Positioned.fill(
+            top: top,
+            child: Center(
+              child: Text(
+                kind,
+                style: AppTokens.rowTitle(context)
+                    .copyWith(color: AppTokens.fgSecondary),
+              ),
+            ),
+          ),
+          Positioned.fill(
             child: IgnorePointer(
               child: AnimatedBuilder(
-                animation: Listenable.merge([scroll, gate]),
+                animation: scroll,
                 child: ColoredBox(
                   color: context.palette.page,
                   child: Padding(
@@ -168,8 +84,7 @@ class DetailBar extends StatelessWidget {
                   ),
                 ),
                 builder: (context, child) => Opacity(
-                  opacity: ((scroll.value - revealAt) / 40).clamp(0.0, 1.0) *
-                      (gate?.value ?? 1),
+                  opacity: ((scroll.value - revealAt) / 40).clamp(0.0, 1.0),
                   child: child,
                 ),
               ),
@@ -186,12 +101,14 @@ class DetailBar extends StatelessWidget {
               children: [
                 IconButton(
                   tooltip: context.l10n.actionBack,
-                  icon: const AppIcon(AppIcons.arrowBack, color: Colors.white),
+                  icon: const AppIcon(AppIcons.arrowBack,
+                      color: AppTokens.fgPrimary),
                   onPressed: () => Navigator.of(context).maybePop(),
                 ),
                 IconButton(
                   tooltip: context.l10n.detailMoreOptions,
-                  icon: const AppIcon(AppIcons.moreVert, color: Colors.white),
+                  icon: const AppIcon(AppIcons.moreVert,
+                      color: AppTokens.fgPrimary),
                   onPressed: onOptions,
                 ),
               ],
@@ -203,7 +120,7 @@ class DetailBar extends StatelessWidget {
   }
 }
 
-/// A square cover with the one shadow large covers carry.
+/// A large square cover.
 class DetailCover extends StatelessWidget {
   final DetailArt art;
   final double size;
@@ -212,19 +129,13 @@ class DetailCover extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: AppTokens.brMd,
-        boxShadow: const [PlayerTokens.playerCoverShadow],
-      ),
-      child: AlbumArtImage(
-        url: art.url,
-        filename: art.filename,
-        width: size,
-        height: size,
-        borderRadius: AppTokens.rMd,
-        memCacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
-      ),
+    return AlbumArtImage(
+      url: art.url,
+      filename: art.filename,
+      width: size,
+      height: size,
+      borderRadius: AppTokens.rLg,
+      memCacheWidth: (size * MediaQuery.devicePixelRatioOf(context)).round(),
     );
   }
 }
@@ -344,7 +255,7 @@ class _AlbumCoverPagerState extends State<AlbumCoverPager> {
   }
 }
 
-/// Name and one line of facts, centred under a cover.
+/// Name and one line of facts under a cover, with the page's play buttons.
 class DetailTitle extends StatelessWidget {
   final String title;
 
@@ -355,10 +266,12 @@ class DetailTitle extends StatelessWidget {
 
   /// Replaces the line of facts.
   final Widget? line;
+  final Widget actions;
 
   const DetailTitle({
     super.key,
     required this.title,
+    required this.actions,
     this.artist,
     this.onArtistTap,
     this.fact,
@@ -377,28 +290,39 @@ class DetailTitle extends StatelessWidget {
         AppTokens.gutter,
         AppTokens.s4 + AppTokens.s1,
         AppTokens.gutter,
-        0,
+        AppTokens.s4,
       ),
-      child: Column(
+      child: Row(
         children: [
-          _SteadyTitle(title),
-          const SizedBox(height: AppTokens.s1),
-          line ??
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  if (artist.isNotEmpty)
-                    Flexible(
-                      child: ClickableArtistText(
-                        artist: artist,
-                        style: quiet,
-                        onArtistTap: (name) => onArtistTap?.call(name),
-                      ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _SteadyTitle(title),
+                const SizedBox(height: AppTokens.s1),
+                line ??
+                    Row(
+                      children: [
+                        if (artist.isNotEmpty)
+                          Flexible(
+                            child: ClickableArtistText(
+                              artist: artist,
+                              style: quiet,
+                              onArtistTap: (name) => onArtistTap?.call(name),
+                            ),
+                          ),
+                        if (fact case final fact?)
+                          Text(
+                            artist.isEmpty ? fact : ', $fact',
+                            style: quiet,
+                          ),
+                      ],
                     ),
-                  if (fact case final fact?)
-                    Text(artist.isEmpty ? fact : ', $fact', style: quiet),
-                ],
-              ),
+              ],
+            ),
+          ),
+          const SizedBox(width: AppTokens.s2),
+          actions,
         ],
       ),
     );
@@ -412,8 +336,8 @@ class _SteadyTitle extends StatelessWidget {
 
   const _SteadyTitle(this.title);
 
-  static const double _oneLine = 28;
-  static const double _twoLines = 22;
+  static const double _oneLine = 25;
+  static const double _twoLines = 21;
   static const double _leading = 1.15;
 
   @override
@@ -433,12 +357,12 @@ class _SteadyTitle extends StatelessWidget {
           )..layout(maxWidth: constraints.maxWidth);
           final bool fits = !painter.didExceedMaxLines;
           painter.dispose();
-          return Center(
+          return Align(
+            alignment: AlignmentDirectional.bottomStart,
             child: Text(
               title,
               maxLines: fits ? 1 : 2,
               overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
               style: fits ? large : large.copyWith(fontSize: _twoLines),
             ),
           );
@@ -488,159 +412,15 @@ class SwipeFade extends StatelessWidget {
       );
 }
 
-/// Top of an artist page. At rest the photo is large with the name under it;
-/// a little scrolling sends the photo to the left and the name up beside it in
-/// one go, and from there the whole thing scrolls away. [compact] runs that
-/// change on its own clock; the page decides when.
-class ArtistMorphHeader extends StatelessWidget {
-  final String name;
-  final String facts;
-
-  /// Drawn at [DetailMetrics.cover] and scaled from there.
-  final Widget photo;
-  final ValueListenable<double> scroll;
-  final Animation<double> compact;
-
-  const ArtistMorphHeader({
-    super.key,
-    required this.name,
-    required this.facts,
-    required this.photo,
-    required this.scroll,
-    required this.compact,
-  });
-
-  static const double _nameHeight = 46;
-  static const double _nameHeightSmall = 36;
-  static const double _factsHeight = 22;
-  static const double _gap = 14;
-
-  static const double _tall = DetailMetrics.cover +
-      _gap +
-      _nameHeight +
-      AppTokens.s1 +
-      _factsHeight +
-      AppTokens.s2;
-  static const double _short = DetailMetrics.coverSmall + AppTokens.s4;
-
-  /// Scrolling this far makes the header compact.
-  static const double collapseAt = 32;
-
-  /// Back within this of the top, it is large again.
-  static const double expandAt = 4;
-
-  /// How much shorter the compact header is. It keeps [collapseAt] of slack, so
-  /// what is left of it sits in full view the moment it lands.
-  static const double saved = _tall - _short - collapseAt;
-
-  /// By here the compact header has scrolled off, photo and all.
-  static const double gone = collapseAt + _short;
-
-  /// By here the name beside the photo has gone under the bar.
-  static const double nameGone = collapseAt + 80;
-
-  static double _part(double t, double from, double to, Curve curve) =>
-      curve.transform(((t - from) / (to - from)).clamp(0.0, 1.0));
-
-  static double _mix(double a, double b, double t) => a + (b - a) * t;
-
-  @override
-  Widget build(BuildContext context) {
-    final double bar = DetailMetrics.barBottom(context);
-    final double width = MediaQuery.sizeOf(context).width;
-    const double gutter = AppTokens.gutter;
-    const double besideX =
-        gutter + DetailMetrics.coverSmall + DetailMetrics.coverGap;
-    final double wide = width - gutter * 2;
-    final double beside = width - besideX - gutter;
-    const double besideHeight = _nameHeightSmall + AppTokens.s1 + _factsHeight;
-
-    final Widget nameText = Text(
-      name,
-      maxLines: 1,
-      style: PlayerTokens.nowPlayingTitle(context).copyWith(fontSize: 38),
-    );
-    final Widget factsText = Text(
-      facts,
-      maxLines: 1,
-      style: AppTokens.rowSubtitle(context).copyWith(
-        fontSize: 15,
-        color: AppTokens.fgSecondary,
-      ),
-    );
-
-    return RepaintBoundary(
-      child: AnimatedBuilder(
-        animation: Listenable.merge([scroll, compact]),
-        builder: (context, _) {
-          final double t = compact.value;
-          final double moved = scroll.value.clamp(0.0, collapseAt) * t;
-          // The photo leads, so the name always has a clear way up.
-          final double photoT = _part(t, 0, 0.7, Curves.easeOut);
-          final double nameT = _part(t, 0.15, 0.8, Curves.easeInOut);
-          final double size = _mix(
-            DetailMetrics.cover,
-            DetailMetrics.coverSmall,
-            photoT,
-          );
-          final double nameY = _mix(
-            DetailMetrics.cover + _gap,
-            (DetailMetrics.coverSmall - besideHeight) / 2,
-            t,
-          );
-          final double nameHeight = _mix(_nameHeight, _nameHeightSmall, t);
-          final double textX = _mix(gutter, besideX, nameT);
-          final double textWidth = _mix(wide, beside, nameT);
-          final Alignment align = Alignment(-nameT, 0);
-          final double top = bar + moved;
-          return SizedBox(
-            height: bar + _tall - saved * t,
-            child: Stack(
-              children: [
-                Positioned(
-                  left: _mix((width - size) / 2, gutter, photoT),
-                  top: top,
-                  width: size,
-                  height: size,
-                  child: FittedBox(child: photo),
-                ),
-                Positioned(
-                  left: textX,
-                  top: top + nameY,
-                  width: textWidth,
-                  height: nameHeight,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: align,
-                    child: nameText,
-                  ),
-                ),
-                Positioned(
-                  left: textX,
-                  top: top + nameY + nameHeight + AppTokens.s1,
-                  width: textWidth,
-                  height: _factsHeight,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: align,
-                    child: factsText,
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
 /// Stands in for a missing artist photo: their album covers, fanned.
 class CoverFan extends StatelessWidget {
   /// Front cover first.
   final List<DetailArt> covers;
 
   const CoverFan({super.key, required this.covers});
+
+  static const double _share = 0.76;
+  static const double _ring = 5;
 
   @override
   Widget build(BuildContext context) {
@@ -656,20 +436,28 @@ class CoverFan extends StatelessWidget {
             offset: Offset(size * dx, turn == 0 ? 0 : size * 0.03),
             child: Transform.rotate(
               angle: turn,
-              child: DetailCover(
-                art: art,
-                size: size * 0.72,
+              // The ring keeps the covers apart where they overlap.
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: context.palette.page,
+                  borderRadius: BorderRadius.circular(AppTokens.rLg + _ring),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(_ring),
+                  child: DetailCover(art: art, size: size * _share),
+                ),
               ),
             ),
           ),
         );
-    return SizedBox.square(
-      dimension: size,
+    return SizedBox(
+      width: size,
+      height: size * _share + _ring * 2,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          cover(covers[1], -0.14, -0.15),
-          cover(covers[2], 0.14, 0.15),
+          cover(covers[1], -0.12, -0.2),
+          cover(covers[2], 0.12, 0.2),
           cover(covers[0], 0, 0),
         ],
       ),
@@ -702,7 +490,7 @@ class ArtistAlbumRow extends StatefulWidget {
     this.playButton,
   });
 
-  static const double _coverSize = 76;
+  static const double _coverSize = AppTokens.artSizeCollection;
 
   @override
   State<ArtistAlbumRow> createState() => _ArtistAlbumRowState();
@@ -755,7 +543,7 @@ class _ArtistAlbumRowState extends State<ArtistAlbumRow>
             child: Padding(
               padding: const EdgeInsets.symmetric(
                 horizontal: AppTokens.gutter,
-                vertical: AppTokens.s2 + 2,
+                vertical: AppTokens.s2,
               ),
               child: Row(
                 children: [
@@ -766,7 +554,7 @@ class _ArtistAlbumRowState extends State<ArtistAlbumRow>
                     height: ArtistAlbumRow._coverSize,
                     borderRadius: AppTokens.rSm,
                   ),
-                  const SizedBox(width: AppTokens.s4),
+                  const SizedBox(width: AppTokens.s3),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -775,8 +563,7 @@ class _ArtistAlbumRowState extends State<ArtistAlbumRow>
                           widget.title,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: AppTokens.rowTitle(context)
-                              .copyWith(fontSize: 18),
+                          style: AppTokens.rowTitle(context),
                         ),
                         const SizedBox(height: 2),
                         Text(
@@ -814,22 +601,4 @@ class _ArtistAlbumRowState extends State<ArtistAlbumRow>
       ],
     );
   }
-}
-
-/// The page's two actions with the spacing every detail page gives them.
-class DetailActions extends StatelessWidget {
-  final PlayShuffleRow child;
-
-  const DetailActions({super.key, required this.child});
-
-  @override
-  Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(
-          AppTokens.gutter,
-          AppTokens.s4,
-          AppTokens.gutter,
-          AppTokens.s4,
-        ),
-        child: child,
-      );
 }

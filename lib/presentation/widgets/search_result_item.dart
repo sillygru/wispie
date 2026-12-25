@@ -91,10 +91,8 @@ class SearchResultItem extends ConsumerWidget {
     required bool isSuggestLess,
     required bool isActive,
   }) {
-    final titleColor = isActive
-        ? accent
-        : AppTokens.fg(
-            isSuggestLess ? AppTokens.aTertiary : AppTokens.aPrimary);
+    final titleColor =
+        AppTokens.fg(isSuggestLess ? AppTokens.aTertiary : AppTokens.aPrimary);
     final titleStyle = AppTokens.rowTitle(context).copyWith(
       color: titleColor,
       decoration: isSuggestLess ? TextDecoration.lineThrough : null,
@@ -126,7 +124,6 @@ class SearchResultItem extends ConsumerWidget {
       padding: const EdgeInsets.symmetric(
           horizontal: AppTokens.gutter - AppTokens.s3),
       child: AppListRow(
-        accent: accent,
         isActive: isActive,
         isDimmed: isSuggestLess,
         tall: true,
@@ -202,7 +199,7 @@ class SearchResultItem extends ConsumerWidget {
                     : context.l10n.songMenuAddFavorite,
                 child: PopIcon(
                   isActive: isFavorite,
-                  activeColor: accent,
+                  activeColor: AppTokens.blush,
                   inactiveColor: AppTokens.fgTertiary,
                   size: 20,
                   onTap: () => ref

@@ -163,7 +163,6 @@ class AboutSettingsScreen extends ConsumerWidget {
         const SizedBox(height: AppTokens.s3),
         AppSettingsGroup(
           label: l10n.aboutSupportGroup,
-          icon: AppIcons.info,
           children: [
             AppSettingsTile(
               icon: AppIcons.openInNew,
@@ -186,7 +185,6 @@ class AboutSettingsScreen extends ConsumerWidget {
         if (kDebugMode)
           AppSettingsGroup(
             label: l10n.aboutDebugGroup,
-            icon: AppIcons.tune,
             children: [
               StatefulBuilder(
                 builder: (context, setState) => AppSettingsSwitch(

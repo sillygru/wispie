@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../l10n/l10n.dart';
 import '../../services/waveform_service.dart';
 import 'waveform_seek_bar.dart';
+import '../tokens/app_tokens.dart';
 
 class WaveformProgressBar extends WaveformSeekBar {
   const WaveformProgressBar({
@@ -182,7 +183,7 @@ class WaveformPainter extends CustomPainter {
           : 0.0;
     }
 
-    final inactiveColor = Colors.white.withValues(alpha: 0.18);
+    final inactiveColor = AppTokens.fgPrimary.withValues(alpha: 0.18);
     const compressedBarHeight = 2.5;
 
     final barOffset = 2.35 / totalBarsCount;

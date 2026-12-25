@@ -14,6 +14,8 @@ import '../../../services/audio_player_manager.dart';
 import '../../../services/youtube_service.dart';
 import '../../motion/motion.dart';
 import '../../tokens/player_tokens.dart';
+import '../../components/app_icon.dart';
+import '../../tokens/app_icons.dart';
 
 /// Switches the cover between artwork and video. Watches the media mode itself
 /// so it can sit beside the cover rather than inside it.
@@ -41,8 +43,8 @@ class VideoModeToggle extends StatelessWidget {
               isVideo ? PlaybackMediaMode.audio : PlaybackMediaMode.video,
             );
           },
-          icon: Icon(
-            isVideo ? Icons.album_rounded : Icons.movie_outlined,
+          icon: AppIcon(
+            isVideo ? AppIcons.album : AppIcons.videoLibrary,
             size: 18,
           ),
           label: Text(
@@ -367,7 +369,7 @@ class _PlayerVideoSurfaceState extends State<PlayerVideoSurface>
         _supported && (_youtubeId != null || _resolveVideoPath() != null);
 
     if (_error != null || (controller == null && !hasSource)) {
-      return widget.frameBuilder(const Icon(Icons.videocam_off_rounded), null);
+      return widget.frameBuilder(const AppIcon(AppIcons.videoLibrary), null);
     }
 
     if (!_initialized || controller == null) {

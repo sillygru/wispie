@@ -8,8 +8,7 @@ import 'app_icon.dart';
 
 /// A selectable pill — filter chips, choice chips, tag toggles.
 ///
-/// The selected chip is a solid off-white block, so the choice reads at a
-/// glance on any cover colour. The others are quiet tonal fills.
+/// The selected one is a cream pill. The others are plain grey text.
 class AppChip extends StatelessWidget {
   final String label;
   final bool selected;
@@ -29,7 +28,7 @@ class AppChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = context.palette;
-    final fg = selected ? palette.onInk : AppTokens.fgPrimary;
+    final fg = selected ? palette.onInk : AppTokens.fgSecondary;
 
     return Semantics(
         button: true,
@@ -41,11 +40,11 @@ class AppChip extends StatelessWidget {
             duration: AppTokens.dFast,
             curve: AppTokens.cStandard,
             padding: const EdgeInsets.symmetric(
-              horizontal: AppTokens.s4,
+              horizontal: AppTokens.s4 - 1,
               vertical: AppTokens.s2 + 2,
             ),
             decoration: BoxDecoration(
-              color: selected ? palette.ink : AppTokens.surface(2),
+              color: selected ? palette.ink : palette.ink.withValues(alpha: 0),
               borderRadius: AppTokens.brPill,
             ),
             child: Row(
@@ -58,7 +57,7 @@ class AppChip extends StatelessWidget {
                 Text(
                   label,
                   style: AppTokens.rowTitle(context)
-                      .copyWith(fontSize: 14.5, height: 1.2, color: fg),
+                      .copyWith(fontSize: 15.5, height: 1.2, color: fg),
                 ),
               ],
             ),

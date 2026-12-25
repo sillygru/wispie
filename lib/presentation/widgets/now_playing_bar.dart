@@ -267,7 +267,7 @@ class _NowPlayingContent extends ConsumerWidget {
               child: AppIcon(
                 AppIcons.skipPrevious,
                 size: compact ? 22 : 28,
-                color: Colors.white,
+                color: AppTokens.fgPrimary,
               ),
             ),
           ),
@@ -287,7 +287,7 @@ class _NowPlayingContent extends ConsumerWidget {
                     height: 24,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: Colors.white,
+                      color: AppTokens.fgPrimary,
                     ),
                   ),
                 );
@@ -340,7 +340,7 @@ class _NowPlayingContent extends ConsumerWidget {
               child: AppIcon(
                 AppIcons.skipNext,
                 size: compact ? 22 : 28,
-                color: Colors.white,
+                color: AppTokens.fgPrimary,
               ),
             ),
           ),
@@ -499,7 +499,7 @@ class _NowPlayingContent extends ConsumerWidget {
             child: BarSeekTrack(
               player: player,
               accent: accent,
-              trackColor: Colors.white.withValues(alpha: 0.10),
+              trackColor: AppTokens.fgPrimary.withValues(alpha: 0.10),
               thickness: compact ? 2 : 3,
               interactive: scrubbable,
               live: isBarVisible && appActive,
@@ -558,7 +558,6 @@ class _NowPlayingContent extends ConsumerWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: borderRadius,
-          boxShadow: AppTokens.shadowFloating,
         ),
         child: bar,
       ),

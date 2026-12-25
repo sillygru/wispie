@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../player_panel/player_panel.dart';
 import '../tokens/player_tokens.dart';
 import '../motion/motion.dart';
+import '../tokens/app_tokens.dart';
 
 /// Pane switcher: plain labels sitting directly on the backdrop with a sliding
 /// underline. No container, no border — the labels are there so the panes are
@@ -76,7 +77,7 @@ class PlayerSegmentedPill extends StatelessWidget {
                                     emphasis,
                                   ),
                                   color: Color.lerp(
-                                    Colors.white.withValues(
+                                    AppTokens.fgPrimary.withValues(
                                         alpha: PlayerTokens.aTertiary),
                                     accent,
                                     emphasis,

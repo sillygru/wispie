@@ -1,20 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../tokens/app_tokens.dart';
-import '../tokens/app_icons.dart';
-import 'app_icon.dart';
 
 /// Heading above a section, with an optional count beside it and an optional
-/// action at the end. Content pages use [large]; settings groups use the quiet
-/// default.
+/// action at the end.
 class AppSectionHeader extends StatelessWidget {
   final String label;
 
-  /// A real heading rather than a quiet group label.
+  /// More room around it, for content pages.
   final bool large;
-
-  /// Optional icon before the label, for settings groups.
-  final AppIconData? icon;
 
   /// Quiet text right after the heading, such as "12 albums".
   final String? detail;
@@ -31,7 +25,6 @@ class AppSectionHeader extends StatelessWidget {
     super.key,
     required this.label,
     this.large = false,
-    this.icon,
     this.actionLabel,
     this.onActionTap,
     this.detail,
@@ -41,10 +34,7 @@ class AppSectionHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-
-    final labelStyle =
-        large ? AppTokens.paneTitle(context) : AppTokens.sectionLabel(context);
+    final labelStyle = AppTokens.paneTitle(context);
 
     return Padding(
       padding: padding ??
@@ -56,10 +46,6 @@ class AppSectionHeader extends StatelessWidget {
           ),
       child: Row(
         children: [
-          if (icon != null) ...[
-            AppIcon(icon!, size: 15, color: accent),
-            const SizedBox(width: AppTokens.s2),
-          ],
           Expanded(
             child: Semantics(
               header: true,

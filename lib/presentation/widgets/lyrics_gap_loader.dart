@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../tokens/player_tokens.dart';
+import '../tokens/app_tokens.dart';
 
 /// Three dots that fill one at a time across an instrumental gap, so a full row
 /// means the next lyric is about to land.
@@ -196,7 +197,7 @@ class _GapLoaderDot extends StatelessWidget {
             height: size,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.white.withValues(alpha: coreAlpha),
+              color: AppTokens.fgPrimary.withValues(alpha: coreAlpha),
             ),
           ),
         ],

@@ -1,9 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../providers/theme_provider.dart';
 import '../motion/motion_tokens.dart';
-import '../widgets/collection_accent_scope.dart';
 
 /// Shared design tokens for the unified player screen.
 ///
@@ -18,6 +16,15 @@ class PlayerTokens {
   /// button and app bar themes do, have to name it themselves.
   static const String fontFamily = 'Archivo';
 
+  // The whole palette: the black, cream and blush of the app icon.
+  static const Color black = Color(0xFF171819);
+  static const Color panel = Color(0xFF242629);
+  static const Color tile = Color(0xFF303337);
+  static const Color cream = Color(0xFFEAE3D7);
+  static const Color creamSecondary = Color(0x9EEAE3D7);
+  static const Color creamTertiary = Color(0x6BEAE3D7);
+  static const Color blush = Color(0xFFE295A7);
+
   // Spacing scale
   static const double s1 = 4;
   static const double s2 = 8;
@@ -30,10 +37,12 @@ class PlayerTokens {
   static const double gutter = 18;
 
   // Corner radii
-  static const double rSm = 7;
-  static const double rMd = 14;
-  static const double rLg = 20;
-  static const double rSheetFlight = 24;
+  static const double rSm = 14;
+  static const double rMd = 20;
+  static const double rLg = 28;
+  static const double rPanel = 30;
+  static const double rSheet = 34;
+  static const double rSheetFlight = 34;
 
   static const double barCoverHandoff = 0.024;
   static const double panelCoverHandoff = 0.08;
@@ -42,11 +51,6 @@ class PlayerTokens {
   static const double coverPullLead = 0.045;
   static const double coverPullCorners = 0.34;
   static const Duration dCoverVelocityFilter = Duration(milliseconds: 18);
-  static const BoxShadow playerCoverShadow = BoxShadow(
-    color: Color(0x73000000),
-    blurRadius: 34,
-    offset: Offset(0, 14),
-  );
 
   static const double rPill = 999;
 
@@ -159,10 +163,10 @@ class PlayerTokens {
 
   /// Artwork slot inside the dock bar and the collapsed ball, so the cover
   /// flight can start on exactly the pixels the bar draws.
-  static const double dockArtInset = 9;
-  static const double dockArtSize = 46;
-  static const double dockBallInset = 4;
-  static const double dockBarHeight = 64;
+  static const double dockArtInset = 12;
+  static const double dockArtSize = 48;
+  static const double dockBallInset = 5;
+  static const double dockBarHeight = 72;
   static const Duration dTrackSwitch = MotionTokens.long;
   static const Duration dTrackSwitchTimeout = Duration(milliseconds: 700);
 
@@ -200,8 +204,8 @@ class PlayerTokens {
 
   // Shared opacity ladder for foreground text and icons
   static const double aPrimary = 1.0;
-  static const double aSecondary = 0.66;
-  static const double aTertiary = 0.5;
+  static const double aSecondary = 0.62;
+  static const double aTertiary = 0.42;
   static const double aPlayed = 0.42;
 
   /// Tint for an accent-filled surface that has to stay a background — the
@@ -234,31 +238,14 @@ class PlayerTokens {
   static const double skipIconSize = 38;
   static const double skipIconSizeCompact = 34;
 
-  /// The accent colour for the whole screen: the palette extracted from the
-  /// current cover, falling back to the theme primary.
-  ///
-  /// [AudioPlayerManager] already pushes extracted palettes into [themeProvider]
-  /// as tracks change, so this stays in sync on its own.
-  ///
-  /// A [CollectionAccentScope] further up the tree wins — that is how an artist
-  /// or album page tints itself from its own cover instead of the track that
-  /// happens to be playing.
-  ///
-  /// Used exactly as extracted. The native palette processor already lifts it
-  /// into a legible band; correcting it again would make screens disagree.
-  static Color accentOf(BuildContext context, WidgetRef ref) {
-    final scoped = CollectionAccentScope.maybeOf(context)?.accent;
-    if (scoped != null) return scoped;
-    final extracted = ref.watch(themeProvider).extractedColor;
-    return extracted ?? Theme.of(context).colorScheme.primary;
-  }
+  /// Colour of active controls. The app keeps its own colours whatever is
+  /// playing; blush is reserved for hearts, progress and the playing song.
+  static Color accentOf(BuildContext context, WidgetRef ref) => cream;
 
   /// Foreground that reads on top of [background] — used for the icon inside
   /// the filled play button, where a fixed black would vanish on dark accents.
   static Color onAccent(Color background) {
-    return background.computeLuminance() > 0.45
-        ? const Color(0xFF0B0B0B)
-        : Colors.white;
+    return background.computeLuminance() > 0.45 ? black : cream;
   }
 
   // Type ramp — derived from the app text theme so the house style carries into
@@ -269,21 +256,25 @@ class PlayerTokens {
   static TextStyle paneTitle(BuildContext context) =>
       (Theme.of(context).textTheme.titleLarge ?? const TextStyle()).copyWith(
         fontWeight: FontWeight.w700,
-        fontSize: 21,
+        fontSize: 19,
         letterSpacing: -0.2,
-        color: Colors.white,
+        color: cream,
       );
 
   /// The playing song's name on the player page.
   static TextStyle nowPlayingTitle(BuildContext context) =>
-      paneTitle(context).copyWith(fontSize: 31, height: 1.08);
+      paneTitle(context).copyWith(
+        fontSize: 28,
+        height: 1.1,
+        letterSpacing: -0.4,
+      );
 
   static TextStyle trackTitle(BuildContext context) => const TextStyle(
         fontFamily: fontFamily,
         fontWeight: FontWeight.w600,
-        fontSize: 16.5,
+        fontSize: 16,
         letterSpacing: -0.1,
-        color: Colors.white,
+        color: cream,
       );
 
   static TextStyle trackSubtitle(BuildContext context) => TextStyle(
@@ -291,7 +282,7 @@ class PlayerTokens {
         fontWeight: FontWeight.w500,
         fontSize: 14,
         letterSpacing: 0,
-        color: Colors.white.withValues(alpha: aSecondary),
+        color: cream.withValues(alpha: aSecondary),
       );
 
   static TextStyle meta(BuildContext context) => TextStyle(
@@ -299,7 +290,7 @@ class PlayerTokens {
         fontWeight: FontWeight.w500,
         fontSize: 13,
         letterSpacing: 0.1,
-        color: Colors.white.withValues(alpha: aTertiary),
+        color: cream.withValues(alpha: aTertiary),
       );
 
   /// Quiet label above a group of rows. Sentence case, like all other text.
@@ -307,6 +298,6 @@ class PlayerTokens {
         fontFamily: fontFamily,
         fontWeight: FontWeight.w600,
         fontSize: 14.5,
-        color: Colors.white.withValues(alpha: aSecondary),
+        color: cream.withValues(alpha: aSecondary),
       );
 }

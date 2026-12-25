@@ -18,12 +18,19 @@ class CollectionCover extends StatefulWidget {
   /// Optional live counts, falling back to each song's `playCount` snapshot.
   final Map<String, int>? playCounts;
 
+  final double radius;
+
+  /// Four covers in a square when the songs come from enough albums.
+  final bool mosaic;
+
   const CollectionCover({
     super.key,
     required this.songs,
     this.size = AppTokens.artSize,
     this.height,
     this.playCounts,
+    this.radius = AppTokens.rSm,
+    this.mosaic = false,
   });
 
   @override
@@ -32,6 +39,7 @@ class CollectionCover extends StatefulWidget {
 
 class _CollectionCoverState extends State<CollectionCover> {
   String? _cover;
+  List<String> _tiles = const [];
 
   @override
   void initState() {
@@ -53,7 +61,27 @@ class _CollectionCoverState extends State<CollectionCover> {
       widget.songs,
       playCounts: widget.playCounts,
     )?.coverUrl?.trim();
+    if (widget.mosaic) _tiles = _tilesOf(widget.songs);
   }
+
+  static List<String> _tilesOf(List<Song> songs) {
+    final byAlbum = <String, String>{};
+    for (final song in songs) {
+      final url = song.coverUrl?.trim() ?? '';
+      if (url.isEmpty) continue;
+      byAlbum.putIfAbsent('${song.album}|${song.artist}', () => url);
+      if (byAlbum.length == 4) break;
+    }
+    return byAlbum.length == 4 ? byAlbum.values.toList() : const [];
+  }
+
+  Widget _tile(String url, double size) => AlbumArtImage(
+        url: url,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        memCacheWidth: (size * 2).toInt(),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +93,7 @@ class _CollectionCoverState extends State<CollectionCover> {
         height: widget.size,
         decoration: BoxDecoration(
           color: AppTokens.surface(2),
-          borderRadius: AppTokens.brSm,
+          borderRadius: BorderRadius.circular(widget.radius),
         ),
         child: AppIcon(
           AppIcons.musicNote,
@@ -75,11 +103,27 @@ class _CollectionCoverState extends State<CollectionCover> {
       );
     }
 
+    if (_tiles.length == 4) {
+      final double half = widget.size / 2;
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(widget.radius),
+        child: SizedBox.square(
+          dimension: widget.size,
+          child: Column(
+            children: [
+              Row(children: [_tile(_tiles[0], half), _tile(_tiles[1], half)]),
+              Row(children: [_tile(_tiles[2], half), _tile(_tiles[3], half)]),
+            ],
+          ),
+        ),
+      );
+    }
+
     final size = widget.size.isFinite ? widget.size : null;
     final memCache = size == null ? null : (size * 2).toInt();
 
     return ClipRRect(
-      borderRadius: AppTokens.brSm,
+      borderRadius: BorderRadius.circular(widget.radius),
       child: AlbumArtImage(
         url: cover,
         width: size,

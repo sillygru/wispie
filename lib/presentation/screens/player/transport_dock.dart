@@ -10,6 +10,8 @@ import '../../components/track_progress_bar.dart';
 import '../../components/transport_controls.dart';
 import '../../tokens/player_tokens.dart';
 import '../../utils/wide_layout.dart';
+import '../../tokens/app_tokens.dart';
+import '../../tokens/app_icons.dart';
 
 /// Pinned transport: seek bar plus controls. Lives in the shell so it stays
 /// put — and keeps working — no matter which pane is showing.
@@ -120,7 +122,8 @@ class PlayerTransportRow extends ConsumerWidget {
   ) {
     final canSkipPrevious = player.hasPrevious;
     final canSkipNext = player.hasNext;
-    final disabled = Colors.white.withValues(alpha: PlayerTokens.aTertiary);
+    final disabled =
+        AppTokens.fgPrimary.withValues(alpha: PlayerTokens.aTertiary);
     final compact = WideLayout.isCompact(context);
     final skipSize =
         compact ? PlayerTokens.skipIconSizeCompact : PlayerTokens.skipIconSize;
@@ -131,16 +134,16 @@ class PlayerTransportRow extends ConsumerWidget {
         ValueListenableBuilder<bool>(
           valueListenable: audioManager.shuffleNotifier,
           builder: (context, on, _) => HopIconButton(
-            icon: Icons.shuffle_rounded,
+            icon: AppIcons.shuffle,
             color: on ? accent : idleColor,
             tooltip: context.l10n.songListShuffle,
             onPressed: audioManager.toggleShuffle,
           ),
         ),
         SkipButton(
-          icon: Icons.skip_previous_rounded,
+          icon: AppIcons.skipPreviousSolid,
           size: skipSize,
-          color: canSkipPrevious ? Colors.white : disabled,
+          color: canSkipPrevious ? AppTokens.fgPrimary : disabled,
           direction: -1,
           onTap: canSkipPrevious ? player.seekToPrevious : null,
         ),
@@ -152,7 +155,7 @@ class PlayerTransportRow extends ConsumerWidget {
           audioManager: audioManager,
           canSkipNext: canSkipNext,
           size: skipSize,
-          color: Colors.white,
+          color: AppTokens.fgPrimary,
           disabledColor: disabled,
           accent: accent,
         ),

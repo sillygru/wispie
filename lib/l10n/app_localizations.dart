@@ -12362,6 +12362,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{first}, {second}'**
   String detailFactPair(String first, String second);
+
+  /// Label of the last tab in the bottom bar and title of its page: the listener's own stats and most played songs
+  ///
+  /// In en, this message translates to:
+  /// **'You'**
+  String get shellNavYou;
+
+  /// Small label on the Home card that resumes the current queue, above the album name
+  ///
+  /// In en, this message translates to:
+  /// **'Keep listening'**
+  String get homeKeepListening;
+
+  /// How much of the current queue is still to come, on the Home card that resumes it
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{Last song} =1{1 song left} other{{count} songs left}}'**
+  String homeSongsLeft(int count);
+
+  /// Heading on Home above the songs played most recently
+  ///
+  /// In en, this message translates to:
+  /// **'Played last'**
+  String get homePlayedLast;
+
+  /// Explains the Keep listening block in the list where the listener arranges Home
+  ///
+  /// In en, this message translates to:
+  /// **'Resume what was playing'**
+  String get homeSectionKeepListeningSubtitle;
+
+  /// Explains the Played last block in the list where the listener arranges Home
+  ///
+  /// In en, this message translates to:
+  /// **'Your most recent songs'**
+  String get homeSectionPlayedLastSubtitle;
+
+  /// Small heading in the side menu above the pages about past listening
+  ///
+  /// In en, this message translates to:
+  /// **'History'**
+  String get drawerGroupHistory;
+
+  /// Small heading in the side menu above the sleep timer and settings
+  ///
+  /// In en, this message translates to:
+  /// **'App'**
+  String get drawerGroupApp;
+
+  /// State shown beside Sleep Timer in the side menu when no timer is running
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get drawerSleepOff;
+
+  /// State shown beside Sleep Timer in the side menu while a timer is running
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get drawerSleepOn;
 }
 
 class _AppLocalizationsDelegate

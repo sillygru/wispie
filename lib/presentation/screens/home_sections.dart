@@ -17,9 +17,7 @@ import '../components/app_icon.dart';
 import '../components/app_media_card.dart';
 import '../components/app_section_header.dart';
 import '../components/app_sheet.dart';
-import '../components/cover_mosaic.dart';
 import '../components/player_track_row.dart';
-import '../components/queue_cover_mosaic.dart';
 import '../components/song_actions.dart';
 import '../player_panel/player_panel.dart';
 import '../routes/app_page_route.dart';
@@ -31,6 +29,14 @@ import '../widgets/collection_cover.dart';
 import '../widgets/song_options_menu.dart';
 import 'song_list_screen.dart';
 import 'unified_player_screen.dart';
+import '../components/app_round_button.dart';
+import '../components/app_surface.dart';
+import '../components/transport_controls.dart';
+import '../widgets/album_art_image.dart';
+import '../widgets/song_list_item.dart';
+import 'play_history_screen.dart';
+import 'player/queue_page.dart';
+import '../components/queue_cover_mosaic.dart';
 
 /// Cards in a strip that scrolls sideways, under its heading.
 class _Strip extends StatelessWidget {
@@ -40,7 +46,7 @@ class _Strip extends StatelessWidget {
 
   const _Strip({required this.header, required this.count, required this.card});
 
-  static const double cardSize = 142;
+  static const double cardSize = 132;
 
   /// One line for the title and one for what is under it.
   static double _height(BuildContext context) {
@@ -67,73 +73,189 @@ class _Strip extends StatelessWidget {
       );
 }
 
-class _PlayAll extends ConsumerWidget {
-  final String tooltip;
-  final List<Song> Function() songs;
+/// What is in the queue now, one tap away from going on.
+class HomeKeepListeningSection extends ConsumerWidget {
+  const HomeKeepListeningSection({super.key});
 
-  const _PlayAll({required this.tooltip, required this.songs});
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) => IconButton(
-        tooltip: tooltip,
-        icon: const Icon(Icons.play_arrow_rounded, size: 28),
-        onPressed: () => ref
-            .read(audioPlayerManagerProvider)
-            .shuffleAndPlay(songs(), origin: PlayOrigin.home),
-      );
-}
-
-/// Albums played in the last seven days, as a wall of covers.
-class HomeWeekSection extends ConsumerWidget {
-  const HomeWeekSection({super.key});
-
-  static const int _shown = 9;
+  static const double _cover = 128;
+  static const double _padding = AppTokens.s3;
+  static const double _disc = 50;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final albums = ref.watch(recentAlbumsProvider).week;
-    if (albums.isEmpty) return const SizedBox.shrink();
+    final manager = ref.watch(audioPlayerManagerProvider);
+    final l10n = context.l10n;
+    return ValueListenableBuilder<Song?>(
+      valueListenable: manager.currentSongNotifier,
+      builder: (context, song, _) {
+        if (song == null) return const SizedBox.shrink();
+        final String album = song.album.trim();
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppTokens.gutter,
+            AppTokens.s1,
+            AppTokens.gutter,
+            0,
+          ),
+          child: AppSurface(
+            padding: const EdgeInsets.all(_padding),
+            onTap: PlayerPanel.open,
+            child: Row(
+              children: [
+                AlbumArtImage(
+                  url: song.coverUrl ?? '',
+                  filename: song.filename,
+                  width: _cover,
+                  height: _cover,
+                  borderRadius: AppTokens.rPanel - _padding,
+                  memCacheWidth: (_cover * 3).toInt(),
+                ),
+                const SizedBox(width: AppTokens.s4),
+                Expanded(
+                  child: SizedBox(
+                    height: _cover,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const SizedBox(height: AppTokens.s1),
+                        Text(
+                          l10n.homeKeepListening,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: AppTokens.rowSubtitle(context),
+                        ),
+                        const SizedBox(height: 2),
+                        Flexible(
+                          child: Text(
+                            album.isEmpty ? song.title : album,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: AppTokens.paneTitle(context),
+                          ),
+                        ),
+                        const Spacer(),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: QueueAhead(
+                                builder: (context, _, count) => Text(
+                                  l10n.homeSongsLeft(count),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: AppTokens.rowSubtitle(context),
+                                ),
+                              ),
+                            ),
+                            ValueListenableBuilder<bool>(
+                              valueListenable: manager.playingNotifier,
+                              builder: (context, playing, _) => AppRoundButton(
+                                size: _disc,
+                                solid: true,
+                                tooltip: playing
+                                    ? l10n.songListPause
+                                    : l10n.songListPlay,
+                                glyphBuilder: (color) => PlayPauseMorphIcon(
+                                  playing: playing,
+                                  size: _disc * 0.5,
+                                  color: color,
+                                ),
+                                onTap: manager.togglePlayPause,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+final _playedLastProvider = Provider<List<Song>>((ref) {
+  const int shown = 5;
+  final played = ref.watch(lastPlayedTimestampsProvider).value;
+  if (played == null) return const [];
+  final byFilename = ref.watch(songsByFilenameProvider);
+  final entries = played.entries.toList()
+    ..sort((a, b) => b.value.compareTo(a.value));
+  return [
+    for (final entry in entries)
+      if (byFilename[entry.key] case final song?) song,
+  ].take(shown).toList();
+});
+
+/// The most recent songs, newest first.
+class HomePlayedLastSection extends ConsumerWidget {
+  const HomePlayedLastSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final songs = ref.watch(_playedLastProvider);
+    if (songs.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _albumsHeader(context, context.l10n.homeThisWeek, albums),
-        CoverMosaic(
-          featured: true,
-          items: [
-            for (final album in albums.take(_shown))
-              MosaicItem.album(context, name: album.name, songs: album.songs),
-          ],
+        AppSectionHeader(
+          large: true,
+          label: context.l10n.homePlayedLast,
+          actionLabel: context.l10n.actionSeeAll,
+          onActionTap: () => context.pushApp(const PlayHistoryScreen()),
         ),
+        for (final song in songs)
+          SongListItem(
+            key: ValueKey(song.filename),
+            song: song,
+            heroTagPrefix: 'home_last',
+            onTap: () => ref.read(audioPlayerManagerProvider).playSong(
+                  song,
+                  contextQueue: songs,
+                  origin: PlayOrigin.home,
+                ),
+          ),
       ],
     );
   }
 }
 
-Widget _albumsHeader(
-  BuildContext context,
-  String label,
-  List<RecentAlbum> albums,
-) =>
-    AppSectionHeader(
-      label: label,
-      large: true,
-      detail: context.l10n.libraryAlbumCount(albums.length),
-      trailing: _PlayAll(
-        tooltip: context.l10n.homeShuffleAlbums,
-        songs: () => [for (final album in albums) ...album.songs],
-      ),
-    );
+/// Albums played in the last seven days.
+class HomeWeekSection extends ConsumerWidget {
+  const HomeWeekSection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => _AlbumStrip(
+        label: context.l10n.homeThisWeek,
+        albums: ref.watch(recentAlbumsProvider).week,
+      );
+}
 
 /// Albums from the month before that.
 class HomeEarlierSection extends ConsumerWidget {
   const HomeEarlierSection({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final albums = ref.watch(recentAlbumsProvider).earlier;
+  Widget build(BuildContext context, WidgetRef ref) => _AlbumStrip(
+        label: context.l10n.homeEarlier,
+        albums: ref.watch(recentAlbumsProvider).earlier,
+      );
+}
+
+class _AlbumStrip extends StatelessWidget {
+  final String label;
+  final List<RecentAlbum> albums;
+
+  const _AlbumStrip({required this.label, required this.albums});
+
+  @override
+  Widget build(BuildContext context) {
     if (albums.isEmpty) return const SizedBox.shrink();
     return _Strip(
-      header: _albumsHeader(context, context.l10n.homeEarlier, albums),
+      header: AppSectionHeader(large: true, label: label),
       count: albums.length,
       card: (context, index) {
         final album = albums[index];
@@ -299,10 +421,6 @@ class _SongStrip extends ConsumerWidget {
       header: AppSectionHeader(
         large: true,
         label: label,
-        trailing: _PlayAll(
-          tooltip: context.l10n.actionShuffleAll,
-          songs: () => songs,
-        ),
       ),
       count: songs.length.clamp(0, _shown),
       card: (context, index) {
@@ -355,7 +473,7 @@ class HomeFavoritesSection extends ConsumerWidget {
 }
 
 /// Artists by how often their songs were played.
-final _topArtistsProvider = Provider<List<(String, List<Song>)>>((ref) {
+final topArtistsProvider = Provider<List<(String, List<Song>)>>((ref) {
   const int shown = 20;
   final ranked = [
     for (final MapEntry(key: name, value: songs)
@@ -375,7 +493,7 @@ class HomeArtistsSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final artists = ref.watch(_topArtistsProvider);
+    final artists = ref.watch(topArtistsProvider);
     if (artists.isEmpty) return const SizedBox.shrink();
     return _Strip(
       header: AppSectionHeader(

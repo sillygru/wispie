@@ -6,11 +6,9 @@ import '../../l10n/l10n.dart';
 import '../../models/song.dart';
 import '../../providers/providers.dart';
 import '../tokens/app_icons.dart';
-import '../tokens/app_palette.dart';
 import '../tokens/app_tokens.dart';
 import 'app_icon.dart';
 import 'app_round_button.dart';
-import 'pressable.dart';
 import 'transport_controls.dart';
 
 /// Plays [songs] from the top, or pauses and resumes when they are already the
@@ -88,7 +86,7 @@ class CollectionPlayAction extends ConsumerWidget {
   }
 }
 
-/// The two wide buttons at the top of an album, artist or playlist.
+/// Shuffle and the play disc at the end of a page's heading.
 class PlayShuffleRow extends ConsumerWidget {
   final List<Song> songs;
   final String? playlistId;
@@ -106,99 +104,30 @@ class PlayShuffleRow extends ConsumerWidget {
     final audioManager = ref.watch(audioPlayerManagerProvider);
     final l10n = context.l10n;
     return Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        Expanded(
-          child: CollectionPlayAction(
-            songs: songs,
-            playlistId: playlistId,
-            origin: origin,
-            builder: (context, playing, onTap) => _WideButton(
-              label: playing ? l10n.songListPause : l10n.songListPlay,
-              solid: true,
-              glyph: (color) => PlayPauseMorphIcon(
-                playing: playing,
-                size: 24,
-                color: color,
-              ),
-              onTap: onTap,
-            ),
-          ),
+        IconButton(
+          tooltip: l10n.songListShuffle,
+          icon: const AppIcon(AppIcons.shuffle, size: AppTokens.iconLg),
+          onPressed: songs.isEmpty
+              ? null
+              : () => audioManager.shuffleAndPlay(
+                    songs,
+                    saveSnapshot: false,
+                    origin: origin,
+                  ),
         ),
-        const SizedBox(width: AppTokens.s3),
-        Expanded(
-          child: _WideButton(
-            label: l10n.songListShuffle,
-            glyph: (color) => AppIcon(
-              AppIcons.shuffle,
-              size: AppTokens.iconMd,
-              color: color,
-              strokeWidth: AppTokens.iconStrokeEmphasis,
-            ),
-            onTap: songs.isEmpty
-                ? null
-                : () => audioManager.shuffleAndPlay(
-                      songs,
-                      saveSnapshot: false,
-                      origin: origin,
-                    ),
-          ),
+        const SizedBox(width: AppTokens.s2),
+        CollectionPlayAction.round(
+          songs: songs,
+          playlistId: playlistId,
+          origin: origin,
+          solid: true,
+          size: _playSize,
         ),
       ],
     );
   }
-}
 
-class _WideButton extends StatelessWidget {
-  final String label;
-  final Widget Function(Color color) glyph;
-  final bool solid;
-  final VoidCallback? onTap;
-
-  const _WideButton({
-    required this.label,
-    required this.glyph,
-    required this.onTap,
-    this.solid = false,
-  });
-
-  static const double _height = 54;
-
-  @override
-  Widget build(BuildContext context) {
-    final AppPalette palette = context.palette;
-    final Color foreground = solid ? palette.onInk : palette.ink;
-    return Semantics(
-      button: true,
-      child: Pressable(
-        onTap: onTap,
-        child: Opacity(
-          opacity: onTap == null ? AppTokens.aTertiary : 1,
-          child: Container(
-            height: _height,
-            padding: const EdgeInsets.symmetric(horizontal: AppTokens.s3),
-            decoration: BoxDecoration(
-              color: solid ? palette.ink : AppTokens.surface(2),
-              borderRadius: AppTokens.brLg,
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                glyph(foreground),
-                const SizedBox(width: AppTokens.s2),
-                Flexible(
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style:
-                        AppTokens.rowTitle(context).copyWith(color: foreground),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  static const double _playSize = 56;
 }

@@ -10,7 +10,6 @@ import '../../../l10n/l10n.dart';
 import '../../../models/song.dart';
 import '../../../providers/providers.dart';
 import '../../../providers/settings_provider.dart';
-import '../../../providers/theme_provider.dart';
 import '../../../services/audio_player_manager.dart';
 import '../../../services/display_refresh_service.dart';
 import '../../../services/power_state_service.dart';
@@ -21,6 +20,9 @@ import '../../player_panel/player_morph.dart';
 import '../../player_panel/player_panel.dart';
 import '../../tokens/player_tokens.dart';
 import '../../widgets/player_motion.dart';
+import '../../tokens/app_tokens.dart';
+import '../../components/app_icon.dart';
+import '../../tokens/app_icons.dart';
 
 enum PlayerPane { lyrics, player, queue }
 
@@ -583,11 +585,7 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
 
   @override
   Widget build(BuildContext context) {
-    final themeState = ref.watch(themeProvider);
-    // Lifted once here and passed down, so every pane shares one legible accent
-    // rather than each deciding how to cope with a near-black cover palette.
-    final accent =
-        themeState.trackColor ?? Theme.of(context).colorScheme.primary;
+    const Color accent = AppTokens.blush;
 
     ref.listen(
       settingsProvider.select((s) => s.keepScreenAwakeOnLyrics),
@@ -610,7 +608,7 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
     );
 
     return Theme(
-      data: AppTheme.getPlayerTheme(themeState),
+      data: AppTheme.theme,
       child: Builder(
         builder: (context) => CallbackShortcuts(
           bindings: {
@@ -642,10 +640,11 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.music_note_rounded,
+            AppIcon(
+              AppIcons.musicNote,
               size: 48,
-              color: Colors.white.withValues(alpha: PlayerTokens.aTertiary),
+              color:
+                  AppTokens.fgPrimary.withValues(alpha: PlayerTokens.aTertiary),
             ),
             const SizedBox(height: PlayerTokens.s3),
             Text(context.l10n.playerNothingPlaying,

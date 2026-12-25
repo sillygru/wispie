@@ -47,7 +47,6 @@ class _PlaybackSettingsScreenState
           valueListenable: audioManager.shuffleStateNotifier,
           builder: (context, state, _) => AppSettingsGroup(
             label: l10n.profileSmart,
-            icon: AppIcons.shuffle,
             children: [
               ShuffleDiscoverySlider(
                 searchId: 'playback.shuffle_discovery',
@@ -93,7 +92,6 @@ class _PlaybackSettingsScreenState
         ),
         AppSettingsGroup(
           label: l10n.playbackGroupTransitions,
-          icon: AppIcons.swapHoriz,
           children: [
             AppSettingsSlider(
               icon: AppIcons.hourglass,
@@ -141,7 +139,6 @@ class _PlaybackSettingsScreenState
         ),
         AppSettingsGroup(
           label: l10n.playbackGroupPlayPause,
-          icon: AppIcons.playCircle,
           children: [
             AppSettingsSlider(
               icon: AppIcons.play,
@@ -169,7 +166,6 @@ class _PlaybackSettingsScreenState
         ),
         AppSettingsGroup(
           label: l10n.playbackGroupAudio,
-          icon: AppIcons.playCircle,
           children: [
             AppSettingsSwitch(
               icon: AppIcons.volumeOff,

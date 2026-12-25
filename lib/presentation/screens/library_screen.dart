@@ -39,22 +39,19 @@ import '../tokens/app_icons.dart';
 import '../utils/wide_layout.dart';
 import '../components/wide_track_table.dart';
 import '../components/animated_removal.dart';
-import '../components/library_list_bar.dart';
 import '../motion/motion.dart';
 import '../../domain/models/play_source.dart';
+import '../routes/shell_tab_navigator.dart';
+import 'online_screen.dart';
 
 class LibraryScreen extends ConsumerStatefulWidget {
   final String? relativePath;
   final ScrollController? scrollController;
 
-  /// Takes the place of the page's title.
-  final Widget? heading;
-
   const LibraryScreen({
     super.key,
     this.relativePath,
     this.scrollController,
-    this.heading,
   });
 
   @override
@@ -161,8 +158,13 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     final navIntent = ref.watch(libraryNavigationProvider);
     // Wide windows list playlists and folders side by side in one pane, so
     // they need fewer tabs.
-    final tabs =
-        WideLayout.isWide(context) ? LibraryTab.wide : LibraryTab.values;
+    final youtube = ref.watch(settingsProvider.select((s) => s.youtubeEnabled));
+    final tabs = WideLayout.isWide(context)
+        ? LibraryTab.wide
+        : [
+            for (final tab in LibraryTab.values)
+              if (tab != LibraryTab.youtube || youtube) tab,
+          ];
     final initialTabIndex = navIntent == null ? 0 : tabs.indexOf(navIntent.tab);
 
     return DefaultTabController(
@@ -193,7 +195,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                 return [
                   AppSliverHeader(
                     title: context.l10n.libraryTitle,
-                    heading: widget.heading,
                     isScrolled: innerBoxIsScrolled,
                     floating: !wideHeader,
                     snap: !wideHeader,
@@ -204,7 +205,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                         data: (songs) => Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (wideHeader) const SortMenu(),
+                            if (wideHeader)
+                              const SortMenu()
+                            else
+                              _PhoneSort(tabs: tabs),
                             HeaderShuffleButton(
                               tooltip: context.l10n.actionShuffleAll,
                               onShufflePressed: () {
@@ -253,6 +257,11 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
                           buildFolderTab(
                             WideLayout.isWide(context) ? null : tab,
                           ),
+                        // Sign-in and the account cover the dock.
+                        LibraryTab.youtube => const ShellTabScope(
+                            hostsEveryPage: false,
+                            child: OnlineScreen(embedded: true),
+                          ),
                       },
                   ],
                 ),
@@ -277,6 +286,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         LibraryTab.artists => context.l10n.searchFilterArtists,
         LibraryTab.playlists => context.l10n.playlistsTitle,
         LibraryTab.folders => context.l10n.libraryFoldersTab,
+        LibraryTab.youtube => context.l10n.onlineTab,
       };
 
   /// [section] limits the library root to its playlists or its folders. Null
@@ -420,7 +430,10 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
           return _desktopRow(
             child: AppListRow(
-              leading: const AppRowTile(icon: AppIcons.favorite),
+              leading: const AppRowIcon(
+                icon: AppIcons.favoriteSolid,
+                color: AppTokens.blush,
+              ),
               title: context.l10n.libraryFavorites,
               subtitleWidget: CollectionDurationDisplay(
                 songs: favSongs,
@@ -451,7 +464,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         if (cursor == 0) {
           return _desktopRow(
             child: AppListRow(
-              leading: const AppRowTile(icon: AppIcons.collectionsBookmark),
+              leading: const AppRowIcon(icon: AppIcons.youtube),
               title: context.l10n.onlineTab,
               subtitleWidget: CollectionDurationDisplay(
                 songs: onlineSongs,
@@ -484,7 +497,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
           return _desktopRow(
             child: AppListRow(
-              leading: const AppRowTile(icon: AppIcons.merge),
+              leading: const AppRowIcon(icon: AppIcons.merge),
               title: context.l10n.mergedTitle,
               subtitle: context.l10n.libraryMergedGroupsCount(mergedCount),
               trailing: IconButton(
@@ -1066,7 +1079,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       keys: artists,
       songsFor: (artist) => artistMap[artist] ?? const [],
       subtitleFor: collectionSummary,
-      countLabel: context.l10n.libraryArtistCount,
       emptyTitle: context.l10n.libraryNoArtistsTitle,
       isArtist: true,
     );
@@ -1080,7 +1092,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
       keys: albums,
       songsFor: (album) => albumMap[album] ?? const [],
       subtitleFor: (songs) => context.l10n.artistLabel(songs.first.artist),
-      countLabel: context.l10n.libraryAlbumCount,
       emptyTitle: context.l10n.libraryNoAlbumsTitle,
       isAlbum: true,
     );
@@ -1091,7 +1102,6 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
     required List<String> keys,
     required List<Song> Function(String) songsFor,
     required String Function(List<Song>) subtitleFor,
-    required String Function(int) countLabel,
     required String emptyTitle,
     bool isArtist = false,
     bool isAlbum = false,
@@ -1133,6 +1143,50 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
 
     final artState = ref.watch(artistAlbumArtProvider);
     final columns = WideLayout.gridColumns(context, base: wideGrid ? 4 : 2);
+
+    void open(String key, List<Song> songs) => context.pushApp(
+          SongListScreen(
+            title: titleFor(key),
+            songs: songs,
+            isArtist: isArtist,
+            isAlbum: isAlbum,
+            artistName: isArtist ? key : songs.first.artist,
+            albumName: isAlbum ? key : null,
+          ),
+        );
+
+    Widget artistRows() => ListView.builder(
+          padding: const EdgeInsets.only(bottom: AppTokens.scrollBottomInset),
+          itemCount: entries.length,
+          itemBuilder: (context, index) {
+            final (:key, :songs) = entries[index];
+            const double size = AppTokens.artSizeCollection;
+            final String? art = artState.getArtistArt(key);
+            final Widget cover = CollectionCover(songs: songs, size: size);
+            return _desktopRow(
+              child: AppListRow(
+                leading: AppRowArt(
+                  size: size,
+                  child: art == null || art.isEmpty
+                      ? cover
+                      : Image.file(
+                          File(art),
+                          width: size,
+                          height: size,
+                          fit: BoxFit.cover,
+                          cacheWidth: AppTokens.artSizeCollection.toInt() * 3,
+                          errorBuilder: (_, __, ___) => cover,
+                        ),
+                ),
+                title: titleFor(key),
+                titleMaxLines: 1,
+                subtitle: subtitleFor(songs),
+                subtitleMaxLines: 1,
+                onTap: () => open(key, songs),
+              ),
+            );
+          },
+        );
 
     Widget grid = GridView.builder(
       padding: const EdgeInsets.fromLTRB(
@@ -1187,16 +1241,7 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
           title: titleFor(entry.key),
           subtitle: subtitleFor(entry.songs),
           artwork: artworkWidget,
-          onTap: () => context.pushApp(
-            SongListScreen(
-              title: titleFor(entry.key),
-              songs: entry.songs,
-              isArtist: isArtist,
-              isAlbum: isAlbum,
-              artistName: artistName,
-              albumName: albumName,
-            ),
-          ),
+          onTap: () => open(entry.key, entry.songs),
         );
       },
     );
@@ -1214,16 +1259,9 @@ class _LibraryScreenState extends ConsumerState<LibraryScreen>
         ],
       );
     }
-    return Column(
-      children: [
-        LibraryListBar(label: countLabel(entries.length)),
-        Expanded(
-          child: NotificationListener<ScrollNotification>(
-            onNotification: handleScrollNotification,
-            child: grid,
-          ),
-        ),
-      ],
+    return NotificationListener<ScrollNotification>(
+      onNotification: handleScrollNotification,
+      child: isArtist ? artistRows() : grid,
     );
   }
 }
@@ -1240,6 +1278,25 @@ class _FolderContentCache {
     required this.favorites,
     required this.onlineSongs,
   });
+}
+
+/// The sort button, on the tabs whose lists follow it.
+class _PhoneSort extends StatelessWidget {
+  final List<LibraryTab> tabs;
+
+  const _PhoneSort({required this.tabs});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = DefaultTabController.of(context);
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => switch (tabs[controller.index]) {
+        LibraryTab.songs || LibraryTab.folders => const SortMenu(),
+        _ => const SizedBox.shrink(),
+      },
+    );
+  }
 }
 
 /// Desktop pointer wash for library rows: the token-blessed hovered surface

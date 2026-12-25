@@ -196,7 +196,6 @@ class _AppStatusBannerState extends State<AppStatusBanner>
             decoration: BoxDecoration(
               color: fill,
               borderRadius: AppTokens.brSm,
-              boxShadow: AppTokens.shadowFloating,
             ),
             child: Row(
               children: [
@@ -256,7 +255,7 @@ class _AppStatusBannerState extends State<AppStatusBanner>
             child: LinearProgressIndicator(
               value: widget.progress!.clamp(0.0, 1.0),
               minHeight: 3,
-              backgroundColor: Colors.white.withValues(alpha: 0.12),
+              backgroundColor: AppTokens.fgPrimary.withValues(alpha: 0.12),
               valueColor: AlwaysStoppedAnimation<Color>(accent),
             ),
           ),

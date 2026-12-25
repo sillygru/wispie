@@ -25,6 +25,7 @@ import '../../providers/youtube_account_provider.dart';
 import '../../services/online_music_service.dart';
 import '../components/app_pull_to_refresh.dart';
 import '../components/app_surface.dart';
+import '../components/app_screen_header.dart';
 
 /// The YouTube tab: a search field, a recommendations feed and the account's
 /// playlists.
@@ -35,16 +36,24 @@ import '../components/app_surface.dart';
 class OnlineScreen extends ConsumerStatefulWidget {
   final ScrollController? scrollController;
 
-  /// Takes the place of the page's title.
-  final Widget? heading;
+  /// Inside the library's pages, which bring the title themselves.
+  final bool embedded;
 
-  const OnlineScreen({super.key, this.scrollController, this.heading});
+  const OnlineScreen({
+    super.key,
+    this.scrollController,
+    this.embedded = false,
+  });
 
   @override
   ConsumerState<OnlineScreen> createState() => _OnlineScreenState();
 }
 
-class _OnlineScreenState extends ConsumerState<OnlineScreen> {
+class _OnlineScreenState extends ConsumerState<OnlineScreen>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => widget.embedded;
+
   final TextEditingController _searchController = TextEditingController();
   Timer? _debounce;
   OnlineSearchResults _results = OnlineSearchResults.empty;
@@ -506,27 +515,32 @@ class _OnlineScreenState extends ConsumerState<OnlineScreen> {
 
   @override
   Widget build(BuildContext context) {
+    super.build(context);
     final account = ref.watch(youtubeAccountProvider).asData?.value;
     final signedIn = account?.signedIn ?? false;
     final searching = _text.trim().isNotEmpty;
 
-    return AmbientScaffold(
-      appBar: AppBar(
-        titleSpacing: widget.heading == null ? null : AppTokens.gutter,
-        title: widget.heading ?? Text(context.l10n.onlineTab),
-        actions: [
-          IconButton(
-            tooltip: context.l10n.youtubeAccountTitle,
-            onPressed: () => context.pushApp(const YouTubeAccountScreen()),
-            icon: AppIcon(
-              AppIcons.person,
-              size: AppTokens.iconMd,
-              color: signedIn ? Theme.of(context).colorScheme.primary : null,
-            ),
-          ),
-        ],
+    final accountButton = IconButton(
+      tooltip: context.l10n.youtubeAccountTitle,
+      onPressed: () => context.pushApp(const YouTubeAccountScreen()),
+      icon: AppIcon(
+        AppIcons.person,
+        size: AppTokens.iconMd,
+        color: signedIn ? null : AppTokens.fgSecondary,
       ),
-      body: Column(
+    );
+    final page = _page(accountButton, searching, signedIn);
+    if (widget.embedded) return page;
+    return AmbientScaffold(
+      appBar: AppTopBar(
+        title: context.l10n.onlineTab,
+        actions: [accountButton],
+      ),
+      body: page,
+    );
+  }
+
+  Widget _page(Widget accountButton, bool searching, bool signedIn) => Column(
         children: [
           Padding(
             padding: const EdgeInsets.fromLTRB(
@@ -535,17 +549,22 @@ class _OnlineScreenState extends ConsumerState<OnlineScreen> {
               AppTokens.gutter,
               AppTokens.s2,
             ),
-            child: AppSearchField(
-              controller: _searchController,
-              hint: context.l10n.onlineSearchHint,
-              onChanged: _onSearchChanged,
+            child: Row(
+              children: [
+                Expanded(
+                  child: AppSearchField(
+                    controller: _searchController,
+                    hint: context.l10n.onlineSearchHint,
+                    onChanged: _onSearchChanged,
+                  ),
+                ),
+                if (widget.embedded) accountButton,
+              ],
             ),
           ),
           Expanded(
             child: searching ? _buildResults() : _buildHome(signedIn),
           ),
         ],
-      ),
-    );
-  }
+      );
 }

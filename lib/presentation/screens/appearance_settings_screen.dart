@@ -47,7 +47,6 @@ class _AppearanceSettingsScreenState
       children: [
         AppSettingsGroup(
           label: l10n.appearanceGroupNowPlaying,
-          icon: AppIcons.playCircle,
           children: [
             AppSettingsAnchor(
               id: 'appearance.visualizer',
@@ -189,7 +188,6 @@ class _AppearanceSettingsScreenState
         ),
         AppSettingsGroup(
           label: l10n.appearanceGroupPlayerMotion,
-          icon: AppIcons.graphicEq,
           children: [
             // The wide immersive player bleeds the artwork off three sides, so
             // a pulse has nowhere to go. Phones show the whole cover in both
@@ -290,7 +288,6 @@ class _AppearanceSettingsScreenState
         ),
         AppSettingsGroup(
           label: l10n.appearanceGroupNavigation,
-          icon: AppIcons.gridView,
           children: [
             AppSettingsAnchor(
               id: 'appearance.bottom_nav_shape',
@@ -339,7 +336,6 @@ class _AppearanceSettingsScreenState
         ),
         AppSettingsGroup(
           label: l10n.appearanceGroupScrolling,
-          icon: AppIcons.swapVert,
           children: [
             AppSettingsSwitch(
               icon: AppIcons.swapVert,
@@ -384,7 +380,6 @@ class _AppearanceSettingsScreenState
         ),
         AppSettingsGroup(
           label: l10n.settingsLanguageTitle,
-          icon: AppIcons.translate,
           children: [
             AppSettingsAnchor(
               id: 'appearance.language',
@@ -422,7 +417,6 @@ class _AppearanceSettingsScreenState
         if (AppIconService.supported)
           AppSettingsGroup(
             label: l10n.appearanceAppIcon,
-            icon: AppIcons.album,
             children: [
               AppSettingsTile(
                 icon: AppIcons.album,

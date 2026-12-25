@@ -9,15 +9,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/services/panel_release.dart';
 import '../../models/song.dart';
 import '../../providers/providers.dart';
-import '../../providers/theme_provider.dart';
 import '../../services/display_refresh_service.dart';
-import '../../theme/app_theme.dart';
 import '../motion/motion.dart';
 import '../routes/player_sheet_origin.dart';
 import '../screens/unified_player_screen.dart';
 import '../tokens/app_palette.dart';
 import '../tokens/player_tokens.dart';
-import '../widgets/collection_accent_scope.dart';
 import 'player_morph.dart';
 
 /// The player panel: a shell that owns exactly one value, running from 0 (the
@@ -711,28 +708,10 @@ class _PlayerPanelHostState extends ConsumerState<PlayerPanelHost>
   }
 
   Widget _buildPlayer() {
-    return Consumer(
-      builder: (context, ref, child) {
-        final themeState = ref.watch(themeProvider);
-        final Color? accent = themeState.trackColor;
-        final Widget player = Theme(
-          data: AppTheme.getPlayerTheme(themeState),
-          child: child!,
-        );
-        // The playing cover wins here even while an album or artist page tints
-        // everything behind the player.
-        if (accent == null) return player;
-        return CollectionAccentScope(
-          accent: accent,
-          isNeutral: themeState.isTrackNeutral,
-          child: player,
-        );
-      },
-      child: UnifiedPlayerScreen(
-        key: ValueKey<int>(_pane.index * 2 + (_queueHistory ? 1 : 0)),
-        initialPane: _pane,
-        queueShowsHistory: _queueHistory,
-      ),
+    return UnifiedPlayerScreen(
+      key: ValueKey<int>(_pane.index * 2 + (_queueHistory ? 1 : 0)),
+      initialPane: _pane,
+      queueShowsHistory: _queueHistory,
     );
   }
 

@@ -19,7 +19,7 @@ class PopIcon extends StatefulWidget {
 
   /// Drawn instead of [activeIcon] where on and off must differ by more than
   /// colour. The app's own set has no filled glyphs.
-  final IconData? activeSolidIcon;
+  final AppIconData? activeSolidIcon;
 
   /// Accent used for the active glyph and the bloom ring.
   final Color activeColor;
@@ -142,8 +142,8 @@ class _PopIconState extends State<PopIcon> with TickerProviderStateMixin {
             );
           },
           child: widget.isActive && widget.activeSolidIcon != null
-              ? Icon(
-                  widget.activeSolidIcon,
+              ? AppIcon(
+                  widget.activeSolidIcon!,
                   size: widget.size,
                   color: widget.activeColor,
                 )

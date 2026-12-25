@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
+import '../tokens/app_tokens.dart';
 
 class BasicProgressBar extends StatefulWidget {
   final AudioPlayer player;
@@ -293,7 +294,7 @@ class _ProgressBarPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final trackPaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.1)
+      ..color = AppTokens.fgPrimary.withValues(alpha: 0.1)
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 4;
 
@@ -303,7 +304,7 @@ class _ProgressBarPainter extends CustomPainter {
       ..strokeWidth = 4;
 
     final thumbPaint = Paint()
-      ..color = Colors.white
+      ..color = AppTokens.fgPrimary
       ..style = PaintingStyle.fill;
 
     final centerY = size.height / 2;

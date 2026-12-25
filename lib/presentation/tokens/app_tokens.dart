@@ -37,10 +37,11 @@ class AppTokens {
   static const String fontFamily = PlayerTokens.fontFamily;
 
   // ----------------------------------------------------------------- radii
-  // Four radii, and only four. Anything else reads as a different system.
-  static const double rSm = PlayerTokens.rSm; // 7
-  static const double rMd = PlayerTokens.rMd; // 14
-  static const double rLg = PlayerTokens.rLg; // 20
+  static const double rSm = PlayerTokens.rSm; // 14
+  static const double rMd = PlayerTokens.rMd; // 20
+  static const double rLg = PlayerTokens.rLg; // 28
+  static const double rPanel = PlayerTokens.rPanel; // 30
+  static const double rSheet = PlayerTokens.rSheet; // 34
   static const double rPill = PlayerTokens.rPill;
 
   static BorderRadius get brSm => PlayerTokens.brSm;
@@ -79,38 +80,29 @@ class AppTokens {
 
   // --------------------------------------------------------- tonal surfaces
   /// Resting raised surface — grouped row blocks, cards, tiles.
-  static const double surface1Alpha = 0.07;
+  static const double surface1Alpha = 0.062;
 
   /// Pressed, hovered or selected. One step, not a ramp of five.
-  static const double surface2Alpha = 0.13;
+  static const double surface2Alpha = 0.12;
 
   /// The active/now-playing row. Accent-tinted wash, never a border.
   static const double accentWashAlpha = 0.12;
 
-  /// Accent fill of a song's band in a list, and of the one that is playing.
-  static const double bandAlpha = 0.15;
-  static const double bandActiveAlpha = 0.42;
-
   /// Fill for a raised surface at [level] (1 or 2).
-  static Color surface(int level) => Colors.white
+  static Color surface(int level) => PlayerTokens.cream
       .withValues(alpha: level >= 2 ? surface2Alpha : surface1Alpha);
 
-  /// Style for a secondary button — the neutral tonal fill that replaces every
-  /// [OutlinedButton] in the app. A filled surface, never an outline; the
-  /// primary action stays the accent-filled [FilledButton] beside it.
+  /// Style for a secondary button, beside the cream [FilledButton].
   static ButtonStyle get tonalButton => FilledButton.styleFrom(
         backgroundColor: surface(2),
         foregroundColor: fgPrimary,
       );
 
   // ------------------------------------------------------------ icon language
-  // The icon set is stroke-only, so stroke weight is the emphasis lever that
-  // fill weight would be elsewhere. Two rungs, pitched against the type ramp: a
-  // resting glyph carries the optical weight of w600 body text, a selected one
-  // of w700. Below ~1.8 a hairline glyph reads as unfinished next to any text
-  // heavier than w500 — which is exactly how the icon set landed at first.
-  static const double iconStroke = 1.8;
-  static const double iconStrokeEmphasis = 2.2;
+  // Stroke weight pairs the glyphs with w600 text; the heavier rung is for
+  // selected ones.
+  static const double iconStroke = 2.3;
+  static const double iconStrokeEmphasis = 2.6;
 
   /// Icon sizes. Three rungs, replacing the ad-hoc 15/18/20/24/26 that used to
   /// be chosen per call site.
@@ -119,93 +111,46 @@ class AppTokens {
   static const double iconLg = 26; // headers, empty states
 
   // --------------------------------------------------------- depth ladder
-  // The flat tonal ladder above says "how light"; this says "how far off the
-  // page". Every surface in the app maps to exactly one of these layers, and
-  // its layer is what gives it weight — a raised card sits on a lighter fill
-  // AND casts a soft shadow, a recessed well sinks below the canvas by going
-  // *darker* with no shadow at all. No glass, no outlines: the light-vs-shadow
-  // pairing is the whole depth cue.
-  //
-  //   canvas  (L0)  the cover-tinted app background — the darkest plane
-  //   well    (L-1) recessed/heavier: search fields, inputs, progress tracks
-  //   raised  (L1)  cards, tiles, grouped row blocks, sheets
-  //   floating(L2)  nav dock, now-playing bar, dialogs, the song-options popup
+  // Depth is only ever a flat change of tone: panels are lighter than the page
+  // and fields darker. Nothing casts a shadow or carries an outline.
 
   /// A recessed well is *darker* than the canvas — a black wash, not a white
   /// one — so it reads as sunk in rather than lifted.
-  static const double wellAlpha = 0.22;
+  static const double wellAlpha = 0.3;
   static Color get wellFill => Colors.black.withValues(alpha: wellAlpha);
 
-  static const double floatingAlpha = 0.075;
+  static const double floatingAlpha = 0.062;
   static Color get floatingFill =>
-      Colors.white.withValues(alpha: floatingAlpha);
-
-  /// Soft, wide, low-opacity — two stacked shadows (a broad ambient one and a
-  /// tighter contact one) so the edge reads without a hard drop line.
-  ///
-  /// Deliberately restrained. A heavy drop shadow belongs to the same chunky
-  /// language as w900 type; against a hairline icon set it reads as a different
-  /// product bolted on. The shadow should be felt, not seen.
-  static const List<BoxShadow> shadowRaised = [
-    BoxShadow(
-      color: Color(0x33000000),
-      blurRadius: 14,
-      offset: Offset(0, 6),
-      spreadRadius: -6,
-    ),
-    BoxShadow(
-      color: Color(0x1F000000),
-      blurRadius: 5,
-      offset: Offset(0, 2),
-      spreadRadius: -2,
-    ),
-  ];
-
-  /// Larger and softer — for the L2 plane that floats over everything.
-  static const List<BoxShadow> shadowFloating = [
-    BoxShadow(
-      color: Color(0x40000000),
-      blurRadius: 24,
-      offset: Offset(0, 12),
-      spreadRadius: -8,
-    ),
-    BoxShadow(
-      color: Color(0x26000000),
-      blurRadius: 8,
-      offset: Offset(0, 3),
-      spreadRadius: -3,
-    ),
-  ];
+      PlayerTokens.cream.withValues(alpha: floatingAlpha);
 
   // ------------------------------------------------------- foreground ladder
   static const double aPrimary = PlayerTokens.aPrimary; // 1.0
-  static const double aSecondary = PlayerTokens.aSecondary; // 0.66
-  static const double aTertiary = PlayerTokens.aTertiary; // 0.5
+  static const double aSecondary = PlayerTokens.aSecondary; // 0.62
+  static const double aTertiary = PlayerTokens.aTertiary; // 0.42
 
   static Color fg([double alpha = aPrimary]) =>
-      Colors.white.withValues(alpha: alpha);
+      PlayerTokens.cream.withValues(alpha: alpha);
 
   // Const equivalents of the three rungs, for `const` widget trees where a
   // method call is not allowed.
-  static const Color fgPrimary = Color(0xFFFFFFFF);
-  static const Color fgSecondary = Color(0xA8FFFFFF); // 0.66
-  static const Color fgTertiary = Color(0x80FFFFFF); // 0.5
+  static const Color fgPrimary = PlayerTokens.cream;
+  static const Color fgSecondary = PlayerTokens.creamSecondary;
+  static const Color fgTertiary = PlayerTokens.creamTertiary;
+  static const Color black = PlayerTokens.black;
+
+  /// Hearts, progress and the song that is playing. Nothing else.
+  static const Color blush = PlayerTokens.blush;
 
   // ------------------------------------------------------------- semantics
   // Named roles instead of Colors.red / Colors.orange / Colors.green literals,
   // pitched to sit on a dark background without shouting.
-  static const Color danger = Color(0xFFFF6B6B);
-  static const Color warning = Color(0xFFFFB454);
-  static const Color success = Color(0xFF5BD6A0);
-  static const Color info = Color(0xFF6FB4FF);
+  static const Color danger = Color(0xFFE8806F);
+  static const Color warning = Color(0xFFE5B26E);
+  static const Color success = Color(0xFF8DBF9B);
+  static const Color info = Color(0xFF9DB6CE);
 
   // ----------------------------------------------------------------- accent
-  /// The app-wide accent: the palette extracted from the current cover,
-  /// vibrance-corrected so it stays legible, falling back to the theme primary.
-  ///
-  /// This is the same value the player uses, which is what makes the app and
-  /// the player read as one product. [AudioPlayerManager] already pushes
-  /// extracted palettes into `themeProvider`, so this stays in sync on its own.
+  /// Colour of active controls, the same as in the player.
   static Color accentOf(BuildContext context, WidgetRef ref) =>
       PlayerTokens.accentOf(context, ref);
 
@@ -223,10 +168,10 @@ class AppTokens {
   static TextStyle screenTitle(BuildContext context) => const TextStyle(
         fontFamily: fontFamily,
         fontWeight: FontWeight.w700,
-        fontSize: 28,
+        fontSize: 29,
         height: 1.1,
-        letterSpacing: -0.3,
-        color: Colors.white,
+        letterSpacing: -0.4,
+        color: PlayerTokens.cream,
       );
 
   /// Title inside a sheet, dialog or pushed sub-screen.
@@ -254,7 +199,7 @@ class AppTokens {
         fontWeight: FontWeight.w700,
         fontSize: 22,
         letterSpacing: -0.3,
-        color: Colors.white,
+        color: PlayerTokens.cream,
       );
 
   /// The one number a screen is *about* — the listening total, the streak, the
@@ -266,7 +211,7 @@ class AppTokens {
         fontSize: 40,
         letterSpacing: -0.6,
         height: 1.05,
-        color: Colors.white,
+        color: PlayerTokens.cream,
       );
 
   /// Axis and tick labels under a chart.
@@ -278,7 +223,7 @@ class AppTokens {
         fontWeight: FontWeight.w500,
         fontSize: 11,
         letterSpacing: 0.1,
-        color: Colors.white.withValues(alpha: aTertiary),
+        color: PlayerTokens.cream.withValues(alpha: aTertiary),
       );
 
   /// Geometry for the charts on the stats screen. Charts are the one place
@@ -290,7 +235,7 @@ class AppTokens {
   static const double chartHeightSmall = 84;
 
   /// Bars that are neither the busiest nor under the finger.
-  static const double chartRestAlpha = 0.5;
+  static const double chartRestAlpha = 0.3;
 
   /// Few bars stay bars instead of growing into blocks.
   static const double chartBarMaxWidth = 32;
@@ -301,12 +246,12 @@ class AppTokens {
         fontWeight: FontWeight.w600,
         fontSize: 15,
         letterSpacing: -0.2,
-        color: Colors.white,
+        color: PlayerTokens.cream,
       );
 
   // The opening screen, in the sizes Android 12+ gives its own splash: a mark on
   // a square canvas, seen through the circle in its middle.
-  static const Color splashBackground = Color(0xFF171819);
+  static const Color splashBackground = PlayerTokens.black;
   static const double splashCanvas = 288;
   static const double splashWindow = 192;
   static const double splashRise = 7;
@@ -325,13 +270,13 @@ class AppTokens {
   // ---------------------------------------------------------------- layout
   static const double rowHeight = PlayerTokens.rowHeight; // 64
   static const double rowHeightTall = PlayerTokens.rowHeightTall; // 66
-  static const double artSizeLarge = 50;
+  static const double artSizeLarge = 48;
 
   /// Covers of song rows.
-  static const double artSizeSong = 62;
+  static const double artSizeSong = 48;
 
   /// Covers of rows that open a playlist or a folder.
-  static const double artSizeCollection = 60;
+  static const double artSizeCollection = 48;
   static const double artSizeGrid = 180;
   static const double artSize = PlayerTokens.artSize; // 48
 

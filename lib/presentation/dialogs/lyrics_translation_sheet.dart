@@ -180,7 +180,7 @@ class _LyricsTranslationSheetState
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: Colors.white.withValues(alpha: 0.9),
+              color: AppTokens.fgPrimary.withValues(alpha: 0.9),
             ),
           ),
           const SizedBox(height: AppTokens.s2),
@@ -223,7 +223,7 @@ class _LyricsTranslationSheetState
               l10n.lyricsAutoTranslateAllSubtitle,
               style: TextStyle(
                 fontSize: 13,
-                color: Colors.white.withValues(alpha: 0.6),
+                color: AppTokens.fgPrimary.withValues(alpha: 0.6),
               ),
             ),
             contentPadding: EdgeInsets.zero,
@@ -236,7 +236,7 @@ class _LyricsTranslationSheetState
             style: TextStyle(
               fontSize: 14,
               fontWeight: FontWeight.w600,
-              color: Colors.white.withValues(alpha: 0.9),
+              color: AppTokens.fgPrimary.withValues(alpha: 0.9),
             ),
           ),
           const SizedBox(height: AppTokens.s2),
@@ -249,7 +249,7 @@ class _LyricsTranslationSheetState
                 child: AppIcon(AppIcons.search, size: 20),
               ),
               filled: true,
-              fillColor: Colors.white.withValues(alpha: 0.08),
+              fillColor: AppTokens.fgPrimary.withValues(alpha: 0.08),
               contentPadding: const EdgeInsets.symmetric(
                 horizontal: AppTokens.s3,
                 vertical: AppTokens.s2,
@@ -269,7 +269,7 @@ class _LyricsTranslationSheetState
               // language ListTiles below paint their splashes on top of it
               // instead of under a ColoredBox.
               child: Material(
-                color: Colors.white.withValues(alpha: 0.04),
+                color: AppTokens.fgPrimary.withValues(alpha: 0.04),
                 child: ListView.builder(
                   itemCount: filteredLangs.length,
                   itemBuilder: (context, index) {
@@ -286,14 +286,14 @@ class _LyricsTranslationSheetState
                               isSelected ? FontWeight.w700 : FontWeight.w400,
                           color: isSelected
                               ? Theme.of(context).colorScheme.primary
-                              : Colors.white.withValues(alpha: 0.9),
+                              : AppTokens.fgPrimary.withValues(alpha: 0.9),
                         ),
                       ),
                       subtitle: Text(
                         code.toUpperCase(),
                         style: TextStyle(
                           fontSize: 11,
-                          color: Colors.white.withValues(alpha: 0.5),
+                          color: AppTokens.fgPrimary.withValues(alpha: 0.5),
                         ),
                       ),
                       trailing: isSelected
@@ -370,7 +370,7 @@ class _LyricsTranslationSheetState
         decoration: BoxDecoration(
           color: isSelected
               ? primary.withValues(alpha: 0.20)
-              : Colors.white.withValues(alpha: 0.05),
+              : AppTokens.fgPrimary.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(12),
         ),
         child: Column(
@@ -383,7 +383,7 @@ class _LyricsTranslationSheetState
                   size: 20,
                   color: isSelected
                       ? primary
-                      : Colors.white.withValues(alpha: 0.7),
+                      : AppTokens.fgPrimary.withValues(alpha: 0.7),
                 ),
                 const SizedBox(width: AppTokens.s2),
                 Expanded(
@@ -393,7 +393,7 @@ class _LyricsTranslationSheetState
                       fontWeight:
                           isSelected ? FontWeight.w700 : FontWeight.w500,
                       fontSize: 13,
-                      color: Colors.white,
+                      color: AppTokens.fgPrimary,
                     ),
                   ),
                 ),
@@ -404,7 +404,7 @@ class _LyricsTranslationSheetState
               subtitle,
               style: TextStyle(
                 fontSize: 11,
-                color: Colors.white.withValues(alpha: 0.55),
+                color: AppTokens.fgPrimary.withValues(alpha: 0.55),
               ),
             ),
           ],

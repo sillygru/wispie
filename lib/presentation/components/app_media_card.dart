@@ -5,8 +5,8 @@ import 'pressable.dart';
 
 /// Artwork-led card for carousels and grids.
 ///
-/// The artwork is the object, not a box drawn around it: small corners, a soft
-/// contact shadow, and the text set straight on the page.
+/// The artwork is the object, not a box drawn around it, and the text is set
+/// straight on the page.
 class AppMediaCard extends StatelessWidget {
   /// The artwork. Clipped and given the card radius by this widget.
   final Widget artwork;
@@ -64,11 +64,10 @@ class AppMediaCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final art = DecoratedBox(
       decoration: BoxDecoration(
-        borderRadius: AppTokens.brSm,
-        boxShadow: AppTokens.shadowRaised,
+        borderRadius: AppTokens.brMd,
       ),
       child: ClipRRect(
-        borderRadius: AppTokens.brSm,
+        borderRadius: AppTokens.brMd,
         child: expand
             ? AspectRatio(aspectRatio: 1, child: artwork)
             : SizedBox(width: size, height: artHeight ?? size, child: artwork),

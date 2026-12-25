@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
 
 import '../tokens/player_tokens.dart';
+import '../tokens/app_tokens.dart';
+import 'app_icon.dart';
+import '../tokens/app_icons.dart';
 
 /// Heading above a list in the player, with an optional trailing action.
 class PlayerSectionHeader extends StatelessWidget {
   final String label;
   final String? trailingLabel;
   final VoidCallback? onTrailingTap;
-  final IconData? trailingIcon;
+  final AppIconData? trailingIcon;
 
   const PlayerSectionHeader({
     super.key,
@@ -39,11 +42,11 @@ class PlayerSectionHeader extends StatelessWidget {
               onPressed: onTrailingTap,
               icon: trailingIcon == null
                   ? const SizedBox.shrink()
-                  : Icon(trailingIcon, size: 16),
+                  : AppIcon(trailingIcon!, size: 16),
               label: Text(trailingLabel ?? ''),
               style: TextButton.styleFrom(
-                foregroundColor:
-                    Colors.white.withValues(alpha: PlayerTokens.aSecondary),
+                foregroundColor: AppTokens.fgPrimary
+                    .withValues(alpha: PlayerTokens.aSecondary),
                 textStyle: PlayerTokens.meta(context)
                     .copyWith(fontWeight: FontWeight.w700),
                 padding: const EdgeInsets.symmetric(

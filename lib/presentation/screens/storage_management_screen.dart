@@ -115,7 +115,7 @@ class _StorageManagementScreenState
             onPressed: () => Navigator.pop(dialogContext, true),
             style: FilledButton.styleFrom(
               backgroundColor: color,
-              foregroundColor: Colors.white,
+              foregroundColor: AppTokens.fgPrimary,
             ),
             child: Text(action),
           ),
@@ -168,7 +168,7 @@ class _StorageManagementScreenState
             },
             style: FilledButton.styleFrom(
               backgroundColor: color,
-              foregroundColor: Colors.white,
+              foregroundColor: AppTokens.fgPrimary,
             ),
             child: Text(l10n.storageConfirmUpper),
           ),

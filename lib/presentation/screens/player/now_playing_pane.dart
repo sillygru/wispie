@@ -17,6 +17,7 @@ import '../../widgets/player_motion.dart';
 import '../../widgets/shrink_then_wrap_text.dart';
 import 'cover_stage.dart';
 import 'video_surface.dart';
+import '../../tokens/app_tokens.dart';
 
 /// Center pane. Content only — the shell owns the backdrop, header, pill and
 /// transport dock. Do not add a Scaffold, AppBar or background here.
@@ -174,7 +175,7 @@ class _NowPlayingPaneState extends ConsumerState<NowPlayingPane>
             song: widget.song,
             accent: widget.accent,
             inactiveColor:
-                Colors.white.withValues(alpha: PlayerTokens.aSecondary),
+                AppTokens.fgPrimary.withValues(alpha: PlayerTokens.aSecondary),
           ),
         ],
       ),

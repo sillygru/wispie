@@ -27,7 +27,6 @@ class StorageSettingsScreen extends ConsumerWidget {
       children: [
         AppSettingsGroup(
           label: l10n.storageSettingsDiskGroup,
-          icon: AppIcons.storage,
           children: [
             AppSettingsTile(
               searchId: 'data.storage',
@@ -40,7 +39,6 @@ class StorageSettingsScreen extends ConsumerWidget {
         ),
         AppSettingsGroup(
           label: l10n.storageSettingsIndexesGroup,
-          icon: AppIcons.dataObject,
           children: [
             AppSettingsTile(
               searchId: 'data.indexer',

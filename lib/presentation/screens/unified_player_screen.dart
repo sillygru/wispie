@@ -27,6 +27,7 @@ import 'player/player_shell_state.dart';
 import 'player/transport_dock.dart';
 import 'player/queue_pane.dart';
 import 'sleep_timer_screen.dart';
+import '../tokens/app_tokens.dart';
 
 export 'player/player_shell_state.dart' show PlayerPane;
 
@@ -96,7 +97,7 @@ class _ClassicPlayerScreenState extends PlayerShellState<_ClassicPlayerScreen> {
     return PlayerTransportDock(
       song: song,
       accent: accent,
-      idleColor: Colors.white.withValues(alpha: PlayerTokens.aTertiary),
+      idleColor: AppTokens.fgPrimary.withValues(alpha: PlayerTokens.aTertiary),
       padding: EdgeInsets.fromLTRB(
         gutter,
         PlayerTokens.s2,
@@ -281,8 +282,8 @@ class _ClassicPlayerScreenState extends PlayerShellState<_ClassicPlayerScreen> {
         child: Row(
           children: [
             IconButton(
-              icon: const Icon(Icons.keyboard_arrow_down_rounded),
-              color: Colors.white,
+              icon: const AppIcon(AppIcons.arrowDown),
+              color: AppTokens.fgPrimary,
               onPressed: PlayerPanel.close,
               tooltip: context.l10n.playerCloseEsc,
             ),
@@ -296,15 +297,15 @@ class _ClassicPlayerScreenState extends PlayerShellState<_ClassicPlayerScreen> {
                   AppIcons.bedtime,
                   color: SleepTimerService.instance.isActive
                       ? accent
-                      : Colors.white,
+                      : AppTokens.fgPrimary,
                 ),
                 tooltip: context.l10n.sleepTimerTitle,
                 onPressed: () => context.pushApp(const SleepTimerScreen()),
               ),
             ),
             IconButton(
-              icon: const Icon(Icons.more_vert_rounded),
-              color: Colors.white,
+              icon: const AppIcon(AppIcons.more),
+              color: AppTokens.fgPrimary,
               tooltip: context.l10n.playerSongOptions,
               onPressed: () => showSongOptionsMenu(
                 context,

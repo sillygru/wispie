@@ -29,6 +29,9 @@ import 'player_stage_layout.dart';
 import 'queue_page.dart';
 import 'transport_dock.dart';
 import 'video_surface.dart';
+import '../../tokens/app_tokens.dart';
+import '../../components/app_icon.dart';
+import '../../tokens/app_icons.dart';
 
 /// The phone player: cover, lyrics and queue as one page whose pieces travel.
 /// The artwork, title and controls exist once and move to where the open pane
@@ -253,7 +256,8 @@ class _PlayerStageState extends ConsumerState<PlayerStage>
   ) {
     final Song song = widget.song;
     final Color accent = widget.accent;
-    final Color quiet = Colors.white.withValues(alpha: PlayerTokens.aSecondary);
+    final Color quiet =
+        AppTokens.fgPrimary.withValues(alpha: PlayerTokens.aSecondary);
     return switch (piece) {
       PlayerPiece.surface => IgnorePointer(
           child: ValueListenableBuilder<PlayerBarPose?>(
@@ -538,7 +542,7 @@ class _StageActions extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = context.l10n;
     final TextStyle title = PlayerTokens.trackSubtitle(context).copyWith(
-      color: Colors.white,
+      color: AppTokens.fgPrimary,
       fontWeight: FontWeight.w600,
     );
     return Row(
@@ -546,7 +550,7 @@ class _StageActions extends StatelessWidget {
         _PaneButton(
           openPane: openPane,
           pane: PlayerPane.lyrics,
-          icon: Icons.notes_rounded,
+          icon: AppIcons.lyrics,
           size: 26,
           accent: accent,
           openLabel: l10n.playerOpenLyrics,
@@ -603,7 +607,7 @@ class _StageActions extends StatelessWidget {
         _PaneButton(
           openPane: openPane,
           pane: PlayerPane.queue,
-          icon: Icons.queue_music_rounded,
+          icon: AppIcons.upNext,
           size: 27,
           accent: accent,
           openLabel: l10n.playerOpenQueue,
@@ -618,7 +622,7 @@ class _StageActions extends StatelessWidget {
 class _PaneButton extends StatelessWidget {
   final ValueNotifier<PlayerPane> openPane;
   final PlayerPane pane;
-  final IconData icon;
+  final AppIconData icon;
   final double size;
   final Color accent;
   final String openLabel;
@@ -644,10 +648,10 @@ class _PaneButton extends StatelessWidget {
             child: IconButton(
               tooltip: on ? context.l10n.playerBackToPlayer : openLabel,
               icon: TweenAnimationBuilder<Color?>(
-                tween: ColorTween(end: on ? accent : Colors.white),
+                tween: ColorTween(end: on ? accent : AppTokens.fgPrimary),
                 duration: PlayerTokens.dBase,
                 builder: (context, color, _) =>
-                    Icon(icon, size: size, color: color),
+                    AppIcon(icon, size: size, color: color),
               ),
               onPressed: onPressed,
             ),

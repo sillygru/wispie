@@ -7503,4 +7503,43 @@ class AppLocalizationsFr extends AppLocalizations {
   String detailFactPair(String first, String second) {
     return '$first, $second';
   }
+
+  @override
+  String get shellNavYou => 'You';
+
+  @override
+  String get homeKeepListening => 'Keep listening';
+
+  @override
+  String homeSongsLeft(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count songs left',
+      one: '1 song left',
+      zero: 'Last song',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get homePlayedLast => 'Played last';
+
+  @override
+  String get homeSectionKeepListeningSubtitle => 'Resume what was playing';
+
+  @override
+  String get homeSectionPlayedLastSubtitle => 'Your most recent songs';
+
+  @override
+  String get drawerGroupHistory => 'History';
+
+  @override
+  String get drawerGroupApp => 'App';
+
+  @override
+  String get drawerSleepOff => 'Off';
+
+  @override
+  String get drawerSleepOn => 'On';
 }

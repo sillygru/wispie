@@ -7,12 +7,15 @@ import 'package:flutter/material.dart';
 
 import '../../domain/models/rich_lyrics.dart';
 import '../tokens/player_tokens.dart';
+import '../tokens/app_tokens.dart';
 
 /// Lyric ink is tinted from the cover accent so the text belongs to the
 /// cover-derived theme: lit text is the accent lifted toward white for
 /// legibility, resting text a pale wash of it.
-Color lyricsLitInk(Color accent) => Color.lerp(accent, Colors.white, 0.35)!;
-Color lyricsDimInk(Color accent) => Color.lerp(Colors.white, accent, 0.5)!;
+Color lyricsLitInk(Color accent) =>
+    Color.lerp(accent, AppTokens.fgPrimary, 0.35)!;
+Color lyricsDimInk(Color accent) =>
+    Color.lerp(AppTokens.fgPrimary, accent, 0.5)!;
 
 /// Vocal voice alignment for lead, backing, or multi-singer lines.
 enum LyricsVoiceAlignment {
@@ -804,7 +807,7 @@ class _LyricWordWidgetState extends State<_LyricWordWidget> {
       alpha: lerpDouble(lineOpacity, PlayerTokens.lyricsUnsungOpacity, focus),
     );
     final litInk = lyricsLitInk(activeColor).withValues(alpha: focus);
-    final glowInk = Color.lerp(activeColor, Colors.white, 0.55)!;
+    final glowInk = Color.lerp(activeColor, AppTokens.fgPrimary, 0.55)!;
 
     // The motion wave is several letters wide and shaped with smoothstep, so
     // neighbouring letters travel together as one swell instead of each

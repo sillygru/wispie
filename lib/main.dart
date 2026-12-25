@@ -3,7 +3,6 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'l10n/app_localizations.dart';
 import 'providers/locale_provider.dart';
-import 'presentation/widgets/collection_accent_scope.dart';
 import 'package:flutter/services.dart'
     show
         HardwareKeyboard,
@@ -32,7 +31,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'providers/preferences_provider.dart';
 import 'providers/setup_provider.dart';
 import 'providers/settings_provider.dart';
-import 'providers/theme_provider.dart';
 import 'providers/auth_provider.dart';
 import 'providers/providers.dart';
 import 'services/app_icon_service.dart';
@@ -514,7 +512,6 @@ class _WispieAppState extends ConsumerState<WispieApp>
     );
     final authState = ref.watch(authProvider);
     final isSetupComplete = ref.watch(setupProvider);
-    final themeState = ref.watch(themeProvider);
 
     return MaterialApp(
       title: 'wispie',
@@ -555,21 +552,14 @@ class _WispieAppState extends ConsumerState<WispieApp>
           child: Focus(autofocus: true, child: content),
         );
       },
-      // A new palette lands in one frame. Blending the theme rebuilt every
-      // widget on screen for each step of it; the backdrop blends on its own.
       themeAnimationStyle: AnimationStyle.noAnimation,
-      theme: AppTheme.getTheme(themeState),
+      theme: AppTheme.theme,
       home: OrientationPolicy(
-        child: CollectionAccentScope(
-          accent: themeState.extractedColor ??
-              AppTheme.getTheme(themeState).colorScheme.primary,
-          isNeutral: themeState.isNeutralCover,
-          child: (!isSetupComplete || !authState.isAuthenticated)
-              ? const SetupScreen()
-              : KeyboardShield(
-                  child: MainScreen(displayCorners: _displayCorners),
-                ),
-        ),
+        child: (!isSetupComplete || !authState.isAuthenticated)
+            ? const SetupScreen()
+            : KeyboardShield(
+                child: MainScreen(displayCorners: _displayCorners),
+              ),
       ),
     );
   }

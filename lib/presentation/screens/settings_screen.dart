@@ -548,7 +548,6 @@ class LibrarySettingsScreen extends ConsumerWidget {
       children: [
         AppSettingsGroup(
           label: l10n.libraryTitle,
-          icon: AppIcons.library,
           children: [
             AppSettingsTile(
               icon: AppIcons.folder,
@@ -603,7 +602,6 @@ class LibrarySettingsScreen extends ConsumerWidget {
         ),
         AppSettingsGroup(
           label: l10n.settingsGroupFilters,
-          icon: AppIcons.filterList,
           children: [
             AppSettingsSwitch(
               icon: AppIcons.videoLibrary,
@@ -644,7 +642,6 @@ class LibrarySettingsScreen extends ConsumerWidget {
         ),
         AppSettingsGroup(
           label: l10n.settingsGroupMaintenance,
-          icon: AppIcons.edit,
           children: [
             AppSettingsTile(
               searchId: 'data.bulk_rename',

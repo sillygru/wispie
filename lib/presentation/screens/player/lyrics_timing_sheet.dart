@@ -5,6 +5,8 @@ import '../../components/app_feedback.dart';
 import '../../components/app_sheet.dart';
 import '../../tokens/player_tokens.dart';
 import 'lyrics_timing_control.dart';
+import '../../components/app_icon.dart';
+import '../../tokens/app_icons.dart';
 
 /// Opens the full timing surface.
 ///
@@ -166,7 +168,7 @@ class _LyricsTimingSheet extends StatelessWidget {
               const SizedBox(height: PlayerTokens.s4),
               FilledButton.icon(
                 onPressed: canSync ? () => _syncHere(context) : null,
-                icon: const Icon(Icons.my_location_rounded),
+                icon: const AppIcon(AppIcons.clock),
                 label: Text(context.l10n.lyricsTimingSyncToLine),
                 style: FilledButton.styleFrom(
                   backgroundColor: accent,

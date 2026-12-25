@@ -40,6 +40,8 @@ import '../../widgets/duration_display.dart' show DurationFormatter;
 import '../../widgets/song_options_menu.dart';
 import '../../../domain/models/play_source.dart';
 import 'queue_actions.dart';
+import '../../components/app_icon.dart';
+import '../../tokens/app_icons.dart';
 
 /// Right pane: the live queue, plus past queue snapshots. Content only — the
 /// shell owns the backdrop, header, pill and transport dock. Do not add a
@@ -520,7 +522,7 @@ class _UpNextListState extends ConsumerState<_UpNextList>
           value: 'play',
           child: Row(
             children: [
-              Icon(Icons.play_arrow_rounded, size: 20),
+              AppIcon(AppIcons.playSolid, size: 20),
               SizedBox(width: PlayerTokens.s2),
               Text(l10n.songListPlay),
             ],
@@ -530,7 +532,7 @@ class _UpNextListState extends ConsumerState<_UpNextList>
           value: 'top',
           child: Row(
             children: [
-              Icon(Icons.vertical_align_top_rounded, size: 20),
+              AppIcon(AppIcons.queuePlayNext, size: 20),
               SizedBox(width: PlayerTokens.s2),
               Text(l10n.queueActionMoveToTop),
             ],
@@ -540,8 +542,8 @@ class _UpNextListState extends ConsumerState<_UpNextList>
           value: 'remove',
           child: Row(
             children: [
-              Icon(
-                Icons.delete_outline_rounded,
+              AppIcon(
+                AppIcons.delete,
                 size: 20,
                 color: Colors.redAccent,
               ),
@@ -557,7 +559,7 @@ class _UpNextListState extends ConsumerState<_UpNextList>
           value: 'more',
           child: Row(
             children: [
-              Icon(Icons.more_horiz_rounded, size: 20),
+              AppIcon(AppIcons.more, size: 20),
               SizedBox(width: PlayerTokens.s2),
               Text(l10n.queueActionSongOptions),
             ],
@@ -898,12 +900,12 @@ class _UpNextListState extends ConsumerState<_UpNextList>
         dismissKey: ValueKey('upnext_dismiss_${item.queueId}'),
         startAction: SwipeAction(
           label: AppLocalizations.of(context).queueSwipeAddToTop,
-          icon: Icons.vertical_align_top_rounded,
+          icon: AppIcons.queuePlayNext,
           color: Theme.of(context).colorScheme.primary,
         ),
         endAction: SwipeAction(
           label: AppLocalizations.of(context).queueActionRemove,
-          icon: Icons.delete_outline_rounded,
+          icon: AppIcons.delete,
           color: AppTokens.danger,
         ),
         onDismissed: (direction) => direction == DismissDirection.startToEnd
@@ -924,9 +926,10 @@ class _UpNextListState extends ConsumerState<_UpNextList>
               ),
               trailing: ReorderableDragStartListener(
                 index: index,
-                child: Icon(
-                  Icons.drag_handle_rounded,
-                  color: Colors.white.withValues(alpha: PlayerTokens.aTertiary),
+                child: AppIcon(
+                  AppIcons.dragHandle,
+                  color: AppTokens.fgPrimary
+                      .withValues(alpha: PlayerTokens.aTertiary),
                 ),
               ),
             ),
@@ -1048,8 +1051,9 @@ class _UpNextListState extends ConsumerState<_UpNextList>
           IconButton(
             tooltip: AppLocalizations.of(context).queueShuffleUpcomingTooltip,
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.shuffle_rounded, size: 20),
-            color: Colors.white.withValues(alpha: PlayerTokens.aSecondary),
+            icon: const AppIcon(AppIcons.shuffle, size: 20),
+            color:
+                AppTokens.fgPrimary.withValues(alpha: PlayerTokens.aSecondary),
             onPressed: () {
               MotionHaptics.selection();
               // A one-off reshuffle of what is already queued — this does not
@@ -1060,15 +1064,17 @@ class _UpNextListState extends ConsumerState<_UpNextList>
           IconButton(
             tooltip: AppLocalizations.of(context).queueSaveAsPlaylist,
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.playlist_add_rounded, size: 22),
-            color: Colors.white.withValues(alpha: PlayerTokens.aSecondary),
+            icon: const AppIcon(AppIcons.playlistAdd, size: 22),
+            color:
+                AppTokens.fgPrimary.withValues(alpha: PlayerTokens.aSecondary),
             onPressed: () => saveQueueAsPlaylist(context, ref),
           ),
           IconButton(
             tooltip: AppLocalizations.of(context).queueClearUpcomingTooltip,
             visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.delete_sweep_rounded, size: 20),
-            color: Colors.white.withValues(alpha: PlayerTokens.aSecondary),
+            icon: const AppIcon(AppIcons.delete, size: 20),
+            color:
+                AppTokens.fgPrimary.withValues(alpha: PlayerTokens.aSecondary),
             onPressed: () => confirmClearUpcoming(context, ref),
           ),
         ],
@@ -1081,10 +1087,11 @@ class _UpNextListState extends ConsumerState<_UpNextList>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.queue_music_rounded,
+          AppIcon(
+            AppIcons.upNext,
             size: 44,
-            color: Colors.white.withValues(alpha: PlayerTokens.aTertiary),
+            color:
+                AppTokens.fgPrimary.withValues(alpha: PlayerTokens.aTertiary),
           ),
           const SizedBox(height: PlayerTokens.s3),
           Text(AppLocalizations.of(context).queueEmpty,
@@ -1174,7 +1181,7 @@ class _WideUpcomingRowState extends State<_WideUpcomingRow> {
               curve: PlayerTokens.cStandard,
               decoration: BoxDecoration(
                 color: _hovering
-                    ? Colors.white.withValues(alpha: 0.06)
+                    ? AppTokens.fgPrimary.withValues(alpha: 0.06)
                     : Colors.transparent,
                 borderRadius: PlayerTokens.brMd,
               ),
@@ -1189,18 +1196,18 @@ class _WideUpcomingRowState extends State<_WideUpcomingRow> {
                       IconButton(
                         tooltip:
                             AppLocalizations.of(context).queueActionMoveToTop,
-                        icon: const Icon(
-                          Icons.vertical_align_top_rounded,
+                        icon: const AppIcon(
+                          AppIcons.queuePlayNext,
                           size: 20,
                         ),
-                        color: Colors.white54,
+                        color: AppTokens.fgTertiary,
                         onPressed: widget.onMoveToTop,
                       ),
                       IconButton(
                         tooltip: AppLocalizations.of(context)
                             .queueRemoveFromQueueTooltip,
-                        icon: const Icon(Icons.close_rounded, size: 20),
-                        color: Colors.white54,
+                        icon: const AppIcon(AppIcons.close, size: 20),
+                        color: AppTokens.fgTertiary,
                         onPressed: widget.onRemove,
                       ),
                     ],
@@ -1214,10 +1221,10 @@ class _WideUpcomingRowState extends State<_WideUpcomingRow> {
                         child: SizedBox(
                           width: 48,
                           height: 48,
-                          child: Icon(
-                            Icons.drag_handle_rounded,
+                          child: AppIcon(
+                            AppIcons.dragHandle,
                             size: 22,
-                            color: Colors.white54,
+                            color: AppTokens.fgTertiary,
                           ),
                         ),
                       ),
@@ -1320,7 +1327,7 @@ class _UndoBar extends StatelessWidget {
               child: LinearProgressIndicator(
                 value: left.value.clamp(0.0, 1.0),
                 minHeight: 2,
-                backgroundColor: Colors.white.withValues(alpha: 0.12),
+                backgroundColor: AppTokens.fgPrimary.withValues(alpha: 0.12),
                 valueColor: AlwaysStoppedAnimation<Color>(accent),
               ),
             ),
@@ -1398,10 +1405,11 @@ class _HistoryListState extends ConsumerState<_HistoryList> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(
-                  Icons.history_rounded,
+                AppIcon(
+                  AppIcons.history,
                   size: 44,
-                  color: Colors.white.withValues(alpha: PlayerTokens.aTertiary),
+                  color: AppTokens.fgPrimary
+                      .withValues(alpha: PlayerTokens.aTertiary),
                 ),
                 const SizedBox(height: PlayerTokens.s3),
                 Text(AppLocalizations.of(context).historyEmptyTitle,
@@ -1450,7 +1458,7 @@ class _HistoryListState extends ConsumerState<_HistoryList> {
                 label: row.label,
                 trailingLabel:
                     AppLocalizations.of(context).historyClearAllTrailing,
-                trailingIcon: Icons.delete_sweep_rounded,
+                trailingIcon: AppIcons.delete,
                 onTrailingTap: row.onClearAll,
               );
             }
@@ -1629,8 +1637,8 @@ class _SnapshotRow extends ConsumerWidget {
               ),
               IconButton(
                 tooltip: l10n.songListPlay,
-                icon: const Icon(Icons.play_arrow_rounded, size: 30),
-                color: Colors.white,
+                icon: const AppIcon(AppIcons.playSolid, size: 30),
+                color: AppTokens.fgPrimary,
                 onPressed: () {
                   MotionHaptics.selection();
                   onRestore();
@@ -1695,7 +1703,7 @@ class _SnapshotRow extends ConsumerWidget {
               ),
               TextButton.icon(
                 onPressed: onDelete,
-                icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                icon: const AppIcon(AppIcons.delete, size: 16),
                 label: Text(AppLocalizations.of(context).actionDelete),
                 style: TextButton.styleFrom(
                   foregroundColor: Colors.redAccent.withValues(alpha: 0.9),

@@ -26,7 +26,7 @@ class PlayingVisualizerOverlay extends StatelessWidget {
     super.key,
     required this.playing,
     required this.mode,
-    this.color = Colors.white,
+    this.color = AppTokens.fgPrimary,
     this.scrim = const Color(0x6B000000),
     required this.size,
     this.radius,
@@ -77,7 +77,7 @@ class AudioVisualizer extends ConsumerStatefulWidget {
 
   const AudioVisualizer({
     super.key,
-    this.color = Colors.white,
+    this.color = AppTokens.fgPrimary,
     this.width = 24,
     this.height = 24,
     this.isPlaying = true,

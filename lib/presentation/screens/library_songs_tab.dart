@@ -9,7 +9,6 @@ import '../../providers/settings_provider.dart';
 import '../../providers/sorted_songs_provider.dart';
 import '../components/alphabet_rail.dart';
 import '../components/app_feedback.dart';
-import '../components/library_list_bar.dart';
 import '../motion/motion.dart';
 import '../tokens/app_icons.dart';
 import '../tokens/app_tokens.dart';
@@ -142,33 +141,23 @@ class _LibrarySongsTabState extends ConsumerState<LibrarySongsTab> {
       ],
     );
 
-    return Column(
+    return Stack(
       children: [
-        LibraryListBar(
-          label: context.l10n.libraryTrackCount(songs.length),
-          showSort: true,
-        ),
-        Expanded(
-          child: Stack(
-            children: [
-              NotificationListener<ScrollNotification>(
-                onNotification: widget.onScroll,
-                child: ScrollConfiguration(
-                  behavior: ScrollConfiguration.of(context)
-                      .copyWith(scrollbars: !hasRail),
-                  child: list,
-                ),
-              ),
-              if (hasRail)
-                Positioned(
-                  top: AppTokens.s1,
-                  right: 0,
-                  bottom: AppTokens.scrollBottomInset,
-                  child: AlphabetRail(letters: _letters, onLetter: _jumpTo),
-                ),
-            ],
+        NotificationListener<ScrollNotification>(
+          onNotification: widget.onScroll,
+          child: ScrollConfiguration(
+            behavior:
+                ScrollConfiguration.of(context).copyWith(scrollbars: !hasRail),
+            child: list,
           ),
         ),
+        if (hasRail)
+          Positioned(
+            top: AppTokens.s1,
+            right: 0,
+            bottom: AppTokens.scrollBottomInset,
+            child: AlphabetRail(letters: _letters, onLetter: _jumpTo),
+          ),
       ],
     );
   }

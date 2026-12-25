@@ -41,7 +41,6 @@ class _OnlineSettingsScreenState extends ConsumerState<OnlineSettingsScreen> {
       children: [
         AppSettingsGroup(
           label: l10n.onlineSettingsGroup,
-          icon: AppIcons.musicNote,
           children: [
             AppSettingsSwitch(
               icon: AppIcons.musicNote,

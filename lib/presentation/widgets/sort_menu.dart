@@ -5,7 +5,7 @@ import '../../models/song.dart';
 import '../../providers/settings_provider.dart';
 import '../components/app_icon.dart';
 import '../tokens/app_icons.dart';
-import '../tokens/app_tokens.dart';
+import '../components/app_sheet.dart';
 
 class SortMenu extends ConsumerWidget {
   /// Optional local override. When provided, the menu reads and writes this
@@ -15,14 +15,10 @@ class SortMenu extends ConsumerWidget {
   final SongSortOrder? sortOrder;
   final ValueChanged<SongSortOrder>? onSelected;
 
-  /// Shows the order in use beside the icon.
-  final bool showLabel;
-
   const SortMenu({
     super.key,
     this.sortOrder,
     this.onSelected,
-    this.showLabel = false,
   });
 
   @override
@@ -30,43 +26,43 @@ class SortMenu extends ConsumerWidget {
     final effectiveSort =
         sortOrder ?? ref.watch(settingsProvider.select((s) => s.sortOrder));
 
-    return PopupMenuButton<SongSortOrder>(
-      icon: showLabel ? null : const AppIcon(AppIcons.sort, size: 20),
-      padding: EdgeInsets.zero,
-      constraints: const BoxConstraints(),
+    return IconButton(
+      icon: const AppIcon(AppIcons.sort),
       tooltip: context.l10n.sortBy,
-      onSelected: (order) {
-        final override = onSelected;
-        if (override != null) {
-          override(order);
-        } else {
-          ref.read(settingsProvider.notifier).setSortOrder(order);
-        }
-      },
-      itemBuilder: (context) => [
-        for (final order in orders)
-          CheckedPopupMenuItem(
-            value: order,
-            checked: order == effectiveSort,
-            child: Text(labelOf(context, order)),
-          ),
-      ],
-      child: showLabel
-          ? Padding(
-              padding: const EdgeInsets.symmetric(vertical: AppTokens.s2),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    labelOf(context, effectiveSort ?? SongSortOrder.title),
-                    style: AppTokens.rowTitle(context).copyWith(fontSize: 14.5),
-                  ),
-                  const SizedBox(width: AppTokens.s2),
-                  const AppIcon(AppIcons.sort, size: AppTokens.iconSm),
-                ],
+      onPressed: () => showSheet(
+        context,
+        current: effectiveSort,
+        onSelected: onSelected ??
+            (order) => ref.read(settingsProvider.notifier).setSortOrder(order),
+      ),
+    );
+  }
+
+  static void showSheet(
+    BuildContext context, {
+    required SongSortOrder? current,
+    required ValueChanged<SongSortOrder> onSelected,
+  }) {
+    showAppSheet<void>(
+      context,
+      title: context.l10n.sortBy,
+      builder: (sheetContext) => SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final order in orders)
+              AppSheetAction(
+                label: labelOf(context, order),
+                trailing:
+                    order == current ? const AppIcon(AppIcons.tick) : null,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  onSelected(order);
+                },
               ),
-            )
-          : null,
+          ],
+        ),
+      ),
     );
   }
 

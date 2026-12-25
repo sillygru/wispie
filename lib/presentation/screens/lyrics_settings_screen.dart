@@ -38,7 +38,6 @@ class _LyricsSettingsScreenState extends ConsumerState<LyricsSettingsScreen> {
       children: [
         AppSettingsGroup(
           label: l10n.lyricsGroupDisplayTiming,
-          icon: AppIcons.subtitles,
           children: [
             AppSettingsSwitch(
               icon: AppIcons.autoAwesome,
@@ -72,7 +71,6 @@ class _LyricsSettingsScreenState extends ConsumerState<LyricsSettingsScreen> {
         ),
         AppSettingsGroup(
           label: l10n.lyricsGroupTranslation,
-          icon: AppIcons.translate,
           children: [
             AppSettingsSwitch(
               icon: AppIcons.translate,

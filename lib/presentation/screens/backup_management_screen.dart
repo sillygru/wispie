@@ -191,7 +191,7 @@ class _BackupManagementScreenState
               onPressed: () => Navigator.pop(context, true),
               style: TextButton.styleFrom(
                 backgroundColor: AppTokens.danger,
-                foregroundColor: Colors.white,
+                foregroundColor: AppTokens.fgPrimary,
               ),
               child: Text(context.l10n.backupReplaceConfirmAction),
             ),

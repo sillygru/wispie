@@ -826,7 +826,7 @@ class _EditMetadataScreenState extends ConsumerState<EditMetadataScreen> {
             TextButton(
               onPressed: _isLoadingExtra ? null : _save,
               child: Text(l10n.metadataSaveUpper,
-                  style: const TextStyle(color: Colors.white)),
+                  style: const TextStyle(color: AppTokens.fgPrimary)),
             ),
         ],
       ),
@@ -1180,7 +1180,7 @@ class _LyricsEditorScreenState extends ConsumerState<LyricsEditorScreen> {
             TextButton(
               onPressed: _isLoading ? null : _save,
               child: Text(l10n.metadataSaveUpper,
-                  style: const TextStyle(color: Colors.white)),
+                  style: const TextStyle(color: AppTokens.fgPrimary)),
             ),
         ],
       ),

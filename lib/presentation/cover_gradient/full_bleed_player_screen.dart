@@ -34,6 +34,7 @@ import '../screens/player/player_shell_state.dart';
 import '../screens/player/transport_dock.dart';
 import '../screens/player/video_surface.dart';
 import 'cover_blur_background.dart';
+import '../tokens/app_tokens.dart';
 
 /// Single kill-switch for the full-bleed particle layer.
 const bool kFullBleedParticlesEnabled = true;
@@ -68,7 +69,7 @@ class _FullBleedPlayerScreenState
       song: song,
       accent: accent,
       // Brighter than a disabled skip button, so these don't read as disabled.
-      idleColor: Colors.white.withValues(alpha: PlayerTokens.aSecondary),
+      idleColor: AppTokens.fgPrimary.withValues(alpha: PlayerTokens.aSecondary),
       padding: EdgeInsets.fromLTRB(
         gutter,
         PlayerTokens.s2,
@@ -510,8 +511,8 @@ class _FullBleedPlayerPane extends ConsumerWidget {
   /// visible knee where the art starts to dissolve.
   static Shader _coverFadeShader(Rect bounds, bool fadeTop, double strength) {
     Color c(double alpha) => Color.lerp(
-          Colors.white,
-          Colors.white.withValues(alpha: alpha),
+          AppTokens.fgPrimary,
+          AppTokens.fgPrimary.withValues(alpha: alpha),
           strength,
         )!;
     final colors = <Color>[];
@@ -523,7 +524,7 @@ class _FullBleedPlayerPane extends ConsumerWidget {
         stops.add(0.24 * t);
       }
     } else {
-      colors.add(Colors.white);
+      colors.add(AppTokens.fgPrimary);
       stops.add(0.0);
     }
     const double fadeStart = 0.5;
@@ -565,7 +566,7 @@ class _SideFade extends StatelessWidget {
       shaderCallback: (bounds) => LinearGradient(
         colors: <Color>[
           for (var i = 0; i <= 12; i++)
-            Colors.white
+            AppTokens.fgPrimary
                 .withValues(alpha: 1 - strength * _smootherstep(i / 12)),
         ],
         stops: <double>[
@@ -598,7 +599,7 @@ class _CoverExtension extends StatelessWidget {
             end: Alignment.bottomCenter,
             colors: <Color>[
               for (var i = 0; i <= 6; i++)
-                Colors.white.withValues(
+                AppTokens.fgPrimary.withValues(
                   alpha: 1 - Curves.easeIn.transform(i / 6),
                 ),
             ],
@@ -733,7 +734,7 @@ class _FullBleedInfoBlock extends ConsumerWidget {
             song: song,
             accent: accent,
             inactiveColor:
-                Colors.white.withValues(alpha: PlayerTokens.aSecondary),
+                AppTokens.fgPrimary.withValues(alpha: PlayerTokens.aSecondary),
           ),
         ),
       ],

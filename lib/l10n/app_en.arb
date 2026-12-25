@@ -9564,5 +9564,50 @@
         "type": "String"
       }
     }
+  },
+  "shellNavYou": "You",
+  "@shellNavYou": {
+    "description": "Label of the last tab in the bottom bar and title of its page: the listener's own stats and most played songs"
+  },
+  "homeKeepListening": "Keep listening",
+  "@homeKeepListening": {
+    "description": "Small label on the Home card that resumes the current queue, above the album name"
+  },
+  "homeSongsLeft": "{count, plural, =0{Last song} =1{1 song left} other{{count} songs left}}",
+  "@homeSongsLeft": {
+    "description": "How much of the current queue is still to come, on the Home card that resumes it",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "homePlayedLast": "Played last",
+  "@homePlayedLast": {
+    "description": "Heading on Home above the songs played most recently"
+  },
+  "homeSectionKeepListeningSubtitle": "Resume what was playing",
+  "@homeSectionKeepListeningSubtitle": {
+    "description": "Explains the Keep listening block in the list where the listener arranges Home"
+  },
+  "homeSectionPlayedLastSubtitle": "Your most recent songs",
+  "@homeSectionPlayedLastSubtitle": {
+    "description": "Explains the Played last block in the list where the listener arranges Home"
+  },
+  "drawerGroupHistory": "History",
+  "@drawerGroupHistory": {
+    "description": "Small heading in the side menu above the pages about past listening"
+  },
+  "drawerGroupApp": "App",
+  "@drawerGroupApp": {
+    "description": "Small heading in the side menu above the sleep timer and settings"
+  },
+  "drawerSleepOff": "Off",
+  "@drawerSleepOff": {
+    "description": "State shown beside Sleep Timer in the side menu when no timer is running"
+  },
+  "drawerSleepOn": "On",
+  "@drawerSleepOn": {
+    "description": "State shown beside Sleep Timer in the side menu while a timer is running"
   }
 }

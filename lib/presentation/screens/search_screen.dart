@@ -15,7 +15,6 @@ import '../../providers/selection_provider.dart';
 import '../../services/library_logic.dart';
 import '../components/ambient_scaffold.dart';
 import '../components/app_feedback.dart';
-import '../components/app_icon.dart';
 import '../components/app_search_field.dart';
 import '../components/app_section_header.dart';
 import '../components/wide_track_table.dart';
@@ -29,9 +28,19 @@ import '../widgets/search_filter_chips.dart';
 import '../widgets/search_result_item.dart';
 import 'song_list_screen.dart';
 import '../../domain/models/play_source.dart';
+import '../routes/shell_tab_navigator.dart';
+import '../../providers/recent_albums_provider.dart';
+import '../widgets/song_list_item.dart';
+import 'home_sections.dart';
 
+/// A tab on phones and a page of its own in wide windows.
 class SearchScreen extends ConsumerStatefulWidget {
-  const SearchScreen({super.key});
+  final ScrollController? scrollController;
+
+  /// Asks for the keyboard whenever it changes.
+  final Listenable? focusRequests;
+
+  const SearchScreen({super.key, this.scrollController, this.focusRequests});
 
   @override
   ConsumerState<SearchScreen> createState() => _SearchScreenState();
@@ -50,7 +59,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
-  final ScrollController _scroll = ScrollController();
+  late final ScrollController _scroll =
+      widget.scrollController ?? ScrollController();
   String _query = '';
   Timer? _debounceTimer;
 
@@ -68,6 +78,8 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
   @override
   void initState() {
     super.initState();
+    widget.focusRequests?.addListener(_focusField);
+    if (widget.focusRequests != null) return;
     // Opening search should be type-and-go, so focus the field and select what
     // is in it. The keyboard takes a moment to answer, so it is asked for just
     // before the page lands and starts moving as the page stops.
@@ -100,10 +112,11 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
 
   @override
   void dispose() {
+    widget.focusRequests?.removeListener(_focusField);
     _searchFocus.unfocus();
     _searchController.dispose();
     _searchFocus.dispose();
-    _scroll.dispose();
+    if (widget.scrollController == null) _scroll.dispose();
     _debounceTimer?.cancel();
     super.dispose();
   }
@@ -197,11 +210,12 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
     final String bodyKey;
     if (_query.isEmpty) {
       bodyKey = 'empty';
-      body = AppEmptyState(
-        icon: AppIcons.search,
-        title: context.l10n.searchEmptyTitle,
-        message: context.l10n.searchEmptyMessage,
-      );
+      body = (isWide ? null : _suggestions()) ??
+          AppEmptyState(
+            icon: AppIcons.search,
+            title: context.l10n.searchEmptyTitle,
+            message: context.l10n.searchEmptyMessage,
+          );
     } else if (error != null && view == null) {
       bodyKey = 'error';
       body = AppEmptyState(
@@ -259,12 +273,13 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
             child: KeyedSubtree(key: ValueKey(bodyKey), child: body),
           ),
         ),
-        const Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: SelectionBarSlot(),
-        ),
+        if (!ShellTabScope.isEmbedded(context))
+          const Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: SelectionBarSlot(),
+          ),
       ],
     );
 
@@ -319,40 +334,108 @@ class _SearchScreenState extends ConsumerState<SearchScreen> {
           body: isWide
               ? resultsArea
               : SafeArea(
+                  bottom: false,
                   child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const SizedBox(height: AppTokens.s2),
-                      const Align(
-                        alignment: Alignment.centerLeft,
-                        child: SearchFilterChips(),
+                      Container(
+                        height: kToolbarHeight,
+                        alignment: AlignmentDirectional.centerStart,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppTokens.gutter,
+                        ),
+                        child: Text(
+                          context.l10n.actionSearch,
+                          style: AppTokens.screenTitle(context),
+                        ),
                       ),
-                      const SizedBox(height: AppTokens.s2),
-                      progress,
-                      Expanded(child: resultsArea),
-                      // At the bottom, where the thumb and the keyboard are.
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
-                          AppTokens.s1,
+                          AppTokens.gutter,
                           AppTokens.s2,
+                          AppTokens.gutter,
                           AppTokens.s3,
-                          AppTokens.s2,
                         ),
-                        child: Row(
-                          children: [
-                            IconButton(
-                              tooltip: context.l10n.actionBack,
-                              icon: const AppIcon(AppIcons.arrowBack),
-                              onPressed: () => Navigator.of(context).maybePop(),
-                            ),
-                            Expanded(child: field),
-                          ],
-                        ),
+                        child: field,
                       ),
+                      AnimatedSize(
+                        duration: reduce ? Duration.zero : AppTokens.dFast,
+                        curve: AppTokens.cStandard,
+                        alignment: Alignment.topCenter,
+                        child: _query.isEmpty
+                            ? const SizedBox(width: double.infinity)
+                            : const Align(
+                                alignment: Alignment.centerLeft,
+                                child: SearchFilterChips(),
+                              ),
+                      ),
+                      progress,
+                      Expanded(child: resultsArea),
                     ],
                   ),
                 ),
         ),
       ),
+    );
+  }
+
+  static const int _suggested = 3;
+  static const int _suggestedSongs = 5;
+
+  /// Something to open before anything is typed. Null in an empty library.
+  Widget? _suggestions() {
+    final artists = ref.watch(topArtistsProvider).take(_suggested).toList();
+    final recent = ref.watch(recentAlbumsProvider);
+    final albums =
+        [...recent.week, ...recent.earlier].take(_suggested).toList();
+    final songs =
+        ref.watch(recommendationsProvider).take(_suggestedSongs).toList();
+    if (artists.isEmpty && albums.isEmpty && songs.isEmpty) return null;
+    final l10n = context.l10n;
+    return ListView(
+      controller: _scroll,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.only(bottom: AppTokens.scrollBottomInset),
+      children: [
+        if (artists.isNotEmpty) ...[
+          AppSectionHeader(label: l10n.searchFilterArtists),
+          for (final (name, songs) in artists)
+            ArtistSearchResultItem(
+              artistName: name,
+              songs: songs,
+              searchQuery: '',
+              onTap: () => _showArtistSongs(name, songs),
+            ),
+        ],
+        if (albums.isNotEmpty) ...[
+          AppSectionHeader(label: l10n.gradientDetailAlbums, large: true),
+          for (final album in albums)
+            AlbumSearchResultItem(
+              albumName: album.name,
+              artistName: album.songs.first.artist,
+              songs: album.songs,
+              searchQuery: '',
+              onTap: () => _showAlbumSongs(
+                album.name,
+                album.songs.first.artist,
+                album.songs,
+              ),
+            ),
+        ],
+        if (songs.isNotEmpty) ...[
+          AppSectionHeader(label: l10n.gradientDetailSongs, large: true),
+          for (final song in songs)
+            SongListItem(
+              song: song,
+              heroTagPrefix: 'search_suggestion',
+              onTap: () => ref.read(audioPlayerManagerProvider).playSong(
+                    song,
+                    contextQueue: songs,
+                    origin: PlayOrigin.search,
+                  ),
+            ),
+        ],
+      ],
     );
   }
 

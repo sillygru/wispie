@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'home_screen.dart';
-import 'library_hub.dart';
 import 'online_screen.dart';
 import 'profile_screen.dart';
 import 'search_screen.dart';
@@ -47,10 +46,10 @@ import '../../services/audio_player_manager.dart';
 import 'player/lyrics_pane.dart';
 
 import '../../models/song.dart';
-import '../../providers/theme_provider.dart';
 import '../../providers/browse_palette_provider.dart';
 import '../../theme/app_theme.dart';
 import '../../l10n/l10n.dart';
+import 'library_screen.dart';
 
 /// One shell destination: its screen, nav entry and scroll controller.
 class _ShellTab {
@@ -85,15 +84,19 @@ class _MainScreenState extends ConsumerState<MainScreen>
   /// Destinations in display order. The online tab is optional, so this is
   /// built per frame instead of being a fixed four; ids keep the built-screen
   /// bookkeeping stable when the list changes length.
-  List<_ShellTab> _tabs(BuildContext context, bool youtubeEnabled) {
+  List<_ShellTab> _tabs(
+    BuildContext context, {
+    required bool youtube,
+    required bool search,
+  }) {
     final l10n = context.l10n;
     return [
       _ShellTab(
         id: 'home',
         controller: _scrollControllers[0],
         nav: AppNavItem(
-          icon: AppIcons.home,
-          selectedIcon: AppIcons.home,
+          icon: AppIcons.navHome,
+          selectedIcon: AppIcons.navHomeSelected,
           label: l10n.shellNavHome,
         ),
         screen: _homeScreen,
@@ -102,30 +105,41 @@ class _MainScreenState extends ConsumerState<MainScreen>
         id: 'library',
         controller: _scrollControllers[1],
         nav: AppNavItem(
-          icon: AppIcons.library,
-          selectedIcon: AppIcons.library,
+          icon: AppIcons.navLibrary,
+          selectedIcon: AppIcons.navLibrary,
           label: l10n.libraryTitle,
         ),
         screen: _libraryScreen,
       ),
-      if (youtubeEnabled)
+      if (youtube)
         _ShellTab(
           id: 'online',
           controller: _scrollControllers[2],
           nav: AppNavItem(
-            icon: AppIcons.musicNote,
-            selectedIcon: AppIcons.musicNote,
+            icon: AppIcons.youtube,
+            selectedIcon: AppIcons.youtube,
             label: l10n.onlineTab,
           ),
           screen: _onlineScreen,
+        ),
+      if (search)
+        _ShellTab(
+          id: 'search',
+          controller: _scrollControllers[4],
+          nav: AppNavItem(
+            icon: AppIcons.navSearch,
+            selectedIcon: AppIcons.navSearch,
+            label: l10n.actionSearch,
+          ),
+          screen: _searchScreen,
         ),
       _ShellTab(
         id: 'profile',
         controller: _scrollControllers[3],
         nav: AppNavItem(
-          icon: AppIcons.person,
-          selectedIcon: AppIcons.person,
-          label: l10n.profileTitle,
+          icon: AppIcons.navYou,
+          selectedIcon: AppIcons.navYou,
+          label: l10n.shellNavYou,
         ),
         screen: _profileScreen,
       ),
@@ -172,22 +186,26 @@ class _MainScreenState extends ConsumerState<MainScreen>
   late final Widget _libraryScreen = ShellTabNavigator(
     id: 'library',
     hostsEveryPage: true,
-    child: LibraryHub(
-      libraryScroll: _scrollControllers[1],
-      youtubeScroll: _scrollControllers[2],
-      showsYouTube: _libraryShowsYouTube,
-    ),
+    child: LibraryScreen(scrollController: _scrollControllers[1]),
   );
   late final Widget _onlineScreen = ShellTabNavigator(
     id: 'online',
     child: OnlineScreen(scrollController: _scrollControllers[2]),
+  );
+  late final Widget _searchScreen = ShellTabNavigator(
+    id: 'search',
+    child: SearchScreen(
+      scrollController: _scrollControllers[4],
+      focusRequests: _searchFocusRequests,
+    ),
   );
   late final Widget _profileScreen = ShellTabNavigator(
     id: 'profile',
     child: ProfileScreen(scrollController: _scrollControllers[3]),
   );
 
-  final ValueNotifier<bool> _libraryShowsYouTube = ValueNotifier(false);
+  /// Counts taps on the search tab while it is already open.
+  final ValueNotifier<int> _searchFocusRequests = ValueNotifier(0);
 
   /// Builds the other tabs while Home sits idle, so the first switch to one
   /// only has to animate.
@@ -201,9 +219,8 @@ class _MainScreenState extends ConsumerState<MainScreen>
     final tab = _visibleTabs[index];
     if (index == _selectedIndex) {
       if (ShellTabNavigator.popToFirst(tab.id)) return;
-      final controller = tab.id == 'library' && _libraryShowsYouTube.value
-          ? _scrollControllers[2]
-          : tab.controller;
+      if (tab.id == 'search') _searchFocusRequests.value++;
+      final controller = tab.controller;
       if (controller.hasClients) {
         controller.animateTo(
           0,
@@ -280,7 +297,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
     // Width is not readable until dependencies are in: the geometry starts
     // unbound and is given its first real width in didChangeDependencies.
     _drawerGeometry = DrawerGeometry(_drawerController, restWidth: 0);
-    _scrollControllers = List.generate(4, (_) => ScrollController());
+    _scrollControllers = List.generate(5, (_) => ScrollController());
     _warmTabs = Timer(_warmDelay, () => unawaited(_buildIdleTabs()));
     PlayerPanel.openState.addListener(_applyGestureExclusion);
     WidgetsBinding.instance.addObserver(this);
@@ -359,7 +376,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
   @override
   void dispose() {
     _warmTabs?.cancel();
-    _libraryShowsYouTube.dispose();
+    _searchFocusRequests.dispose();
     PlayerPanel.openState.removeListener(_applyGestureExclusion);
     GestureExclusionService.setLeftEdge(null, _devicePixelRatio);
     _drawerGeometry.dispose();
@@ -407,7 +424,8 @@ class _MainScreenState extends ConsumerState<MainScreen>
     // Phones reach YouTube from the library page instead.
     final tabs = _visibleTabs = _tabs(
       context,
-      settings.youtubeEnabled && WideLayout.isWide(context),
+      youtube: settings.youtubeEnabled && WideLayout.isWide(context),
+      search: !WideLayout.isWide(context),
     );
     if (_tabCount != tabs.length) {
       // A tab came or went: stay on the page that was open.
@@ -566,7 +584,6 @@ class _MainScreenState extends ConsumerState<MainScreen>
                         selectedIndex: _selectedIndex,
                         onSelected: _onTabSelected,
                         items: [for (final tab in tabs) tab.nav],
-                        onSearch: () => context.pushApp(const SearchScreen()),
                         key: _dockKey,
                         displayCorners: widget.displayCorners,
                         autoCollapse: settings.autoHideBottomBarOnScroll,
@@ -604,10 +621,6 @@ class _MainScreenState extends ConsumerState<MainScreen>
             builder: (context, page) {
               final drawer = _drawerGeometry;
               final bool visible = drawer.progress > 0;
-              final Color drawerColor = Color.alphaBlend(
-                AppTokens.surface(1),
-                Theme.of(context).scaffoldBackgroundColor,
-              );
               final Widget content = FreezeWhileMoving(
                 animation: _drawerController,
                 dragging: _isDraggingDrawer,
@@ -624,7 +637,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
                       child: ExcludeFocus(
                         excluding: !visible,
                         child: ColoredBox(
-                          color: drawerColor,
+                          color: Theme.of(context).scaffoldBackgroundColor,
                           child: Stack(
                             fit: StackFit.expand,
                             children: [
@@ -658,7 +671,7 @@ class _MainScreenState extends ConsumerState<MainScreen>
                       clipBehavior: visible ? Clip.antiAlias : Clip.none,
                       borderRadius: BorderRadius.horizontal(
                         left: Radius.circular(
-                          AppTokens.rLg * drawer.progress.clamp(0.0, 1.0),
+                          AppTokens.rSheet * drawer.progress.clamp(0.0, 1.0),
                         ),
                       ),
                       child: Stack(
@@ -669,7 +682,8 @@ class _MainScreenState extends ConsumerState<MainScreen>
                             GestureDetector(
                               onTap: _closeDrawer,
                               child: ColoredBox(
-                                color: Colors.black.withValues(
+                                // Lighter than the menu, so its edge shows.
+                                color: PlayerTokens.panel.withValues(
                                   alpha: drawer.contentScrim,
                                 ),
                               ),
@@ -858,7 +872,7 @@ class _WideNavRail extends StatelessWidget {
               ),
             if (onSettings != null)
               _WideNavAction(
-                icon: AppIcons.misc,
+                icon: AppIcons.cog,
                 label: context.l10n.settingsTitle,
                 tooltip: context.l10n.settingsTitle,
                 accent: accent,
@@ -1255,15 +1269,12 @@ class _WideSidePanelState extends ConsumerState<_WideSidePanel> {
 
   @override
   Widget build(BuildContext context) {
-    final themeState = ref.watch(themeProvider);
-    // This column shows the playing track, so it follows that cover rather than
-    // a library page being browsed beside it.
-    final accent = themeState.trackColor ?? AppTokens.accentOf(context, ref);
+    const Color accent = AppTokens.blush;
     final audioManager = ref.watch(audioPlayerManagerProvider);
     final width = _WideSidePanel.widthFor(context);
 
     return Theme(
-      data: AppTheme.getPlayerTheme(themeState),
+      data: AppTheme.theme,
       child: Container(
         width: width,
         color: Colors.black,
@@ -1504,7 +1515,8 @@ class _SideQueueRowState extends State<_SideQueueRow> {
   @override
   Widget build(BuildContext context) {
     final song = widget.item.song;
-    final muted = Colors.white.withValues(alpha: PlayerTokens.aSecondary);
+    final muted =
+        AppTokens.fgPrimary.withValues(alpha: PlayerTokens.aSecondary);
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hover = true),
@@ -1547,7 +1559,7 @@ class _SideQueueRowState extends State<_SideQueueRow> {
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: Colors.white,
+                        color: AppTokens.fgPrimary,
                       ),
                     ),
                     Text(
@@ -1566,7 +1578,7 @@ class _SideQueueRowState extends State<_SideQueueRow> {
                     visualDensity: VisualDensity.compact,
                     iconSize: 18,
                     color: muted,
-                    icon: const Icon(Icons.vertical_align_top_rounded),
+                    icon: const AppIcon(AppIcons.queuePlayNext),
                     onPressed: widget.onMoveToTop,
                   ),
                 IconButton(
@@ -1574,7 +1586,7 @@ class _SideQueueRowState extends State<_SideQueueRow> {
                   visualDensity: VisualDensity.compact,
                   iconSize: 18,
                   color: muted,
-                  icon: const Icon(Icons.close_rounded),
+                  icon: const AppIcon(AppIcons.close),
                   onPressed: widget.onRemove,
                 ),
               ],

@@ -6,7 +6,7 @@ import 'app_icon.dart';
 import 'pressable.dart';
 import '../tokens/app_icons.dart';
 
-/// The one circular control. [solid] is the page's main action in off-white;
+/// The one circular control. [solid] is the page's main action in cream;
 /// otherwise it is a quiet tonal circle beside it.
 class AppRoundButton extends StatelessWidget {
   final AppIconData? icon;
@@ -48,7 +48,7 @@ class AppRoundButton extends StatelessWidget {
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: solid ? palette.ink : AppTokens.surface(2),
+                color: solid ? palette.ink : palette.tile,
               ),
               child: glyphBuilder?.call(foreground) ??
                   AppIcon(

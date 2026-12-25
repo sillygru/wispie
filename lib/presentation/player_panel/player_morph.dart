@@ -80,18 +80,7 @@ class PlayerCoverAnchor extends StatelessWidget {
         ? child
         : ClipRRect(borderRadius: corners, child: child);
     final Widget artwork = effect?.call(clipped, strength) ?? clipped;
-    if (!shadow) return artwork;
-    const token = PlayerTokens.playerCoverShadow;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: corners,
-        boxShadow: [
-          token.copyWith(
-              color: token.color.withValues(alpha: token.color.a * strength)),
-        ],
-      ),
-      child: artwork,
-    );
+    return artwork;
   }
 
   @override

@@ -4,27 +4,17 @@ import 'package:path_parsing/path_parsing.dart';
 import '../tokens/app_icons.dart';
 import '../tokens/app_tokens.dart';
 
-/// Renders an [AppIconData] (a Hugeicons SVG glyph) with the ergonomics of
-/// Flutter's [Icon]: size and colour fall back to the ambient [IconTheme], so
-/// it drops into `IconButton`, `ListTile.leading`, buttons and rows unchanged.
+/// Renders an [AppIconData] with the ergonomics of Flutter's [Icon]: size and
+/// colour fall back to the ambient [IconTheme].
 ///
-/// This is the *only* place that draws the icon package's glyphs. Everything
-/// else uses `AppIcon(AppIcons.something)`. The package's own widget is not
-/// used: it writes the colour into an SVG string, so each new colour builds and
-/// parses the glyph again, and shows nothing until that is done.
-///
-/// [strokeWidth] is the app's emphasis lever: a selected or active glyph asks
-/// for a heavier stroke so icon weight echoes the layered-depth language, the
-/// same way a raised surface reads heavier than the canvas. It defaults to
-/// [AppTokens.iconStroke] rather than the glyph's baked-in hairline — that
-/// default is what keeps every icon in the app on one weight, and what pairs
-/// them with the type ramp. Pass [AppTokens.iconStrokeEmphasis] for active
-/// states.
+/// This is the only place that draws glyphs. The Hugeicons widget is not used:
+/// it builds and parses the glyph again for every colour.
 class AppIcon extends StatelessWidget {
   final AppIconData icon;
   final double? size;
   final Color? color;
   final double? strokeWidth;
+  final String? semanticLabel;
 
   const AppIcon(
     this.icon, {
@@ -32,12 +22,13 @@ class AppIcon extends StatelessWidget {
     this.size,
     this.color,
     this.strokeWidth,
+    this.semanticLabel,
   });
 
   @override
   Widget build(BuildContext context) {
     final iconTheme = IconTheme.of(context);
-    final base = color ?? iconTheme.color ?? Colors.white;
+    final base = color ?? iconTheme.color ?? AppTokens.fgPrimary;
     // Preserve the caller's alpha (e.g. AppTokens.fgTertiary at 0.42); only
     // fold in IconTheme.opacity when it is explicitly set, matching [Icon].
     final opacity = iconTheme.opacity;
@@ -45,7 +36,7 @@ class AppIcon extends StatelessWidget {
         ? base
         : base.withValues(alpha: (base.a * opacity).clamp(0.0, 1.0));
     final double side = size ?? iconTheme.size ?? AppTokens.iconMd;
-    return CustomPaint(
+    final Widget glyph = CustomPaint(
       size: Size.square(side),
       painter: _GlyphPainter(
         strokes: _strokesOf(icon),
@@ -53,6 +44,10 @@ class AppIcon extends StatelessWidget {
         strokeWidth: strokeWidth ?? AppTokens.iconStroke,
       ),
     );
+    final String? label = semanticLabel;
+    return label == null
+        ? glyph
+        : Semantics(label: label, image: true, child: glyph);
   }
 
   /// Parsed once per glyph, whatever its colour, size or weight.
@@ -68,12 +63,19 @@ class AppIcon extends StatelessWidget {
 }
 
 /// One line of a glyph, in its 24-unit box.
+enum _Role { stroke, solid, line, cut, blush }
+
+/// One part of a glyph, in its 24-unit box.
 class _Stroke {
   final Path path;
   final StrokeCap cap;
   final StrokeJoin join;
+  final _Role role;
 
-  const _Stroke(this.path, this.cap, this.join);
+  /// Set only on parts that keep a width of their own.
+  final double width;
+
+  const _Stroke(this.path, this.cap, this.join, this.role, this.width);
 
   factory _Stroke.parse(String tag, Map<String, dynamic> attributes) {
     double number(String key) => double.parse(attributes[key].toString());
@@ -91,8 +93,30 @@ class _Stroke {
         path.addOval(oval(number('r'), number('r')));
       case 'ellipse':
         path.addOval(oval(number('rx'), number('ry')));
+      case 'rect':
+        path.addRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(
+              number('x'),
+              number('y'),
+              number('width'),
+              number('height'),
+            ),
+            Radius.circular(number('rx')),
+          ),
+        );
       default:
         assert(false, 'AppIcon cannot draw <$tag>');
+    }
+    final String? named = attributes['role'] as String?;
+    if (named != null) {
+      return _Stroke(
+        path,
+        StrokeCap.round,
+        StrokeJoin.round,
+        _Role.values.byName(named),
+        double.tryParse('${attributes['strokeWidth']}') ?? 0,
+      );
     }
     return _Stroke(
       path,
@@ -100,6 +124,8 @@ class _Stroke {
       attributes['strokeLinejoin'] == 'round'
           ? StrokeJoin.round
           : StrokeJoin.miter,
+      _Role.stroke,
+      0,
     );
   }
 }
@@ -145,18 +171,43 @@ class _GlyphPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final Paint paint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..color = color;
-    canvas
-      ..save()
-      ..scale(size.width / _box, size.height / _box);
-    for (final stroke in strokes) {
-      paint
-        ..strokeCap = stroke.cap
-        ..strokeJoin = stroke.join;
-      canvas.drawPath(stroke.path, paint);
+    // Parts overlap, so a faint glyph is drawn solid and faded as a whole.
+    final bool layered =
+        color.a < 1 || strokes.any((part) => part.role == _Role.cut);
+    if (layered) {
+      canvas.saveLayer(
+        (Offset.zero & size).inflate(2),
+        Paint()..color = Color.from(alpha: color.a, red: 0, green: 0, blue: 0),
+      );
+    } else {
+      canvas.save();
+    }
+    canvas.scale(size.width / _box, size.height / _box);
+    final Color solid = color.withValues(alpha: 1);
+    for (final part in strokes) {
+      final Paint paint = Paint()
+        ..strokeCap = part.cap
+        ..strokeJoin = part.join
+        ..color = part.role == _Role.blush ? AppTokens.blush : solid;
+      switch (part.role) {
+        case _Role.stroke:
+        case _Role.line:
+          paint
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = part.role == _Role.line ? part.width : strokeWidth;
+          canvas.drawPath(part.path, paint);
+        case _Role.cut:
+          canvas.drawPath(part.path, paint..blendMode = BlendMode.dstOut);
+        case _Role.solid:
+        case _Role.blush:
+          canvas.drawPath(part.path, paint);
+          if (part.width > 0) {
+            paint
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = part.width;
+            canvas.drawPath(part.path, paint);
+          }
+      }
     }
     canvas.restore();
   }

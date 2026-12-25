@@ -346,11 +346,12 @@ final homeNavigationProvider =
 /// Each call mints a new [id] so re-tapping the same destination still notifies
 /// listeners (e.g. drawer → Artists while already on Artists).
 enum LibraryTab {
-  albums,
   songs,
+  albums,
   artists,
   playlists,
-  folders;
+  folders,
+  youtube;
 
   /// The tabs a wide window shows, in order.
   static const List<LibraryTab> wide = [folders, artists, albums];

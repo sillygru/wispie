@@ -280,7 +280,6 @@ class _BulkSelectionBarState extends ConsumerState<BulkSelectionBar> {
               decoration: BoxDecoration(
                 color: context.palette.panel,
                 borderRadius: BorderRadius.circular(AppTokens.rLg),
-                boxShadow: AppTokens.shadowFloating,
               ),
               child: Padding(
                 padding: const EdgeInsets.all(AppTokens.s3),

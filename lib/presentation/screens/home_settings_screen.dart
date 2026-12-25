@@ -40,7 +40,6 @@ class _HomeSettingsScreenState extends ConsumerState<HomeSettingsScreen> {
       children: [
         AppSettingsGroup(
           label: l10n.homeSettingsGroupLists,
-          icon: AppIcons.viewList,
           children: [
             AppSettingsTile(
               icon: AppIcons.home,
