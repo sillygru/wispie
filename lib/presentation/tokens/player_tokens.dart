@@ -238,14 +238,14 @@ class PlayerTokens {
   static const double skipIconSize = 38;
   static const double skipIconSizeCompact = 34;
 
-  /// Colour of active controls. The app keeps its own colours whatever is
-  /// playing; blush is reserved for hearts, progress and the playing song.
+  /// Colour of active controls outside the player. What belongs to the playing
+  /// song takes `playingAccentProvider` instead.
   static Color accentOf(BuildContext context, WidgetRef ref) => cream;
 
-  /// Foreground that reads on top of [background] — used for the icon inside
-  /// the filled play button, where a fixed black would vanish on dark accents.
+  /// Foreground that reads on top of [background]: black or cream, whichever
+  /// has more contrast. The two are even at a luminance of about 0.18.
   static Color onAccent(Color background) {
-    return background.computeLuminance() > 0.45 ? black : cream;
+    return background.computeLuminance() > 0.18 ? black : cream;
   }
 
   // Type ramp — derived from the app text theme so the house style carries into

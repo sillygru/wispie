@@ -5,8 +5,8 @@ import '../presentation/tokens/app_icons.dart';
 import '../presentation/tokens/app_palette.dart';
 import '../presentation/tokens/app_tokens.dart';
 
-/// The app has one look: icon black, cream and blush. It does not follow the
-/// cover.
+/// The app has one look: icon black, cream and blush. Only what shows the
+/// playing song follows the cover, through `playingAccentProvider`.
 ///
 /// Component themes are declared here in full, so no stock widget is left to be
 /// styled where it is used.

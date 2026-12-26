@@ -26,7 +26,7 @@ class AppPalette extends ThemeExtension<AppPalette> {
   /// Reads on top of [ink].
   final Color onInk;
 
-  /// Blush. Only for hearts, what is playing, progress and the busiest bar.
+  /// Blush. Only for hearts in lists, small marks and the busiest bar.
   final Color accent;
 
   const AppPalette({

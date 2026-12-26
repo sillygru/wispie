@@ -7,6 +7,7 @@ import '../../models/song.dart';
 import '../../providers/providers.dart';
 import '../../providers/settings_provider.dart';
 import '../../providers/selection_provider.dart';
+import '../../providers/theme_provider.dart';
 import '../../services/audio_player_manager.dart';
 import '../components/app_list_row.dart';
 import '../components/selection_marks.dart';
@@ -225,7 +226,7 @@ class _SongMeta extends StatelessWidget {
       );
 }
 
-class _TrackNumber extends StatelessWidget {
+class _TrackNumber extends ConsumerWidget {
   final int number;
   final bool isCurrent;
   final AudioPlayerManager audioManager;
@@ -241,7 +242,7 @@ class _TrackNumber extends StatelessWidget {
   static const double _width = 28;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     return SizedBox(
       width: _width,
       child: Align(
@@ -250,7 +251,7 @@ class _TrackNumber extends StatelessWidget {
             ? ValueListenableBuilder<bool>(
                 valueListenable: audioManager.playingNotifier,
                 builder: (context, playing, _) => AudioVisualizer(
-                  color: AppTokens.blush,
+                  color: ref.watch(playingAccentProvider),
                   width: AppTokens.iconSm,
                   height: AppTokens.iconSm,
                   isPlaying: playing,

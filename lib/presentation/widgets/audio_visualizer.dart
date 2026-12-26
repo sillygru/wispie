@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/services/spectrum_bars.dart';
 import '../../models/song.dart';
 import '../../providers/providers.dart';
+import '../../providers/theme_provider.dart';
 import '../components/app_icon.dart';
 import '../tokens/app_icons.dart';
 import '../tokens/app_tokens.dart';
@@ -14,10 +15,9 @@ import 'spectrum_controller.dart';
 /// Stays mounted through both edges and fades with [playing], so pausing or
 /// switching songs eases the bars out instead of cutting them. While faded out
 /// it is not subscribed to the controller, so it costs nothing when hidden.
-class PlayingVisualizerOverlay extends StatelessWidget {
+class PlayingVisualizerOverlay extends ConsumerWidget {
   final bool playing;
   final VisualizerMode mode;
-  final Color color;
   final Color scrim;
   final double size;
   final BorderRadius? radius;
@@ -26,14 +26,14 @@ class PlayingVisualizerOverlay extends StatelessWidget {
     super.key,
     required this.playing,
     required this.mode,
-    this.color = AppTokens.blush,
     this.scrim = const Color(0x6B000000),
     required this.size,
     this.radius,
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final color = ref.watch(playingAccentProvider);
     return AnimatedOpacity(
       opacity: playing ? 1 : 0,
       duration: AppTokens.dBase,

@@ -136,7 +136,8 @@ class AppTokens {
   static const Color fgTertiary = PlayerTokens.creamTertiary;
   static const Color black = PlayerTokens.black;
 
-  /// Hearts, progress and the song that is playing. Nothing else.
+  /// Hearts in lists and small marks. What belongs to the playing song takes
+  /// `playingAccentProvider` instead.
   static const Color blush = PlayerTokens.blush;
 
   // ------------------------------------------------------------- semantics

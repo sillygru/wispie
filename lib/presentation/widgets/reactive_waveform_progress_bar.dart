@@ -7,11 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../domain/services/spectrum_bars.dart';
 import '../../l10n/l10n.dart';
 import '../../providers/providers.dart';
+import '../../providers/theme_provider.dart';
 import '../tokens/player_tokens.dart';
 import 'spectrum_controller.dart';
 import 'waveform_progress_bar.dart';
 import 'waveform_seek_bar.dart';
-import '../tokens/app_tokens.dart';
 
 /// A sound-reactive progress bar driven by the offline beat analysis pipeline
 /// and real-time [SpectrumController].
@@ -98,7 +98,7 @@ class _ReactiveWaveformProgressBarState
         dragPositionNotifier: dragPositionNotifier,
         total: widget.total,
         primaryColor: colorScheme.primary,
-        accentColor: AppTokens.blush,
+        accentColor: ref.watch(playingAccentProvider),
         inactiveColor: colorScheme.onSurface.withValues(alpha: 0.16),
       ),
     );

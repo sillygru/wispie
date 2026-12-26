@@ -1,8 +1,11 @@
+import 'dart:ui' show Color;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../presentation/tokens/app_tokens.dart';
 import '../services/color_extraction_service.dart';
 
-/// The palette of the playing cover. The app's own colours are fixed and do not
-/// read it.
+/// The palette of the playing cover. It reaches the screen only through
+/// [playingAccentProvider]; every other colour of the app is fixed.
 class ThemeState {
   final ExtractedPalette? extractedPalette;
 
@@ -47,3 +50,14 @@ class ThemeNotifier extends Notifier<ThemeState> {
 
 final themeProvider =
     NotifierProvider<ThemeNotifier, ThemeState>(ThemeNotifier.new);
+
+/// Colour of everything that shows the playing song: its progress, its
+/// visualizer and the active player controls. Taken from its cover.
+///
+/// A black-and-white cover has no hue to give, so it gets cream. Blush is only
+/// for a song without a readable cover.
+final playingAccentProvider = Provider<Color>((ref) {
+  final palette = ref.watch(themeProvider.select((s) => s.extractedPalette));
+  if (palette == null) return AppTokens.blush;
+  return palette.isNeutral ? AppTokens.fgPrimary : palette.color;
+});

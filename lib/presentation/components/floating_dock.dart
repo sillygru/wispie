@@ -11,6 +11,7 @@ import '../../l10n/l10n.dart';
 import '../../models/song.dart';
 import '../../providers/providers.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/theme_provider.dart';
 import '../motion/motion.dart';
 import '../player_panel/player_morph.dart';
 import '../player_panel/player_panel.dart';
@@ -215,7 +216,7 @@ class _DockBody extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     const double navHeight = FloatingDock.navHeight;
     const double miniHeight = FloatingDock.miniHeight;
-    const Color accent = AppTokens.blush;
+    final Color accent = ref.watch(playingAccentProvider);
     final manager = ref.watch(audioPlayerManagerProvider);
     final double bottomInset = MediaQuery.paddingOf(context).bottom;
     const double gutter = AppTokens.s2 + 2;

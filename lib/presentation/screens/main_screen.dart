@@ -20,6 +20,7 @@ import '../../providers/insights_provider.dart';
 import '../../providers/open_files_provider.dart';
 import '../../providers/selection_provider.dart';
 import '../../providers/settings_provider.dart';
+import '../../providers/theme_provider.dart';
 import '../../services/gesture_exclusion_service.dart';
 import '../../services/sleep_timer_service.dart';
 import '../../services/telemetry_service.dart';
@@ -1261,7 +1262,7 @@ class _WideSidePanelState extends ConsumerState<_WideSidePanel> {
 
   @override
   Widget build(BuildContext context) {
-    const Color accent = AppTokens.blush;
+    final Color accent = ref.watch(playingAccentProvider);
     final audioManager = ref.watch(audioPlayerManagerProvider);
     final width = _WideSidePanel.widthFor(context);
 

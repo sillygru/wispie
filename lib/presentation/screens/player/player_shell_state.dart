@@ -10,6 +10,7 @@ import '../../../l10n/l10n.dart';
 import '../../../models/song.dart';
 import '../../../providers/providers.dart';
 import '../../../providers/settings_provider.dart';
+import '../../../providers/theme_provider.dart';
 import '../../../services/audio_player_manager.dart';
 import '../../../services/display_refresh_service.dart';
 import '../../../services/power_state_service.dart';
@@ -585,7 +586,7 @@ abstract class PlayerShellState<T extends PlayerShell> extends ConsumerState<T>
 
   @override
   Widget build(BuildContext context) {
-    const Color accent = AppTokens.blush;
+    final Color accent = ref.watch(playingAccentProvider);
 
     ref.listen(
       settingsProvider.select((s) => s.keepScreenAwakeOnLyrics),
